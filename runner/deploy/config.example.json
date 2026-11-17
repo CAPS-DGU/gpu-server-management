@@ -1,0 +1,77 @@
+{
+  "node_id": "gpu1",
+  "state_dir": "/var/lib/tfx-runner",
+
+  "central": {
+    "url": "https://central.example.org",
+    "token_file": "/etc/tfx-runner/token",
+    "poll_interval": "2s",
+    "timeout": "10s",
+    "offline_after": "30s"
+  },
+
+  "tunnel": {
+    "host": "central.example.org",
+    "port": 22,
+    "user": "tfx-node-gpu1",
+    "identity_file": "/etc/tfx-runner/tunnel_ed25519",
+    "known_hosts_file": "/etc/tfx-runner/known_hosts",
+    "ssh_path": "ssh",
+    "server_alive_interval": 15,
+    "remote_bind": "127.0.0.1"
+  },
+
+  "hami": {
+    "lib_path": "/usr/local/lib/tfx/libvgpu.so",
+    "sha256": "d75afe70<rest of the 64-hex digest>"
+  },
+
+  "docker": {
+    "socket": "/var/run/docker.sock",
+    "network": "tfx-net"
+  },
+
+  "images": [
+    "ghcr.io/caps-dgu/tfx-workload@sha256:<digest>"
+  ],
+
+  "session": {
+    "port_range_start": 42000,
+    "port_range_end": 42999,
+    "container_ssh_port": 2222,
+    "home_target": "/home/tfx",
+    "shm_mib": 2048,
+    "tmp_mib": 1024,
+    "pids_limit": 4096,
+    "max_host_mem_mib": 4096,
+    "default_host_mem_mib": 1536,
+    "stop_timeout": "10s",
+    "ready_timeout": "60s",
+    "rate_limit_mbps": 16,
+    "min_uid": 10000
+  },
+
+  "storage": {
+    "root": "/mnt/tfx-nas",
+    "target": "/data"
+  },
+
+  "monitor": {
+    "interval": "100ms",
+    "heartbeat": "5s",
+    "warn_percents": [90, 97],
+    "external_policy": "drain",
+    "ignore_processes": []
+  },
+
+  "enforce": {
+    "kill_on_overage": false,
+    "kill_slack_mib": 0
+  },
+
+  "start": {
+    "interval": "1s",
+    "oom_retry_window": "30s",
+    "oom_retries": 1
+  }
+}
