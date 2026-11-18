@@ -1,0 +1,37 @@
+package CAPS.CAPS_GPU_Server_Manage.global.error;
+
+import org.springframework.http.HttpStatus;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+/** API 명세서 11장의 오류 코드. 단계가 진행되면 그 단계의 코드를 더한다. */
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+
+	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
+	PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "현재 비밀번호가 다릅니다."),
+
+	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "학번 또는 비밀번호가 올바르지 않습니다."),
+	TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "액세스 토큰이 만료되었습니다."),
+	TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "인증 정보가 없거나 올바르지 않습니다."),
+
+	ACCOUNT_PENDING(HttpStatus.FORBIDDEN, "관리자 승인을 기다리고 있는 계정입니다."),
+	ACCOUNT_DISABLED(HttpStatus.FORBIDDEN, "비활성화된 계정입니다."),
+	PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "비밀번호를 먼저 변경해야 합니다."),
+	FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+
+	NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),
+	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+
+	STUDENT_NO_DUPLICATED(HttpStatus.CONFLICT, "이미 가입된 학번입니다."),
+	USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 중인 계정이 아닙니다."),
+
+	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "가입 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
+
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다.");
+
+	private final HttpStatus status;
+	private final String message;
+}
