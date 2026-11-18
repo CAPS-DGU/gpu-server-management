@@ -1,0 +1,122 @@
+package CAPS.CAPS_GPU_Server_Manage.user.domain;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+import CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/** 사용자 계정. user는 PostgreSQL 예약어라 테이블 이름은 users다. */
+@Entity
+@Table(name = "users")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class User {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	/** 학번. 로그인 ID이자 SSH 사용자 이름의 앞부분 */
+	@Column(name = "student_no", nullable = false, unique = true, length = 20)
+	private String studentNo;
+
+	@Column(name = "password_hash", nullable = false, length = 100)
+	private String passwordHash;
+
+	@Column(nullable = false, length = 50)
+	private String name;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private Role role;
+
+	/** 소속 연구실. 가입할 때는 비어 있고 관리자가 정한다 */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "lab_id")
+	private Lab lab;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private UserStatus status;
+
+	/** 관리자가 비밀번호를 초기화하면 true. 바꾸기 전에는 다른 API를 쓸 수 없다 */
+	@Column(name = "must_change_password", nullable = false)
+	private boolean mustChangePassword;
+
+	@Column(name = "credit_balance", nullable = false, precision = 12, scale = 2)
+	private BigDecimal creditBalance;
+
+	@Column(name = "notifications_read_at")
+	private Instant notificationsReadAt;
+
+	@Column(name = "last_login_at")
+	private Instant lastLoginAt;
+
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private Instant createdAt;
+
+	@Column(name = "updated_at", nullable = false)
+	private Instant updatedAt;
+
+	/** 회원 가입으로 생기는 계정. 승인 대기, 수강생, 소속 없음, 크레딧 0에서 시작한다. */
+	public static User pending(String studentNo, String name, String passwordHash) {
+		User user = new User();
+		user.studentNo = studentNo;
+		user.name = name;
+		user.passwordHash = passwordHash;
+		user.role = Role.STUDENT;
+		user.status = UserStatus.PENDING;
+		user.mustChangePassword = false;
+		user.creditBalance = BigDecimal.ZERO;
+		return user;
+	}
+
+	public boolean isPending() {
+		return status == UserStatus.PENDING;
+	}
+
+	/** 가입 신청을 승인한다. 역할과 소속은 승인하면서 함께 정할 수 있다. */
+	public void approve(Role role, Lab lab) {
+		this.status = UserStatus.ACTIVE;
+		this.role = role;
+		this.lab = lab;
+	}
+
+	/** 비밀번호를 바꾸면 변경 강제도 풀린다. */
+	public void changePassword(String newPasswordHash) {
+		this.passwordHash = newPasswordHash;
+		this.mustChangePassword = false;
+	}
+
+	public void recordLogin(Instant now) {
+		this.lastLoginAt = now;
+	}
+
+	@PrePersist
+	void onCreate() {
+		Instant now = Instant.now();
+		createdAt = now;
+		updatedAt = now;
+	}
+
+	@PreUpdate
+	void onUpdate() {
+		updatedAt = Instant.now();
+	}
+}

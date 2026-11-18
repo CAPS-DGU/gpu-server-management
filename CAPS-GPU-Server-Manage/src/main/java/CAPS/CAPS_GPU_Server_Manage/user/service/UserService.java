@@ -1,0 +1,93 @@
+package CAPS.CAPS_GPU_Server_Manage.user.service;
+
+import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import CAPS.CAPS_GPU_Server_Manage.auth.service.RefreshTokenService;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab;
+import CAPS.CAPS_GPU_Server_Manage.lab.service.LabService;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import CAPS.CAPS_GPU_Server_Manage.user.dto.AdminUserResponse;
+import CAPS.CAPS_GPU_Server_Manage.user.dto.ApproveUserRequest;
+import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
+import CAPS.CAPS_GPU_Server_Manage.user.dto.ChangePasswordRequest;
+import CAPS.CAPS_GPU_Server_Manage.user.dto.MeResponse;
+import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+
+/** 계정: 가입 신청 저장, 내 정보, 비밀번호 변경, 가입 승인 */
+@Service
+@RequiredArgsConstructor
+public class UserService {
+
+	private final UserRepository userRepository;
+	private final LabService labService;
+	private final RefreshTokenService refreshTokenService;
+	private final PasswordEncoder passwordEncoder;
+
+	/** 가입 신청을 승인 대기 계정으로 저장한다. */
+	@Transactional
+	public User registerPending(String studentNo, String name, String rawPassword) {
+		if (userRepository.existsByStudentNo(studentNo)) {
+			throw new ApiException(ErrorCode.STUDENT_NO_DUPLICATED);
+		}
+		try {
+			return userRepository.saveAndFlush(User.pending(studentNo, name, passwordEncoder.encode(rawPassword)));
+		} catch (DataIntegrityViolationException e) {
+			// 같은 학번의 신청이 동시에 들어온 경우
+			throw new ApiException(ErrorCode.STUDENT_NO_DUPLICATED);
+		}
+	}
+
+	@Transactional(readOnly = true)
+	public Optional<User> findByStudentNo(String studentNo) {
+		return userRepository.findByStudentNo(studentNo);
+	}
+
+	/** 인증 필터와 토큰 재발급이 쓰는 계정의 현재 상태 */
+	@Transactional(readOnly = true)
+	public Optional<AuthInfo> findAuthInfo(Long userId) {
+		return userRepository.findById(userId).map(user -> new AuthInfo(user.getId(), user.getStudentNo(),
+				user.getRole(), user.getStatus(), user.isMustChangePassword()));
+	}
+
+	@Transactional(readOnly = true)
+	public MeResponse getMe(Long userId) {
+		User user = userRepository.findWithLabById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		// SSH 키 수는 2단계(SSH 키), 안 읽은 알림 수는 8단계(이벤트·알림)에서 채운다
+		return MeResponse.of(user, 0, 0);
+	}
+
+	/** 비밀번호를 바꾸고, 이 로그인을 뺀 나머지 리프레시 토큰을 폐기한다. */
+	@Transactional
+	public void changePassword(Long userId, Long sessionId, ChangePasswordRequest request) {
+		User user = userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+			throw new ApiException(ErrorCode.PASSWORD_MISMATCH);
+		}
+		user.changePassword(passwordEncoder.encode(request.newPassword()));
+		refreshTokenService.revokeOthers(userId, sessionId);
+	}
+
+	/** 가입 신청을 승인한다. 역할과 소속을 함께 정할 수 있다. */
+	@Transactional
+	public AdminUserResponse approve(Long userId, ApproveUserRequest request) {
+		User user = userRepository.findWithLabById(userId)
+				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
+		if (!user.isPending()) {
+			throw new ApiException(ErrorCode.USER_NOT_PENDING);
+		}
+		Role role = request != null && request.role() != null ? request.role() : user.getRole();
+		Lab lab = request != null && request.labId() != null ? labService.getById(request.labId()) : user.getLab();
+		user.approve(role, lab);
+		// 활성 인스턴스 수는 6단계(인스턴스)에서 채운다. 승인 직후에는 0이다
+		return AdminUserResponse.of(user, 0);
+	}
+}
