@@ -1,0 +1,15 @@
+# 개발자 PC 전용 설정. 여기 적힌 값은 내 PC의 Docker 컨테이너에만 통하는 개발용이다.
+# DB 포트가 겹치면 DB_PORT 환경변수로 바꾼다.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${DB_PORT:5432}/gpu_platform
+    username: gpu
+    password: ${DB_PASSWORD}
+
+app:
+  jwt:
+    # 로컬 개발용 서명 키. 배포 환경의 키는 JWT_SECRET 환경변수로만 넣는다
+    secret: ${JWT_SECRET}
+  auth:
+    # http://localhost 에서도 리프레시 쿠키가 오가게 한다
+    refresh-cookie-secure: false

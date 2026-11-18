@@ -1,3 +1,33 @@
 spring:
   application:
     name: CAPS-GPU-Server-Manage
+  profiles:
+    # 프로필을 주지 않으면 개발자 PC용 설정으로 뜬다
+    default: local
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 스키마는 Flyway(db/migration)가 만들고, JPA는 맞는지만 확인한다
+      ddl-auto: validate
+  web:
+    resources:
+      add-mappings: false
+  thymeleaf:
+    check-template-location: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# 운영 중에 바뀔 수 있는 값
+app:
+  jwt:
+    access-ttl: 30m
+    refresh-ttl: 14d
+  signup:
+    # 같은 IP에서 한 시간 동안 받을 회원 가입 요청 수
+    max-per-ip-per-hour: 10
+  auth:
+    refresh-cookie-secure: true

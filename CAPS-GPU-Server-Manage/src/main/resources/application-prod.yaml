@@ -1,0 +1,14 @@
+# 배포 환경(EC2 + RDS). 접속 정보와 비밀 값은 환경변수로만 받는다.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+server:
+  # 리버스 프록시가 넘겨 준 원래 클라이언트 주소를 쓴다(가입 요청 횟수 제한)
+  forward-headers-strategy: native
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
