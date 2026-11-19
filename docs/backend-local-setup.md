@@ -173,18 +173,42 @@ curl -X POST http://localhost:8080/api/v1/admin/users/2/approve -H "Authorizatio
 | `PATCH /api/v1/users/me/password` | 비밀번호 변경. 본문은 `currentPassword`, `newPassword` | 토큰 |
 | `POST /api/v1/admin/users/{userId}/approve` | 가입 승인 | 관리자 토큰 |
 | `GET /actuator/health` | 상태 확인 | 없음 |
+| `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.6) | 없음 |
 
 - 오류는 `{"code": "ACCOUNT_PENDING", "message": "…"}` 모양으로 온다. 입력 형식이 틀리면 어느 필드가 걸렸는지 `fieldErrors`가 함께 온다.
 - 재발급과 로그아웃은 로그인 때 받은 `refresh_token` 쿠키로 동작한다. curl에서는 로그인에 `-c <쿠키 파일>`, 재발급·로그아웃에 `-b <쿠키 파일>`을 붙인다. 쿠키 파일은 저장소 밖에 둔다.
 - 기능이 늘어나면 이 표도 함께 고친다.
 
-### 4.6 브라우저(프런트엔드)에서 부를 때
+### 4.6 API 문서(Swagger)로 보고 써 보기
+
+백엔드가 떠 있으면 브라우저에서 API 목록과 요청·응답 모양을 보고, 그 자리에서 호출해 볼 수 있다.
+
+- 화면: `http://localhost:8080/swagger-ui.html`
+- 문서 원본: `http://localhost:8080/v3/api-docs`(JSON), `http://localhost:8080/v3/api-docs.yaml`(YAML)
+
+자물쇠가 붙은 API는 로그인이 필요하다. 이렇게 부른다.
+
+1. `POST /api/v1/auth/login`을 펼치고 **Try it out**을 누른 뒤, 학번과 비밀번호를 넣고 **Execute**를 누른다.
+2. 응답의 `accessToken` 값을 복사한다.
+3. 화면 위쪽의 **Authorize**를 눌러 붙여 넣는다. 앞에 `Bearer`는 붙이지 않는다.
+
+재발급과 로그아웃의 `refresh_token` 칸은 비워 둔다. 로그인하면 브라우저가 쿠키를 알아서 보낸다.
+
+문서를 파일로 받으려면:
+
+```bash
+curl http://localhost:8080/v3/api-docs -o openapi.json
+```
+
+배포 환경(`prod`)에서는 이 화면과 문서가 꺼져 있다.
+
+### 4.7 브라우저(프런트엔드)에서 부를 때
 
 백엔드는 다른 출처에서 온 요청을 허용하는 설정(CORS)을 두지 않았다. 그래서 다른 포트에서 뜬 화면이 `localhost:8080`을 직접 부르면 브라우저가 응답을 막는다.
 
 프런트엔드 개발 서버가 `/api/v1`로 시작하는 요청을 `http://localhost:8080`으로 넘겨 주게(proxy) 설정해, 브라우저에는 같은 주소로 보이게 한다. 이렇게 하면 로그인 쿠키도 그대로 오간다.
 
-### 4.7 DB 내용 직접 보기
+### 4.8 DB 내용 직접 보기
 
 ```bash
 docker compose exec db psql -U gpu -d gpu_platform
@@ -216,6 +240,14 @@ sh gradlew test
 `-v`는 데이터를 지우는 옵션이다. 가입해 둔 계정도 함께 사라진다.
 
 ## 7. 막힐 때
+
+요청이 거절되면 백엔드를 띄운 터미널에 어떤 요청이 왜 거절됐는지 한 줄씩 찍힌다. 먼저 그 줄을 본다.
+
+```text
+DEBUG ... GlobalExceptionHandler : POST /api/v1/auth/login → 401 INVALID_CREDENTIALS
+```
+
+이 줄은 로컬에서만 보인다. 로그에는 사용자 id만 남고 비밀번호와 토큰은 남지 않는다.
 
 | 증상 | 원인과 해결 |
 |---|---|
