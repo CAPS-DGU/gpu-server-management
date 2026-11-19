@@ -12,6 +12,7 @@ public enum ErrorCode {
 
 	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
 	PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "현재 비밀번호가 다릅니다."),
+	SSH_KEY_INVALID(HttpStatus.BAD_REQUEST, "공개 키 형식이 아닙니다. 공개 키(.pub) 파일의 내용을 그대로 붙여 넣어 주세요."),
 
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "학번 또는 비밀번호가 올바르지 않습니다."),
 	TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "액세스 토큰이 만료되었습니다."),
@@ -27,6 +28,8 @@ public enum ErrorCode {
 
 	STUDENT_NO_DUPLICATED(HttpStatus.CONFLICT, "이미 가입된 학번입니다."),
 	USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 중인 계정이 아닙니다."),
+	SSH_KEY_DUPLICATED(HttpStatus.CONFLICT, "이미 등록한 키입니다."),
+	SSH_KEY_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "SSH 키는 10개까지 등록할 수 있습니다."),
 
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "가입 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
