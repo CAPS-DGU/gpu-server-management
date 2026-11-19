@@ -4,8 +4,10 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import jakarta.persistence.LockModeType;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
@@ -15,6 +17,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	@EntityGraph(attributePaths = "lab")
 	Optional<User> findWithLabById(Long id);
+
+	/**
+	 * 그 사용자의 행을 잠그고 읽는다. 트랜잭션이 끝날 때까지 같은 사용자의 다른 요청은 여기서 기다린다.
+	 * "지금 몇 개인지 세고 하나 더한다" 같은 처리를 한 번에 하나씩만 하게 할 때 쓴다.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	Optional<User> findWithLockById(Long id);
 
 	boolean existsByStudentNo(String studentNo);
 }

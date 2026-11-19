@@ -19,6 +19,7 @@ import CAPS.CAPS_GPU_Server_Manage.user.dto.ApproveUserRequest;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.ChangePasswordRequest;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.MeResponse;
+import CAPS.CAPS_GPU_Server_Manage.user.repository.SshKeyRepository;
 import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 public class UserService {
 
 	private final UserRepository userRepository;
+	private final SshKeyRepository sshKeyRepository;
 	private final LabService labService;
 	private final RefreshTokenService refreshTokenService;
 	private final PasswordEncoder passwordEncoder;
@@ -63,8 +65,8 @@ public class UserService {
 	@Transactional(readOnly = true)
 	public MeResponse getMe(Long userId) {
 		User user = userRepository.findWithLabById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-		// SSH 키 수는 2단계(SSH 키), 안 읽은 알림 수는 8단계(이벤트·알림)에서 채운다
-		return MeResponse.of(user, 0, 0);
+		// 안 읽은 알림 수는 8단계(이벤트·알림)에서 채운다
+		return MeResponse.of(user, (int) sshKeyRepository.countByUserId(userId), 0);
 	}
 
 	/** 비밀번호를 바꾸고, 이 로그인을 뺀 나머지 리프레시 토큰을 폐기한다. */
