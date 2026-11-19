@@ -2,6 +2,7 @@ package CAPS.CAPS_GPU_Server_Manage.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -189,6 +190,22 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 				.andExpect(jsonPath("$.fieldErrors.length()").value(3));
+	}
+
+	@Test
+	@DisplayName("널 문자가 든 입력은 DB까지 가지 않고 400으로 돌아온다")
+	void rejectsNulCharacter() throws Exception {
+		assertAll(
+				// 로그인 학번은 조회 조건으로 쓰인다
+				() -> mockMvc.perform(json(post("/api/v1/auth/login"),
+						Map.of("studentNo", "2021\u00003377", "password", PASSWORD)))
+						.andExpect(status().isBadRequest())
+						.andExpect(jsonPath("$.code").value("VALIDATION_FAILED")),
+				// 가입 이름은 그대로 저장된다
+				() -> mockMvc.perform(json(post("/api/v1/auth/signup"),
+						Map.of("studentNo", "nulname01", "name", "강\u0000예린", "password", PASSWORD)))
+						.andExpect(status().isBadRequest())
+						.andExpect(jsonPath("$.code").value("VALIDATION_FAILED")));
 	}
 
 	private MockHttpServletRequestBuilder signupFrom(String remoteAddr, String studentNo) {
