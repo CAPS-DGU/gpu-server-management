@@ -1,14 +1,23 @@
-# 개발자 PC 전용 설정. 여기 적힌 값은 내 PC의 Docker 컨테이너에만 통하는 개발용이다.
-# DB 포트가 겹치면 DB_PORT 환경변수로 바꾼다.
+# 개발자 PC 전용 설정. 실행 방법은 저장소의 docs/backend-local-setup.md에 있다.
+# 값은 .env 파일에서 읽는다(.env.example을 복사해 만든다). 비밀 값은 저장소에 두지 않는다.
 spring:
+  config:
+    # .env는 실행한 폴더에서 찾는다. 저장소 최상위 폴더에서 실행하는 IDE도 있어 두 곳을 본다
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:CAPS-GPU-Server-Manage/.env[.properties]
   datasource:
-    url: jdbc:postgresql://localhost:${DB_PORT:5432}/gpu_platform
-    username: gpu
+    # compose.yaml이 띄우는 로컬 PostgreSQL
+    url: jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME:gpu_platform}
+    username: ${DB_USERNAME:gpu}
     password: ${DB_PASSWORD}
+
+server:
+  port: ${SERVER_PORT:8080}
 
 app:
   jwt:
-    # 로컬 개발용 서명 키. 배포 환경의 키는 JWT_SECRET 환경변수로만 넣는다
+    # 로그인 토큰 서명 키. 32자 이상
     secret: ${JWT_SECRET}
   auth:
     # http://localhost 에서도 리프레시 쿠키가 오가게 한다

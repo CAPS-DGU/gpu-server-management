@@ -1,0 +1,23 @@
+# 로컬 개발용 PostgreSQL. 실행 방법은 저장소의 docs/backend-local-setup.md에 있다.
+# 값은 같은 폴더의 .env 파일에서 읽는다(.env.example을 복사해 만든다).
+# 애플리케이션은 따로 띄운다: sh gradlew bootRun
+name: caps-gpu-local
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-gpu_platform}
+      POSTGRES_USER: ${DB_USERNAME:-gpu}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env 파일에 DB_PASSWORD를 적어 주세요}
+    ports:
+      # 내 PC에서만 접속할 수 있게 127.0.0.1에만 연다
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  db-data:

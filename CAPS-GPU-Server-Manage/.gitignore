@@ -18,3 +18,9 @@ bin/
 
 # OS
 .DS_Store
+
+# 로컬 비밀 값. 예시 파일(.env.example, .env.prod.example)만 올린다
+.env
+.env.*
+!.env.example
+!.env.prod.example
