@@ -20,6 +20,7 @@ repositories {
 ext {
 	jjwtVersion = '0.13.0'
 	querydslVersion = '7.7'
+	springdocVersion = '3.2.0'
 }
 
 dependencies {
@@ -32,6 +33,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
 	implementation "io.github.openfeign.querydsl:querydsl-jpa:${querydslVersion}"
+	implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${springdocVersion}"
 	compileOnly 'org.projectlombok:lombok'
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 	runtimeOnly 'org.flywaydb:flyway-database-postgresql'

@@ -48,7 +48,7 @@ public class SecurityConfig {
 						.requestMatchers("/internal/**").denyAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers("/actuator/**").denyAll()
-						// 그 밖의 경로에는 아무것도 없다. 404 오류 응답이 나간다
+						// 그 밖에는 API 문서(/v3/api-docs, /swagger-ui)만 있다. 없는 경로는 404 오류 응답이 나간다
 						.anyRequest().permitAll())
 				.exceptionHandling(handling -> handling
 						.authenticationEntryPoint((request, response, e) -> exceptionResolver

@@ -21,6 +21,10 @@ management:
       exposure:
         include: health
 
+# API 문서(Swagger). 응답 형식을 */* 대신 JSON으로 적는다
+springdoc:
+  default-produces-media-type: application/json
+
 # 운영 중에 바뀔 수 있는 값
 app:
   jwt:

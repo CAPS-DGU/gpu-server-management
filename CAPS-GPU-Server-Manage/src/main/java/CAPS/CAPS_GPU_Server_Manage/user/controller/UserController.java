@@ -12,6 +12,7 @@ import CAPS.CAPS_GPU_Server_Manage.global.security.AuthUser;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.ChangePasswordRequest;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.MeResponse;
 import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -30,6 +31,7 @@ public class UserController {
 	}
 
 	/** 비밀번호 변경 */
+	@ApiResponse(responseCode = "204", description = "본문 없음")
 	@PatchMapping("/password")
 	public ResponseEntity<Void> changePassword(@AuthenticationPrincipal AuthUser me,
 			@Valid @RequestBody ChangePasswordRequest request) {

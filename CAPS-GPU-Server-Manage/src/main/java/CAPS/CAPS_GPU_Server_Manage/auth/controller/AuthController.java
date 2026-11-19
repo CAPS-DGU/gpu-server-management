@@ -19,6 +19,7 @@ import CAPS.CAPS_GPU_Server_Manage.auth.dto.TokenResponse;
 import CAPS.CAPS_GPU_Server_Manage.auth.service.AuthService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class AuthController {
 	private final RefreshCookie refreshCookie;
 
 	/** 회원 가입 신청 */
+	@ApiResponse(responseCode = "201", description = "승인 대기 계정이 만들어짐")
 	@PostMapping("/signup")
 	public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest request,
 			HttpServletRequest httpRequest) {
@@ -63,6 +65,7 @@ public class AuthController {
 	}
 
 	/** 로그아웃. 액세스 토큰이 만료된 뒤에도 되도록 쿠키만 본다. */
+	@ApiResponse(responseCode = "204", description = "본문 없음")
 	@PostMapping("/logout")
 	public ResponseEntity<Void> logout(@CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
 		authService.logout(refreshToken);
