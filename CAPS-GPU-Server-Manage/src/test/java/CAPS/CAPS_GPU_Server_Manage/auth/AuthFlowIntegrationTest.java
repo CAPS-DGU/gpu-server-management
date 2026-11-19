@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -125,10 +126,12 @@ class AuthFlowIntegrationTest {
 		assertThat(refreshCookie.getPath()).isEqualTo("/api/v1/auth");
 		assertThat(login.getResponse().getHeader(HttpHeaders.SET_COOKIE)).contains("SameSite=Strict");
 
+		// 시각은 초 단위의 ISO-8601 UTC로 나간다
 		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(userToken)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.studentNo").value("2021113377"))
-				.andExpect(jsonPath("$.mustChangePassword").value(false));
+				.andExpect(jsonPath("$.mustChangePassword").value(false))
+				.andExpect(jsonPath("$.createdAt", matchesPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")));
 
 		// 일반 사용자는 관리자 API를 부를 수 없다
 		mockMvc.perform(post("/api/v1/admin/users/{id}/approve", userId).header(HttpHeaders.AUTHORIZATION, bearer(userToken)))
