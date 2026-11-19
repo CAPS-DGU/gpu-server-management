@@ -9,77 +9,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.jayway.jsonpath.JsonPath;
 
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
+import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.Cookie;
-import tools.jackson.databind.ObjectMapper;
 
-/**
- * 1단계(인증·계정)의 "끝났다는 기준"을 실제 PostgreSQL에서 확인한다.
- * 스키마는 Flyway가 만들고, DB는 Testcontainers가 테스트 동안만 띄운다.
- * .env 파일이나 로컬 DB 없이, Docker만 켜져 있으면 돈다.
- */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Testcontainers
-class AuthFlowIntegrationTest {
+/** 1단계(인증·계정)의 "끝났다는 기준"을 실제 PostgreSQL에서 확인한다. */
+class AuthFlowIntegrationTest extends IntegrationTestSupport {
 
 	private static final String REFRESH_COOKIE = "refresh_token";
-	private static final String PASSWORD = "start-Pass1234";
-
-	@Container
-	@ServiceConnection
-	static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
-
-	/** 서명 키는 저장소에 두지 않는다. 테스트를 돌릴 때마다 새로 만들어 넣는다. */
-	@DynamicPropertySource
-	static void signingKey(DynamicPropertyRegistry registry) {
-		byte[] random = new byte[48];
-		new SecureRandom().nextBytes(random);
-		String secret = Base64.getEncoder().encodeToString(random);
-		registry.add("app.jwt.secret", () -> secret);
-	}
-
-	@Autowired
-	MockMvc mockMvc;
-
-	@Autowired
-	JdbcTemplate jdbcTemplate;
-
-	@Autowired
-	PasswordEncoder passwordEncoder;
-
-	@Autowired
-	ObjectMapper objectMapper;
 
 	@Autowired
 	AppProperties appProperties;
@@ -238,35 +191,11 @@ class AuthFlowIntegrationTest {
 				.andExpect(jsonPath("$.fieldErrors.length()").value(3));
 	}
 
-	private void insertUser(String studentNo, String role, String status, boolean mustChangePassword) {
-		jdbcTemplate.update(
-				"INSERT INTO users (student_no, password_hash, name, role, status, must_change_password) VALUES (?, ?, ?, ?, ?, ?)",
-				studentNo, passwordEncoder.encode(PASSWORD), "시험 계정", role, status, mustChangePassword);
-	}
-
-	private MvcResult login(String studentNo, String password) throws Exception {
-		return mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", studentNo, "password", password)))
-				.andExpect(status().isOk())
-				.andReturn();
-	}
-
 	private MockHttpServletRequestBuilder signupFrom(String remoteAddr, String studentNo) {
 		return json(post("/api/v1/auth/signup"), Map.of("studentNo", studentNo, "name", "제한 확인", "password", PASSWORD))
 				.with(request -> {
 					request.setRemoteAddr(remoteAddr);
 					return request;
 				});
-	}
-
-	private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder builder, Map<String, ?> body) {
-		return builder.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
-	}
-
-	private static String accessToken(MvcResult result) throws Exception {
-		return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
-	}
-
-	private static String bearer(String token) {
-		return "Bearer " + token;
 	}
 }
