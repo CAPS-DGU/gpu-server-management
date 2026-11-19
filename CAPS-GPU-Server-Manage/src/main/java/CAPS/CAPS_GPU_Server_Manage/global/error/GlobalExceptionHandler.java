@@ -19,74 +19,88 @@ import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiErrorResponse.FieldErrorDetail;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 
-/** 모든 예외를 API 명세서 1.4의 오류 응답으로 바꾼다. 보안 필터에서 난 오류도 여기로 넘어온다. */
+/**
+ * 모든 예외를 API 명세서 1.4의 오류 응답으로 바꾼다. 보안 필터에서 난 오류도 여기로 넘어온다.
+ * 거절한 요청(4xx)은 DEBUG로, 서버 오류(5xx)는 ERROR로 남긴다. 요청 본문은 남기지 않는다.
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
 	@ExceptionHandler(ApiException.class)
-	public ResponseEntity<ApiErrorResponse> handleApi(ApiException e) {
-		return respond(e.getErrorCode(), e.getMessage());
+	public ResponseEntity<ApiErrorResponse> handleApi(ApiException e, HttpServletRequest request) {
+		return respond(request, e.getErrorCode(), e.getMessage());
 	}
 
 	/** 요청 본문의 필드 검증 실패. 어느 필드가 왜 걸렸는지 함께 준다. */
 	@ExceptionHandler(MethodArgumentNotValidException.class)
-	public ResponseEntity<ApiErrorResponse> handleInvalidBody(MethodArgumentNotValidException e) {
+	public ResponseEntity<ApiErrorResponse> handleInvalidBody(MethodArgumentNotValidException e,
+			HttpServletRequest request) {
 		List<FieldErrorDetail> fieldErrors = e.getBindingResult().getFieldErrors().stream()
 				.map(error -> new FieldErrorDetail(error.getField(), error.getDefaultMessage()))
 				.toList();
+		// 걸린 필드의 이름만 남긴다. 값에는 비밀번호가 들어 있을 수 있다
+		log.debug("{} {} → 400 VALIDATION_FAILED fields={}", request.getMethod(), request.getRequestURI(),
+				fieldErrors.stream().map(FieldErrorDetail::field).toList());
 		return ResponseEntity.badRequest().body(ApiErrorResponse.validation(fieldErrors));
 	}
 
 	/** 읽을 수 없는 본문, 형식이 다른 경로 변수 등 */
 	@ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
 			HandlerMethodValidationException.class })
-	public ResponseEntity<ApiErrorResponse> handleBadRequest(Exception e) {
-		return respond(ErrorCode.VALIDATION_FAILED);
+	public ResponseEntity<ApiErrorResponse> handleBadRequest(Exception e, HttpServletRequest request) {
+		return respond(request, ErrorCode.VALIDATION_FAILED);
 	}
 
 	@ExceptionHandler({ NoHandlerFoundException.class, NoResourceFoundException.class })
-	public ResponseEntity<ApiErrorResponse> handleNotFound(Exception e) {
-		return respond(ErrorCode.NOT_FOUND);
+	public ResponseEntity<ApiErrorResponse> handleNotFound(Exception e, HttpServletRequest request) {
+		return respond(request, ErrorCode.NOT_FOUND);
 	}
 
 	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-	public ResponseEntity<ApiErrorResponse> handleMethodNotAllowed(HttpRequestMethodNotSupportedException e) {
-		return respond(ErrorCode.METHOD_NOT_ALLOWED);
+	public ResponseEntity<ApiErrorResponse> handleMethodNotAllowed(HttpRequestMethodNotSupportedException e,
+			HttpServletRequest request) {
+		return respond(request, ErrorCode.METHOD_NOT_ALLOWED);
 	}
 
 	@ExceptionHandler(AuthenticationException.class)
-	public ResponseEntity<ApiErrorResponse> handleUnauthenticated(AuthenticationException e) {
-		return respond(ErrorCode.TOKEN_INVALID);
+	public ResponseEntity<ApiErrorResponse> handleUnauthenticated(AuthenticationException e,
+			HttpServletRequest request) {
+		return respond(request, ErrorCode.TOKEN_INVALID);
 	}
 
 	@ExceptionHandler(AccessDeniedException.class)
-	public ResponseEntity<ApiErrorResponse> handleAccessDenied(AccessDeniedException e) {
-		return respond(ErrorCode.FORBIDDEN);
+	public ResponseEntity<ApiErrorResponse> handleAccessDenied(AccessDeniedException e, HttpServletRequest request) {
+		return respond(request, ErrorCode.FORBIDDEN);
 	}
 
 	/** 위에서 다루지 않은 예외. 스프링이 상태 코드를 정해 둔 것은 그 상태로, 나머지는 500으로 답한다. */
 	@ExceptionHandler(Exception.class)
-	public ResponseEntity<ApiErrorResponse> handleOthers(Exception e) {
+	public ResponseEntity<ApiErrorResponse> handleOthers(Exception e, HttpServletRequest request) {
 		if (e instanceof ErrorResponse springError) {
 			HttpStatusCode status = springError.getStatusCode();
 			if (status.is4xxClientError()) {
 				ErrorCode code = status.value() == HttpStatus.NOT_FOUND.value() ? ErrorCode.NOT_FOUND
 						: ErrorCode.VALIDATION_FAILED;
+				log.debug("{} {} → {} {}", request.getMethod(), request.getRequestURI(), status.value(), code);
 				return ResponseEntity.status(status).body(ApiErrorResponse.of(code, code.getMessage()));
 			}
 		}
-		log.error("처리하지 못한 예외", e);
-		return respond(ErrorCode.INTERNAL_ERROR);
+		log.error("처리하지 못한 예외 {} {}", request.getMethod(), request.getRequestURI(), e);
+		return respond(request, ErrorCode.INTERNAL_ERROR);
 	}
 
-	private ResponseEntity<ApiErrorResponse> respond(ErrorCode code) {
-		return respond(code, code.getMessage());
+	private ResponseEntity<ApiErrorResponse> respond(HttpServletRequest request, ErrorCode code) {
+		return respond(request, code, code.getMessage());
 	}
 
-	private ResponseEntity<ApiErrorResponse> respond(ErrorCode code, String message) {
+	private ResponseEntity<ApiErrorResponse> respond(HttpServletRequest request, ErrorCode code, String message) {
+		if (code != ErrorCode.INTERNAL_ERROR) {
+			log.debug("{} {} → {} {}", request.getMethod(), request.getRequestURI(), code.getStatus().value(), code);
+		}
 		return ResponseEntity.status(code.getStatus()).body(ApiErrorResponse.of(code, message));
 	}
 }

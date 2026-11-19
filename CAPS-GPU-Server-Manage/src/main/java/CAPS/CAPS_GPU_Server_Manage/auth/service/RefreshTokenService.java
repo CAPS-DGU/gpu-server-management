@@ -20,8 +20,10 @@ import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /** 리프레시 토큰의 발급, 교체, 폐기. 다른 도메인의 서비스에 기대지 않는다. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
@@ -82,7 +84,10 @@ public class RefreshTokenService {
 	@Scheduled(cron = "0 0 4 * * *")
 	@Transactional
 	public void purgeExpired() {
-		refreshTokenRepository.purgeExpired(Instant.now());
+		long purged = refreshTokenRepository.purgeExpired(Instant.now());
+		if (purged > 0) {
+			log.info("만료된 리프레시 토큰 정리 {}건", purged);
+		}
 	}
 
 	private static String sha256(String value) {

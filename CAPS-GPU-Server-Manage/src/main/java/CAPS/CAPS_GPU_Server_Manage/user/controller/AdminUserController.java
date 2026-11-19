@@ -1,11 +1,13 @@
 package CAPS.CAPS_GPU_Server_Manage.user.controller;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import CAPS.CAPS_GPU_Server_Manage.global.security.AuthUser;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AdminUserResponse;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.ApproveUserRequest;
 import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
@@ -21,8 +23,8 @@ public class AdminUserController {
 
 	/** 가입 신청 승인. 본문은 없어도 된다. */
 	@PostMapping("/{userId}/approve")
-	public AdminUserResponse approve(@PathVariable Long userId,
+	public AdminUserResponse approve(@AuthenticationPrincipal AuthUser admin, @PathVariable Long userId,
 			@RequestBody(required = false) ApproveUserRequest request) {
-		return userService.approve(userId, request);
+		return userService.approve(admin.userId(), userId, request);
 	}
 }

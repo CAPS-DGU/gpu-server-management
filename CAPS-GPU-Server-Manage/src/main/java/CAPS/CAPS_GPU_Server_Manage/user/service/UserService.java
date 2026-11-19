@@ -21,8 +21,10 @@ import CAPS.CAPS_GPU_Server_Manage.user.dto.ChangePasswordRequest;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.MeResponse;
 import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /** 계정: 가입 신청 저장, 내 정보, 비밀번호 변경, 가입 승인 */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -70,15 +72,17 @@ public class UserService {
 	public void changePassword(Long userId, Long sessionId, ChangePasswordRequest request) {
 		User user = userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 		if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+			log.info("비밀번호 변경 실패(현재 비밀번호 불일치) userId={}", userId);
 			throw new ApiException(ErrorCode.PASSWORD_MISMATCH);
 		}
 		user.changePassword(passwordEncoder.encode(request.newPassword()));
 		refreshTokenService.revokeOthers(userId, sessionId);
+		log.info("비밀번호 변경 userId={}", userId);
 	}
 
-	/** 가입 신청을 승인한다. 역할과 소속을 함께 정할 수 있다. */
+	/** 가입 신청을 승인한다. 역할과 소속을 함께 정할 수 있다. adminId는 승인한 관리자다. */
 	@Transactional
-	public AdminUserResponse approve(Long userId, ApproveUserRequest request) {
+	public AdminUserResponse approve(Long adminId, Long userId, ApproveUserRequest request) {
 		User user = userRepository.findWithLabById(userId)
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다."));
 		if (!user.isPending()) {
@@ -87,6 +91,8 @@ public class UserService {
 		Role role = request != null && request.role() != null ? request.role() : user.getRole();
 		Lab lab = request != null && request.labId() != null ? labService.getById(request.labId()) : user.getLab();
 		user.approve(role, lab);
+		log.info("가입 승인 userId={} role={} labId={} adminId={}", userId, role, lab == null ? null : lab.getId(),
+				adminId);
 		// 활성 인스턴스 수는 6단계(인스턴스)에서 채운다. 승인 직후에는 0이다
 		return AdminUserResponse.of(user, 0);
 	}

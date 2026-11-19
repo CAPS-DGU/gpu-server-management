@@ -24,8 +24,13 @@ import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSummary;
 import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
-/** 회원 가입 신청, 로그인, 토큰 재발급, 로그아웃 */
+/**
+ * 회원 가입 신청, 로그인, 토큰 재발급, 로그아웃.
+ * 로그에는 사용자 id만 남기고 비밀번호와 토큰은 남기지 않는다.
+ */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -40,9 +45,11 @@ public class AuthService {
 	@Transactional
 	public SignupResponse signup(SignupRequest request, String clientIp) {
 		if (!signupRateLimiter.tryAcquire(clientIp)) {
+			log.warn("가입 신청 횟수 초과 ip={}", clientIp);
 			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS);
 		}
 		User user = userService.registerPending(request.studentNo(), request.name(), request.password());
+		log.info("가입 신청 접수 userId={}", user.getId());
 		return SignupResponse.from(user);
 	}
 
@@ -51,18 +58,23 @@ public class AuthService {
 	public LoginResult login(LoginRequest request) {
 		User user = userService.findByStudentNo(request.studentNo()).orElse(null);
 		if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+			// 입력한 학번은 남기지 않는다. 학번 칸에 비밀번호를 잘못 넣는 일이 있다
+			log.info("로그인 실패 userId={}", user == null ? "없음" : user.getId());
 			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
 		}
 		if (user.getStatus() == UserStatus.PENDING) {
+			log.info("로그인 거절(승인 대기) userId={}", user.getId());
 			throw new ApiException(ErrorCode.ACCOUNT_PENDING);
 		}
 		if (user.getStatus() == UserStatus.DISABLED) {
+			log.info("로그인 거절(비활성 계정) userId={}", user.getId());
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
 		}
 		user.recordLogin(Instant.now());
 		IssuedRefreshToken refreshToken = refreshTokenService.issue(user.getId());
 		String accessToken = jwtProvider.createAccessToken(user.getId(), refreshToken.id());
 		LoginResponse body = new LoginResponse(accessToken, jwtProvider.accessTtlSeconds(), UserSummary.from(user));
+		log.info("로그인 userId={} sessionId={}", user.getId(), refreshToken.id());
 		return new LoginResult(body, refreshToken.rawToken());
 	}
 
@@ -76,6 +88,7 @@ public class AuthService {
 				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
 		IssuedRefreshToken next = refreshTokenService.rotate(current);
 		String accessToken = jwtProvider.createAccessToken(user.id(), next.id());
+		log.debug("토큰 재발급 userId={} sessionId={}", user.id(), next.id());
 		return new RefreshResult(new TokenResponse(accessToken, jwtProvider.accessTtlSeconds()), next.rawToken());
 	}
 
