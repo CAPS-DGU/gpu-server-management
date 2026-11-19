@@ -18,7 +18,7 @@ curl http://localhost:8080/actuator/health
 - 로컬에서는 두 가지가 뜬다.
   - **PostgreSQL**: Docker 컨테이너로 띄운다. PC에 따로 설치하지 않는다.
   - **백엔드**: Gradle로 실행한다. 기본 주소는 `http://localhost:8080`이다.
-- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보**까지다. GPU가 없는 노트북에서도 그대로 된다.
+- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록**까지다. GPU가 없는 노트북에서도 그대로 된다.
 - DB의 표(테이블)는 백엔드가 뜰 때 자동으로 만들어진다(Flyway). SQL 파일을 직접 돌릴 필요가 없다.
 
 ## 2. 준비물
@@ -161,7 +161,32 @@ curl -X POST http://localhost:8080/api/v1/admin/users/2/approve -H "Authorizatio
 
 `"status":"ACTIVE"`가 돌아오면 그 계정도 로그인할 수 있다.
 
-### 4.5 지금 쓸 수 있는 API
+### 4.5 SSH 키 등록하기
+
+인스턴스에 접속할 때 본인 확인에 쓸 **공개 키**를 계정에 등록한다. 키가 없으면 먼저 만든다. 이미 있으면 건너뛴다.
+
+```bash
+ssh-keygen -t ed25519
+```
+
+키는 두 파일로 생긴다. 등록하는 것은 `.pub`로 끝나는 **공개 키** 파일의 내용이다. `.pub`가 붙지 않은 개인 키는 어디에도 올리지 않는다.
+
+```bash
+curl -X POST http://localhost:8080/api/v1/users/me/ssh-keys \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"name\": \"노트북\", \"publicKey\": \"$(cat ~/.ssh/id_ed25519.pub)\"}"
+```
+
+```json
+{"id":1,"name":"노트북","keyType":"ssh-ed25519","fingerprint":"SHA256:…","createdAt":"2026-11-20T01:23:45Z"}
+```
+
+- 받는 종류는 `ssh-ed25519`, `ssh-rsa`(2048비트 이상), `ecdsa-sha2-nistp256` · `384` · `521`이다. 한 계정에 10개까지 등록된다.
+- 응답의 `fingerprint`는 `ssh-keygen -lf ~/.ssh/id_ed25519.pub`가 보여 주는 값과 같다.
+- 내 키 목록은 `GET /api/v1/users/me/ssh-keys`, 삭제는 `DELETE /api/v1/users/me/ssh-keys/{id}`다.
+- 지금은 키를 등록하고 지우는 것까지만 된다. 이 키로 실제 접속하는 것은 인스턴스 기능이 들어온 뒤다.
+
+### 4.6 지금 쓸 수 있는 API
 
 | 메서드와 경로 | 하는 일 | 필요한 것 |
 |---|---|---|
@@ -171,15 +196,18 @@ curl -X POST http://localhost:8080/api/v1/admin/users/2/approve -H "Authorizatio
 | `POST /api/v1/auth/logout` | 로그아웃 | 리프레시 쿠키 |
 | `GET /api/v1/users/me` | 내 정보 | 토큰 |
 | `PATCH /api/v1/users/me/password` | 비밀번호 변경. 본문은 `currentPassword`, `newPassword` | 토큰 |
+| `GET /api/v1/users/me/ssh-keys` | 내 SSH 키 목록 | 토큰 |
+| `POST /api/v1/users/me/ssh-keys` | SSH 키 등록. 본문은 `name`, `publicKey` | 토큰 |
+| `DELETE /api/v1/users/me/ssh-keys/{keyId}` | SSH 키 삭제 | 토큰 |
 | `POST /api/v1/admin/users/{userId}/approve` | 가입 승인 | 관리자 토큰 |
 | `GET /actuator/health` | 상태 확인 | 없음 |
-| `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.6) | 없음 |
+| `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.7) | 없음 |
 
 - 오류는 `{"code": "ACCOUNT_PENDING", "message": "…"}` 모양으로 온다. 입력 형식이 틀리면 어느 필드가 걸렸는지 `fieldErrors`가 함께 온다.
 - 재발급과 로그아웃은 로그인 때 받은 `refresh_token` 쿠키로 동작한다. curl에서는 로그인에 `-c <쿠키 파일>`, 재발급·로그아웃에 `-b <쿠키 파일>`을 붙인다. 쿠키 파일은 저장소 밖에 둔다.
 - 기능이 늘어나면 이 표도 함께 고친다.
 
-### 4.6 API 문서(Swagger)로 보고 써 보기
+### 4.7 API 문서(Swagger)로 보고 써 보기
 
 백엔드가 떠 있으면 브라우저에서 API 목록과 요청·응답 모양을 보고, 그 자리에서 호출해 볼 수 있다.
 
@@ -202,13 +230,13 @@ curl http://localhost:8080/v3/api-docs -o openapi.json
 
 배포 환경(`prod`)에서는 이 화면과 문서가 꺼져 있다.
 
-### 4.7 브라우저(프런트엔드)에서 부를 때
+### 4.8 브라우저(프런트엔드)에서 부를 때
 
 백엔드는 다른 출처에서 온 요청을 허용하는 설정(CORS)을 두지 않았다. 그래서 다른 포트에서 뜬 화면이 `localhost:8080`을 직접 부르면 브라우저가 응답을 막는다.
 
 프런트엔드 개발 서버가 `/api/v1`로 시작하는 요청을 `http://localhost:8080`으로 넘겨 주게(proxy) 설정해, 브라우저에는 같은 주소로 보이게 한다. 이렇게 하면 로그인 쿠키도 그대로 오간다.
 
-### 4.8 DB 내용 직접 보기
+### 4.9 DB 내용 직접 보기
 
 ```bash
 docker compose exec db psql -U gpu -d gpu_platform
@@ -261,6 +289,7 @@ DEBUG ... GlobalExceptionHandler : POST /api/v1/auth/login → 401 INVALID_CREDE
 | 테스트가 `Could not find a valid Docker environment`로 실패 | Docker가 꺼져 있다 |
 | `Cannot find a Java installation … languageVersion=17` | JDK 17이 없다. 설치한 뒤 다시 실행한다 |
 | `./gradlew: Permission denied` | `sh gradlew …`로 실행한다 |
+| SSH 키 등록이 `400 SSH_KEY_INVALID` | 공개 키(`.pub` 파일) 한 줄을 그대로 넣었는지 본다. 개인 키, 여러 줄, 2048비트보다 짧은 RSA 키, 받지 않는 종류는 거절된다. 응답의 `message`에 이유가 적혀 있다 |
 | 가입 신청이 `429 TOO_MANY_REQUESTS` | 같은 PC에서 한 시간에 10번을 넘겼다. 백엔드를 껐다 켜면 초기화된다 |
 | `.env`를 고쳤는데 그대로다 | 백엔드를 다시 실행한다. 셸이나 IDE에 같은 이름의 환경 변수가 잡혀 있으면 그 값이 `.env`보다 우선한다 |
 
@@ -286,7 +315,7 @@ CAPS-GPU-Server-Manage/
 └── src/
     ├── main/java/CAPS/CAPS_GPU_Server_Manage/
     │   ├── auth/             가입 신청 · 로그인 · 토큰 재발급
-    │   ├── user/             내 정보 · 관리자의 가입 승인
+    │   ├── user/             내 정보 · SSH 키 · 관리자의 가입 승인
     │   ├── lab/              연구실
     │   └── global/           공통 설정 · 오류 응답 · 보안(JWT)
     ├── main/resources/
@@ -294,7 +323,7 @@ CAPS-GPU-Server-Manage/
     │   ├── application-local.yaml    내 PC용 (.env를 읽는다)
     │   ├── application-prod.yaml     배포용 (환경 변수를 읽는다)
     │   └── db/migration/             DB 스키마. Flyway가 번호 순서대로 적용한다
-    └── test/                 통합 테스트
+    └── test/                 테스트
 ```
 
 도메인 폴더(`auth`, `user`, `lab`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
