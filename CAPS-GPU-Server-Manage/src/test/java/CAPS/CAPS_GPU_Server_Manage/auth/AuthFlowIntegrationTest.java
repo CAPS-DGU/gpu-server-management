@@ -8,8 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 
@@ -23,6 +25,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -41,6 +45,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * 1단계(인증·계정)의 "끝났다는 기준"을 실제 PostgreSQL에서 확인한다.
  * 스키마는 Flyway가 만들고, DB는 Testcontainers가 테스트 동안만 띄운다.
+ * .env 파일이나 로컬 DB 없이, Docker만 켜져 있으면 돈다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -53,6 +58,15 @@ class AuthFlowIntegrationTest {
 	@Container
 	@ServiceConnection
 	static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
+
+	/** 서명 키는 저장소에 두지 않는다. 테스트를 돌릴 때마다 새로 만들어 넣는다. */
+	@DynamicPropertySource
+	static void signingKey(DynamicPropertyRegistry registry) {
+		byte[] random = new byte[48];
+		new SecureRandom().nextBytes(random);
+		String secret = Base64.getEncoder().encodeToString(random);
+		registry.add("app.jwt.secret", () -> secret);
+	}
 
 	@Autowired
 	MockMvc mockMvc;
