@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -12,12 +13,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -26,6 +34,7 @@ import com.jayway.jsonpath.JsonPath;
 
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
+import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.Cookie;
@@ -37,6 +46,9 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 
 	@Autowired
 	AppProperties appProperties;
+
+	@Autowired
+	UserService userService;
 
 	@Test
 	@DisplayName("가입 신청 → 승인 전 로그인 거절 → 승인 → 로그인 → 재발급 → 로그아웃")
@@ -190,6 +202,36 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 				.andExpect(jsonPath("$.fieldErrors.length()").value(3));
+	}
+
+	@Test
+	@DisplayName("같은 학번의 가입 신청이 동시에 오면 하나만 통과하고, 저장 중의 다른 DB 오류는 학번 중복으로 답하지 않는다")
+	void signupConflictOnlyForDuplicateStudentNo() throws Exception {
+		int requests = 5;
+		ExecutorService pool = Executors.newFixedThreadPool(requests);
+		try {
+			CountDownLatch start = new CountDownLatch(1);
+			List<Future<Integer>> responses = new ArrayList<>();
+			for (int i = 0; i < requests; i++) {
+				responses.add(pool.submit(() -> {
+					start.await();
+					return mockMvc.perform(signupFrom("203.0.113.21", "race0001")).andReturn().getResponse().getStatus();
+				}));
+			}
+			start.countDown();
+			List<Integer> statuses = new ArrayList<>();
+			for (Future<Integer> response : responses) {
+				statuses.add(response.get());
+			}
+			// 먼저 확인할 때는 없던 학번이 저장할 때 유일 제약에 걸린 요청도 409다
+			assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409, 409, 409);
+		} finally {
+			pool.shutdownNow();
+		}
+
+		// 유일 제약이 아닌 오류(이름이 열 길이를 넘음)는 중복으로 바꾸지 않고 그대로 올린다
+		assertThatThrownBy(() -> userService.registerPending("toolong01", "가".repeat(51), PASSWORD))
+				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
 	@Test

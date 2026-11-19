@@ -2,6 +2,7 @@ package CAPS.CAPS_GPU_Server_Manage.user.service;
 
 import java.util.Optional;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -45,9 +46,18 @@ public class UserService {
 		try {
 			return userRepository.saveAndFlush(User.pending(studentNo, name, passwordEncoder.encode(rawPassword)));
 		} catch (DataIntegrityViolationException e) {
-			// 같은 학번의 신청이 동시에 들어온 경우
-			throw new ApiException(ErrorCode.STUDENT_NO_DUPLICATED);
+			// 같은 학번의 신청이 동시에 들어와 유일 제약에 걸린 경우만 중복으로 답한다. 다른 DB 오류는 그대로 올린다
+			if (isUniqueViolation(e)) {
+				throw new ApiException(ErrorCode.STUDENT_NO_DUPLICATED);
+			}
+			throw e;
 		}
+	}
+
+	/** users에서 유일 제약이 걸린 값은 학번뿐이다. */
+	private static boolean isUniqueViolation(DataIntegrityViolationException e) {
+		return e.getCause() instanceof ConstraintViolationException violation
+				&& violation.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE;
 	}
 
 	@Transactional(readOnly = true)
