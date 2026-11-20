@@ -1,5 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.user.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -25,6 +27,13 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<User> findWithLockById(Long id);
+
+	/**
+	 * 그 사용자들의 행을 id가 작은 것부터 차례로 잠그고 읽는다. 없는 id는 결과에 없다.
+	 * 여러 계정을 한꺼번에 고치는 요청끼리 서로를 기다리다 멈추지 않게, 잠그는 순서를 언제나 같게 한다.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	List<User> findWithLockByIdInOrderByIdAsc(Collection<Long> ids);
 
 	boolean existsByStudentNo(String studentNo);
 }

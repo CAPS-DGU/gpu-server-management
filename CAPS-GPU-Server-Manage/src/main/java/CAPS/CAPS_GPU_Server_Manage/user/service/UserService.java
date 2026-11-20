@@ -1,5 +1,9 @@
 package CAPS.CAPS_GPU_Server_Manage.user.service;
 
+import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,7 +24,10 @@ import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** 계정: 가입 신청 저장, 인증에 쓰는 조회, 내 정보, 비밀번호 변경. 관리자의 사용자 관리는 AdminUserService에 있다. */
+/**
+ * 계정: 가입 신청 저장, 인증에 쓰는 조회, 내 정보, 비밀번호 변경, 그리고 정산된 크레딧 잔액을 읽고 고치는 일.
+ * 관리자의 사용자 관리는 AdminUserService에 있다.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -63,11 +70,51 @@ public class UserService {
 
 	/**
 	 * 그 사용자의 행을 잠그고 읽는다. 트랜잭션이 끝날 때까지 같은 사용자의 다른 요청은 여기서 기다린다.
-	 * 인스턴스 생성이 동시 인스턴스 상한과 이름 중복을 하나씩 차례로 확인할 때 쓴다.
+	 * 인스턴스 생성이 동시 인스턴스 상한과 이름 중복을 하나씩 차례로 확인할 때, 크레딧 정산이 잔액을 고칠 때 쓴다.
+	 * 다른 도메인의 트랜잭션 안에서 불리므로, 그 트랜잭션이 잠그기 전에 이 계정을 읽어 두었더라도 잠근 뒤의 값을 돌려준다.
 	 */
 	@Transactional
 	public User lock(Long userId) {
-		return userRepository.findWithLockById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		User user = userRepository.findWithLockById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		// 잠그기 전에 읽어 둔 잔액에 더하면 그사이 다른 요청이 바꾼 것을 잃는다. 잠근 뒤의 값으로 다시 읽는다
+		userRepository.reload(user);
+		return user;
+	}
+
+	/**
+	 * 그 사용자들의 행을 id 순서로 잠그고 읽는다. 하나라도 없으면 404다.
+	 * 크레딧 부여처럼 여러 계정을 한꺼번에 고치는 처리가 쓴다. 그 트랜잭션에서 이 계정들을 처음 읽는 자리여야 한다(다시 읽지 않는다).
+	 */
+	@Transactional
+	public List<User> lockAll(Collection<Long> userIds) {
+		List<User> users = userRepository.findWithLockByIdInOrderByIdAsc(userIds);
+		if (users.size() != new HashSet<>(userIds).size()) {
+			throw new ApiException(ErrorCode.NOT_FOUND, "사용자를 찾을 수 없습니다.");
+		}
+		return users;
+	}
+
+	/** 행을 읽지 않고 그 사용자를 가리키기만 하는 참조. 다른 표의 줄에 "누가 했는지"를 적을 때 쓴다 */
+	public User reference(Long userId) {
+		return userRepository.getReferenceById(userId);
+	}
+
+	/** 정산된 크레딧 잔액(users.credit_balance) */
+	@Transactional(readOnly = true)
+	public BigDecimal creditBalance(Long userId) {
+		return userRepository.findById(userId).map(User::getCreditBalance)
+				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+	}
+
+	/**
+	 * 잠가 둔 계정의 정산된 잔액에 그만큼을 더하고(음수면 줄인다) 바뀐 잔액을 돌려준다.
+	 * 부르는 쪽(크레딧)은 같은 트랜잭션에서 원장에 한 줄을 적는다. 잔액을 바꾸는 곳은 여기 하나뿐이다.
+	 * locked는 이 트랜잭션에서 lock이나 lockAll로 잠그고 읽은 것이어야 한다.
+	 */
+	@Transactional
+	public BigDecimal addCredit(User locked, BigDecimal amount) {
+		locked.addCredit(amount);
+		return locked.getCreditBalance();
 	}
 
 	@Transactional(readOnly = true)

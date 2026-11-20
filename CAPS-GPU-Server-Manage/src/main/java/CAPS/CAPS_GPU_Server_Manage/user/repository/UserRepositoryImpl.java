@@ -23,6 +23,7 @@ import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSearchCondition;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 
 /** 조건은 준 것만 건다. null을 돌려주는 조건은 QueryDSL이 건너뛴다. */
@@ -30,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 public class UserRepositoryImpl implements UserRepositoryCustom {
 
 	private final JPAQueryFactory queryFactory;
+	private final EntityManager entityManager;
 
 	@Override
 	public Page<User> search(UserSearchCondition condition, Pageable pageable) {
@@ -71,6 +73,11 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 				.fetch()
 				.stream()
 				.collect(Collectors.toMap(row -> row.get(instance.user.id), row -> row.get(count)));
+	}
+
+	@Override
+	public void reload(User user) {
+		entityManager.refresh(user);
 	}
 
 	/** 학번이나 이름에 그 글자가 들어 있는 계정. 대소문자는 가리지 않고, %와 _도 글자 그대로 찾는다. */
