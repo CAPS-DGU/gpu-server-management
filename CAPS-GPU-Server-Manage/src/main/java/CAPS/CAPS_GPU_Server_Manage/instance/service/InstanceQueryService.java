@@ -1,0 +1,84 @@
+package CAPS.CAPS_GPU_Server_Manage.instance.service;
+
+import java.time.Clock;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.global.response.PageResponse;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
+import CAPS.CAPS_GPU_Server_Manage.instance.dto.AdminInstanceRow;
+import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceConnection;
+import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceDetail;
+import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceScope;
+import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSearchCondition;
+import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSummary;
+import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 인스턴스 조회: 내 목록, 상세, 관리자의 목록. 그리고 인스턴스를 응답 모양으로 바꾸는 일.
+ * 접속 명령과 접속 방법은 저장하지 않고 설정값(접속 주소, 접속 명령의 틀)으로 그때그때 만든다. 실행 중일 때만 내보낸다.
+ */
+@Service
+@RequiredArgsConstructor
+public class InstanceQueryService {
+
+	private final InstanceRepository instanceRepository;
+	private final AppProperties properties;
+	private final Clock clock;
+
+	/** 내 인스턴스 목록. 최신순이다. */
+	@Transactional(readOnly = true)
+	public PageResponse<InstanceSummary> listMine(Long userId, InstanceScope scope, Pageable pageable) {
+		return PageResponse.from(instanceRepository.findOwned(userId, scope, pageable).map(this::toSummary));
+	}
+
+	/** 상세. 남의 인스턴스는 없는 것과 똑같이 404로 답한다. 관리자는 모든 인스턴스를 볼 수 있다. */
+	@Transactional(readOnly = true)
+	public InstanceDetail get(Long userId, boolean admin, Long instanceId) {
+		return instanceRepository.findDetailById(instanceId)
+				.filter(instance -> admin || instance.isOwnedBy(userId))
+				.map(this::toDetail)
+				.orElseThrow(InstanceQueryService::notFound);
+	}
+
+	/** 관리자의 인스턴스 목록. 최신순이고, 상태를 주지 않으면 끝난 인스턴스까지 모두 온다. */
+	@Transactional(readOnly = true)
+	public PageResponse<AdminInstanceRow> search(InstanceSearchCondition condition, Pageable pageable) {
+		return PageResponse.from(instanceRepository.search(condition, pageable).map(AdminInstanceRow::from));
+	}
+
+	// ── 아래는 InstanceService가 방금 만들거나 바꾼 인스턴스를 응답으로 바꿀 때도 부른다 ──
+
+	public InstanceSummary toSummary(Instance instance) {
+		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null);
+	}
+
+	public InstanceDetail toDetail(Instance instance) {
+		InstanceConnection connection = !isRunning(instance) ? null
+				: InstanceConnection.of(sshCommand(instance), properties.access().host(), instance.getSshUsername(),
+						instance.getJupyterToken());
+		return InstanceDetail.of(instance, instance.accruedCredit(clock.instant()), connection);
+	}
+
+	static ApiException notFound() {
+		return new ApiException(ErrorCode.NOT_FOUND, "인스턴스를 찾을 수 없습니다.");
+	}
+
+	private static boolean isRunning(Instance instance) {
+		return instance.getStatus() == InstanceStatus.RUNNING;
+	}
+
+	/** 설정값의 틀에 접속 이름과 접속 주소를 넣은 접속 명령 */
+	private String sshCommand(Instance instance) {
+		return properties.access().sshCommandTemplate()
+				.replace("{username}", instance.getSshUsername())
+				.replace("{host}", properties.access().host());
+	}
+}

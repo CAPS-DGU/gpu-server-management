@@ -3,6 +3,7 @@ package CAPS.CAPS_GPU_Server_Manage.image.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +35,18 @@ public class ImageService {
 	@Transactional(readOnly = true)
 	public List<ImageSummary> listEnabled() {
 		return imageRepository.findAllInListOrder(true).stream().map(ImageSummary::from).toList();
+	}
+
+	/** 인스턴스를 만들 때 고른 이미지를 읽는다. 켜져 있는지는 부르는 쪽이 본다. */
+	@Transactional(readOnly = true)
+	public Optional<Image> findById(Long imageId) {
+		return imageRepository.findById(imageId);
+	}
+
+	/** 이미지를 고르지 않고 만든 인스턴스가 쓸 기본 이미지. 이미지가 하나도 없으면 비어 있다. */
+	@Transactional(readOnly = true)
+	public Optional<Image> findDefault() {
+		return imageRepository.findByDefaultImageTrue();
 	}
 
 	/** 관리자용 목록. 꺼진 이미지도 온다. */

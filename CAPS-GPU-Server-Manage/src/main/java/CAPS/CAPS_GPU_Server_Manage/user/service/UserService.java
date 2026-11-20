@@ -61,6 +61,15 @@ public class UserService {
 				user.getRole(), user.getStatus(), user.isMustChangePassword()));
 	}
 
+	/**
+	 * 그 사용자의 행을 잠그고 읽는다. 트랜잭션이 끝날 때까지 같은 사용자의 다른 요청은 여기서 기다린다.
+	 * 인스턴스 생성이 동시 인스턴스 상한과 이름 중복을 하나씩 차례로 확인할 때 쓴다.
+	 */
+	@Transactional
+	public User lock(Long userId) {
+		return userRepository.findWithLockById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+	}
+
 	@Transactional(readOnly = true)
 	public MeResponse getMe(Long userId) {
 		User user = userRepository.findWithLabById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));

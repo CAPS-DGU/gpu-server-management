@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -72,6 +73,12 @@ public class TierService {
 		Long defaultTierId = !student ? null
 				: tiers.stream().filter(tier -> tier.availableSlots() > 0).map(TierCard::id).findFirst().orElse(null);
 		return new TierListResponse(defaultTierId, tiers);
+	}
+
+	/** 인스턴스를 만들 때 고른 티어를 읽는다. 고를 수 있는 티어인지는 부르는 쪽이 본다. */
+	@Transactional(readOnly = true)
+	public Optional<Tier> findById(Long tierId) {
+		return tierRepository.findById(tierId);
 	}
 
 	/** 관리자용 목록. 꺼진 티어도 온다. gpuId를 주면 티어마다 그 카드에서 본 값(match)이 함께 온다. */
