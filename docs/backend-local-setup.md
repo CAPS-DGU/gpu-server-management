@@ -18,7 +18,7 @@ curl http://localhost:8080/actuator/health
 - 로컬에서는 두 가지가 뜬다.
   - **PostgreSQL**: Docker 컨테이너로 띄운다. PC에 따로 설치하지 않는다.
   - **백엔드**: Gradle로 실행한다. 기본 주소는 `http://localhost:8080`이다.
-- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록 · 사용자와 연구실 관리 · 이미지 관리 · 장비와 그래픽카드, 티어 관리 · 인스턴스 생성과 종료 접수 · 크레딧 부여와 내역**까지다. GPU가 없는 노트북에서도 그대로 된다.
+- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록 · 사용자와 연구실 관리 · 이미지 관리 · 장비와 그래픽카드, 티어 관리 · 인스턴스 생성과 종료 접수 · 크레딧 부여와 내역 · 알림과 이벤트**까지다. GPU가 없는 노트북에서도 그대로 된다.
 - DB의 표(테이블)는 백엔드가 뜰 때 자동으로 만들어진다(Flyway). SQL 파일을 직접 돌릴 필요가 없다.
 
 ## 2. 준비물
@@ -223,7 +223,7 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 | `POST /api/v1/auth/login` | 로그인. 액세스 토큰은 본문, 리프레시 토큰은 쿠키로 온다 | 없음 |
 | `POST /api/v1/auth/refresh` | 액세스 토큰 재발급 | 리프레시 쿠키 |
 | `POST /api/v1/auth/logout` | 로그아웃 | 리프레시 쿠키 |
-| `GET /api/v1/users/me` | 내 정보 | 토큰 |
+| `GET /api/v1/users/me` | 내 정보. 읽지 않은 알림 수(`unreadNotifications`)가 함께 온다 | 토큰 |
 | `PATCH /api/v1/users/me/password` | 비밀번호 변경. 본문은 `currentPassword`, `newPassword` | 토큰 |
 | `GET /api/v1/users/me/ssh-keys` | 내 SSH 키 목록 | 토큰 |
 | `POST /api/v1/users/me/ssh-keys` | SSH 키 등록. 본문은 `name`, `publicKey` | 토큰 |
@@ -260,10 +260,13 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 | `POST /api/v1/instances` | 인스턴스 생성 접수(`201`). 본문은 `tierId`, `imageId`(비우면 기본 이미지), `name`(비우면 기본 인스턴스. 영소문자와 숫자 1~12자) | 토큰 |
 | `GET /api/v1/instances/{instanceId}` | 인스턴스 상세. 남의 인스턴스는 `404`이고, 관리자는 모든 인스턴스를 볼 수 있다 | 토큰 |
 | `DELETE /api/v1/instances/{instanceId}` | 인스턴스 종료 접수(`202`). 종료 중(`STOPPING`)이 된다 | 토큰 |
+| `GET /api/v1/notifications` | 내 알림 목록. 읽지 않은 수(`unreadCount`)가 함께 온다. 쿼리는 `unreadOnly`, `page`, `size`. 최신순이다 | 토큰 |
+| `POST /api/v1/notifications/read` | 지금까지의 알림을 모두 읽음으로 바꾼다(`204`) | 토큰 |
 | `GET /api/v1/admin/instances` | 인스턴스 목록. 쿼리는 `userId`, `tierId`, `nodeId`, `status`(여러 개 가능), `page`, `size`. 최신순이다 | 관리자 토큰 |
 | `POST /api/v1/admin/instances/{instanceId}/force-stop` | 강제 종료 접수(`202`). 본문은 `reason`(1~200자) | 관리자 토큰 |
 | `POST /api/v1/admin/credits/grants` | 크레딧 부여·조정(`201`). 본문은 `userIds`(한 번에 200명까지), `type`(`GRANT` · `ADJUST`), `amount`(한 명에게 적용할 금액), `memo`(사유. `ADJUST`는 필수) | 관리자 토큰 |
 | `GET /api/v1/admin/credits/transactions` | 크레딧 이력(부여·조정·사용). 쿼리는 `q`(학번·이름), `userId`, `type`, `from`, `to`, `page`, `size`. 최신순이다 | 관리자 토큰 |
+| `GET /api/v1/admin/events` | 이벤트 피드. 쿼리는 `type`(여러 개 가능), `severity`(`INFO` · `WARNING` · `CRITICAL`), `nodeId`, `instanceId`, `page`, `size`. 최신순이다 | 관리자 토큰 |
 | `GET /actuator/health` | 상태 확인 | 없음 |
 | `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.8) | 없음 |
 
@@ -280,6 +283,9 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 - 사용분(`USAGE`)은 실행된 인스턴스가 끝날 때 `요율 × 실행한 시간`으로 한 번에 정산된다. 요율은 인스턴스를 만들 때 복사해 둔 값이다. 실행 중에는 내역에 줄이 생기지 않고, `GET /api/v1/users/me/credits`의 `balance`가 지금까지의 사용분을 뺀 추정 잔액을 보여 준다. 인스턴스를 실행 상태로 바꾸는 Runner가 아직 붙지 않아, 지금은 부여와 조정만 내역에 보인다.
 - 크레딧 강제는 꺼져 있다(설정값 `app.credit.enforce`, 기본 `false`). 꺼져 있으면 잔액이 0이어도 인스턴스를 만들 수 있고 잔액이 0 아래로 내려갈 수 있다. 켜면 추정 잔액이 0 이하일 때 생성이 `409 INSUFFICIENT_CREDIT`로 거절된다.
 - 크레딧 이력의 `from`과 `to`는 ISO-8601 시각(예: `2026-11-13T00:00:00Z`)이고, `from`부터 `to` 전까지를 본다.
+- 알림은 이벤트 가운데 대상이 나인 것이다. 인스턴스의 시작 실패·거절·비정상 종료·상실, 관리자의 강제 종료, 크레딧 부족(`CREDIT_LOW`)이 온다. 지금은 Runner가 없어, 인스턴스를 만들고 2분을 기다리면 생기는 시작 실패와 관리자의 강제 종료만 볼 수 있다. 읽음은 알림마다 두지 않고 `POST /api/v1/notifications/read`를 부른 시각으로 가린다. 그 뒤에 생긴 알림만 읽지 않은 알림이다.
+- 관리자의 이벤트 피드에는 사용자 알림에 더해 가입 신청(`USER_SIGNUP_REQUESTED`)과 장비의 보고 끊김·재개(`NODE_OFFLINE`, `NODE_ONLINE`)가 남는다. 보고 끊김은 운영 전·정상·비우는 중인 장비를 10초마다 보고 장비마다 한 번만 남긴다. 서버의 보고를 받는 API가 아직 없어, DB에 직접 넣은 장비에는 `NODE_OFFLINE`이 한 번 남는 것이 정상이다.
+- 크레딧 부족 알림은 5분마다 점검해, 실행 중인 인스턴스가 있고 남은 시간이 1시간 아래인 사용자에게 24시간에 한 번 남긴다.
 - 재발급과 로그아웃은 로그인 때 받은 `refresh_token` 쿠키로 동작한다. curl에서는 로그인에 `-c <쿠키 파일>`, 재발급·로그아웃에 `-b <쿠키 파일>`을 붙인다. 쿠키 파일은 저장소 밖에 둔다.
 - 기능이 늘어나면 이 표도 함께 고친다.
 
@@ -398,6 +404,7 @@ CAPS-GPU-Server-Manage/
     │   ├── tier/             티어 목록 · 추가 · 수정, 카드 나누기, 자리와 연산 상한 계산
     │   ├── instance/         인스턴스 생성 · 목록 · 상세 · 종료 접수, 관리자의 목록 · 강제 종료, 상태 전이
     │   ├── credit/           내 크레딧과 내역, 관리자의 부여 · 조정 · 이력, 인스턴스가 끝날 때의 사용분 정산, 크레딧 계산
+    │   ├── event/            이벤트 기록, 관리자의 이벤트 피드, 내 알림과 모두 읽음, 장비 보고 끊김 감시 · 크레딧 점검
     │   └── global/           공통 설정 · 오류 응답 · 보안(JWT) · 화면용 설정값
     ├── main/resources/
     │   ├── application.yaml          공통 설정
@@ -407,4 +414,4 @@ CAPS-GPU-Server-Manage/
     └── test/                 테스트
 ```
 
-도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`, `instance`, `credit`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
+도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`, `instance`, `credit`, `event`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
