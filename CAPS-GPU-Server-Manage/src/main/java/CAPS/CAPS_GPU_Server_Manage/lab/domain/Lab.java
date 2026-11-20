@@ -24,11 +24,22 @@ public class Lab {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	/** 연구실끼리 겹치지 않는다 */
 	@Column(nullable = false, unique = true, length = 50)
 	private String name;
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
+
+	public static Lab of(String name) {
+		Lab lab = new Lab();
+		lab.name = name;
+		return lab;
+	}
+
+	public void rename(String name) {
+		this.name = name;
+	}
 
 	@PrePersist
 	void onCreate() {

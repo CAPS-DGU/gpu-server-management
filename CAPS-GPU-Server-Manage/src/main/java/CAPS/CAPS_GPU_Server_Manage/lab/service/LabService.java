@@ -1,15 +1,23 @@
 package CAPS.CAPS_GPU_Server_Manage.lab.service;
 
+import java.util.List;
+
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
+import CAPS.CAPS_GPU_Server_Manage.global.error.DbConstraints;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab;
+import CAPS.CAPS_GPU_Server_Manage.lab.dto.LabNameRequest;
+import CAPS.CAPS_GPU_Server_Manage.lab.dto.LabResponse;
 import CAPS.CAPS_GPU_Server_Manage.lab.repository.LabRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
-/** 연구실 조회. 목록·추가·이름 수정 API는 3단계에서 더한다. */
+/** 연구실: 조회, 목록, 추가, 이름 수정. 삭제는 없다(이름을 고쳐 쓴다). */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class LabService {
@@ -20,5 +28,51 @@ public class LabService {
 	public Lab getById(Long labId) {
 		return labRepository.findById(labId)
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
+	}
+
+	/** 연구실 목록. 구성원 수와 구성원 잔액의 합이 함께 온다. */
+	@Transactional(readOnly = true)
+	public List<LabResponse> list() {
+		return labRepository.findAllWithStats();
+	}
+
+	@Transactional
+	public LabResponse create(Long adminId, LabNameRequest request) {
+		String name = request.name().strip();
+		if (labRepository.existsByName(name)) {
+			throw new ApiException(ErrorCode.LAB_NAME_DUPLICATED);
+		}
+		Lab lab = saveUniqueName(Lab.of(name));
+		log.info("연구실 추가 labId={} adminId={}", lab.getId(), adminId);
+		return LabResponse.created(lab);
+	}
+
+	/** 이름을 고친다. 지금 이름과 같으면 아무것도 하지 않는다. */
+	@Transactional
+	public LabResponse rename(Long adminId, Long labId, LabNameRequest request) {
+		Lab lab = getById(labId);
+		String name = request.name().strip();
+		if (!name.equals(lab.getName())) {
+			if (labRepository.existsByNameAndIdNot(name, labId)) {
+				throw new ApiException(ErrorCode.LAB_NAME_DUPLICATED);
+			}
+			lab.rename(name);
+			saveUniqueName(lab);
+			log.info("연구실 이름 수정 labId={} adminId={}", labId, adminId);
+		}
+		return labRepository.findWithStats(labId)
+				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
+	}
+
+	/** 바로 DB에 써서, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유일 제약)를 여기서 중복으로 답한다. */
+	private Lab saveUniqueName(Lab lab) {
+		try {
+			return labRepository.saveAndFlush(lab);
+		} catch (DataIntegrityViolationException e) {
+			if (DbConstraints.isUniqueViolation(e)) {
+				throw new ApiException(ErrorCode.LAB_NAME_DUPLICATED);
+			}
+			throw e;
+		}
 	}
 }
