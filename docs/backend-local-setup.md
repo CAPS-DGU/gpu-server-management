@@ -18,7 +18,7 @@ curl http://localhost:8080/actuator/health
 - 로컬에서는 두 가지가 뜬다.
   - **PostgreSQL**: Docker 컨테이너로 띄운다. PC에 따로 설치하지 않는다.
   - **백엔드**: Gradle로 실행한다. 기본 주소는 `http://localhost:8080`이다.
-- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록**까지다. GPU가 없는 노트북에서도 그대로 된다.
+- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록 · 사용자와 연구실 관리**까지다. GPU가 없는 노트북에서도 그대로 된다.
 - DB의 표(테이블)는 백엔드가 뜰 때 자동으로 만들어진다(Flyway). SQL 파일을 직접 돌릴 필요가 없다.
 
 ## 2. 준비물
@@ -159,7 +159,7 @@ curl http://localhost:8080/api/v1/users/me -H "Authorization: Bearer $TOKEN"
 curl -X POST http://localhost:8080/api/v1/admin/users/2/approve -H "Authorization: Bearer $TOKEN"
 ```
 
-`"status":"ACTIVE"`가 돌아오면 그 계정도 로그인할 수 있다.
+`"status":"ACTIVE"`가 돌아오면 그 계정도 로그인할 수 있다. 승인을 기다리는 계정과 그 `id`는 사용자 목록(4.6)에서도 볼 수 있다.
 
 ### 4.5 SSH 키 등록하기
 
@@ -186,7 +186,35 @@ curl -X POST http://localhost:8080/api/v1/users/me/ssh-keys \
 - 내 키 목록은 `GET /api/v1/users/me/ssh-keys`, 삭제는 `DELETE /api/v1/users/me/ssh-keys/{id}`다.
 - 지금은 키를 등록하고 지우는 것까지만 된다. 이 키로 실제 접속하는 것은 인스턴스 기능이 들어온 뒤다.
 
-### 4.6 지금 쓸 수 있는 API
+### 4.6 사용자와 연구실 관리하기
+
+관리자 토큰으로 부른다. 사용자 목록에서는 승인을 기다리는 계정이 맨 위에 온다. 승인 대기 계정만 보려면 이렇게 부른다.
+
+```bash
+curl "http://localhost:8080/api/v1/admin/users?status=PENDING" -H "Authorization: Bearer $TOKEN"
+```
+
+연구실을 만들고, 계정의 역할과 소속을 정한다. 아래에서 주소의 `2`는 사용자 `id`, `labId`의 `1`은 방금 만든 연구실의 `id`다.
+
+```bash
+curl -X POST http://localhost:8080/api/v1/admin/labs \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"name": "A 연구실"}'
+```
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"role": "RESEARCHER", "labId": 1}'
+```
+
+- 수정은 보낸 칸만 바뀐다. 받는 칸은 `role`(`STUDENT` · `RESEARCHER` · `ADMIN`), `labId`, `name`, `status`(`ACTIVE` · `DISABLED`)다. `labId`를 `null`로 보내면 소속이 없어진다.
+- 역할을 바꾸면 그 계정이 이미 받아 둔 토큰에도 바로 적용된다. `DISABLED`로 끈 계정은 로그인할 수 없다.
+- 가입 신청을 거절하거나 잘못 만든 계정을 지울 때는 `DELETE /api/v1/admin/users/{id}`를 쓴다. 인스턴스나 크레딧 이력이 있는 계정은 지워지지 않으므로(`409 USER_IN_USE`) `DISABLED`로 끈다.
+- 비밀번호를 잊은 계정은 `POST /api/v1/admin/users/{id}/reset-password`로 초기화한다. 응답에 든 임시 비밀번호는 다시 볼 수 없다. 그 계정은 로그인한 뒤 비밀번호부터 바꿔야 한다.
+- 관리자는 자기 계정의 역할과 상태를 바꾸거나 자기 계정을 지울 수 없다(`403 FORBIDDEN`). 관리자가 한 명도 남지 않는 일을 막기 위해서다.
+
+### 4.7 지금 쓸 수 있는 API
 
 | 메서드와 경로 | 하는 일 | 필요한 것 |
 |---|---|---|
@@ -199,15 +227,23 @@ curl -X POST http://localhost:8080/api/v1/users/me/ssh-keys \
 | `GET /api/v1/users/me/ssh-keys` | 내 SSH 키 목록 | 토큰 |
 | `POST /api/v1/users/me/ssh-keys` | SSH 키 등록. 본문은 `name`, `publicKey` | 토큰 |
 | `DELETE /api/v1/users/me/ssh-keys/{keyId}` | SSH 키 삭제 | 토큰 |
-| `POST /api/v1/admin/users/{userId}/approve` | 가입 승인 | 관리자 토큰 |
+| `GET /api/v1/admin/users` | 사용자 목록. 쿼리는 `q`(학번·이름), `role`, `labId`, `status`, `page`, `size` | 관리자 토큰 |
+| `POST /api/v1/admin/users/{userId}/approve` | 가입 승인. 본문에 `role`, `labId`를 넣으면 승인하면서 함께 정한다 | 관리자 토큰 |
+| `PATCH /api/v1/admin/users/{userId}` | 역할·소속·이름 변경, 비활성화. 본문은 `role`, `labId`, `name`, `status` 가운데 바꿀 것만 | 관리자 토큰 |
+| `DELETE /api/v1/admin/users/{userId}` | 가입 신청 거절, 잘못 만든 계정 삭제 | 관리자 토큰 |
+| `POST /api/v1/admin/users/{userId}/reset-password` | 비밀번호 초기화 | 관리자 토큰 |
+| `GET /api/v1/admin/labs` | 연구실 목록. 구성원 수와 구성원 크레딧의 합이 함께 온다 | 관리자 토큰 |
+| `POST /api/v1/admin/labs` | 연구실 추가. 본문은 `name` | 관리자 토큰 |
+| `PATCH /api/v1/admin/labs/{labId}` | 연구실 이름 수정. 본문은 `name` | 관리자 토큰 |
 | `GET /actuator/health` | 상태 확인 | 없음 |
-| `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.7) | 없음 |
+| `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.8) | 없음 |
 
 - 오류는 `{"code": "ACCOUNT_PENDING", "message": "…"}` 모양으로 온다. 입력 형식이 틀리면 어느 필드가 걸렸는지 `fieldErrors`가 함께 온다.
+- 사용자 목록처럼 페이지가 있는 목록은 `{"content": [...], "page": 0, "size": 20, "totalElements": 7, "totalPages": 1}` 모양으로 온다. `page`는 0부터, `size`는 기본 20이고 100까지다.
 - 재발급과 로그아웃은 로그인 때 받은 `refresh_token` 쿠키로 동작한다. curl에서는 로그인에 `-c <쿠키 파일>`, 재발급·로그아웃에 `-b <쿠키 파일>`을 붙인다. 쿠키 파일은 저장소 밖에 둔다.
 - 기능이 늘어나면 이 표도 함께 고친다.
 
-### 4.7 API 문서(Swagger)로 보고 써 보기
+### 4.8 API 문서(Swagger)로 보고 써 보기
 
 백엔드가 떠 있으면 브라우저에서 API 목록과 요청·응답 모양을 보고, 그 자리에서 호출해 볼 수 있다.
 
@@ -230,13 +266,13 @@ curl http://localhost:8080/v3/api-docs -o openapi.json
 
 배포 환경(`prod`)에서는 이 화면과 문서가 꺼져 있다.
 
-### 4.8 브라우저(프런트엔드)에서 부를 때
+### 4.9 브라우저(프런트엔드)에서 부를 때
 
 백엔드는 다른 출처에서 온 요청을 허용하는 설정(CORS)을 두지 않았다. 그래서 다른 포트에서 뜬 화면이 `localhost:8080`을 직접 부르면 브라우저가 응답을 막는다.
 
 프런트엔드 개발 서버가 `/api/v1`로 시작하는 요청을 `http://localhost:8080`으로 넘겨 주게(proxy) 설정해, 브라우저에는 같은 주소로 보이게 한다. 이렇게 하면 로그인 쿠키도 그대로 오간다.
 
-### 4.9 DB 내용 직접 보기
+### 4.10 DB 내용 직접 보기
 
 ```bash
 docker compose exec db psql -U gpu -d gpu_platform
@@ -315,8 +351,8 @@ CAPS-GPU-Server-Manage/
 └── src/
     ├── main/java/CAPS/CAPS_GPU_Server_Manage/
     │   ├── auth/             가입 신청 · 로그인 · 토큰 재발급
-    │   ├── user/             내 정보 · SSH 키 · 관리자의 가입 승인
-    │   ├── lab/              연구실
+    │   ├── user/             내 정보 · SSH 키 · 관리자의 사용자 관리(승인 · 수정 · 삭제 · 비밀번호 초기화)
+    │   ├── lab/              연구실 목록 · 추가 · 이름 수정
     │   └── global/           공통 설정 · 오류 응답 · 보안(JWT)
     ├── main/resources/
     │   ├── application.yaml          공통 설정
