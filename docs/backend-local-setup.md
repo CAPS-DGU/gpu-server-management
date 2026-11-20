@@ -185,7 +185,7 @@ curl -X POST http://localhost:8080/api/v1/users/me/ssh-keys \
 - 받는 종류는 `ssh-ed25519`, `ssh-rsa`(2048비트 이상), `ecdsa-sha2-nistp256` · `384` · `521`이다. 한 계정에 10개까지 등록된다.
 - 응답의 `fingerprint`는 `ssh-keygen -lf ~/.ssh/id_ed25519.pub`가 보여 주는 값과 같다.
 - 내 키 목록은 `GET /api/v1/users/me/ssh-keys`, 삭제는 `DELETE /api/v1/users/me/ssh-keys/{id}`다.
-- 지금은 키를 등록하고 지우는 것까지만 된다. 이 키로 실제 접속하는 것은 인스턴스 기능이 들어온 뒤다.
+- 지금은 키를 등록하고 지우는 것까지만 된다. 이 키로 실제 접속하는 것은 인스턴스를 띄우는 Runner와 접근 계층이 붙은 뒤다.
 
 ### 4.6 사용자와 연구실 관리하기
 
@@ -254,6 +254,12 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 | `GET /api/v1/admin/tiers` | 티어 목록. 꺼진 티어도 온다. 쿼리 `gpuId`를 주면 그 카드에서의 필요량과 들어가는 수(`match`)가 함께 온다 | 관리자 토큰 |
 | `POST /api/v1/admin/tiers` | 티어 추가. 본문은 `name`, `color`, `usableMib`, `computeMode`(`SHARE` · `UNLIMITED`), `diskQuotaGb`, `creditPerHour`, `practice`, `enabled`. `gpuId`와 `slots`를 주면 만들면서 그 카드에 자리를 더한다 | 관리자 토큰 |
 | `PATCH /api/v1/admin/tiers/{tierId}` | 티어 수정. 위 칸 가운데 바꿀 것만 보낸다(`gpuId`, `slots`는 받지 않는다) | 관리자 토큰 |
+| `GET /api/v1/instances` | 내 인스턴스 목록. 쿼리는 `scope`(`active` 기본 · `latest` · `all`), `page`, `size`. 최신순이다 | 토큰 |
+| `POST /api/v1/instances` | 인스턴스 생성 접수(`201`). 본문은 `tierId`, `imageId`(비우면 기본 이미지), `name`(비우면 기본 인스턴스. 영소문자와 숫자 1~12자) | 토큰 |
+| `GET /api/v1/instances/{instanceId}` | 인스턴스 상세. 남의 인스턴스는 `404`이고, 관리자는 모든 인스턴스를 볼 수 있다 | 토큰 |
+| `DELETE /api/v1/instances/{instanceId}` | 인스턴스 종료 접수(`202`). 종료 중(`STOPPING`)이 된다 | 토큰 |
+| `GET /api/v1/admin/instances` | 인스턴스 목록. 쿼리는 `userId`, `tierId`, `nodeId`, `status`(여러 개 가능), `page`, `size`. 최신순이다 | 관리자 토큰 |
+| `POST /api/v1/admin/instances/{instanceId}/force-stop` | 강제 종료 접수(`202`). 본문은 `reason`(1~200자) | 관리자 토큰 |
 | `GET /actuator/health` | 상태 확인 | 없음 |
 | `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.8) | 없음 |
 
@@ -263,6 +269,9 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 - 장비는 서버가 먼저 연결해 "등록 대기"로 나타나고, 등록 → 측정 → 카드 나누기(티어 지정) → 운영 시작을 거쳐야 사용자에게 자리가 보인다. 서버의 연결 보고와 측정 보고를 받는 API는 아직 없다(Runner 연동 단계에서 생긴다). 그래서 지금은 장비 목록과 그래픽카드 목록이 비어 있는 것이 정상이고, 티어는 만들 수 있지만 자리는 0으로 보인다.
 - 카드 나누기는 자리의 합이 그 카드에 들어가야 저장된다. 자리 하나의 필요량은 `티어의 가용 크기 + 그 카드 모델의 손실 + 여유분`이고, 넘치면 `409 GPU_PLAN_TOO_LARGE`다(자리마다 1MiB까지는 봐준다. 설정값 `app.tier.smaller-tolerance-mib`). 공간이 남는 것은 막지 않는다. 자리의 연산 상한(`computeLimitPct`)은 적는 값이 아니고 나눈 결과에서 계산되어 응답에 담긴다.
 - 장비의 `online`은 마지막 보고가 30초 안에 있었는지다(설정값 `app.node.offline-seconds`). 운영 시작은 자리를 정한 카드가 있고, 자리가 넘치는 카드가 없고, 장비가 온라인이어야 된다. 아니면 `409 NODE_NOT_READY`이고 `message`에 이유가 적힌다.
+- 인스턴스는 요청을 접수하는 데까지만 된다. 실제로 띄우고 끄는 Runner가 아직 붙지 않았기 때문이다(Runner 연동 단계에서 붙는다). 만든 인스턴스는 접수(`REQUESTED`)에 머물다 2분 뒤(설정값 `app.runner.request-timeout-seconds`) 시작 실패(`FAILED`, 사유 `RUNNER_TIMEOUT`)가 되고, 그 전에 종료를 누른 인스턴스는 종료 중(`STOPPING`)을 거쳐 같은 때에 종료됨(`STOPPED`)이 된다. 정상이다.
+- 인스턴스 생성은 빈 자리가 있는 티어에만 된다. 운영 중인 장비가 없으면 모든 티어의 자리가 0이라 `409 NO_CAPACITY`로 거절된다. 그 밖의 거절은 `403 TIER_NOT_ALLOWED`(꺼진 티어, 수강생이 고른 실습용이 아닌 티어), `409 INSTANCE_LIMIT_EXCEEDED`(동시에 수강생 1개, 그 밖 3개. 설정값 `app.instance.max-active`), `409 INSTANCE_NAME_DUPLICATED`(같은 이름의 인스턴스가 떠 있음)다. 끝난 인스턴스의 이름은 다시 쓸 수 있다.
+- 종료는 접수·준비·실행 중인 인스턴스에 된다. 이미 종료 중이면 그대로 `202`이고 끝난 것이면 `409 INVALID_INSTANCE_STATE`다. 관리자의 강제 종료는 사유를 남기며, 이미 종료 중이거나 끝난 인스턴스에는 `409 INVALID_INSTANCE_STATE`다.
 - 재발급과 로그아웃은 로그인 때 받은 `refresh_token` 쿠키로 동작한다. curl에서는 로그인에 `-c <쿠키 파일>`, 재발급·로그아웃에 `-b <쿠키 파일>`을 붙인다. 쿠키 파일은 저장소 밖에 둔다.
 - 기능이 늘어나면 이 표도 함께 고친다.
 
@@ -379,6 +388,7 @@ CAPS-GPU-Server-Manage/
     │   ├── image/            이미지 목록 · 추가 · 수정
     │   ├── node/             장비 등록 · 수정 · 재측정 접수 · 운영 시작 · 비우기 · 삭제, 그래픽카드와 모델
     │   ├── tier/             티어 목록 · 추가 · 수정, 카드 나누기, 자리와 연산 상한 계산
+    │   ├── instance/         인스턴스 생성 · 목록 · 상세 · 종료 접수, 관리자의 목록 · 강제 종료, 상태 전이
     │   └── global/           공통 설정 · 오류 응답 · 보안(JWT) · 화면용 설정값
     ├── main/resources/
     │   ├── application.yaml          공통 설정
@@ -388,4 +398,4 @@ CAPS-GPU-Server-Manage/
     └── test/                 테스트
 ```
 
-도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
+도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`, `instance`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
