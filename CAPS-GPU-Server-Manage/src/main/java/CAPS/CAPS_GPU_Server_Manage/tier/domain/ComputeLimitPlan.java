@@ -1,0 +1,72 @@
+package CAPS.CAPS_GPU_Server_Manage.tier.domain;
+
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 카드 한 장의 자리마다 걸리는 연산 상한(%)을 구한다(ERD 5장 "연산 상한", API 명세서 7.3).
+ * 관리자가 적는 값이 아니고, 카드를 나눈 결과(자리 수, 티어의 크기, 카드의 풀)에서 정해진다. 저장하지 않고 그때그때 계산한다.
+ *
+ * 1. 자리마다 floor(필요량 ÷ 풀 × 100)을 구한다. 0이면 1로 올린다(HAMi-core는 0을 제한 없음으로 읽는다).
+ * 2. 100에서 그 합을 뺀 것이 남은 %다.
+ * 3. 남은 %를 1씩 나눠 준다. 가용 크기가 큰 티어의 자리부터(같으면 이름순), 한 바퀴를 돌고도 남으면 처음부터 다시 돈다.
+ *
+ * 한 카드에서 같은 티어의 자리는 값이 같거나 1만 다르다. 그래서 결과는 티어마다 낮은 값 하나와 1%를 더 받는 자리 수다.
+ */
+public final class ComputeLimitPlan {
+
+	/** 가용 크기가 큰 티어가 먼저, 같으면 이름순 */
+	private static final Comparator<Bundle> LARGER_FIRST = Comparator.comparingInt(Bundle::usableMib).reversed()
+			.thenComparing(Bundle::tierName)
+			.thenComparing(Bundle::tierId);
+
+	private ComputeLimitPlan() {
+	}
+
+	/** 카드에 둔 한 티어의 자리 묶음 */
+	public record Bundle(Long tierId, String tierName, int usableMib, int needMib, int slots) {
+	}
+
+	/** 그 티어의 자리가 받는 연산 상한. bonusSlots개의 자리는 limitPct보다 1%를 더 받는다 */
+	public record Limit(int limitPct, int bonusSlots) {
+	}
+
+	/** 티어 id마다의 연산 상한. 순서는 남은 %를 받는 순서(가용 크기가 큰 것부터)다. */
+	public static Map<Long, Limit> of(int poolMib, Collection<Bundle> bundles) {
+		List<Bundle> ordered = bundles.stream().filter(bundle -> bundle.slots() > 0).sorted(LARGER_FIRST).toList();
+		long totalSlots = 0;
+		long floored = 0;
+		for (Bundle bundle : ordered) {
+			totalSlots += bundle.slots();
+			floored += (long) bundle.slots() * base(poolMib, bundle.needMib());
+		}
+		Map<Long, Limit> limits = new LinkedHashMap<>();
+		if (totalSlots == 0) {
+			return limits;
+		}
+		long rest = Math.max(100 - floored, 0);
+		// 모든 자리가 똑같이 받는 몫과, 앞에서부터 한 자리씩 더 받는 나머지
+		long everyone = rest / totalSlots;
+		long remainder = rest % totalSlots;
+		for (Bundle bundle : ordered) {
+			int limit = (int) (base(poolMib, bundle.needMib()) + everyone);
+			long extra = Math.min(remainder, bundle.slots());
+			remainder -= extra;
+			// 묶음의 자리가 모두 1을 더 받으면 낮은 값 자체가 올라간다. 일부만 받으면 그 수를 따로 적는다
+			limits.put(bundle.tierId(),
+					extra == bundle.slots() ? new Limit(limit + 1, 0) : new Limit(limit, (int) extra));
+		}
+		return limits;
+	}
+
+	/** 자리 하나가 풀에서 차지하는 비율의 소수점을 버린 값. 1 ~ 100 안으로 맞춘다 */
+	private static long base(int poolMib, int needMib) {
+		if (poolMib <= 0) {
+			return 100;
+		}
+		return Math.min(Math.max((long) needMib * 100 / poolMib, 1), 100);
+	}
+}
