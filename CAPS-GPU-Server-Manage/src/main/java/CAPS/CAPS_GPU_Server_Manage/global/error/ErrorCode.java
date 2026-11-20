@@ -28,8 +28,10 @@ public enum ErrorCode {
 
 	STUDENT_NO_DUPLICATED(HttpStatus.CONFLICT, "이미 가입된 학번입니다."),
 	USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 중인 계정이 아닙니다."),
+	USER_IN_USE(HttpStatus.CONFLICT, "인스턴스나 크레딧 이력이 있어 지울 수 없습니다. 계정을 비활성으로 바꿔 주세요."),
 	SSH_KEY_DUPLICATED(HttpStatus.CONFLICT, "이미 등록한 키입니다."),
 	SSH_KEY_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "SSH 키는 10개까지 등록할 수 있습니다."),
+	LAB_NAME_DUPLICATED(HttpStatus.CONFLICT, "이미 있는 연구실 이름입니다."),
 
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "가입 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
