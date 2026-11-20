@@ -19,6 +19,7 @@ curl http://localhost:8080/actuator/health
   - **PostgreSQL**: Docker 컨테이너로 띄운다. PC에 따로 설치하지 않는다.
   - **백엔드**: Gradle로 실행한다. 기본 주소는 `http://localhost:8080`이다.
 - 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록 · 사용자와 연구실 관리 · 이미지 관리 · 장비와 그래픽카드, 티어 관리 · 인스턴스 생성과 종료 접수 · 크레딧 부여와 내역 · 알림과 이벤트**까지다. GPU가 없는 노트북에서도 그대로 된다.
+- Runner 연동 API(`/internal/runner/**`)는 **껍데기**만 있다. 주소와 인증, 요청·응답의 모양까지만 있고 불러도 `501`로 답한다(4.7).
 - DB의 표(테이블)는 백엔드가 뜰 때 자동으로 만들어진다(Flyway). SQL 파일을 직접 돌릴 필요가 없다.
 
 ## 2. 준비물
@@ -54,7 +55,7 @@ cd gpu-server-management/CAPS-GPU-Server-Manage
 cp .env.example .env
 ```
 
-`.env`를 편집기로 열어 비어 있는 두 값을 채운다.
+`.env`를 편집기로 열어 아래 두 값을 채운다. 백엔드를 띄우는 데 꼭 필요한 값이다.
 
 | 키 | 넣을 값 |
 |---|---|
@@ -67,8 +68,9 @@ openssl rand -base64 48
 
 - 나머지 값(`DB_NAME`, `DB_USERNAME`, `DB_PORT`, `SERVER_PORT`, `ACCESS_HOST`)은 그대로 둔다. 포트가 겹칠 때만 바꾼다(7장).
 - `ACCESS_HOST`는 화면에 접속 주소로 보일 값이다. 로컬에는 접속할 서버가 없어 `localhost`로 둔다. 전에 만든 `.env`에 이 줄이 없어도 `localhost`로 뜬다.
+- `RUNNER_API_TOKEN`은 Runner 연동 API(`/internal/runner/**`)를 불러 볼 때만 채운다. 32자 이상의 무작위 문자열이고 `JWT_SECRET`과 같은 명령으로 만든다. 비워 두거나 전에 만든 `.env`에 이 줄이 없어도 백엔드는 뜨고, 그 API만 모두 `401`로 거절된다.
 - `.env`는 git에 올라가지 않게 막혀 있다. 안의 값을 메신저나 이슈에 붙여 넣지 않는다.
-- 두 값은 내 PC에서만 쓰인다. 다른 사람과 맞출 필요가 없다.
+- 이 값들은 내 PC에서만 쓰인다. 다른 사람과 맞출 필요가 없다.
 
 ### 3.3 DB 띄우기
 
@@ -267,16 +269,21 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 | `POST /api/v1/admin/credits/grants` | 크레딧 부여·조정(`201`). 본문은 `userIds`(한 번에 200명까지), `type`(`GRANT` · `ADJUST`), `amount`(한 명에게 적용할 금액), `memo`(사유. `ADJUST`는 필수) | 관리자 토큰 |
 | `GET /api/v1/admin/credits/transactions` | 크레딧 이력(부여·조정·사용). 쿼리는 `q`(학번·이름), `userId`, `type`, `from`, `to`, `page`, `size`. 최신순이다 | 관리자 토큰 |
 | `GET /api/v1/admin/events` | 이벤트 피드. 쿼리는 `type`(여러 개 가능), `severity`(`INFO` · `WARNING` · `CRITICAL`), `nodeId`, `instanceId`, `page`, `size`. 최신순이다 | 관리자 토큰 |
+| `GET /internal/runner/sync` | **껍데기(`501`)**. Runner가 가져갈 기대 상태(장비와 카드의 자리, 활성 인스턴스) | Runner 토큰 |
+| `POST /internal/runner/instances/{instanceId}/status` | **껍데기(`501`)**. 인스턴스의 상태 보고. 본문은 `status`, `occurredAt`과 상태에 따라 `nodeId` · `gpuIndex`, `accessInfo`, `endReason`, `message`, `exitCode` | Runner 토큰 |
+| `POST /internal/runner/heartbeat` | **껍데기(`501`)**. 장비의 생존 보고. 본문은 `sentAt`, `nodes`(`nodeId`, `reachable`) | Runner 토큰 |
+| `POST /internal/runner/nodes/{nodeId}/calibration` | **껍데기(`501`)**. 장비의 측정 결과 보고. 본문은 `success`, `gpus`(카드마다 `index`, `model`, `totalMib`, `poolMib`, `lossMib`, `overshootMib`) 등 | Runner 토큰 |
+| `POST /internal/runner/nodes/connect` | **껍데기(`501`)**. GPU 서버의 연결 보고. 본문은 `machineId`, `hostname`, `address`, `gpus`(카드마다 `model`) 등 | Runner 토큰 |
 | `GET /actuator/health` | 상태 확인 | 없음 |
 | `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.8) | 없음 |
 
 - 오류는 `{"code": "ACCOUNT_PENDING", "message": "…"}` 모양으로 온다. 입력 형식이 틀리면 어느 필드가 걸렸는지 `fieldErrors`가 함께 온다.
 - 사용자 목록처럼 페이지가 있는 목록은 `{"content": [...], "page": 0, "size": 20, "totalElements": 7, "totalPages": 1}` 모양으로 온다. `page`는 0부터, `size`는 기본 20이고 100까지다.
 - 기본 이미지는 하나이고 켜져 있어야 한다. 기본 이미지를 끄거나(`enabled: false`) 내리는(`isDefault: false`) 요청은 `400 VALIDATION_FAILED`다. 다른 이미지를 기본으로 올리면 바뀐다. 수정에서 `libraries`와 `builtAt`을 `null`로 보내면 그 칸이 비워진다.
-- 장비는 서버가 먼저 연결해 "등록 대기"로 나타나고, 등록 → 측정 → 카드 나누기(티어 지정) → 운영 시작을 거쳐야 사용자에게 자리가 보인다. 서버의 연결 보고와 측정 보고를 받는 API는 아직 없다(Runner 연동 단계에서 생긴다). 그래서 지금은 장비 목록과 그래픽카드 목록이 비어 있는 것이 정상이고, 티어는 만들 수 있지만 자리는 0으로 보인다.
+- 장비는 서버가 먼저 연결해 "등록 대기"로 나타나고, 등록 → 측정 → 카드 나누기(티어 지정) → 운영 시작을 거쳐야 사용자에게 자리가 보인다. 서버의 연결 보고와 측정 보고를 받는 API는 아직 껍데기라 보고를 반영하지 않는다. 그래서 지금은 장비 목록과 그래픽카드 목록이 비어 있는 것이 정상이고, 티어는 만들 수 있지만 자리는 0으로 보인다.
 - 카드 나누기는 자리의 합이 그 카드에 들어가야 저장된다. 자리 하나의 필요량은 `티어의 가용 크기 + 그 카드 모델의 손실 + 여유분`이고, 넘치면 `409 GPU_PLAN_TOO_LARGE`다(자리마다 1MiB까지는 봐준다. 설정값 `app.tier.smaller-tolerance-mib`). 공간이 남는 것은 막지 않는다. 자리의 연산 상한(`computeLimitPct`)은 적는 값이 아니고 나눈 결과에서 계산되어 응답에 담긴다.
 - 장비의 `online`은 마지막 보고가 30초 안에 있었는지다(설정값 `app.node.offline-seconds`). 운영 시작은 자리를 정한 카드가 있고, 자리가 넘치는 카드가 없고, 장비가 온라인이어야 된다. 아니면 `409 NODE_NOT_READY`이고 `message`에 이유가 적힌다.
-- 인스턴스는 요청을 접수하는 데까지만 된다. 실제로 띄우고 끄는 Runner가 아직 붙지 않았기 때문이다(Runner 연동 단계에서 붙는다). 만든 인스턴스는 접수(`REQUESTED`)에 머물다 2분 뒤(설정값 `app.runner.request-timeout-seconds`) 시작 실패(`FAILED`, 사유 `RUNNER_TIMEOUT`)가 되고, 그 전에 종료를 누른 인스턴스는 종료 중(`STOPPING`)을 거쳐 같은 때에 종료됨(`STOPPED`)이 된다. 정상이다.
+- 인스턴스는 요청을 접수하는 데까지만 된다. 실제로 띄우고 끄는 Runner가 아직 붙지 않았기 때문이다(Runner 연동 API가 아직 껍데기다). 만든 인스턴스는 접수(`REQUESTED`)에 머물다 2분 뒤(설정값 `app.runner.request-timeout-seconds`) 시작 실패(`FAILED`, 사유 `RUNNER_TIMEOUT`)가 되고, 그 전에 종료를 누른 인스턴스는 종료 중(`STOPPING`)을 거쳐 같은 때에 종료됨(`STOPPED`)이 된다. 정상이다.
 - 인스턴스 생성은 빈 자리가 있는 티어에만 된다. 운영 중인 장비가 없으면 모든 티어의 자리가 0이라 `409 NO_CAPACITY`로 거절된다. 그 밖의 거절은 `403 TIER_NOT_ALLOWED`(꺼진 티어, 수강생이 고른 실습용이 아닌 티어), `409 INSTANCE_LIMIT_EXCEEDED`(동시에 수강생 1개, 그 밖 3개. 설정값 `app.instance.max-active`), `409 INSTANCE_NAME_DUPLICATED`(같은 이름의 인스턴스가 떠 있음)다. 끝난 인스턴스의 이름은 다시 쓸 수 있다.
 - 종료는 접수·준비·실행 중인 인스턴스에 된다. 이미 종료 중이면 그대로 `202`이고 끝난 것이면 `409 INVALID_INSTANCE_STATE`다. 관리자의 강제 종료는 사유를 남기며, 이미 종료 중이거나 끝난 인스턴스에는 `409 INVALID_INSTANCE_STATE`다.
 - 크레딧은 관리자가 부여(`GRANT`, 양수만)하거나 조정(`ADJUST`, 음수 가능, 사유 필수)한다. 금액은 소수 둘째 자리까지, 절댓값 1,000,000까지다. 금액이 0이거나 음수 조정으로 잔액이 0 아래로 내려가면 `400 INVALID_AMOUNT`다. 여러 명에게 한꺼번에 줄 때 한 명이라도 걸리면(없는 사용자 `404`, 승인 대기 계정 `400`) 아무에게도 적용되지 않는다. 사용자별 잔액은 `GET /api/v1/admin/users`의 `creditBalance`로 본다.
@@ -284,8 +291,10 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 - 크레딧 강제는 꺼져 있다(설정값 `app.credit.enforce`, 기본 `false`). 꺼져 있으면 잔액이 0이어도 인스턴스를 만들 수 있고 잔액이 0 아래로 내려갈 수 있다. 켜면 추정 잔액이 0 이하일 때 생성이 `409 INSUFFICIENT_CREDIT`로 거절된다.
 - 크레딧 이력의 `from`과 `to`는 ISO-8601 시각(예: `2026-11-13T00:00:00Z`)이고, `from`부터 `to` 전까지를 본다.
 - 알림은 이벤트 가운데 대상이 나인 것이다. 인스턴스의 시작 실패·거절·비정상 종료·상실, 관리자의 강제 종료, 크레딧 부족(`CREDIT_LOW`)이 온다. 지금은 Runner가 없어, 인스턴스를 만들고 2분을 기다리면 생기는 시작 실패와 관리자의 강제 종료만 볼 수 있다. 읽음은 알림마다 두지 않고 `POST /api/v1/notifications/read`를 부른 시각으로 가린다. 그 뒤에 생긴 알림만 읽지 않은 알림이다.
-- 관리자의 이벤트 피드에는 사용자 알림에 더해 가입 신청(`USER_SIGNUP_REQUESTED`)과 장비의 보고 끊김·재개(`NODE_OFFLINE`, `NODE_ONLINE`)가 남는다. 보고 끊김은 운영 전·정상·비우는 중인 장비를 10초마다 보고 장비마다 한 번만 남긴다. 서버의 보고를 받는 API가 아직 없어, DB에 직접 넣은 장비에는 `NODE_OFFLINE`이 한 번 남는 것이 정상이다.
+- 관리자의 이벤트 피드에는 사용자 알림에 더해 가입 신청(`USER_SIGNUP_REQUESTED`)과 장비의 보고 끊김·재개(`NODE_OFFLINE`, `NODE_ONLINE`)가 남는다. 보고 끊김은 운영 전·정상·비우는 중인 장비를 10초마다 보고 장비마다 한 번만 남긴다. 서버의 보고를 받는 API가 아직 껍데기라, DB에 직접 넣은 장비에는 `NODE_OFFLINE`이 한 번 남는 것이 정상이다.
 - 크레딧 부족 알림은 5분마다 점검해, 실행 중인 인스턴스가 있고 남은 시간이 1시간 아래인 사용자에게 24시간에 한 번 남긴다.
+- Runner 연동 API(`/internal/runner/**`)는 로그인 토큰이 아니라 **Runner 토큰**으로 부른다. `.env`의 `RUNNER_API_TOKEN`에 넣은 값을 `Authorization: Bearer <Runner 토큰>` 헤더로 보낸다(3.2). 토큰이 없거나 다르면, 또는 서버에 토큰을 넣지 않았으면 `401 TOKEN_INVALID`다. 로그인해서 받은 액세스 토큰으로는 관리자여도 부를 수 없다.
+- Runner 연동 API 다섯 개는 지금 **껍데기**다. 토큰이 맞고 본문의 형식이 맞으면 `501 NOT_IMPLEMENTED`("아직 구현하지 않은 API입니다.")로 답하고 아무것도 바꾸지 않는다. 본문의 형식이 틀리면 다른 API처럼 `400 VALIDATION_FAILED`다. 그 밖의 `/internal/**` 경로는 모두 막혀 있다.
 - 재발급과 로그아웃은 로그인 때 받은 `refresh_token` 쿠키로 동작한다. curl에서는 로그인에 `-c <쿠키 파일>`, 재발급·로그아웃에 `-b <쿠키 파일>`을 붙인다. 쿠키 파일은 저장소 밖에 둔다.
 - 기능이 늘어나면 이 표도 함께 고친다.
 
@@ -296,7 +305,7 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 - 화면: `http://localhost:8080/swagger-ui.html`
 - 문서 원본: `http://localhost:8080/v3/api-docs`(JSON), `http://localhost:8080/v3/api-docs.yaml`(YAML)
 
-자물쇠가 붙은 API는 로그인이 필요하다. 이렇게 부른다.
+자물쇠가 붙은 API는 로그인이 필요하다. 이렇게 부른다. Runner 연동 API(`/internal/runner/**`)는 **Authorize** 창의 `runner-token` 칸에 Runner 토큰을 넣어 부른다.
 
 1. `POST /api/v1/auth/login`을 펼치고 **Try it out**을 누른 뒤, 학번과 비밀번호를 넣고 **Execute**를 누른다.
 2. 응답의 `accessToken` 값을 복사한다.
@@ -365,6 +374,8 @@ DEBUG ... GlobalExceptionHandler : POST /api/v1/auth/login → 401 INVALID_CREDE
 | `Bind for 127.0.0.1:5432 failed: port is already allocated` | 5432를 다른 프로그램이 쓰고 있다. `.env`의 `DB_PORT`를 `5433`처럼 바꾸고 3.3을 다시 한다 |
 | `Port 8080 was already in use`, 또는 `localhost:8080`에서 엉뚱한 응답이 온다 | 8080을 다른 프로그램이 쓰고 있다. `.env`의 `SERVER_PORT`를 `18080`처럼 바꾸고 백엔드를 다시 실행한다. 주소도 `http://localhost:18080`이 된다 |
 | `Property: app.jwt.secret` … `HS256 서명 키는 32바이트 이상이어야 합니다` | `JWT_SECRET`이 비었거나 32자보다 짧다 |
+| `Property: app.runner.apiToken` … `Runner 토큰은 32자 이상이어야 합니다` | `RUNNER_API_TOKEN`이 32자보다 짧다. 더 긴 값을 넣거나 비워 둔다 |
+| `/internal/runner/**`가 맞는 토큰을 보내도 `401 TOKEN_INVALID` | `.env`에 `RUNNER_API_TOKEN`이 없거나 비어 있다. 백엔드가 뜰 때 로그에 `Runner 토큰(RUNNER_API_TOKEN)이 없습니다`가 찍힌다. 값을 넣고 백엔드를 다시 실행한다 |
 | `FATAL: password authentication failed for user "gpu"` | DB를 처음 띄운 뒤에 `DB_PASSWORD`를 바꿨다. 비밀번호는 DB를 처음 만들 때만 적용된다. 원래 값으로 되돌리거나 `docker compose down -v`로 DB를 새로 만든다. 값에 따옴표·특수문자·끝 공백이 있어도 같은 증상이 난다 |
 | `Connection to localhost:5432 refused` 또는 `localhost:5432 에 대한 연결이 거부되었습니다` | DB가 꺼져 있다. `docker compose up -d --wait` |
 | `Migration checksum mismatch` | 이미 적용된 `db/migration` 파일이 바뀌었다. `docker compose down -v`로 로컬 DB를 새로 만든다 |
@@ -405,7 +416,8 @@ CAPS-GPU-Server-Manage/
     │   ├── instance/         인스턴스 생성 · 목록 · 상세 · 종료 접수, 관리자의 목록 · 강제 종료, 상태 전이
     │   ├── credit/           내 크레딧과 내역, 관리자의 부여 · 조정 · 이력, 인스턴스가 끝날 때의 사용분 정산, 크레딧 계산
     │   ├── event/            이벤트 기록, 관리자의 이벤트 피드, 내 알림과 모두 읽음, 장비 보고 끊김 감시 · 크레딧 점검
-    │   └── global/           공통 설정 · 오류 응답 · 보안(JWT) · 화면용 설정값
+    │   ├── runner/           Runner 연동 API(동기화 · 상태 보고 · 생존 보고 · 측정 보고 · 연결 보고)의 껍데기
+    │   └── global/           공통 설정 · 오류 응답 · 보안(JWT, Runner 토큰) · 화면용 설정값
     ├── main/resources/
     │   ├── application.yaml          공통 설정
     │   ├── application-local.yaml    내 PC용 (.env를 읽는다)
@@ -414,4 +426,4 @@ CAPS-GPU-Server-Manage/
     └── test/                 테스트
 ```
 
-도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`, `instance`, `credit`, `event`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
+도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`, `instance`, `credit`, `event`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다. `runner`는 다른 도메인을 조합하는 곳이라 `controller` · `service` · `dto`만 있다.
