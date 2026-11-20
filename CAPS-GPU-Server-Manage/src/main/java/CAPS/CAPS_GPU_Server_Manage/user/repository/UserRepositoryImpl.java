@@ -1,0 +1,74 @@
+package CAPS.CAPS_GPU_Server_Manage.user.repository;
+
+import static CAPS.CAPS_GPU_Server_Manage.lab.domain.QLab.lab;
+import static CAPS.CAPS_GPU_Server_Manage.user.domain.QUser.user;
+
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
+import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.CaseBuilder;
+import com.querydsl.core.types.dsl.NumberExpression;
+import com.querydsl.jpa.impl.JPAQueryFactory;
+
+import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
+import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSearchCondition;
+import lombok.RequiredArgsConstructor;
+
+/** 조건은 준 것만 건다. null을 돌려주는 조건은 QueryDSL이 건너뛴다. */
+@RequiredArgsConstructor
+public class UserRepositoryImpl implements UserRepositoryCustom {
+
+	private final JPAQueryFactory queryFactory;
+
+	@Override
+	public Page<User> search(UserSearchCondition condition, Pageable pageable) {
+		BooleanExpression[] where = { matches(condition.q()), hasRole(condition.role()), inLab(condition.labId()),
+				hasStatus(condition.status()) };
+		// 승인 대기 계정을 맨 위로 올린다
+		NumberExpression<Integer> pendingFirst = new CaseBuilder()
+				.when(user.status.eq(UserStatus.PENDING)).then(0)
+				.otherwise(1);
+
+		List<User> content = queryFactory
+				.selectFrom(user)
+				.leftJoin(user.lab, lab).fetchJoin()
+				.where(where)
+				.orderBy(pendingFirst.asc(), user.createdAt.desc(), user.id.desc())
+				.offset(pageable.getOffset())
+				.limit(pageable.getPageSize())
+				.fetch();
+		Long total = queryFactory
+				.select(user.count())
+				.from(user)
+				.where(where)
+				.fetchOne();
+		return new PageImpl<>(content, pageable, total == null ? 0 : total);
+	}
+
+	/** 학번이나 이름에 그 글자가 들어 있는 계정. 대소문자는 가리지 않고, %와 _도 글자 그대로 찾는다. */
+	private BooleanExpression matches(String q) {
+		if (q == null || q.isBlank()) {
+			return null;
+		}
+		String word = q.strip();
+		return user.studentNo.containsIgnoreCase(word).or(user.name.containsIgnoreCase(word));
+	}
+
+	private BooleanExpression hasRole(Role role) {
+		return role == null ? null : user.role.eq(role);
+	}
+
+	private BooleanExpression inLab(Long labId) {
+		return labId == null ? null : user.lab.id.eq(labId);
+	}
+
+	private BooleanExpression hasStatus(UserStatus status) {
+		return status == null ? null : user.status.eq(status);
+	}
+}

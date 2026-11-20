@@ -9,7 +9,8 @@ import org.springframework.data.jpa.repository.Lock;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import jakarta.persistence.LockModeType;
 
-public interface UserRepository extends JpaRepository<User, Long> {
+/** 단건 조회와 잠금은 Spring Data가, 조건이 붙는 목록 조회는 UserRepositoryCustom이 맡는다. */
+public interface UserRepository extends JpaRepository<User, Long>, UserRepositoryCustom {
 
 	/** 로그인용. 응답에 소속이 들어가므로 연구실까지 함께 읽는다. */
 	@EntityGraph(attributePaths = "lab")

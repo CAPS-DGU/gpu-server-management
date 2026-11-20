@@ -98,6 +98,11 @@ public class User {
 		return status == UserStatus.PENDING;
 	}
 
+	/** 관리자 API를 쓸 수 있는 계정인지 */
+	public boolean isActiveAdmin() {
+		return role == Role.ADMIN && status == UserStatus.ACTIVE;
+	}
+
 	/** 가입 신청을 승인한다. 역할과 소속은 승인하면서 함께 정할 수 있다. */
 	public void approve(Role role, Lab lab) {
 		this.status = UserStatus.ACTIVE;
@@ -105,10 +110,34 @@ public class User {
 		this.lab = lab;
 	}
 
+	public void changeRole(Role role) {
+		this.role = role;
+	}
+
+	/** 소속을 바꾼다. null이면 소속 없음 */
+	public void changeLab(Lab lab) {
+		this.lab = lab;
+	}
+
+	public void rename(String name) {
+		this.name = name;
+	}
+
+	/** 계정을 끄거나(DISABLED) 다시 켠다(ACTIVE). 승인은 approve로 한다. */
+	public void changeStatus(UserStatus status) {
+		this.status = status;
+	}
+
 	/** 비밀번호를 바꾸면 변경 강제도 풀린다. */
 	public void changePassword(String newPasswordHash) {
 		this.passwordHash = newPasswordHash;
 		this.mustChangePassword = false;
+	}
+
+	/** 관리자가 임시 비밀번호로 바꾼다. 다음 로그인 때 본인이 새로 정해야 한다. */
+	public void resetPassword(String temporaryPasswordHash) {
+		this.passwordHash = temporaryPasswordHash;
+		this.mustChangePassword = true;
 	}
 
 	public void recordLogin(Instant now) {
