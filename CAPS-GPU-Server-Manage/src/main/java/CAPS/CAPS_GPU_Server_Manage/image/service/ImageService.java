@@ -1,0 +1,133 @@
+package CAPS.CAPS_GPU_Server_Manage.image.service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.image.domain.Image;
+import CAPS.CAPS_GPU_Server_Manage.image.dto.CreateImageRequest;
+import CAPS.CAPS_GPU_Server_Manage.image.dto.ImageResponse;
+import CAPS.CAPS_GPU_Server_Manage.image.dto.ImageSummary;
+import CAPS.CAPS_GPU_Server_Manage.image.dto.UpdateImageRequest;
+import CAPS.CAPS_GPU_Server_Manage.image.repository.ImageRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * 이미지: 사용자용 목록, 관리자용 목록·추가·수정. 삭제는 없다(끈다).
+ * 기본 이미지는 언제나 하나이고 켜져 있다. 끄거나 내릴 수 없고, 다른 이미지를 기본으로 올리면 바뀐다.
+ * 이미지 없이 만든 인스턴스가 쓸 이미지가 늘 있게 하려는 것이다.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ImageService {
+
+	private final ImageRepository imageRepository;
+
+	/** 생성 화면에 보일 이미지. 켜진 것만, 기본 이미지가 먼저 온다. */
+	@Transactional(readOnly = true)
+	public List<ImageSummary> listEnabled() {
+		return imageRepository.findAllInListOrder(true).stream().map(ImageSummary::from).toList();
+	}
+
+	/** 관리자용 목록. 꺼진 이미지도 온다. */
+	@Transactional(readOnly = true)
+	public List<ImageResponse> listAll() {
+		// 실행 중인 인스턴스 수는 6단계(인스턴스)에서 채운다. 그 전에는 0이다
+		return imageRepository.findAllInListOrder(false).stream().map(image -> ImageResponse.of(image, 0)).toList();
+	}
+
+	/** 이미지를 추가한다. 이미지가 하나도 없을 때 만든 첫 이미지는 기본이 된다. */
+	@Transactional
+	public ImageResponse create(Long adminId, CreateImageRequest request) {
+		// 추가와 수정을 하나씩 차례로 처리한다. 기본 이미지를 동시에 바꿔도 둘이 되거나 없어지지 않는다
+		imageRepository.lockForChange();
+		boolean first = imageRepository.count() == 0;
+		boolean makeDefault = first || Boolean.TRUE.equals(request.isDefault());
+		boolean enabled = request.enabled() == null || request.enabled();
+		if (makeDefault && !enabled) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED,
+					Boolean.TRUE.equals(request.isDefault()) ? "기본 이미지는 꺼 둘 수 없습니다."
+							: "첫 이미지는 기본 이미지가 되므로 꺼 둔 채로 만들 수 없습니다.");
+		}
+		if (makeDefault) {
+			// 먼저 내리고 그다음에 올린다. 순서가 바뀌면 기본이 잠깐 둘이 되어 유니크 인덱스에 걸린다
+			imageRepository.clearDefault();
+		}
+		Image image = imageRepository.save(Image.of(request.name().strip(), request.kind(), request.reference(),
+				blankToNull(request.libraries()), request.builtAt(), makeDefault, enabled));
+		log.info("이미지 추가 imageId={} default={} enabled={} adminId={}", image.getId(), makeDefault, enabled, adminId);
+		return ImageResponse.of(image, 0);
+	}
+
+	/** 보낸 칸만 바꾼다. isDefault를 true로 보내면 지금의 기본 이미지는 내려간다. */
+	@Transactional
+	public ImageResponse update(Long adminId, Long imageId, UpdateImageRequest request) {
+		imageRepository.lockForChange();
+		Image image = imageRepository.findById(imageId)
+				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "이미지를 찾을 수 없습니다."));
+		boolean raise = Boolean.TRUE.equals(request.getIsDefault()) && !image.isDefaultImage();
+		boolean enabled = request.getEnabled() != null ? request.getEnabled() : image.isEnabled();
+		if (image.isDefaultImage() && Boolean.FALSE.equals(request.getIsDefault())) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED,
+					"기본 이미지는 내릴 수 없습니다. 다른 이미지를 기본으로 지정하면 바뀝니다.");
+		}
+		if (image.isDefaultImage() && !enabled) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED,
+					"기본 이미지는 끌 수 없습니다. 다른 이미지를 기본으로 지정한 뒤에 꺼 주세요.");
+		}
+		if (raise && !enabled) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "꺼진 이미지는 기본으로 지정할 수 없습니다.");
+		}
+
+		// 실제로 달라진 칸만 고치고, 무엇이 바뀌었는지 로그에 남긴다
+		List<String> changed = new ArrayList<>();
+		String name = request.getName() == null ? null : request.getName().strip();
+		if (name != null && !name.equals(image.getName())) {
+			image.rename(name);
+			changed.add("name");
+		}
+		if (request.getKind() != null && request.getKind() != image.getKind()) {
+			image.changeKind(request.getKind());
+			changed.add("kind");
+		}
+		if (request.getReference() != null && !request.getReference().equals(image.getReference())) {
+			image.changeReference(request.getReference());
+			changed.add("reference");
+		}
+		if (request.changesLibraries() && !Objects.equals(blankToNull(request.getLibraries()), image.getLibraries())) {
+			image.changeLibraries(blankToNull(request.getLibraries()));
+			changed.add("libraries");
+		}
+		if (request.changesBuiltAt() && !Objects.equals(request.getBuiltAt(), image.getBuiltAt())) {
+			image.changeBuiltAt(request.getBuiltAt());
+			changed.add("builtAt");
+		}
+		if (enabled != image.isEnabled()) {
+			image.changeEnabled(enabled);
+			changed.add("enabled");
+		}
+		if (raise) {
+			// 엔티티 둘을 고쳐 두고 맡기면 쓰는 순서가 정해지지 않는다. 일괄 수정으로 먼저 내리고 그다음에 올린다
+			imageRepository.clearDefault();
+			image.markDefault();
+			changed.add("default");
+		}
+		if (!changed.isEmpty()) {
+			log.info("이미지 수정 imageId={} changed={} default={} enabled={} adminId={}", imageId, changed,
+					image.isDefaultImage(), image.isEnabled(), adminId);
+		}
+		return ImageResponse.of(image, 0);
+	}
+
+	/** 앞뒤의 공백을 떼고, 남는 글자가 없으면 비운 것으로 본다. */
+	private static String blankToNull(String text) {
+		return text == null || text.isBlank() ? null : text.strip();
+	}
+}
