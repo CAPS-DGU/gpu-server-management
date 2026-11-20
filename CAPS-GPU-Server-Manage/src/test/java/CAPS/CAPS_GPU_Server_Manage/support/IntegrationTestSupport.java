@@ -45,13 +45,26 @@ public abstract class IntegrationTestSupport {
 		postgres.start();
 	}
 
+	/** Runner 토큰. 저장소에 두지 않고 테스트를 돌릴 때마다 새로 만든다 */
+	protected static final String RUNNER_TOKEN = randomSecret();
+
 	/** 서명 키는 저장소에 두지 않는다. 테스트를 돌릴 때마다 새로 만들어 넣는다. */
 	@DynamicPropertySource
 	static void signingKey(DynamicPropertyRegistry registry) {
+		String secret = randomSecret();
+		registry.add("app.jwt.secret", () -> secret);
+	}
+
+	/** Runner 토큰도 PC의 .env에 기대지 않게 여기서 넣는다. */
+	@DynamicPropertySource
+	static void runnerToken(DynamicPropertyRegistry registry) {
+		registry.add("app.runner.api-token", () -> RUNNER_TOKEN);
+	}
+
+	private static String randomSecret() {
 		byte[] random = new byte[48];
 		new SecureRandom().nextBytes(random);
-		String secret = Base64.getEncoder().encodeToString(random);
-		registry.add("app.jwt.secret", () -> secret);
+		return Base64.getEncoder().encodeToString(random);
 	}
 
 	/** 접속 주소는 환경마다 넣는 값이다. 테스트가 PC의 .env에 기대지 않게 여기서 정한다. */
