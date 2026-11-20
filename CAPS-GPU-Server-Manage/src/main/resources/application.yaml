@@ -35,3 +35,13 @@ app:
     max-per-ip-per-hour: 10
   auth:
     refresh-cookie-secure: true
+  access:
+    # 화면에 보일 접속 명령의 틀. {username}과 {host}는 화면이 채운다
+    # 접속 주소(app.access.host)는 환경마다 달라 여기에 기본값을 두지 않고 프로필별 파일에서 받는다
+    ssh-command-template: "ssh {username}@{host}"
+  instance:
+    max-active:
+      # 한 사람이 동시에 띄울 수 있는 인스턴스 수. 수강생 / 그 밖의 역할
+      student: 1
+      default: 3
+  # 웹 푸시의 서버 공개 키(app.push.public-key)는 푸시를 쓸 때만 넣는다. 없으면 화면이 푸시 스위치를 숨긴다

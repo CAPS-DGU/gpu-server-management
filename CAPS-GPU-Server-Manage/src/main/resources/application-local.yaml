@@ -22,6 +22,9 @@ app:
   auth:
     # http://localhost 에서도 리프레시 쿠키가 오가게 한다
     refresh-cookie-secure: false
+  access:
+    # 화면에 접속 주소로 보일 값. 로컬에는 접속할 서버가 없어 보이기만 한다
+    host: ${ACCESS_HOST:localhost}
 
 logging:
   level:

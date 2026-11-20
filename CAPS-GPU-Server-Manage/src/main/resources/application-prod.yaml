@@ -12,6 +12,9 @@ server:
 app:
   jwt:
     secret: ${JWT_SECRET}
+  access:
+    # 사용자가 SSH로 접속할 주소. 화면의 접속 명령에 그대로 보인다
+    host: ${ACCESS_HOST}
 
 # API 문서(Swagger)는 배포 환경에서 열지 않는다.
 # 열어야 하면 환경변수 SPRINGDOC_API_DOCS_ENABLED, SPRINGDOC_SWAGGER_UI_ENABLED를 true로 준다

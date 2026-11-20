@@ -54,6 +54,12 @@ public abstract class IntegrationTestSupport {
 		registry.add("app.jwt.secret", () -> secret);
 	}
 
+	/** 접속 주소는 환경마다 넣는 값이다. 테스트가 PC의 .env에 기대지 않게 여기서 정한다. */
+	@DynamicPropertySource
+	static void accessHost(DynamicPropertyRegistry registry) {
+		registry.add("app.access.host", () -> "gpu.test.example");
+	}
+
 	@Autowired
 	protected MockMvc mockMvc;
 

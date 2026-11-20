@@ -3,8 +3,11 @@ package CAPS.CAPS_GPU_Server_Manage.global.config;
 import java.time.Duration;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.context.properties.bind.Name;
 import org.springframework.validation.annotation.Validated;
 
+import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -14,7 +17,8 @@ import jakarta.validation.constraints.Size;
 /** application.yaml의 app.* 설정값. 값이 빠지거나 잘못되면 뜨는 단계에서 멈춘다. */
 @Validated
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup signup, @NotNull @Valid Auth auth) {
+public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup signup, @NotNull @Valid Auth auth,
+		@NotNull @Valid Access access, @NotNull @Valid Instance instance, @DefaultValue Push push) {
 
 	/** 액세스 토큰의 서명 키와 토큰 수명 */
 	public record Jwt(
@@ -29,5 +33,32 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 
 	/** 리프레시 쿠키 설정 */
 	public record Auth(boolean refreshCookieSecure) {
+	}
+
+	/** 인스턴스 접속 안내. 화면에는 GET /config로 내려간다. 접속 주소는 환경마다 달라 기본값이 없다 */
+	public record Access(
+			@NotBlank(message = "접속 주소(ACCESS_HOST)가 비어 있습니다") String host,
+			@NotBlank String sshCommandTemplate) {
+	}
+
+	/** 인스턴스 제한 */
+	public record Instance(@NotNull @Valid MaxActive maxActive) {
+
+		/** 한 사람이 동시에 띄울 수 있는 인스턴스 수. 수강생과 그 밖의 역할이 다르다 */
+		public record MaxActive(@Min(1) int student, @Name("default") @Min(1) int defaultLimit) {
+
+			public int forRole(Role role) {
+				return role == Role.STUDENT ? student : defaultLimit;
+			}
+		}
+	}
+
+	/** 웹 푸시. 공개 키를 넣지 않은 서버는 푸시를 쓰지 않는다 */
+	public record Push(String publicKey) {
+
+		/** 빈 값으로 넣은 것도 없는 것으로 본다 */
+		public Push {
+			publicKey = publicKey == null || publicKey.isBlank() ? null : publicKey.strip();
+		}
 	}
 }
