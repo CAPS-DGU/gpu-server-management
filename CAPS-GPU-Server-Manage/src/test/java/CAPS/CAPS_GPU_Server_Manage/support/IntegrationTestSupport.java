@@ -73,6 +73,15 @@ public abstract class IntegrationTestSupport {
 				studentNo, passwordEncoder.encode(PASSWORD), "시험 계정", role, status, mustChangePassword);
 	}
 
+	protected int userId(String studentNo) {
+		return jdbcTemplate.queryForObject("SELECT id FROM users WHERE student_no = ?", Integer.class, studentNo);
+	}
+
+	/** 연구실을 바로 넣고 그 id를 돌려준다. */
+	protected int insertLab(String name) {
+		return jdbcTemplate.queryForObject("INSERT INTO lab (name) VALUES (?) RETURNING id", Integer.class, name);
+	}
+
 	protected MvcResult login(String studentNo, String password) throws Exception {
 		return mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", studentNo, "password", password)))
 				.andExpect(status().isOk())
