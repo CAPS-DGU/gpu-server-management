@@ -50,7 +50,9 @@ public enum ErrorCode {
 
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "가입 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
-	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다.");
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
+	/** 주소와 인증만 열어 둔 API. 그 단계의 구현이 들어오면 쓰지 않는다 */
+	NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "아직 구현하지 않은 API입니다.");
 
 	private final HttpStatus status;
 	private final String message;

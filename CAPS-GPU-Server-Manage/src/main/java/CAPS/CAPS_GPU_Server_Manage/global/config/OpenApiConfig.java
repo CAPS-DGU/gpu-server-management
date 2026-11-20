@@ -20,7 +20,9 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 public class OpenApiConfig {
 
 	private static final String BEARER = "bearer-key";
+	private static final String RUNNER = "runner-token";
 	private static final String PUBLIC_PREFIX = "/api/v1/auth/";
+	private static final String RUNNER_PREFIX = "/internal/runner/";
 
 	@Bean
 	OpenAPI openApi() {
@@ -31,14 +33,21 @@ public class OpenApiConfig {
 						.description("로그인(/api/v1/auth/login)으로 받은 accessToken을 화면의 Authorize에 넣으면 "
 								+ "로그인이 필요한 API를 부를 수 있다."))
 				// 액세스 토큰을 Authorization: Bearer 헤더로 보낸다
-				.components(new Components().addSecuritySchemes(BEARER,
-						new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
+				.components(new Components()
+						.addSecuritySchemes(BEARER,
+								new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"))
+						// Runner 연동 API는 액세스 토큰이 아니라 Runner 토큰을 같은 헤더로 보낸다
+						.addSecuritySchemes(RUNNER, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer")
+								.description("Runner 토큰(RUNNER_API_TOKEN)")))
 				.addSecurityItem(new SecurityRequirement().addList(BEARER));
 	}
 
-	/** 인증 API는 토큰 없이 부르므로 문서에서도 토큰 표시를 뺀다. SecurityConfig의 permitAll 경로와 맞춘다. */
+	/**
+	 * 인증 API는 토큰 없이 부르므로 문서에서도 토큰 표시를 빼고, Runner 연동 API에는 Runner 토큰을 적는다.
+	 * SecurityConfig의 경로와 맞춘다.
+	 */
 	@Bean
-	OpenApiCustomizer publicAuthApis() {
+	OpenApiCustomizer securityByPath() {
 		return openApi -> {
 			if (openApi.getPaths() == null) {
 				return;
@@ -46,6 +55,9 @@ public class OpenApiConfig {
 			openApi.getPaths().forEach((path, item) -> {
 				if (path.startsWith(PUBLIC_PREFIX)) {
 					item.readOperations().forEach(operation -> operation.setSecurity(List.of()));
+				} else if (path.startsWith(RUNNER_PREFIX)) {
+					item.readOperations().forEach(
+							operation -> operation.setSecurity(List.of(new SecurityRequirement().addList(RUNNER))));
 				}
 			});
 		};

@@ -63,8 +63,18 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	public record Node(@Min(1) int offlineSeconds) {
 	}
 
-	/** Runner 연동. 이 시간(초) 안에 Runner가 가져가지 않은 인스턴스 요청은 시작 실패로 끝낸다 */
-	public record Runner(@Min(1) int requestTimeoutSeconds) {
+	/**
+	 * Runner 연동. requestTimeoutSeconds(초) 안에 Runner가 가져가지 않은 인스턴스 요청은 시작 실패로 끝낸다.
+	 * apiToken은 Runner가 내부 API(/internal/runner/**)를 부를 때 보내는 토큰이다.
+	 * 비밀 값이라 기본값이 없고, 넣지 않은 서버는 그 API를 모두 거절한다
+	 */
+	public record Runner(@Min(1) int requestTimeoutSeconds,
+			@Size(min = 32, message = "Runner 토큰은 32자 이상이어야 합니다") String apiToken) {
+
+		/** 빈 값으로 넣은 것도 없는 것으로 본다 */
+		public Runner {
+			apiToken = apiToken == null || apiToken.isBlank() ? null : apiToken.strip();
+		}
 	}
 
 	/** 크레딧. enforce를 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 꺼 두면 기록만 하고 잔액이 0 아래로 내려갈 수 있다 */

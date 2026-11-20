@@ -53,6 +53,9 @@ app:
   runner:
     # Runner가 이 시간(초) 안에 가져가지 않은 인스턴스 요청은 시작 실패(RUNNER_TIMEOUT)로 끝낸다
     request-timeout-seconds: 120
+    # Runner가 내부 API(/internal/runner/**)를 부를 때 보내는 토큰. 비밀 값이라 환경 변수로만 받고 기본값이 없다
+    # 32자 이상이어야 한다. 넣지 않은 서버는 그 API를 모두 401로 거절한다
+    api-token: ${RUNNER_API_TOKEN:}
   credit:
     # 크레딧 강제. 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 꺼 두면 사용분을 기록만 한다
     enforce: false
