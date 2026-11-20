@@ -18,7 +18,7 @@ curl http://localhost:8080/actuator/health
 - 로컬에서는 두 가지가 뜬다.
   - **PostgreSQL**: Docker 컨테이너로 띄운다. PC에 따로 설치하지 않는다.
   - **백엔드**: Gradle로 실행한다. 기본 주소는 `http://localhost:8080`이다.
-- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록 · 사용자와 연구실 관리**까지다. GPU가 없는 노트북에서도 그대로 된다.
+- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록 · 사용자와 연구실 관리 · 이미지 관리**까지다. GPU가 없는 노트북에서도 그대로 된다.
 - DB의 표(테이블)는 백엔드가 뜰 때 자동으로 만들어진다(Flyway). SQL 파일을 직접 돌릴 필요가 없다.
 
 ## 2. 준비물
@@ -65,7 +65,8 @@ cp .env.example .env
 openssl rand -base64 48
 ```
 
-- 나머지 값(`DB_NAME`, `DB_USERNAME`, `DB_PORT`, `SERVER_PORT`)은 그대로 둔다. 포트가 겹칠 때만 바꾼다(7장).
+- 나머지 값(`DB_NAME`, `DB_USERNAME`, `DB_PORT`, `SERVER_PORT`, `ACCESS_HOST`)은 그대로 둔다. 포트가 겹칠 때만 바꾼다(7장).
+- `ACCESS_HOST`는 화면에 접속 주소로 보일 값이다. 로컬에는 접속할 서버가 없어 `localhost`로 둔다. 전에 만든 `.env`에 이 줄이 없어도 `localhost`로 뜬다.
 - `.env`는 git에 올라가지 않게 막혀 있다. 안의 값을 메신저나 이슈에 붙여 넣지 않는다.
 - 두 값은 내 PC에서만 쓰인다. 다른 사람과 맞출 필요가 없다.
 
@@ -235,11 +236,17 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 | `GET /api/v1/admin/labs` | 연구실 목록. 구성원 수와 구성원 크레딧의 합이 함께 온다 | 관리자 토큰 |
 | `POST /api/v1/admin/labs` | 연구실 추가. 본문은 `name` | 관리자 토큰 |
 | `PATCH /api/v1/admin/labs/{labId}` | 연구실 이름 수정. 본문은 `name` | 관리자 토큰 |
+| `GET /api/v1/images` | 인스턴스를 만들 때 고를 수 있는 이미지. 켜진 것만, 기본 이미지가 먼저 온다 | 토큰 |
+| `GET /api/v1/config` | 화면용 설정값. 접속 주소, 접속 명령의 틀, 내 역할의 동시 인스턴스 상한 | 토큰 |
+| `GET /api/v1/admin/images` | 이미지 목록. 꺼진 이미지도 온다 | 관리자 토큰 |
+| `POST /api/v1/admin/images` | 이미지 추가. 본문은 `name`, `kind`(`RUNTIME` · `DEV`), `reference`, `libraries`, `builtAt`, `isDefault`, `enabled`. 처음 만든 이미지는 기본 이미지가 된다 | 관리자 토큰 |
+| `PATCH /api/v1/admin/images/{imageId}` | 이미지 수정. 위 칸 가운데 바꿀 것만 보낸다. `isDefault`를 `true`로 보내면 전의 기본 이미지는 내려간다 | 관리자 토큰 |
 | `GET /actuator/health` | 상태 확인 | 없음 |
 | `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.8) | 없음 |
 
 - 오류는 `{"code": "ACCOUNT_PENDING", "message": "…"}` 모양으로 온다. 입력 형식이 틀리면 어느 필드가 걸렸는지 `fieldErrors`가 함께 온다.
 - 사용자 목록처럼 페이지가 있는 목록은 `{"content": [...], "page": 0, "size": 20, "totalElements": 7, "totalPages": 1}` 모양으로 온다. `page`는 0부터, `size`는 기본 20이고 100까지다.
+- 기본 이미지는 하나이고 켜져 있어야 한다. 기본 이미지를 끄거나(`enabled: false`) 내리는(`isDefault: false`) 요청은 `400 VALIDATION_FAILED`다. 다른 이미지를 기본으로 올리면 바뀐다. 수정에서 `libraries`와 `builtAt`을 `null`로 보내면 그 칸이 비워진다.
 - 재발급과 로그아웃은 로그인 때 받은 `refresh_token` 쿠키로 동작한다. curl에서는 로그인에 `-c <쿠키 파일>`, 재발급·로그아웃에 `-b <쿠키 파일>`을 붙인다. 쿠키 파일은 저장소 밖에 둔다.
 - 기능이 늘어나면 이 표도 함께 고친다.
 
@@ -353,7 +360,8 @@ CAPS-GPU-Server-Manage/
     │   ├── auth/             가입 신청 · 로그인 · 토큰 재발급
     │   ├── user/             내 정보 · SSH 키 · 관리자의 사용자 관리(승인 · 수정 · 삭제 · 비밀번호 초기화)
     │   ├── lab/              연구실 목록 · 추가 · 이름 수정
-    │   └── global/           공통 설정 · 오류 응답 · 보안(JWT)
+    │   ├── image/            이미지 목록 · 추가 · 수정
+    │   └── global/           공통 설정 · 오류 응답 · 보안(JWT) · 화면용 설정값
     ├── main/resources/
     │   ├── application.yaml          공통 설정
     │   ├── application-local.yaml    내 PC용 (.env를 읽는다)
@@ -362,4 +370,4 @@ CAPS-GPU-Server-Manage/
     └── test/                 테스트
 ```
 
-도메인 폴더(`auth`, `user`, `lab`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
+도메인 폴더(`auth`, `user`, `lab`, `image`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
