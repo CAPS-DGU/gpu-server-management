@@ -13,6 +13,7 @@ public enum ErrorCode {
 	VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요."),
 	PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "현재 비밀번호가 다릅니다."),
 	SSH_KEY_INVALID(HttpStatus.BAD_REQUEST, "공개 키 형식이 아닙니다. 공개 키(.pub) 파일의 내용을 그대로 붙여 넣어 주세요."),
+	INVALID_AMOUNT(HttpStatus.BAD_REQUEST, "금액을 확인해 주세요."),
 
 	INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "학번 또는 비밀번호가 올바르지 않습니다."),
 	TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "액세스 토큰이 만료되었습니다."),

@@ -19,7 +19,8 @@ import jakarta.validation.constraints.Size;
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup signup, @NotNull @Valid Auth auth,
 		@NotNull @Valid Access access, @NotNull @Valid Instance instance, @NotNull @Valid Tier tier,
-		@NotNull @Valid Node node, @NotNull @Valid Runner runner, @DefaultValue Push push) {
+		@NotNull @Valid Node node, @NotNull @Valid Runner runner, @NotNull @Valid Credit credit,
+		@DefaultValue Push push) {
 
 	/** 액세스 토큰의 서명 키와 토큰 수명 */
 	public record Jwt(
@@ -64,6 +65,10 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 
 	/** Runner 연동. 이 시간(초) 안에 Runner가 가져가지 않은 인스턴스 요청은 시작 실패로 끝낸다 */
 	public record Runner(@Min(1) int requestTimeoutSeconds) {
+	}
+
+	/** 크레딧. enforce를 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 꺼 두면 기록만 하고 잔액이 0 아래로 내려갈 수 있다 */
+	public record Credit(boolean enforce) {
 	}
 
 	/** 웹 푸시. 공개 키를 넣지 않은 서버는 푸시를 쓰지 않는다 */
