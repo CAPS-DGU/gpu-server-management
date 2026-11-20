@@ -15,6 +15,7 @@ import CAPS.CAPS_GPU_Server_Manage.auth.dto.RefreshResult;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.SignupRequest;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.SignupResponse;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.TokenResponse;
+import CAPS.CAPS_GPU_Server_Manage.event.service.EventService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider;
@@ -38,10 +39,11 @@ public class AuthService {
 	private final UserService userService;
 	private final RefreshTokenService refreshTokenService;
 	private final SignupRateLimiter signupRateLimiter;
+	private final EventService eventService;
 	private final JwtProvider jwtProvider;
 	private final PasswordEncoder passwordEncoder;
 
-	/** 가입 신청. 승인 대기 계정을 만들 뿐 로그인시키지 않는다. */
+	/** 가입 신청. 승인 대기 계정을 만들 뿐 로그인시키지 않는다. 관리자가 볼 수 있게 이벤트를 같은 트랜잭션에서 남긴다. */
 	@Transactional
 	public SignupResponse signup(SignupRequest request, String clientIp) {
 		if (!signupRateLimiter.tryAcquire(clientIp)) {
@@ -49,6 +51,7 @@ public class AuthService {
 			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS);
 		}
 		User user = userService.registerPending(request.studentNo(), request.name(), request.password());
+		eventService.recordSignupRequested(user.getStudentNo(), user.getName());
 		log.info("가입 신청 접수 userId={}", user.getId());
 		return SignupResponse.from(user);
 	}

@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import CAPS.CAPS_GPU_Server_Manage.credit.service.CreditService;
+import CAPS.CAPS_GPU_Server_Manage.event.domain.EventType;
+import CAPS.CAPS_GPU_Server_Manage.event.service.EventService;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.DbConstraints;
@@ -39,6 +41,7 @@ import lombok.extern.slf4j.Slf4j;
  * 인스턴스: 생성 접수, 종료 접수, 관리자의 강제 종료 접수, 그리고 상태 전이.
  * 백엔드는 요청을 적어 둘 뿐이고 실제로 띄우고 끄는 일은 Runner가 한다. 결과는 Runner의 보고로 돌아온다.
  * 상태는 transit 한 곳에서만 바뀐다. 사용자 요청, 주기 작업, Runner 보고가 같은 규칙을 지난다.
+ * 소유자에게 알릴 일(강제 종료, 거절, 시작 실패, 비정상 종료, 상실)은 그 상태 변경과 같은 트랜잭션에서 이벤트로 남긴다.
  */
 @Slf4j
 @Service
@@ -57,6 +60,7 @@ public class InstanceService {
 	private final ImageService imageService;
 	private final SeatService seatService;
 	private final CreditService creditService;
+	private final EventService eventService;
 	private final AppProperties properties;
 	private final Clock clock;
 	private final SecureRandom secureRandom = new SecureRandom();
@@ -121,7 +125,10 @@ public class InstanceService {
 		return instanceQueryService.toSummary(instance);
 	}
 
-	/** 관리자가 사유를 적어 종료를 접수한다. 접수·준비·실행 중인 인스턴스에만 된다. 이미 종료 중이거나 끝난 것이면 409다. */
+	/**
+	 * 관리자가 사유를 적어 종료를 접수한다. 접수·준비·실행 중인 인스턴스에만 된다. 이미 종료 중이거나 끝난 것이면 409다.
+	 * 소유자에게 사유와 함께 알림을 남긴다.
+	 */
 	@Transactional
 	public AdminInstanceRow forceStop(Long adminId, Long instanceId, ForceStopRequest request) {
 		Instance instance = lock(instanceId);
@@ -130,6 +137,7 @@ public class InstanceService {
 			throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE,
 					instance.isActive() ? "이미 종료 중인 인스턴스입니다." : "이미 끝난 인스턴스입니다.");
 		}
+		eventService.recordInstanceForceStopped(instance, adminId);
 		// 사유의 글은 로그에 남기지 않는다. 인스턴스의 end_message에 있다
 		log.info("인스턴스 강제 종료 접수 instanceId={} userId={} adminId={}", instanceId, instance.getUser().getId(),
 				adminId);
@@ -176,13 +184,32 @@ public class InstanceService {
 			// 끝나는 전이. 실행된 적이 있으면 끝난 시각까지의 사용분을 같은 트랜잭션에서 정산한다(실행된 적이 없으면 과금이 없다).
 			// 전이가 되돌려지면 정산도 남지 않고, 한 인스턴스는 한 번만 끝나므로 정산도 한 번이다
 			creditService.settle(locked);
+			// 소유자에게 알릴 끝남이면 이벤트도 같은 트랜잭션에서 남긴다. 전이가 되돌려지면 알림도 남지 않는다
+			EventType event = endEventOf(locked);
+			if (event != null) {
+				eventService.recordInstanceEnded(event, locked);
+			}
 		}
-		// [8단계(이벤트·알림) 연결 지점] 전이에 딸린 이벤트를 여기서 남긴다:
-		//   강제 종료 접수(INSTANCE_FORCE_STOPPED), 시작 실패(INSTANCE_START_FAILED), 거절(INSTANCE_REJECTED),
-		//   비정상 종료(INSTANCE_TERMINATED), 상실(INSTANCE_LOST)
 		log.info("인스턴스 상태 변경 instanceId={} userId={} from={} to={} endReason={}", locked.getId(),
 				locked.getUser().getId(), from, locked.getStatus(), locked.getEndReason());
 		return new Transit(locked, from, true);
+	}
+
+	/**
+	 * 끝난 인스턴스에 딸린 이벤트의 종류. 사용자나 관리자가 종료를 눌러 끝난 것은 알릴 일이 아니라 null이다
+	 * (강제 종료는 접수할 때 이미 알렸다).
+	 */
+	private static EventType endEventOf(Instance ended) {
+		return switch (ended.getStatus()) {
+			case REJECTED -> EventType.INSTANCE_REJECTED;
+			case FAILED -> EventType.INSTANCE_START_FAILED;
+			case LOST -> EventType.INSTANCE_LOST;
+			// 종료됨 가운데는 실행 중에 비정상 종료된 것(HOST_OOM, KILLED, VRAM_OVERUSE)만 알린다
+			case STOPPED -> ended.getEndReason() != null && !ended.getEndReason().isStopRequest()
+					? EventType.INSTANCE_TERMINATED
+					: null;
+			default -> null;
+		};
 	}
 
 	private Instance lock(Long instanceId) {
