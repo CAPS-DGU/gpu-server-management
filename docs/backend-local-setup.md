@@ -18,7 +18,7 @@ curl http://localhost:8080/actuator/health
 - 로컬에서는 두 가지가 뜬다.
   - **PostgreSQL**: Docker 컨테이너로 띄운다. PC에 따로 설치하지 않는다.
   - **백엔드**: Gradle로 실행한다. 기본 주소는 `http://localhost:8080`이다.
-- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록 · 사용자와 연구실 관리 · 이미지 관리**까지다. GPU가 없는 노트북에서도 그대로 된다.
+- 지금 들어 있는 기능은 **가입 신청 · 관리자 승인 · 로그인 · 내 정보 · SSH 키 등록 · 사용자와 연구실 관리 · 이미지 관리 · 장비와 그래픽카드, 티어 관리**까지다. GPU가 없는 노트북에서도 그대로 된다.
 - DB의 표(테이블)는 백엔드가 뜰 때 자동으로 만들어진다(Flyway). SQL 파일을 직접 돌릴 필요가 없다.
 
 ## 2. 준비물
@@ -241,12 +241,28 @@ curl -X PATCH http://localhost:8080/api/v1/admin/users/2 \
 | `GET /api/v1/admin/images` | 이미지 목록. 꺼진 이미지도 온다 | 관리자 토큰 |
 | `POST /api/v1/admin/images` | 이미지 추가. 본문은 `name`, `kind`(`RUNTIME` · `DEV`), `reference`, `libraries`, `builtAt`, `isDefault`, `enabled`. 처음 만든 이미지는 기본 이미지가 된다 | 관리자 토큰 |
 | `PATCH /api/v1/admin/images/{imageId}` | 이미지 수정. 위 칸 가운데 바꿀 것만 보낸다. `isDefault`를 `true`로 보내면 전의 기본 이미지는 내려간다 | 관리자 토큰 |
+| `GET /api/v1/tiers` | 인스턴스를 만들 때 고를 수 있는 티어와 지금의 자리(`totalSlots`, `availableSlots`). 수강생에게는 실습 티어만 온다 | 토큰 |
+| `GET /api/v1/admin/nodes` | 장비 목록. 카드별 자리와 연산 상한, 장비의 티어별 자리가 함께 온다. 등록 대기 장비가 맨 위다 | 관리자 토큰 |
+| `POST /api/v1/admin/nodes/{nodeId}/register` | 등록 대기 장비의 등록. 본문은 `name`, `labId`(선택). 측정 중(`PENDING`)이 된다 | 관리자 토큰 |
+| `PATCH /api/v1/admin/nodes/{nodeId}` | 장비 수정. 본문은 `name`, `labId`, `maxInstances` 가운데 바꿀 것만 | 관리자 토큰 |
+| `POST /api/v1/admin/nodes/{nodeId}/calibrate` | 재측정 접수(`202`). 측정 중(`PENDING`)이 된다 | 관리자 토큰 |
+| `POST /api/v1/admin/nodes/{nodeId}/open` | 운영 시작. 운영 전(`READY`) 장비가 정상(`ACTIVE`)이 되고 사용자에게 자리가 보인다 | 관리자 토큰 |
+| `POST /api/v1/admin/nodes/{nodeId}/drain`, `…/resume` | 비우기(새 인스턴스를 받지 않는다)와 비우기 해제 | 관리자 토큰 |
+| `DELETE /api/v1/admin/nodes/{nodeId}` | 장비 삭제. 등록 대기 장비는 언제나, 그 밖에는 인스턴스 이력이 없을 때 | 관리자 토큰 |
+| `GET /api/v1/admin/gpus` | 그래픽카드 목록. 카드마다 정해 둔 자리와 남는 양이 온다. 쿼리는 `nodeId` | 관리자 토큰 |
+| `PUT /api/v1/admin/gpus/{gpuId}/tiers` | 카드를 티어별 개수로 나눈다. 본문은 `{"tiers": [{"tierId": 1, "slots": 2}]}`이고 그 카드의 자리 전부가 된다 | 관리자 토큰 |
+| `GET /api/v1/admin/tiers` | 티어 목록. 꺼진 티어도 온다. 쿼리 `gpuId`를 주면 그 카드에서의 필요량과 들어가는 수(`match`)가 함께 온다 | 관리자 토큰 |
+| `POST /api/v1/admin/tiers` | 티어 추가. 본문은 `name`, `color`, `usableMib`, `computeMode`(`SHARE` · `UNLIMITED`), `diskQuotaGb`, `creditPerHour`, `practice`, `enabled`. `gpuId`와 `slots`를 주면 만들면서 그 카드에 자리를 더한다 | 관리자 토큰 |
+| `PATCH /api/v1/admin/tiers/{tierId}` | 티어 수정. 위 칸 가운데 바꿀 것만 보낸다(`gpuId`, `slots`는 받지 않는다) | 관리자 토큰 |
 | `GET /actuator/health` | 상태 확인 | 없음 |
 | `GET /swagger-ui.html`, `GET /v3/api-docs` | API 문서 화면과 원본(4.8) | 없음 |
 
 - 오류는 `{"code": "ACCOUNT_PENDING", "message": "…"}` 모양으로 온다. 입력 형식이 틀리면 어느 필드가 걸렸는지 `fieldErrors`가 함께 온다.
 - 사용자 목록처럼 페이지가 있는 목록은 `{"content": [...], "page": 0, "size": 20, "totalElements": 7, "totalPages": 1}` 모양으로 온다. `page`는 0부터, `size`는 기본 20이고 100까지다.
 - 기본 이미지는 하나이고 켜져 있어야 한다. 기본 이미지를 끄거나(`enabled: false`) 내리는(`isDefault: false`) 요청은 `400 VALIDATION_FAILED`다. 다른 이미지를 기본으로 올리면 바뀐다. 수정에서 `libraries`와 `builtAt`을 `null`로 보내면 그 칸이 비워진다.
+- 장비는 서버가 먼저 연결해 "등록 대기"로 나타나고, 등록 → 측정 → 카드 나누기(티어 지정) → 운영 시작을 거쳐야 사용자에게 자리가 보인다. 서버의 연결 보고와 측정 보고를 받는 API는 아직 없다(Runner 연동 단계에서 생긴다). 그래서 지금은 장비 목록과 그래픽카드 목록이 비어 있는 것이 정상이고, 티어는 만들 수 있지만 자리는 0으로 보인다.
+- 카드 나누기는 자리의 합이 그 카드에 들어가야 저장된다. 자리 하나의 필요량은 `티어의 가용 크기 + 그 카드 모델의 손실 + 여유분`이고, 넘치면 `409 GPU_PLAN_TOO_LARGE`다(자리마다 1MiB까지는 봐준다. 설정값 `app.tier.smaller-tolerance-mib`). 공간이 남는 것은 막지 않는다. 자리의 연산 상한(`computeLimitPct`)은 적는 값이 아니고 나눈 결과에서 계산되어 응답에 담긴다.
+- 장비의 `online`은 마지막 보고가 30초 안에 있었는지다(설정값 `app.node.offline-seconds`). 운영 시작은 자리를 정한 카드가 있고, 자리가 넘치는 카드가 없고, 장비가 온라인이어야 된다. 아니면 `409 NODE_NOT_READY`이고 `message`에 이유가 적힌다.
 - 재발급과 로그아웃은 로그인 때 받은 `refresh_token` 쿠키로 동작한다. curl에서는 로그인에 `-c <쿠키 파일>`, 재발급·로그아웃에 `-b <쿠키 파일>`을 붙인다. 쿠키 파일은 저장소 밖에 둔다.
 - 기능이 늘어나면 이 표도 함께 고친다.
 
@@ -361,6 +377,8 @@ CAPS-GPU-Server-Manage/
     │   ├── user/             내 정보 · SSH 키 · 관리자의 사용자 관리(승인 · 수정 · 삭제 · 비밀번호 초기화)
     │   ├── lab/              연구실 목록 · 추가 · 이름 수정
     │   ├── image/            이미지 목록 · 추가 · 수정
+    │   ├── node/             장비 등록 · 수정 · 재측정 접수 · 운영 시작 · 비우기 · 삭제, 그래픽카드와 모델
+    │   ├── tier/             티어 목록 · 추가 · 수정, 카드 나누기, 자리와 연산 상한 계산
     │   └── global/           공통 설정 · 오류 응답 · 보안(JWT) · 화면용 설정값
     ├── main/resources/
     │   ├── application.yaml          공통 설정
@@ -370,4 +388,4 @@ CAPS-GPU-Server-Manage/
     └── test/                 테스트
 ```
 
-도메인 폴더(`auth`, `user`, `lab`, `image`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
+도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`) 안은 `controller` · `service` · `repository` · `domain` · `dto`로 나뉜다.
