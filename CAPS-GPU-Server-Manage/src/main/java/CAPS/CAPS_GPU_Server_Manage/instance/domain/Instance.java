@@ -1,14 +1,13 @@
 package CAPS.CAPS_GPU_Server_Manage.instance.domain;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.Instant;
 
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditMath;
 import CAPS.CAPS_GPU_Server_Manage.image.domain.Image;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
@@ -43,8 +42,6 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Instance {
-
-	private static final BigDecimal SECONDS_PER_HOUR = BigDecimal.valueOf(3600);
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -205,15 +202,11 @@ public class Instance {
 	}
 
 	/**
-	 * 이 인스턴스가 쓴 크레딧: 요율 × 실행한 시간(초) ÷ 3600, 소수 둘째 자리에서 반올림.
-	 * 실행 중이면 지금까지, 끝났으면 끝난 시각까지다. 실행된 적이 없으면 0이다.
+	 * 이 인스턴스가 쓴 크레딧. 실행 중이면 지금까지, 끝났으면 끝난 시각까지이고(끝날 때의 정산 금액과 같다), 실행된 적이 없으면 0이다.
+	 * 식은 CreditMath에 있다.
 	 */
 	public BigDecimal accruedCredit(Instant now) {
-		if (startedAt == null) {
-			return BigDecimal.ZERO.setScale(2);
-		}
-		long seconds = Math.max(Duration.between(startedAt, endedAt != null ? endedAt : now).getSeconds(), 0);
-		return creditPerHour.multiply(BigDecimal.valueOf(seconds)).divide(SECONDS_PER_HOUR, 2, RoundingMode.HALF_UP);
+		return CreditMath.usage(creditPerHour, startedAt, endedAt != null ? endedAt : now);
 	}
 
 	@PrePersist

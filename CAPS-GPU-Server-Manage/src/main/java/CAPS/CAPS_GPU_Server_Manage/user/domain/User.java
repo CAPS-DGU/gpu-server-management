@@ -144,6 +144,14 @@ public class User {
 		this.lastLoginAt = now;
 	}
 
+	/**
+	 * 정산된 잔액에 그만큼을 더한다. 음수면 줄어든다. 크레딧 원장에 한 줄을 적는 것과 같은 트랜잭션에서, 이 계정의 행을 잠근 뒤에만 부른다.
+	 * 바뀐 칸만 쓰므로(@DynamicUpdate) 그사이 다른 요청이 고친 역할·상태·로그인 시각을 건드리지 않는다.
+	 */
+	public void addCredit(BigDecimal amount) {
+		this.creditBalance = this.creditBalance.add(amount);
+	}
+
 	@PrePersist
 	void onCreate() {
 		Instant now = Instant.now();
