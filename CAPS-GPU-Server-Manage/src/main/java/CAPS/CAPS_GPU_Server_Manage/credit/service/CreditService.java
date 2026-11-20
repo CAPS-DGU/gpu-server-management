@@ -51,7 +51,7 @@ public class CreditService {
 
 	/**
 	 * 내 크레딧: 추정 잔액, 정산된 잔액, 감소 속도, 남은 시간. 과금 중인 인스턴스의 지금까지의 사용분을 빼서 계산한다.
-	 * [8단계(이벤트·알림) 연결 지점] 크레딧 점검(5분 주기)이 같은 계산으로 남은 시간이 1시간 아래인 사용자를 찾아 CREDIT_LOW를 남긴다
+	 * 크레딧 점검(event 도메인의 CreditLowJob)이 같은 식(CreditMath)으로 남은 시간이 1시간 아래인 사용자를 찾아 CREDIT_LOW를 남긴다
 	 */
 	@Transactional(readOnly = true)
 	public CreditSummary summary(Long userId) {
