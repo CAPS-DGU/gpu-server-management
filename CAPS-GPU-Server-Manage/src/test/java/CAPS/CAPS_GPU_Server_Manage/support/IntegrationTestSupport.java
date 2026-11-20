@@ -88,6 +88,40 @@ public abstract class IntegrationTestSupport {
 		return jdbcTemplate.queryForObject("INSERT INTO lab (name) VALUES (?) RETURNING id", Integer.class, name);
 	}
 
+	/** 그래픽카드 모델을 바로 넣고 그 id를 돌려준다. 모델은 측정 보고가 만드는데, 그 API는 Runner 연동 단계에서 생긴다. */
+	protected int insertGpuModel(String name, int vramMib, int lossMib, int marginMib) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO gpu_model (name, vram_mib, loss_mib, margin_mib) VALUES (?, ?, ?, ?) RETURNING id",
+				Integer.class, name, vramMib, lossMib, marginMib);
+	}
+
+	/**
+	 * 장비를 바로 넣고 그 id를 돌려준다. 장비는 서버의 연결 보고가 만드는데, 그 API는 Runner 연동 단계에서 생긴다.
+	 * 방금 보고가 온 것으로 넣는다. 등록 대기(DISCOVERED)가 아니면 등록과 측정이 끝난 것으로 넣는다.
+	 */
+	protected int insertNode(String name, String status, Integer labId, Integer maxInstances) {
+		boolean registered = !"DISCOVERED".equals(status);
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO node (name, machine_id, host, lab_id, status, cpu_cores, ram_mib, disk_gb, max_instances, "
+						+ "driver_version, reported_gpus, registered_at, calibrated_at, last_heartbeat_at) "
+						+ "VALUES (?, ?, '192.168.0.10', ?, ?, 8, 31744, 460, ?, '580.178.04', '시험 카드 × 1', "
+						+ "CASE WHEN ? THEN now() END, CASE WHEN ? THEN now() END, now()) RETURNING id",
+				Integer.class, name, "test-" + name, labId, status, maxInstances, registered, registered);
+	}
+
+	/** 그래픽카드를 바로 넣고 그 id를 돌려준다. 카드는 측정 보고가 만든다. */
+	protected int insertGpu(int nodeId, int gpuModelId, int deviceIndex, int poolMib) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO gpu (node_id, gpu_model_id, device_index, pool_mib) VALUES (?, ?, ?, ?) RETURNING id",
+				Integer.class, nodeId, gpuModelId, deviceIndex, poolMib);
+	}
+
+	/** 장비의 마지막 보고를 그만큼 전으로 돌린다. 0이면 방금 보고가 온 것이다. */
+	protected void setHeartbeatSecondsAgo(int nodeId, int seconds) {
+		jdbcTemplate.update("UPDATE node SET last_heartbeat_at = now() - make_interval(secs => ?) WHERE id = ?", seconds,
+				nodeId);
+	}
+
 	protected MvcResult login(String studentNo, String password) throws Exception {
 		return mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", studentNo, "password", password)))
 				.andExpect(status().isOk())
