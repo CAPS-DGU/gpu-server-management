@@ -2,6 +2,7 @@ package CAPS.CAPS_GPU_Server_Manage.image.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -52,8 +53,10 @@ public class ImageService {
 	/** 관리자용 목록. 꺼진 이미지도 온다. */
 	@Transactional(readOnly = true)
 	public List<ImageResponse> listAll() {
-		// 실행 중인 인스턴스 수는 6단계(인스턴스)에서 채운다. 그 전에는 0이다
-		return imageRepository.findAllInListOrder(false).stream().map(image -> ImageResponse.of(image, 0)).toList();
+		Map<Long, Long> activeInstances = imageRepository.countActiveInstancesByImage();
+		return imageRepository.findAllInListOrder(false).stream()
+				.map(image -> ImageResponse.of(image, activeInstances.getOrDefault(image.getId(), 0L)))
+				.toList();
 	}
 
 	/** 이미지를 추가한다. 이미지가 하나도 없을 때 만든 첫 이미지는 기본이 된다. */
@@ -76,6 +79,7 @@ public class ImageService {
 		Image image = imageRepository.save(Image.of(request.name().strip(), request.kind(), request.reference(),
 				blankToNull(request.libraries()), request.builtAt(), makeDefault, enabled));
 		log.info("이미지 추가 imageId={} default={} enabled={} adminId={}", image.getId(), makeDefault, enabled, adminId);
+		// 방금 만든 이미지로 떠 있는 인스턴스는 없다
 		return ImageResponse.of(image, 0);
 	}
 
@@ -136,7 +140,7 @@ public class ImageService {
 			log.info("이미지 수정 imageId={} changed={} default={} enabled={} adminId={}", imageId, changed,
 					image.isDefaultImage(), image.isEnabled(), adminId);
 		}
-		return ImageResponse.of(image, 0);
+		return ImageResponse.of(image, imageRepository.countActiveInstancesByImage().getOrDefault(imageId, 0L));
 	}
 
 	/** 앞뒤의 공백을 떼고, 남는 글자가 없으면 비운 것으로 본다. */

@@ -1,9 +1,13 @@
 package CAPS.CAPS_GPU_Server_Manage.user.repository;
 
+import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
 import static CAPS.CAPS_GPU_Server_Manage.lab.domain.QLab.lab;
 import static CAPS.CAPS_GPU_Server_Manage.user.domain.QUser.user;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -14,6 +18,7 @@ import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
@@ -49,6 +54,23 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 				.where(where)
 				.fetchOne();
 		return new PageImpl<>(content, pageable, total == null ? 0 : total);
+	}
+
+	/** 읽기 전용 집계라 instance를 여기서 바로 읽는다. */
+	@Override
+	public Map<Long, Long> countActiveInstancesByUser(Collection<Long> userIds) {
+		if (userIds.isEmpty()) {
+			return Map.of();
+		}
+		NumberExpression<Long> count = instance.count();
+		return queryFactory
+				.select(instance.user.id, count)
+				.from(instance)
+				.where(instance.user.id.in(userIds), instance.status.in(InstanceStatus.ACTIVE))
+				.groupBy(instance.user.id)
+				.fetch()
+				.stream()
+				.collect(Collectors.toMap(row -> row.get(instance.user.id), row -> row.get(count)));
 	}
 
 	/** 학번이나 이름에 그 글자가 들어 있는 계정. 대소문자는 가리지 않고, %와 _도 글자 그대로 찾는다. */

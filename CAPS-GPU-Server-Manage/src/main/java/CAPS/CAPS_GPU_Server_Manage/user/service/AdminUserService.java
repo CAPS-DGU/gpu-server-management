@@ -3,10 +3,12 @@ package CAPS.CAPS_GPU_Server_Manage.user.service;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -50,8 +52,11 @@ public class AdminUserService {
 	/** 사용자 목록. 승인 대기 계정이 맨 위에 오고 그다음은 최근 가입순이다. */
 	@Transactional(readOnly = true)
 	public PageResponse<AdminUserResponse> list(UserSearchCondition condition, Pageable pageable) {
-		// 활성 인스턴스 수는 6단계(인스턴스)에서 채운다
-		return PageResponse.from(userRepository.search(condition, pageable).map(user -> AdminUserResponse.of(user, 0)));
+		Page<User> users = userRepository.search(condition, pageable);
+		Map<Long, Long> activeInstances = userRepository
+				.countActiveInstancesByUser(users.getContent().stream().map(User::getId).toList());
+		return PageResponse.from(users.map(user -> AdminUserResponse.of(user,
+				activeInstances.getOrDefault(user.getId(), 0L).intValue())));
 	}
 
 	/** 가입 신청을 승인한다. 역할과 소속을 함께 정할 수 있다. adminId는 승인한 관리자다. */
@@ -65,6 +70,7 @@ public class AdminUserService {
 		Lab lab = request != null && request.labId() != null ? labService.getById(request.labId()) : user.getLab();
 		user.approve(role, lab);
 		log.info("가입 승인 userId={} role={} labId={} adminId={}", userId, role, idOf(lab), adminId);
+		// 승인 대기 계정은 로그인한 적이 없어 인스턴스가 없다
 		return AdminUserResponse.of(user, 0);
 	}
 
@@ -118,7 +124,8 @@ public class AdminUserService {
 			log.info("사용자 정보 변경 userId={} changed={} role={} labId={} status={} adminId={}", userId, changed,
 					user.getRole(), idOf(user.getLab()), user.getStatus(), adminId);
 		}
-		return AdminUserResponse.of(user, 0);
+		return AdminUserResponse.of(user,
+				userRepository.countActiveInstancesByUser(List.of(userId)).getOrDefault(userId, 0L).intValue());
 	}
 
 	private static Long idOf(Lab lab) {

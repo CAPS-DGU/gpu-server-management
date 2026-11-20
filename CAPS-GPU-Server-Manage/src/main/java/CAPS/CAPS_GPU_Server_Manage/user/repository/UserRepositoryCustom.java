@@ -1,5 +1,8 @@
 package CAPS.CAPS_GPU_Server_Manage.user.repository;
 
+import java.util.Collection;
+import java.util.Map;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -14,4 +17,7 @@ public interface UserRepositoryCustom {
 	 * 응답에 소속이 들어가므로 연구실까지 함께 읽는다.
 	 */
 	Page<User> search(UserSearchCondition condition, Pageable pageable);
+
+	/** 그 사용자들의 활성 인스턴스 수. 활성 인스턴스가 없는 사용자는 들어 있지 않다. */
+	Map<Long, Long> countActiveInstancesByUser(Collection<Long> userIds);
 }

@@ -1,5 +1,6 @@
 package CAPS.CAPS_GPU_Server_Manage.node.repository;
 
+import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QGpu.gpu;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QGpuModel.gpuModel;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QNode.node;
@@ -7,10 +8,13 @@ import static CAPS.CAPS_GPU_Server_Manage.node.domain.QNode.node;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import com.querydsl.core.types.Predicate;
+import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
 import lombok.RequiredArgsConstructor;
@@ -60,10 +64,21 @@ public class GpuRepositoryImpl implements GpuRepositoryCustom {
 	}
 
 	/**
-	 * 인스턴스는 6단계에서 생긴다. 그때 instance를 카드로 묶어 설정값 + 여유분을 더해 채우고, 그 전에는 비어 있다(모두 0).
+	 * 읽기 전용 집계라 instance를 여기서 바로 읽는다.
+	 * 인스턴스 하나가 차지하는 몫은 그 카드에 건 설정값(instance.vram_limit_mib) + 그 카드 모델의 여유분이다.
 	 */
 	@Override
 	public Map<Long, Long> sumAllocatedMibByGpu() {
-		return Map.of();
+		NumberExpression<Long> allocated = instance.vramLimitMib.add(gpuModel.marginMib).sumLong();
+		return queryFactory
+				.select(gpu.id, allocated)
+				.from(instance)
+				.join(instance.gpu, gpu)
+				.join(gpu.model, gpuModel)
+				.where(instance.status.in(InstanceStatus.ACTIVE))
+				.groupBy(gpu.id)
+				.fetch()
+				.stream()
+				.collect(Collectors.toMap(row -> row.get(gpu.id), row -> row.get(allocated)));
 	}
 }

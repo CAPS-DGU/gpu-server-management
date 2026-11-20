@@ -1,13 +1,17 @@
 package CAPS.CAPS_GPU_Server_Manage.tier.repository;
 
+import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
 import static CAPS.CAPS_GPU_Server_Manage.tier.domain.QTier.tier;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
+import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
@@ -41,9 +45,17 @@ public class TierRepositoryImpl implements TierRepositoryCustom {
 				.fetch();
 	}
 
-	/** 인스턴스는 6단계에서 생긴다. 그때 instance를 티어로 묶어 세어 채우고, 그 전에는 비어 있다(모두 0). */
+	/** 읽기 전용 집계라 instance를 여기서 바로 읽는다. 아직 카드에 놓이지 않은 인스턴스(배치 전)도 센다. */
 	@Override
 	public Map<Long, Long> countActiveInstancesByTier() {
-		return Map.of();
+		NumberExpression<Long> count = instance.count();
+		return queryFactory
+				.select(instance.tier.id, count)
+				.from(instance)
+				.where(instance.status.in(InstanceStatus.ACTIVE))
+				.groupBy(instance.tier.id)
+				.fetch()
+				.stream()
+				.collect(Collectors.toMap(row -> row.get(instance.tier.id), row -> row.get(count)));
 	}
 }
