@@ -18,7 +18,8 @@ import jakarta.validation.constraints.Size;
 @Validated
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup signup, @NotNull @Valid Auth auth,
-		@NotNull @Valid Access access, @NotNull @Valid Instance instance, @DefaultValue Push push) {
+		@NotNull @Valid Access access, @NotNull @Valid Instance instance, @NotNull @Valid Tier tier,
+		@NotNull @Valid Node node, @DefaultValue Push push) {
 
 	/** 액세스 토큰의 서명 키와 토큰 수명 */
 	public record Jwt(
@@ -51,6 +52,14 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 				return role == Role.STUDENT ? student : defaultLimit;
 			}
 		}
+	}
+
+	/** 카드 나누기. 자리의 합이 풀에 들어가는지 볼 때 자리마다 봐주는 양(MiB)이다 */
+	public record Tier(@Min(0) int smallerToleranceMib) {
+	}
+
+	/** 장비. 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다 */
+	public record Node(@Min(1) int offlineSeconds) {
 	}
 
 	/** 웹 푸시. 공개 키를 넣지 않은 서버는 푸시를 쓰지 않는다 */

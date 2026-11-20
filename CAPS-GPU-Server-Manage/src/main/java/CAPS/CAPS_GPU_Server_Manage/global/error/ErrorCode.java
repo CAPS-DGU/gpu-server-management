@@ -32,6 +32,14 @@ public enum ErrorCode {
 	SSH_KEY_DUPLICATED(HttpStatus.CONFLICT, "이미 등록한 키입니다."),
 	SSH_KEY_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "SSH 키는 10개까지 등록할 수 있습니다."),
 	LAB_NAME_DUPLICATED(HttpStatus.CONFLICT, "이미 있는 연구실 이름입니다."),
+	NODE_NAME_DUPLICATED(HttpStatus.CONFLICT, "이미 있는 장비 이름입니다."),
+	INVALID_NODE_STATE(HttpStatus.CONFLICT, "장비가 지금 상태에서는 할 수 없는 요청입니다."),
+	NODE_NOT_READY(HttpStatus.CONFLICT, "운영을 시작할 수 없는 장비입니다."),
+	NODE_NOT_EMPTY(HttpStatus.CONFLICT, "활성 인스턴스가 있어 다시 측정할 수 없습니다. 먼저 장비를 비워 주세요."),
+	NODE_IN_USE(HttpStatus.CONFLICT, "인스턴스 이력이 있어 지울 수 없습니다."),
+	TIER_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 티어가 있습니다."),
+	GPU_PLAN_TOO_LARGE(HttpStatus.CONFLICT, "정한 자리가 그래픽카드에 들어가지 않습니다."),
+	GPU_TIER_IN_USE(HttpStatus.CONFLICT, "사용 중인 자리보다 적게 줄일 수 없습니다."),
 
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "가입 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
