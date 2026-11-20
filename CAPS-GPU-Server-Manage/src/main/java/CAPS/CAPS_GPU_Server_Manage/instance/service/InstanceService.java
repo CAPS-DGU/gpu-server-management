@@ -9,6 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import CAPS.CAPS_GPU_Server_Manage.credit.service.CreditService;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.DbConstraints;
@@ -55,6 +56,7 @@ public class InstanceService {
 	private final TierService tierService;
 	private final ImageService imageService;
 	private final SeatService seatService;
+	private final CreditService creditService;
 	private final AppProperties properties;
 	private final Clock clock;
 	private final SecureRandom secureRandom = new SecureRandom();
@@ -64,8 +66,9 @@ public class InstanceService {
 	}
 
 	/**
-	 * 생성 요청을 접수한다. 티어 → 이미지 → 동시 인스턴스 상한 → 이름 중복 → 빈 자리 순서로 확인하고 REQUESTED로 저장한다.
+	 * 생성 요청을 접수한다. 티어 → 이미지 → 동시 인스턴스 상한 → 이름 중복 → 빈 자리 → 크레딧 순서로 확인하고 REQUESTED로 저장한다.
 	 * 빈 자리 확인은 안내용이다. 실제로 놓을 수 있는지는 Runner가 판정하고, 그사이 자리가 차면 거절됨(REJECTED)으로 끝난다.
+	 * 크레딧은 강제가 켜져 있을 때만 본다(app.credit.enforce).
 	 */
 	@Transactional
 	public InstanceDetail create(Long userId, CreateInstanceRequest request) {
@@ -92,7 +95,8 @@ public class InstanceService {
 		if (seatService.countByTier().getOrDefault(tier.getId(), SeatService.Seats.NONE).available() <= 0) {
 			throw new ApiException(ErrorCode.NO_CAPACITY);
 		}
-		// [7단계(크레딧) 연결 지점] 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 여기서 409 INSUFFICIENT_CREDIT로 거절한다
+		// 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT다
+		creditService.requireCredit(user);
 
 		Instance instance = saveUniqueName(Instance.request(user, tier, image, request.name(), newToken()));
 		log.info("인스턴스 생성 접수 instanceId={} userId={} tierId={} imageId={}", instance.getId(), userId, tier.getId(),
@@ -168,7 +172,11 @@ public class InstanceService {
 		if (!locked.apply(transition)) {
 			return new Transit(locked, from, false);
 		}
-		// [7단계(크레딧) 연결 지점] 실행된 적이 있는 인스턴스가 끝나는 전이(STOPPED, LOST)면 여기서 사용분을 정산한다
+		if (!locked.isActive()) {
+			// 끝나는 전이. 실행된 적이 있으면 끝난 시각까지의 사용분을 같은 트랜잭션에서 정산한다(실행된 적이 없으면 과금이 없다).
+			// 전이가 되돌려지면 정산도 남지 않고, 한 인스턴스는 한 번만 끝나므로 정산도 한 번이다
+			creditService.settle(locked);
+		}
 		// [8단계(이벤트·알림) 연결 지점] 전이에 딸린 이벤트를 여기서 남긴다:
 		//   강제 종료 접수(INSTANCE_FORCE_STOPPED), 시작 실패(INSTANCE_START_FAILED), 거절(INSTANCE_REJECTED),
 		//   비정상 종료(INSTANCE_TERMINATED), 상실(INSTANCE_LOST)
