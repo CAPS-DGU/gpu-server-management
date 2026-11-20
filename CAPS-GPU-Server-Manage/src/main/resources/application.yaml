@@ -50,4 +50,7 @@ app:
   node:
     # 장비의 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다
     offline-seconds: 30
+  runner:
+    # Runner가 이 시간(초) 안에 가져가지 않은 인스턴스 요청은 시작 실패(RUNNER_TIMEOUT)로 끝낸다
+    request-timeout-seconds: 120
   # 웹 푸시의 서버 공개 키(app.push.public-key)는 푸시를 쓸 때만 넣는다. 없으면 화면이 푸시 스위치를 숨긴다

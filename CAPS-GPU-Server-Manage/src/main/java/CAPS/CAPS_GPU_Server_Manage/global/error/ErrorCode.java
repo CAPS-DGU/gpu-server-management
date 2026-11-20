@@ -22,6 +22,7 @@ public enum ErrorCode {
 	ACCOUNT_DISABLED(HttpStatus.FORBIDDEN, "비활성화된 계정입니다."),
 	PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "비밀번호를 먼저 변경해야 합니다."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+	TIER_NOT_ALLOWED(HttpStatus.FORBIDDEN, "고를 수 없는 티어입니다."),
 
 	NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
@@ -40,6 +41,11 @@ public enum ErrorCode {
 	TIER_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 티어가 있습니다."),
 	GPU_PLAN_TOO_LARGE(HttpStatus.CONFLICT, "정한 자리가 그래픽카드에 들어가지 않습니다."),
 	GPU_TIER_IN_USE(HttpStatus.CONFLICT, "사용 중인 자리보다 적게 줄일 수 없습니다."),
+	NO_CAPACITY(HttpStatus.CONFLICT, "선택한 티어에 남은 자리가 없습니다."),
+	INSTANCE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "동시에 띄울 수 있는 인스턴스 수를 넘었습니다."),
+	INSTANCE_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 인스턴스가 이미 있습니다."),
+	INSUFFICIENT_CREDIT(HttpStatus.CONFLICT, "크레딧이 부족합니다."),
+	INVALID_INSTANCE_STATE(HttpStatus.CONFLICT, "인스턴스가 지금 상태에서는 할 수 없는 요청입니다."),
 
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "가입 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
