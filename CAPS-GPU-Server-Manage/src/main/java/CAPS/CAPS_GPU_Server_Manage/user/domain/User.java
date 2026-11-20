@@ -144,6 +144,11 @@ public class User {
 		this.lastLoginAt = now;
 	}
 
+	/** 지금까지의 알림을 모두 읽은 것으로 한다. 이 시각보다 뒤에 생긴 알림만 읽지 않은 알림이다. */
+	public void markNotificationsRead(Instant now) {
+		this.notificationsReadAt = now;
+	}
+
 	/**
 	 * 정산된 잔액에 그만큼을 더한다. 음수면 줄어든다. 크레딧 원장에 한 줄을 적는 것과 같은 트랜잭션에서, 이 계정의 행을 잠근 뒤에만 부른다.
 	 * 바뀐 칸만 쓰므로(@DynamicUpdate) 그사이 다른 요청이 고친 역할·상태·로그인 시각을 건드리지 않는다.

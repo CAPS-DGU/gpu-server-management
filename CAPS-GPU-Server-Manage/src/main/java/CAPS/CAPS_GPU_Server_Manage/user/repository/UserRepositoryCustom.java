@@ -1,5 +1,6 @@
 package CAPS.CAPS_GPU_Server_Manage.user.repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 
@@ -20,6 +21,12 @@ public interface UserRepositoryCustom {
 
 	/** 그 사용자들의 활성 인스턴스 수. 활성 인스턴스가 없는 사용자는 들어 있지 않다. */
 	Map<Long, Long> countActiveInstancesByUser(Collection<Long> userIds);
+
+	/**
+	 * 그 사용자의 알림 가운데 그 시각보다 뒤에 생긴 것의 수(읽지 않은 알림 수). after가 null이면(읽은 적이 없으면) 전부를 센다.
+	 * 알림 목록의 unreadCount와 같은 조건이다.
+	 */
+	long countNotificationsAfter(Long userId, Instant after);
 
 	/**
 	 * 이미 읽어 둔 계정을 DB의 지금 값으로 다시 읽는다. 행을 잠근 바로 뒤에 부른다.

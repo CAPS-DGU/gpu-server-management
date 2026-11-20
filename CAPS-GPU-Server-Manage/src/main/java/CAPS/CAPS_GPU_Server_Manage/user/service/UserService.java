@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.user.service;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -25,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 계정: 가입 신청 저장, 인증에 쓰는 조회, 내 정보, 비밀번호 변경, 그리고 정산된 크레딧 잔액을 읽고 고치는 일.
+ * 계정: 가입 신청 저장, 인증에 쓰는 조회, 내 정보, 비밀번호 변경, 정산된 크레딧 잔액을 읽고 고치는 일, 알림을 읽은 시각을 적는 일.
  * 관리자의 사용자 관리는 AdminUserService에 있다.
  */
 @Slf4j
@@ -120,8 +121,18 @@ public class UserService {
 	@Transactional(readOnly = true)
 	public MeResponse getMe(Long userId) {
 		User user = userRepository.findWithLabById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-		// 안 읽은 알림 수는 8단계(이벤트·알림)에서 채운다
-		return MeResponse.of(user, (int) sshKeyRepository.countByUserId(userId), 0);
+		return MeResponse.of(user, (int) sshKeyRepository.countByUserId(userId),
+				(int) userRepository.countNotificationsAfter(userId, user.getNotificationsReadAt()));
+	}
+
+	/**
+	 * 지금까지의 알림을 모두 읽은 것으로 적는다(users.notifications_read_at). 알림(event 도메인)의 NotificationService가 부른다.
+	 * 바뀐 칸만 쓰므로 그사이 다른 요청이 고친 잔액이나 상태를 건드리지 않는다.
+	 */
+	@Transactional
+	public void markNotificationsRead(Long userId, Instant now) {
+		User user = userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		user.markNotificationsRead(now);
 	}
 
 	/** 비밀번호를 바꾸고, 이 로그인을 뺀 나머지 리프레시 토큰을 폐기한다. */

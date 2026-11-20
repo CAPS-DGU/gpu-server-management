@@ -1,9 +1,11 @@
 package CAPS.CAPS_GPU_Server_Manage.user.repository;
 
+import static CAPS.CAPS_GPU_Server_Manage.event.domain.QEvent.event;
 import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
 import static CAPS.CAPS_GPU_Server_Manage.lab.domain.QLab.lab;
 import static CAPS.CAPS_GPU_Server_Manage.user.domain.QUser.user;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +75,17 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 				.fetch()
 				.stream()
 				.collect(Collectors.toMap(row -> row.get(instance.user.id), row -> row.get(count)));
+	}
+
+	/** 읽기 전용 집계라 event를 여기서 바로 읽는다. 알림은 이벤트 가운데 대상 사용자가 그 사용자인 줄이다. */
+	@Override
+	public long countNotificationsAfter(Long userId, Instant after) {
+		Long count = queryFactory
+				.select(event.count())
+				.from(event)
+				.where(event.user.id.eq(userId), after == null ? null : event.createdAt.gt(after))
+				.fetchOne();
+		return count == null ? 0 : count;
 	}
 
 	@Override
