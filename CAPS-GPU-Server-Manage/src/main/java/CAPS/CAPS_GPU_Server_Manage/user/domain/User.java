@@ -3,6 +3,8 @@ package CAPS.CAPS_GPU_Server_Manage.user.domain;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -21,9 +23,14 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 사용자 계정. user는 PostgreSQL 예약어라 테이블 이름은 users다. */
+/**
+ * 사용자 계정. user는 PostgreSQL 예약어라 테이블 이름은 users다.
+ * 수정할 때는 바뀐 칸만 쓴다(@DynamicUpdate). 한 계정의 다른 칸을 고치는 요청이 겹쳐도 서로의 결과를 덮어쓰지 않는다.
+ * 예: 로그인 시각을 적는 사이에 관리자가 바꾼 상태가 예전 값으로 되돌아가지 않는다.
+ */
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
