@@ -18,6 +18,15 @@ spring:
   web:
     resources:
       add-mappings: false
+  jackson:
+    factory:
+      constraints:
+        read:
+          # 요청 본문(JSON) 한 건과 그 안의 글 하나가 가질 수 있는 가장 큰 크기. 넘으면 다 읽지 않고 400으로 거절한다.
+          # 로그인하지 않고도 부를 수 있는 API에 큰 본문을 보내 메모리를 차지하는 일을 막는다.
+          # 가장 큰 정상 요청(SSH 공개 키, 이미지의 라이브러리 목록)도 수 KB다
+          max-document-length: 1048576
+          max-string-length: 100000
   thymeleaf:
     check-template-location: false
 
