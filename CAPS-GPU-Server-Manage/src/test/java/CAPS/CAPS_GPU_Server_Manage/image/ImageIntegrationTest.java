@@ -134,22 +134,23 @@ class ImageIntegrationTest extends IntegrationTestSupport {
 		String admin = accessToken(login("imgadmin3", PASSWORD));
 		String student = accessToken(login("imguser03", PASSWORD));
 
+		// 기본 이미지로 만든다. 이미지 표를 다른 테스트와 함께 쓰므로, 무엇이 기본인지를 다른 테스트가 남긴 것에 맡기지 않는다
 		int shown = idOf(create(admin, """
 				{"name": "  목록 시험 가  ", "kind": "DEV", "reference": "registry.test.example/list-a:1",
-				 "libraries": "torch, torchvision", "builtAt": "2026-11-01T03:00:00Z"}""")
+				 "libraries": "torch, torchvision", "builtAt": "2026-11-01T03:00:00Z", "isDefault": true}""")
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.name").value("목록 시험 가"))
 				.andExpect(jsonPath("$.enabled").value(true))
 				.andExpect(jsonPath("$.builtAt").value("2026-11-01T03:00:00Z")));
 		int hidden = idOf(create(admin, body("목록 시험 나", false, false)).andExpect(status().isCreated()));
 
-		// 사용자에게는 레지스트리 주소를 주지 않는다
+		// 기본 이미지가 맨 위에 온다. 사용자에게는 레지스트리 주소를 주지 않는다
 		mockMvc.perform(get(IMAGES).header(HttpHeaders.AUTHORIZATION, bearer(student)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[*].id").value(hasItem(shown)))
 				.andExpect(jsonPath("$[*].id").value(not(hasItem(hidden))))
-				.andExpect(jsonPath("$[?(@.id == " + shown + ")].kind").value(hasItem("DEV")))
-				.andExpect(jsonPath("$[?(@.id == " + shown + ")].libraries").value(hasItem("torch, torchvision")))
+				.andExpect(jsonPath("$[0].id").value(shown))
+				.andExpect(jsonPath("$[0].kind").value("DEV"))
+				.andExpect(jsonPath("$[0].libraries").value("torch, torchvision"))
 				.andExpect(jsonPath("$[0].isDefault").value(true))
 				.andExpect(jsonPath("$[0].reference").doesNotExist());
 		mockMvc.perform(get(ADMIN_IMAGES).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
