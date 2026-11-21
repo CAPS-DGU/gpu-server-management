@@ -6,7 +6,7 @@ spring:
     password: ${DB_PASSWORD}
 
 server:
-  # 리버스 프록시가 넘겨 준 원래 클라이언트 주소를 쓴다(가입 요청 횟수 제한)
+  # 리버스 프록시가 넘겨 준 원래 클라이언트 주소를 쓴다(가입 요청 수와 비밀번호 시도 횟수를 IP마다 센다)
   forward-headers-strategy: native
 
 app:
