@@ -4,10 +4,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -245,13 +247,18 @@ public class NodeService {
 		return lockCards(List.of(gpuId)).get(0);
 	}
 
-	/** 여러 카드를 잠그고 읽는다. 서로를 기다리다 멈추지 않게, 잠그는 순서는 언제나 id가 작은 쪽부터다. */
+	/**
+	 * 여러 카드를 잠그고 읽는다. 하나라도 없으면 404다. 결과는 카드 id순이다.
+	 * 서로를 기다리다 멈추지 않게, 잠그는 순서는 언제나 id가 작은 쪽부터다(Repository가 지킨다).
+	 */
 	@Transactional
 	public List<CardSnapshot> lockCards(Collection<Long> gpuIds) {
-		List<Gpu> gpus = gpuIds.stream().distinct().sorted()
-				.map(gpuId -> gpuRepository.findWithLockById(gpuId).orElseThrow(NodeService::noCard))
-				.toList();
-		return snapshots(gpus, nodeRepository.findCardSeatsByGpuIds(gpuIds), Instant.now());
+		Set<Long> ids = new HashSet<>(gpuIds);
+		List<Gpu> gpus = gpuRepository.findAllWithLockByIds(ids);
+		if (gpus.size() != ids.size()) {
+			throw noCard();
+		}
+		return snapshots(gpus, nodeRepository.findCardSeatsByGpuIds(ids), Instant.now());
 	}
 
 	/**

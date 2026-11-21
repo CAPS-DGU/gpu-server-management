@@ -1,5 +1,6 @@
 package CAPS.CAPS_GPU_Server_Manage.node.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +15,13 @@ public interface GpuRepositoryCustom {
 	List<Gpu> findAllWithNodeAndModel(Long nodeId);
 
 	Optional<Gpu> findWithNodeAndModelById(Long gpuId);
+
+	/**
+	 * 그 카드들의 행을 잠그고 장비·모델과 함께 읽는다. 없는 id의 카드는 결과에 없다.
+	 * 트랜잭션이 끝날 때까지 같은 카드를 나누는 다른 요청은 여기서 기다린다. 들어가는지 확인하고 저장하는 사이에 그 카드의 계획이 바뀌지 않게 한다.
+	 * 서로를 기다리다 멈추지 않게, 잠그는 순서는 언제나 id가 작은 쪽부터다. 결과도 id순이다.
+	 */
+	List<Gpu> findAllWithLockByIds(Collection<Long> gpuIds);
 
 	/** 그 카드가 달린 장비의 상태. 카드가 없으면 비어 있다. 카드를 읽어 두지 않고 상태만 볼 때 쓴다. */
 	Optional<NodeStatus> findNodeStatusByGpuId(Long gpuId);

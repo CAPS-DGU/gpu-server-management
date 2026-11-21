@@ -9,6 +9,12 @@ spring:
     hibernate:
       # 스키마는 Flyway(db/migration)가 만들고, JPA는 맞는지만 확인한다
       ddl-auto: validate
+    properties:
+      hibernate:
+        # 나중에 읽는 연관(지연 로딩)을 하나씩 읽지 않고 이만큼씩 묶어 읽는다.
+        # 목록 쿼리는 응답에 쓰는 연관을 함께 읽어 오게 짠다(fetch join). 이 값은 거기서 빠진 연관이 생겨도
+        # 줄 수만큼 쿼리가 나가지(N+1) 않게 하는 안전망이다
+        default_batch_fetch_size: 100
   web:
     resources:
       add-mappings: false
