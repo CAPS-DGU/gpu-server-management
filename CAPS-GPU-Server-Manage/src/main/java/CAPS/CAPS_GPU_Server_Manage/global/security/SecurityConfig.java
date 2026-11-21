@@ -33,6 +33,9 @@ public class SecurityConfig {
 
 	private static final String RUNNER = "RUNNER";
 
+	/** Runner 토큰의 가장 짧은 길이 */
+	private static final int MIN_RUNNER_TOKEN_LENGTH = 32;
+
 	/**
 	 * Runner 연동 API(/internal/runner/**)만 맡는 체인. 액세스 토큰이 아니라 Runner 토큰(app.runner.api-token)을 본다.
 	 * JWT 필터는 이 체인에 없다. 그래서 사용자의 액세스 토큰으로는 이 경로를 부를 수 없다.
@@ -44,6 +47,9 @@ public class SecurityConfig {
 		String token = properties.runner().apiToken();
 		if (token == null) {
 			log.warn("Runner 토큰(RUNNER_API_TOKEN)이 없습니다. /internal/runner/** 요청을 모두 거절합니다");
+		} else if (token.length() < MIN_RUNNER_TOKEN_LENGTH) {
+			// 짧은 토큰으로는 뜨지 않는다. 오류 글에는 값을 적지 않는다(로그에 남는다)
+			throw new IllegalStateException("Runner 토큰(RUNNER_API_TOKEN)은 32자 이상이어야 합니다. 더 긴 값을 넣거나 비워 두세요.");
 		}
 		InternalTokenFilter tokenFilter = new InternalTokenFilter(token, RUNNER, exceptionResolver);
 

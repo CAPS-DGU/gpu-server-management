@@ -12,7 +12,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 /** application.yaml의 app.* 설정값. 값이 빠지거나 잘못되면 뜨는 단계에서 멈춘다. */
 @Validated
@@ -22,9 +21,13 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 		@NotNull @Valid Node node, @NotNull @Valid Runner runner, @NotNull @Valid Credit credit,
 		@DefaultValue Push push) {
 
-	/** 액세스 토큰의 서명 키와 토큰 수명 */
+	/**
+	 * 액세스 토큰의 서명 키와 토큰 수명.
+	 * 서명 키의 길이는 여기서 검사하지 않는다. 설정값 검사에 걸리면 뜨다가 멈출 때의 오류 글에 그 값이 그대로 찍히기 때문이다.
+	 * 길이는 키를 쓰는 JwtProvider가 값을 드러내지 않고 본다
+	 */
 	public record Jwt(
-			@NotBlank @Size(min = 32, message = "HS256 서명 키는 32바이트 이상이어야 합니다") String secret,
+			@NotBlank String secret,
 			@NotNull Duration accessTtl,
 			@NotNull Duration refreshTtl) {
 	}
@@ -74,10 +77,10 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	/**
 	 * Runner 연동. requestTimeoutSeconds(초) 안에 Runner가 가져가지 않은 인스턴스 요청은 시작 실패로 끝낸다.
 	 * apiToken은 Runner가 내부 API(/internal/runner/**)를 부를 때 보내는 토큰이다.
-	 * 비밀 값이라 기본값이 없고, 넣지 않은 서버는 그 API를 모두 거절한다
+	 * 비밀 값이라 기본값이 없고, 넣지 않은 서버는 그 API를 모두 거절한다.
+	 * 길이(32자 이상)는 서명 키와 같은 이유로 여기서 검사하지 않고, 토큰을 쓰는 SecurityConfig가 본다
 	 */
-	public record Runner(@Min(1) int requestTimeoutSeconds,
-			@Size(min = 32, message = "Runner 토큰은 32자 이상이어야 합니다") String apiToken) {
+	public record Runner(@Min(1) int requestTimeoutSeconds, String apiToken) {
 
 		/** 빈 값으로 넣은 것도 없는 것으로 본다 */
 		public Runner {

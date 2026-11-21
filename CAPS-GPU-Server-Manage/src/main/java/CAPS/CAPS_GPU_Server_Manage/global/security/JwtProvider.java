@@ -24,11 +24,19 @@ public class JwtProvider {
 
 	private static final String CLAIM_SESSION = "sid";
 
+	/** HS256 서명 키의 가장 짧은 길이(바이트) */
+	private static final int MIN_SECRET_BYTES = 32;
+
 	private final SecretKey key;
 	private final Duration accessTtl;
 
 	public JwtProvider(AppProperties appProperties) {
-		this.key = Keys.hmacShaKeyFor(appProperties.jwt().secret().getBytes(StandardCharsets.UTF_8));
+		byte[] secret = appProperties.jwt().secret().getBytes(StandardCharsets.UTF_8);
+		// 짧은 키로는 뜨지 않는다. 오류 글에는 값을 적지 않는다(로그에 남는다)
+		if (secret.length < MIN_SECRET_BYTES) {
+			throw new IllegalStateException("로그인 토큰 서명 키(JWT_SECRET)는 32바이트 이상이어야 합니다.");
+		}
+		this.key = Keys.hmacShaKeyFor(secret);
 		this.accessTtl = appProperties.jwt().accessTtl();
 	}
 
