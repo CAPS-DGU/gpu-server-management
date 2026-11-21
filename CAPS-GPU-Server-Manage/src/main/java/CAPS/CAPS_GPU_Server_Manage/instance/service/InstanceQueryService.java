@@ -39,12 +39,15 @@ public class InstanceQueryService {
 		return PageResponse.from(instanceRepository.findOwned(userId, scope, pageable).map(this::toSummary));
 	}
 
-	/** 상세. 남의 인스턴스는 없는 것과 똑같이 404로 답한다. 관리자는 모든 인스턴스를 볼 수 있다. */
+	/**
+	 * 상세. 남의 인스턴스는 없는 것과 똑같이 404로 답한다. 관리자는 모든 인스턴스를 볼 수 있다.
+	 * 접속 방법(connection)은 주인에게만 준다. 웹 도구에 들어가는 토큰이 들어 있어, 관리자가 남의 인스턴스를 볼 때는 뺀다.
+	 */
 	@Transactional(readOnly = true)
 	public InstanceDetail get(Long userId, boolean admin, Long instanceId) {
 		return instanceRepository.findDetailById(instanceId)
 				.filter(instance -> admin || instance.isOwnedBy(userId))
-				.map(this::toDetail)
+				.map(instance -> toDetail(instance, instance.isOwnedBy(userId)))
 				.orElseThrow(InstanceQueryService::notFound);
 	}
 
@@ -60,8 +63,13 @@ public class InstanceQueryService {
 		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null);
 	}
 
+	/** 주인에게 보내는 상세. 실행 중이면 접속 방법이 함께 간다. */
 	public InstanceDetail toDetail(Instance instance) {
-		InstanceConnection connection = !isRunning(instance) ? null
+		return toDetail(instance, true);
+	}
+
+	private InstanceDetail toDetail(Instance instance, boolean withConnection) {
+		InstanceConnection connection = !withConnection || !isRunning(instance) ? null
 				: InstanceConnection.of(sshCommand(instance), properties.access().host(), instance.getSshUsername(),
 						instance.getJupyterToken());
 		return InstanceDetail.of(instance, instance.accruedCredit(clock.instant()), connection);

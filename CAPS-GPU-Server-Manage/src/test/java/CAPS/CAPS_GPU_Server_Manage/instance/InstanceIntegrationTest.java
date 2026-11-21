@@ -319,6 +319,16 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath(node + ".gpus[0].tiers[*].used").value(contains(0, 1)))
 				.andExpect(jsonPath(node + ".capacity[*].used").value(contains(0, 1)))
 				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(1, 1)));
+		// 실행 중인 인스턴스의 접속 방법은 주인에게만 간다. 웹 도구에 들어가는 토큰이 들어 있어, 관리자에게는 빼고 준다
+		call(researcher, get(INSTANCES + "/{id}", first))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.sshCommand").value("ssh instcount@gpu.test.example"))
+				.andExpect(jsonPath("$.connection.jupyterUrl").isNotEmpty());
+		call(admin, get(INSTANCES + "/{id}", first))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("RUNNING"))
+				.andExpect(jsonPath("$.sshCommand").value((Object) null))
+				.andExpect(jsonPath("$.connection").value((Object) null));
 
 		// small 자리에도 하나가 놓였다. 종료 중인 것도 꺼지기 전까지는 자리를 차지한다
 		int second = place("instcount", small, stage, "big", "STOPPING", 3648, 3808, null);
