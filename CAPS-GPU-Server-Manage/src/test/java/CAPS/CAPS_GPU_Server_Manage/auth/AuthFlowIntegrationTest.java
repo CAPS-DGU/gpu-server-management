@@ -204,6 +204,11 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 				.andExpect(jsonPath("$.fieldErrors.length()").value(3));
+		// 이름은 관리자 화면에 그대로 보이는 값이다. 태그가 될 수 있는 기호는 받지 않는다
+		mockMvc.perform(json(post("/api/v1/auth/signup"),
+				Map.of("studentNo", "tagname01", "name", "<img src=x onerror=alert(1)>", "password", PASSWORD)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
 		// 본문이 1MB를 넘으면 다 읽지 않고 거절한다. 모르는 칸에 실어 보내도 같다
 		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"studentNo\": \"nosuch0000\", \"password\": \"wrong-Pass9999\", \"filler\": \""

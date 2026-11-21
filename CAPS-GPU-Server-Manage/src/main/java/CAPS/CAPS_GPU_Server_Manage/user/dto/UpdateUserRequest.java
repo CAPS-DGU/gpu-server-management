@@ -28,7 +28,7 @@ public class UpdateUserRequest {
 	/** 이름. 앞뒤의 공백은 떼고 저장한다 */
 	@Size(max = 50, message = "이름은 50자까지 입력할 수 있습니다.")
 	@Pattern(regexp = TextRules.NOT_BLANK, message = "이름을 입력해 주세요.")
-	@Pattern(regexp = TextRules.NO_CONTROL, message = "이름에 쓸 수 없는 문자가 들어 있습니다.")
+	@Pattern(regexp = TextRules.PERSON_NAME, message = TextRules.PERSON_NAME_MESSAGE)
 	private String name;
 
 	/** 소속 연구실. null이면 소속 없음 */

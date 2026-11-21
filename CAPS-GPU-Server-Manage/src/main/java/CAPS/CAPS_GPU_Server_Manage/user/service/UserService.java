@@ -41,14 +41,15 @@ public class UserService {
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final PasswordEncoder passwordEncoder;
 
-	/** 가입 신청을 승인 대기 계정으로 저장한다. */
+	/** 가입 신청을 승인 대기 계정으로 저장한다. 이름은 앞뒤의 공백을 떼고 저장한다. */
 	@Transactional
 	public User registerPending(String studentNo, String name, String rawPassword) {
 		if (userRepository.existsByStudentNo(studentNo)) {
 			throw new ApiException(ErrorCode.STUDENT_NO_DUPLICATED);
 		}
 		try {
-			return userRepository.saveAndFlush(User.pending(studentNo, name, passwordEncoder.encode(rawPassword)));
+			return userRepository
+					.saveAndFlush(User.pending(studentNo, name.strip(), passwordEncoder.encode(rawPassword)));
 		} catch (DataIntegrityViolationException e) {
 			// 같은 학번의 신청이 동시에 들어와 유일 제약에 걸린 경우만 중복으로 답한다. 다른 DB 오류는 그대로 올린다.
 			// users에서 유일 제약이 걸린 값은 학번뿐이다
