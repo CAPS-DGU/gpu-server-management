@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.tier.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.util.List;
@@ -14,7 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.SlotMath.Seats;
 
-/** 카드 나누기의 계산. 숫자는 ERD 5장과 7장, API 명세서 7.3·7.4의 예 그대로다. */
+/** 카드 나누기와 장비의 자리 계산(SlotMath, TierSeats). 숫자는 ERD 5장과 7장, API 명세서 7.3·7.4의 예 그대로다. */
 class SlotMathTest {
 
 	private static final int TOLERANCE = 1;
@@ -142,7 +143,33 @@ class SlotMathTest {
 		assertThat(SlotMath.nodeAvailable(6, null, 4)).isEqualTo(6);
 	}
 
+	@Test
+	@DisplayName("장비의 티어별 자리는 카드마다 정한 자리의 합이고, 동시 인스턴스 상한에 맞춰 잘린다")
+	void nodeSeatsSumTheCards() {
+		// gpu-a6000의 예시 계획: GPU 0에 large 2 + medium 1 + small 2, GPU 1에 large 2 + medium 2. large 하나가 사용 중이다
+		List<CardSeat> plan = List.of(
+				cardSeat(4L, 34L, "v3.large", LARGE, 2, 1), cardSeat(4L, 33L, "v3.medium", MEDIUM, 1, 0),
+				cardSeat(4L, 32L, "v3.small", SMALL, 2, 0),
+				cardSeat(5L, 34L, "v3.large", LARGE, 2, 0), cardSeat(5L, 33L, "v3.medium", MEDIUM, 2, 0));
+
+		assertThat(TierSeats.ofNode(16, 1, plan))
+				.extracting(TierSeats::tierName, TierSeats::total, TierSeats::used, TierSeats::available)
+				.containsExactly(
+						tuple("v3.large", 4, 1, 3),
+						tuple("v3.medium", 3, 0, 3),
+						tuple("v3.small", 2, 0, 2));
+		// 상한이 3이고 이미 하나가 떠 있으면, 어느 티어든 둘까지만 더 띄울 수 있다
+		assertThat(TierSeats.ofNode(3, 1, plan))
+				.extracting(TierSeats::total, TierSeats::available)
+				.containsExactly(tuple(3, 2), tuple(3, 2), tuple(2, 2));
+	}
+
 	private static Seats seats(Card card, int usableMib, int slots) {
 		return new Seats(card.need(usableMib), slots);
+	}
+
+	/** 카드에 둔 한 티어의 자리. used는 그 가운데 사용 중인 수다 */
+	private static CardSeat cardSeat(Long gpuId, Long tierId, String name, int usableMib, int slots, int used) {
+		return new CardSeat(gpuId, tierId, name, TierColor.GRAY, usableMib, true, slots, used);
 	}
 }

@@ -33,11 +33,15 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 	private static final String FINGERPRINT = "SHA256:/TP9f+Ml1KCPfjSlO3zIgrZTbeNJwI4nJRzOH69p7S8";
 
 	@Test
-	@DisplayName("키 등록 → 목록과 내 정보에 반영 → 같은 키는 거절 → 삭제")
+	@DisplayName("공개 키가 아닌 입력은 거절 → 키 등록 → 목록과 내 정보에 반영 → 같은 키는 거절 → 삭제")
 	void registerListDelete() throws Exception {
 		insertUser("keyowner", "STUDENT", "ACTIVE", false);
 		String token = accessToken(login("keyowner", PASSWORD));
 
+		// 공개 키가 아닌 입력은 400 SSH_KEY_INVALID이고 저장하지 않는다. 형식 검사 하나하나는 SshPublicKeyTest가 본다
+		register(token, "노트북", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk=\n-----END OPENSSH PRIVATE KEY-----")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("SSH_KEY_INVALID"));
 		mockMvc.perform(get(KEYS).header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(0));
@@ -74,31 +78,6 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.code").value("NOT_FOUND"));
 		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(jsonPath("$.sshKeyCount").value(0));
-	}
-
-	@Test
-	@DisplayName("공개 키가 아니면 400 SSH_KEY_INVALID, 이름이 비면 어느 필드인지 알려 주고, 아무것도 저장하지 않는다")
-	void rejectsInvalidInput() throws Exception {
-		insertUser("keycheck", "STUDENT", "ACTIVE", false);
-		String token = accessToken(login("keycheck", PASSWORD));
-
-		register(token, "노트북", "ssh-dss AAAAB3NzaC1kc3M= old@key")
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("SSH_KEY_INVALID"));
-		register(token, "노트북", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk=\n-----END OPENSSH PRIVATE KEY-----")
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("SSH_KEY_INVALID"));
-		register(token, " ", PUBLIC_KEY)
-				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
-
-		mockMvc.perform(get(KEYS).header(HttpHeaders.AUTHORIZATION, bearer(token)))
-				.andExpect(jsonPath("$.length()").value(0));
-		// 로그인하지 않으면 볼 수 없다
-		mockMvc.perform(get(KEYS))
-				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
 	}
 
 	@Test

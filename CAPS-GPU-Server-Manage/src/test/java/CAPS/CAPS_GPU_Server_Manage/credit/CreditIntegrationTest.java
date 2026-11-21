@@ -398,8 +398,8 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 		assertThat(balance((int) user)).isEqualTo("400.00");
 	}
 
-	/** 운영 중이고 온라인인 장비 한 대, 그 장비의 카드 한 장(RTX 2060 SUPER: 풀 7,784, 손실 160, 여유분 64), 이미지 하나 */
-	private record Stage(int nodeId, int gpuId, int imageId) {
+	/** 운영 중이고 온라인인 장비의 카드 한 장(RTX 2060 SUPER: 풀 7,784, 손실 160, 여유분 64)과 이미지 하나 */
+	private record Stage(int gpuId, int imageId) {
 	}
 
 	/** 이미지는 API로 만든다. 표가 비어 있을 때 바로 넣으면 기본 이미지가 없는 채로 남아, 첫 이미지가 기본이 되는 규칙이 어긋난다 */
@@ -408,7 +408,7 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 		int gpuId = insertGpu(nodeId, insertGpuModel("시험 2060 SUPER (cred-" + key + ")", 8191, 160, 64), 0, 7784);
 		int imageId = idOf(call(admin, post("/api/v1/admin/images"), "{\"name\": \"크레딧 시험 %s\", \"kind\": \"RUNTIME\", "
 				.formatted(key) + "\"reference\": \"registry.test.example/cred:1\"}").andExpect(status().isCreated()));
-		return new Stage(nodeId, gpuId, imageId);
+		return new Stage(gpuId, imageId);
 	}
 
 	/** 요율 50인 티어를 API로 만들면서 그 카드에 자리 둘을 둔다. */
