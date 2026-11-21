@@ -241,8 +241,9 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				"INSERT INTO tier (name, usable_mib, disk_quota_gb) VALUES ('삭제확인', 1024, 10) RETURNING id", Integer.class);
 		int imageId = jdbcTemplate.queryForObject(
 				"INSERT INTO image (name, kind, reference) VALUES ('삭제확인', 'RUNTIME', 'example/image:1') RETURNING id", Integer.class);
-		jdbcTemplate.update("INSERT INTO instance (user_id, tier_id, image_id, ssh_username, status, usable_mib, credit_per_hour) "
-				+ "VALUES (?, ?, ?, 'delinst01-a', 'STOPPED', 1024, 0)", instanceOwnerId, tierId, imageId);
+		jdbcTemplate.update("INSERT INTO instance (user_id, tier_id, image_id, ssh_username, status, usable_mib, credit_per_hour, "
+				+ "disk_quota_gb, image_reference) VALUES (?, ?, ?, 'delinst01-a', 'STOPPED', 1024, 0, 10, 'example/image:1')",
+				instanceOwnerId, tierId, imageId);
 		remove(admin, instanceOwnerId)
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("USER_IN_USE"));

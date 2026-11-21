@@ -34,7 +34,7 @@ public record InstanceDetail(Long id, String name, String sshUsername, InstanceS
 	public static InstanceDetail of(Instance instance, BigDecimal accruedCredit, InstanceConnection connection) {
 		return new InstanceDetail(instance.getId(), instance.getName(), instance.getSshUsername(), instance.getStatus(),
 				instance.getEndReason(), instance.getEndMessage(), TierRef.from(instance.getTier()),
-				ImageRef.from(instance.getImage()), instance.getUsableMib(), instance.getTier().getDiskQuotaGb(),
+				ImageRef.from(instance.getImage()), instance.getUsableMib(), instance.getDiskQuotaGb(),
 				instance.getCreditPerHour(), accruedCredit,
 				new Tools(instance.isJupyterEnabled(), instance.isTensorboardEnabled()),
 				connection == null ? null : connection.sshCommand(), connection, instance.getCreatedAt(),

@@ -308,8 +308,9 @@ class EventIntegrationTest extends IntegrationTestSupport {
 	private int placeRunning(String studentNo, int tierId, Stage stage, String name) {
 		return jdbcTemplate.queryForObject(
 				"INSERT INTO instance (user_id, tier_id, image_id, gpu_id, name, ssh_username, status, usable_mib, "
-						+ "vram_limit_mib, credit_per_hour, started_at) "
-						+ "VALUES (?, ?, ?, ?, ?, ?, 'RUNNING', 1664, 1824, 4, now()) RETURNING id",
+						+ "vram_limit_mib, credit_per_hour, disk_quota_gb, image_reference, started_at) "
+						+ "VALUES (?, ?, ?, ?, ?, ?, 'RUNNING', 1664, 1824, 4, 100, 'registry.test.example/evt:1', now()) "
+						+ "RETURNING id",
 				Integer.class, userId(studentNo), tierId, stage.imageId(), stage.gpuId(), name, studentNo + "-" + name);
 	}
 
@@ -317,7 +318,8 @@ class EventIntegrationTest extends IntegrationTestSupport {
 	private void charge(String studentNo, String balance, int tierId, int imageId) {
 		jdbcTemplate.update("UPDATE users SET credit_balance = ?::numeric WHERE student_no = ?", balance, studentNo);
 		jdbcTemplate.update("INSERT INTO instance (user_id, tier_id, image_id, ssh_username, status, usable_mib, "
-				+ "credit_per_hour, started_at) VALUES (?, ?, ?, ?, 'RUNNING', 1664, 50, now() - interval '30 minutes')",
+				+ "credit_per_hour, disk_quota_gb, image_reference, started_at) VALUES (?, ?, ?, ?, 'RUNNING', 1664, 50, 100, "
+				+ "'registry.test.example/evt:1', now() - interval '30 minutes')",
 				userId(studentNo), tierId, imageId, studentNo);
 	}
 

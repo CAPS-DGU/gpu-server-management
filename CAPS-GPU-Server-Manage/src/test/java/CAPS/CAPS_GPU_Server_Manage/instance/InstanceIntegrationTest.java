@@ -112,7 +112,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("수강생은 실습 티어만 고를 수 있고 하나까지만 띄운다. 만든 인스턴스는 접수 상태로 온다")
+	@DisplayName("수강생은 실습 티어만 고를 수 있고 하나까지만 띄운다. 만든 인스턴스는 접수 상태로 오고, 받은 사양은 티어와 이미지를 고쳐도 그대로다")
 	void studentPicksPracticeTierOnly() throws Exception {
 		insertUser("instadmin3", "ADMIN", "ACTIVE", false);
 		insertUser("inststudent", "STUDENT", "ACTIVE", false);
@@ -169,6 +169,18 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 			create(student, practice, stage.imageId(), "lab2")
 					.andExpect(status().isForbidden())
 					.andExpect(jsonPath("$.code").value("TIER_NOT_ALLOWED"));
+
+			// 티어의 디스크 할당량·요율과 이미지의 주소를 고쳐도, 이미 만든 인스턴스가 받은 값은 그대로다
+			call(admin, patch(ADMIN_TIERS + "/{id}", practice), "{\"diskQuotaGb\": 50, \"creditPerHour\": 9}")
+					.andExpect(status().isOk());
+			call(admin, patch("/api/v1/admin/images/{id}", stage.imageId()),
+					"{\"reference\": \"registry.test.example/inst:2\"}").andExpect(status().isOk());
+			mockMvc.perform(get(INSTANCES + "/{id}", instanceId).header(HttpHeaders.AUTHORIZATION, bearer(student)))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.diskQuotaGb").value(100))
+					.andExpect(content().string(containsString("\"creditPerHour\":4.00")));
+			assertThat(jdbcTemplate.queryForObject("SELECT image_reference FROM instance WHERE id = ?", String.class,
+					instanceId)).isEqualTo("registry.test.example/inst:1");
 		} finally {
 			// 다른 테스트의 수강생에게 이 실습 티어의 빈 자리가 기본 티어로 잡히지 않게 꺼 둔다
 			jdbcTemplate.update("UPDATE tier SET enabled = FALSE WHERE id = ?", practice);
@@ -419,8 +431,8 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 			int vramLimitMib, Integer computeLimitPct) {
 		return jdbcTemplate.queryForObject(
 				"INSERT INTO instance (user_id, tier_id, image_id, gpu_id, name, ssh_username, status, usable_mib, "
-						+ "vram_limit_mib, compute_limit_pct, credit_per_hour, started_at) "
-						+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 4, now()) RETURNING id",
+						+ "vram_limit_mib, compute_limit_pct, credit_per_hour, disk_quota_gb, image_reference, started_at) "
+						+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 4, 100, 'registry.test.example/inst:1', now()) RETURNING id",
 				Integer.class, userId(studentNo), tierId, stage.imageId(), stage.gpuId(), name,
 				name == null ? studentNo : studentNo + "-" + name, status, usableMib, vramLimitMib, computeLimitPct);
 	}

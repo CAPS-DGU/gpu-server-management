@@ -193,7 +193,8 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 				+ "VALUES ('장비 삭제 시험', 'RUNTIME', 'registry.test.example/n:1') RETURNING id", Integer.class);
 		int instanceId = jdbcTemplate.queryForObject(
 				"INSERT INTO instance (user_id, tier_id, image_id, gpu_id, ssh_username, status, usable_mib, "
-						+ "credit_per_hour) VALUES (?, ?, ?, ?, 'nodeowner2', 'STOPPED', 3648, 6) RETURNING id",
+						+ "credit_per_hour, disk_quota_gb, image_reference) "
+						+ "VALUES (?, ?, ?, ?, 'nodeowner2', 'STOPPED', 3648, 6, 100, 'registry.test.example/n:1') RETURNING id",
 				Integer.class, userId("nodeowner2"), tier, imageId, gpuId);
 		int eventId = jdbcTemplate.queryForObject("INSERT INTO event (type, severity, node_id, message) "
 				+ "VALUES ('NODE_CONNECTED', 'INFO', ?, '시험') RETURNING id", Integer.class, nodeId);

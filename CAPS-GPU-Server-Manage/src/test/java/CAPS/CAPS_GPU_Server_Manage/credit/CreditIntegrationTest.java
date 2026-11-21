@@ -360,8 +360,9 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 		assertThatCode(() -> strict.requireCredit(userRepository.findById(user).orElseThrow())).doesNotThrowAnyException();
 		// 정산된 잔액은 100이지만 실행 중인 인스턴스가 이미 150을 썼다(요율 50으로 3시간): 추정 잔액이 0 아래라 거절
 		jdbcTemplate.update("INSERT INTO instance (user_id, tier_id, image_id, gpu_id, name, ssh_username, status, usable_mib, "
-				+ "vram_limit_mib, credit_per_hour, started_at) VALUES (?, ?, ?, ?, 'busy', 'credstrict-busy', 'RUNNING', 1664, "
-				+ "1824, 50, now() - interval '3 hours')", user, tier, stage.imageId(), stage.gpuId());
+				+ "vram_limit_mib, credit_per_hour, disk_quota_gb, image_reference, started_at) VALUES (?, ?, ?, ?, 'busy', "
+				+ "'credstrict-busy', 'RUNNING', 1664, 1824, 50, 100, 'registry.test.example/credit:1', "
+				+ "now() - interval '3 hours')", user, tier, stage.imageId(), stage.gpuId());
 		assertThatThrownBy(() -> strict.requireCredit(userRepository.findById(user).orElseThrow()))
 				.isInstanceOf(ApiException.class);
 		assertThat(strict.summary(user).balance()).isNegative();

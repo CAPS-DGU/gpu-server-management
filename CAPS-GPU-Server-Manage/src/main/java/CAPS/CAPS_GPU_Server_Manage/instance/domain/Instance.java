@@ -31,7 +31,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 인스턴스. 사용자가 티어와 이미지를 골라 만든 실행 환경 하나다.
- * 티어의 가용 크기와 요율은 만들 때 복사해 둔다. 티어를 나중에 고쳐도 이미 만든 인스턴스의 값은 바뀌지 않는다.
+ * 티어의 가용 크기·요율·디스크 할당량과 이미지의 주소는 만들 때 복사해 둔다. 티어나 이미지를 나중에 고쳐도 이미 만든 인스턴스의 값은 바뀌지 않는다.
  * 어느 카드에 놓였는지와 그 카드에 건 설정값은 Runner가 배치를 보고할 때 채워진다. 그 전에는 비어 있다.
  * 행은 지우지 않는다. 끝난 인스턴스도 이력으로 남고, 같은 접속 이름으로 새로 만들면 그 홈 디렉터리가 이어진다.
  * 수정할 때는 바뀐 칸만 쓴다(@DynamicUpdate). 웹 도구 스위치를 고치는 요청이 그사이의 상태 변경을 예전 값으로 되돌리지 않는다.
@@ -102,6 +102,14 @@ public class Instance {
 	@Column(name = "credit_per_hour", nullable = false, updatable = false, precision = 8, scale = 2)
 	private BigDecimal creditPerHour;
 
+	/** 만들 때 복사해 둔 티어의 디스크 할당량(GB) */
+	@Column(name = "disk_quota_gb", nullable = false, updatable = false)
+	private int diskQuotaGb;
+
+	/** 만들 때 복사해 둔 이미지의 레지스트리 주소. Runner에는 이 값을 넘긴다 */
+	@Column(name = "image_reference", nullable = false, updatable = false, length = 255)
+	private String imageReference;
+
 	/** 웹 도구 스위치. 주피터는 켜진 채로, 텐서보드는 꺼진 채로 시작한다 */
 	@Column(name = "jupyter_enabled", nullable = false)
 	private boolean jupyterEnabled;
@@ -133,7 +141,7 @@ public class Instance {
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
-	/** 생성 요청을 접수한 인스턴스. 티어의 가용 크기와 요율을 이때 복사한다. name이 null이면 기본 인스턴스다. */
+	/** 생성 요청을 접수한 인스턴스. 티어와 이미지에서 사양을 이때 복사한다. name이 null이면 기본 인스턴스다. */
 	public static Instance request(User user, Tier tier, Image image, String name, String jupyterToken) {
 		Instance instance = new Instance();
 		instance.user = user;
@@ -144,6 +152,8 @@ public class Instance {
 		instance.status = InstanceStatus.REQUESTED;
 		instance.usableMib = tier.getUsableMib();
 		instance.creditPerHour = tier.getCreditPerHour();
+		instance.diskQuotaGb = tier.getDiskQuotaGb();
+		instance.imageReference = image.getReference();
 		instance.jupyterEnabled = true;
 		instance.tensorboardEnabled = false;
 		instance.jupyterToken = jupyterToken;
