@@ -1,9 +1,15 @@
 package CAPS.CAPS_GPU_Server_Manage.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
-/** POST /auth/login 요청 */
+/**
+ * POST /auth/login 요청. 가입할 때 받는 길이(학번 20자, 비밀번호 72자)보다 긴 값은 어느 계정과도 맞을 수 없으므로
+ * DB를 찾거나 해시를 맞춰 보기 전에 입력 오류로 돌려보낸다.
+ */
 public record LoginRequest(
-		@NotBlank(message = "학번을 입력해 주세요.") String studentNo,
-		@NotBlank(message = "비밀번호를 입력해 주세요.") String password) {
+		@NotBlank(message = "학번을 입력해 주세요.")
+		@Size(max = 20, message = "학번은 20자까지입니다.") String studentNo,
+		@NotBlank(message = "비밀번호를 입력해 주세요.")
+		@Size(max = 72, message = "비밀번호는 72자까지입니다.") String password) {
 }

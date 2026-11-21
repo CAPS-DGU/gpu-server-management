@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
@@ -205,6 +206,48 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("비밀번호를 여러 번 틀리면 그 계정의 로그인과 비밀번호 변경을 한동안 받지 않고, 그동안에는 맞는 비밀번호도 받지 않는다")
+	void repeatedWrongPasswordsAreLimited() throws Exception {
+		insertUser("lockme01", "STUDENT", "ACTIVE", false);
+		insertUser("lockme02", "STUDENT", "ACTIVE", false);
+		int limit = appProperties.auth().passwordAttempts().maxFailuresPerAccount();
+
+		for (int i = 0; i < limit; i++) {
+			mockMvc.perform(loginFrom("203.0.113.40", "lockme01", "wrong-Pass9999"))
+					.andExpect(status().isUnauthorized())
+					.andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+		}
+		// 한도를 채우면 맞는 비밀번호도 받지 않는다. 다른 IP에서 와도 같다
+		mockMvc.perform(loginFrom("203.0.113.40", "lockme01", PASSWORD))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"));
+		mockMvc.perform(loginFrom("203.0.113.41", "lockme01", PASSWORD)).andExpect(status().isTooManyRequests());
+
+		// 없는 학번도 같은 횟수에서 막힌다. 막히는지로 그 학번이 있는지를 알 수 없다
+		for (int i = 0; i < limit; i++) {
+			mockMvc.perform(loginFrom("203.0.113.42", "nosuch0001", "wrong-Pass9999"))
+					.andExpect(status().isUnauthorized())
+					.andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+		}
+		mockMvc.perform(loginFrom("203.0.113.42", "nosuch0001", "wrong-Pass9999"))
+				.andExpect(status().isTooManyRequests());
+
+		// 다른 계정은 같은 IP에서도 그대로 된다. 비밀번호 변경에서 현재 비밀번호를 틀린 것도 같은 횟수로 센다
+		String token = accessToken(mockMvc.perform(loginFrom("203.0.113.40", "lockme02", PASSWORD))
+				.andExpect(status().isOk())
+				.andReturn());
+		for (int i = 0; i < limit; i++) {
+			changePassword(token, "wrong-Pass9999")
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("PASSWORD_MISMATCH"));
+		}
+		changePassword(token, PASSWORD)
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"));
+		mockMvc.perform(loginFrom("203.0.113.43", "lockme02", PASSWORD)).andExpect(status().isTooManyRequests());
+	}
+
+	@Test
 	@DisplayName("같은 학번의 가입 신청이 동시에 오면 하나만 통과하고, 저장 중의 다른 DB 오류는 학번 중복으로 답하지 않는다")
 	void signupConflictOnlyForDuplicateStudentNo() throws Exception {
 		int requests = 5;
@@ -248,6 +291,20 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 						Map.of("studentNo", "nulname01", "name", "강\u0000예린", "password", PASSWORD)))
 						.andExpect(status().isBadRequest())
 						.andExpect(jsonPath("$.code").value("VALIDATION_FAILED")));
+	}
+
+	private MockHttpServletRequestBuilder loginFrom(String remoteAddr, String studentNo, String password) {
+		return json(post("/api/v1/auth/login"), Map.of("studentNo", studentNo, "password", password))
+				.with(request -> {
+					request.setRemoteAddr(remoteAddr);
+					return request;
+				});
+	}
+
+	private ResultActions changePassword(String token, String currentPassword) throws Exception {
+		return mockMvc.perform(json(patch("/api/v1/users/me/password"),
+				Map.of("currentPassword", currentPassword, "newPassword", "next-Pass5678"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)));
 	}
 
 	private MockHttpServletRequestBuilder signupFrom(String remoteAddr, String studentNo) {

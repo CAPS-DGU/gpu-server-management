@@ -33,8 +33,16 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	public record Signup(@Min(1) int maxPerIpPerHour) {
 	}
 
-	/** 리프레시 쿠키 설정 */
-	public record Auth(boolean refreshCookieSecure) {
+	/** 리프레시 쿠키 설정과 비밀번호 시도 제한 */
+	public record Auth(boolean refreshCookieSecure, @NotNull @Valid PasswordAttempts passwordAttempts) {
+
+		/**
+		 * 비밀번호를 틀린 횟수의 한도. window 안에 그만큼 틀리면 그 시간이 지날 때까지 그 계정(또는 그 IP)의 로그인과
+		 * 비밀번호 변경을 받지 않는다
+		 */
+		public record PasswordAttempts(@NotNull Duration window, @Min(1) int maxFailuresPerAccount,
+				@Min(1) int maxFailuresPerIp) {
+		}
 	}
 
 	/** 인스턴스 접속 안내. 화면에는 GET /config로 내려간다. 접속 주소는 환경마다 달라 기본값이 없다 */

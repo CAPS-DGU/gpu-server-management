@@ -12,6 +12,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import CAPS.CAPS_GPU_Server_Manage.auth.service.PasswordAttemptLimiter;
 import CAPS.CAPS_GPU_Server_Manage.auth.service.RefreshTokenService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.DbConstraints;
@@ -37,6 +38,7 @@ public class UserService {
 	private final UserRepository userRepository;
 	private final SshKeyRepository sshKeyRepository;
 	private final RefreshTokenService refreshTokenService;
+	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final PasswordEncoder passwordEncoder;
 
 	/** 가입 신청을 승인 대기 계정으로 저장한다. */
@@ -135,14 +137,23 @@ public class UserService {
 		user.markNotificationsRead(now);
 	}
 
-	/** 비밀번호를 바꾸고, 이 로그인을 뺀 나머지 리프레시 토큰을 폐기한다. */
+	/**
+	 * 비밀번호를 바꾸고, 이 로그인을 뺀 나머지 리프레시 토큰을 폐기한다.
+	 * 현재 비밀번호를 여러 번 틀리면 로그인과 같은 횟수 제한에 걸린다(429). 남의 액세스 토큰을 손에 넣은 쪽이
+	 * 현재 비밀번호를 하나씩 넣어 보다가 맞히면 비밀번호를 바꿔 계정을 가져갈 수 있기 때문이다.
+	 */
 	@Transactional
 	public void changePassword(Long userId, Long sessionId, ChangePasswordRequest request) {
 		User user = userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		if (!passwordAttemptLimiter.tryAcquire(user.getStudentNo(), null)) {
+			log.warn("비밀번호 변경 시도 제한 userId={}", userId);
+			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, "비밀번호를 여러 번 틀렸습니다. 잠시 뒤에 다시 시도해 주세요.");
+		}
 		if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
 			log.info("비밀번호 변경 실패(현재 비밀번호 불일치) userId={}", userId);
 			throw new ApiException(ErrorCode.PASSWORD_MISMATCH);
 		}
+		passwordAttemptLimiter.succeeded(user.getStudentNo(), null);
 		user.changePassword(passwordEncoder.encode(request.newPassword()));
 		refreshTokenService.revokeOthers(userId, sessionId);
 		log.info("비밀번호 변경 userId={}", userId);

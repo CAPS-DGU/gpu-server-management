@@ -41,6 +41,13 @@ app:
     max-per-ip-per-hour: 10
   auth:
     refresh-cookie-secure: true
+    password-attempts:
+      # 이 시간 안에 비밀번호를 한도만큼 틀리면, 그 시간이 지날 때까지 로그인과 비밀번호 변경을 받지 않는다(429)
+      window: 15m
+      # 같은 계정(학번)으로 틀릴 수 있는 횟수
+      max-failures-per-account: 10
+      # 같은 IP에서 틀릴 수 있는 횟수. 여러 사람이 한 IP로 나오는 교내망을 생각해 넉넉하게 둔다
+      max-failures-per-ip: 100
   access:
     # 화면에 보일 접속 명령의 틀. {username}과 {host}는 화면이 채운다
     # 접속 주소(app.access.host)는 환경마다 달라 여기에 기본값을 두지 않고 프로필별 파일에서 받는다

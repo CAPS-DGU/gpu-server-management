@@ -44,8 +44,9 @@ public class AuthController {
 
 	/** 로그인. 리프레시 토큰은 쿠키로 내려간다. */
 	@PostMapping("/login")
-	public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-		LoginResult result = authService.login(request);
+	public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request,
+			HttpServletRequest httpRequest) {
+		LoginResult result = authService.login(request, httpRequest.getRemoteAddr());
 		return ResponseEntity.ok()
 				.header(HttpHeaders.SET_COOKIE, refreshCookie.issue(result.refreshToken()).toString())
 				.body(result.body());

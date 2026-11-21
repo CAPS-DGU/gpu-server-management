@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.auth.service;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,6 @@ import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSummary;
 import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -33,15 +33,32 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class AuthService {
+
+	private static final String TOO_MANY_LOGIN_FAILURES = "로그인에 여러 번 실패했습니다. 잠시 뒤에 다시 시도해 주세요.";
 
 	private final UserService userService;
 	private final RefreshTokenService refreshTokenService;
 	private final SignupRateLimiter signupRateLimiter;
+	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final EventService eventService;
 	private final JwtProvider jwtProvider;
 	private final PasswordEncoder passwordEncoder;
+	/** 없는 학번으로 로그인할 때 대신 맞춰 보는 해시. 뜰 때 아무 값으로 하나 만들어 두며, 어떤 계정의 것도 아니다 */
+	private final String unusedPasswordHash;
+
+	public AuthService(UserService userService, RefreshTokenService refreshTokenService,
+			SignupRateLimiter signupRateLimiter, PasswordAttemptLimiter passwordAttemptLimiter,
+			EventService eventService, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
+		this.userService = userService;
+		this.refreshTokenService = refreshTokenService;
+		this.signupRateLimiter = signupRateLimiter;
+		this.passwordAttemptLimiter = passwordAttemptLimiter;
+		this.eventService = eventService;
+		this.jwtProvider = jwtProvider;
+		this.passwordEncoder = passwordEncoder;
+		this.unusedPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+	}
 
 	/** 가입 신청. 승인 대기 계정을 만들 뿐 로그인시키지 않는다. 관리자가 볼 수 있게 이벤트를 같은 트랜잭션에서 남긴다. */
 	@Transactional
@@ -56,15 +73,27 @@ public class AuthService {
 		return SignupResponse.from(user);
 	}
 
-	/** 비밀번호를 먼저 확인하고, 맞을 때만 승인 대기·비활성 상태를 알려 준다. */
+	/**
+	 * 비밀번호를 먼저 확인하고, 맞을 때만 승인 대기·비활성 상태를 알려 준다.
+	 * 같은 학번이나 같은 IP에서 비밀번호를 여러 번 틀리면 한동안 받지 않는다(429). 그동안에는 맞는 비밀번호도 받지 않는다.
+	 */
 	@Transactional
-	public LoginResult login(LoginRequest request) {
+	public LoginResult login(LoginRequest request, String clientIp) {
+		if (!passwordAttemptLimiter.tryAcquire(request.studentNo(), clientIp)) {
+			log.warn("로그인 시도 제한 ip={}", clientIp);
+			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, TOO_MANY_LOGIN_FAILURES);
+		}
 		User user = userService.findByStudentNo(request.studentNo()).orElse(null);
-		if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+		// 없는 학번이어도 해시를 한 번 맞춰 본다. 응답까지 걸린 시간으로 그 학번이 있는지 알 수 없게 하려는 것이다
+		boolean matched = passwordEncoder.matches(request.password(),
+				user == null ? unusedPasswordHash : user.getPasswordHash());
+		if (user == null || !matched) {
 			// 입력한 학번은 남기지 않는다. 학번 칸에 비밀번호를 잘못 넣는 일이 있다
 			log.info("로그인 실패 userId={}", user == null ? "없음" : user.getId());
 			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
 		}
+		// 비밀번호가 맞았다. 아래에서 승인 대기나 비활성으로 거절되더라도 틀린 횟수로 세지 않는다
+		passwordAttemptLimiter.succeeded(request.studentNo(), clientIp);
 		if (user.getStatus() == UserStatus.PENDING) {
 			log.info("로그인 거절(승인 대기) userId={}", user.getId());
 			throw new ApiException(ErrorCode.ACCOUNT_PENDING);
