@@ -25,10 +25,10 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * 이벤트: 기록과 관리자의 이벤트 피드.
- * 기록은 부른 쪽의 트랜잭션 안에서 한다. 상태 변경이 되돌려지면 이벤트도 남지 않는다.
- * 부르는 쪽은 종류와 대상만 넘기고, 심각도는 종류가, 문장은 EventMessages가 정한다.
- * 다른 도메인이 부르는 곳이라 user 도메인의 Service를 알지 못한다(알림을 읽음으로 바꾸는 일은 NotificationService에 있다).
- * 로그에는 종류와 id만 남기고 문장과 상세는 남기지 않는다.
+ * 기록은 호출한 쪽의 트랜잭션 안에서 한다. 상태 변경이 롤백되면 이벤트도 남지 않는다.
+ * 호출하는 쪽은 종류와 대상만 전달하고, 심각도는 종류가, 문장은 EventMessages가 정한다.
+ * 다른 도메인이 호출하는 곳이라 user 도메인의 Service에 의존하지 않는다(알림 읽음 처리는 NotificationService에 있다).
+ * 로그에는 종류와 id만 남기고 문장과 상세 정보는 남기지 않는다.
  */
 @Slf4j
 @Service
@@ -40,8 +40,8 @@ public class EventService {
 	private final Clock clock;
 
 	/**
-	 * 인스턴스가 끝난 일(거절, 시작 실패, 비정상 종료, 상실)을 남기고 소유자에게 알린다. 그 상태 전이와 같은 트랜잭션에서 불린다.
-	 * 소유자에게는 종료 사유마다 정해 둔 문장이 간다. Runner가 보낸 글(end_message)은 관리자가 보는 상세에만 담는다.
+	 * 인스턴스 종료 이벤트(거절, 시작 실패, 비정상 종료, 상실)를 남기고 소유자에게 알린다. 인스턴스가 끝나는 상태 전이와 같은 트랜잭션에서 호출된다.
+	 * 소유자에게는 종료 사유마다 정해 둔 문장을 전달한다. Runner가 보낸 메시지(end_message)는 관리자가 보는 상세 정보에만 담는다.
 	 */
 	@Transactional
 	public void recordInstanceEnded(EventType type, Instance instance) {
@@ -54,14 +54,14 @@ public class EventService {
 				EventMessages.instanceEnded(type, instance.getEndReason()), payload);
 	}
 
-	/** 관리자의 강제 종료 접수를 남기고 소유자에게 알린다. 관리자가 적은 사유(end_message)는 소유자에게 보이는 문장에 들어간다. */
+	/** 관리자의 강제 종료 접수를 남기고 소유자에게 알린다. 관리자가 입력한 사유(end_message)는 소유자에게 표시되는 문장에 포함된다. */
 	@Transactional
 	public void recordInstanceForceStopped(Instance instance, Long adminId) {
 		save(EventType.INSTANCE_FORCE_STOPPED, nodeOf(instance), instance, instance.getUser(),
 				EventMessages.instanceForceStopped(instance.getEndMessage()), Map.of("adminId", adminId));
 	}
 
-	/** 장비의 보고가 끊겼다. offlineSeconds는 끊겼다고 본 기준(초)이다. */
+	/** 장비의 보고가 끊겼다. offlineSeconds는 끊겼다고 판정한 기준(초)이다. */
 	@Transactional
 	public void recordNodeOffline(Node node, int offlineSeconds) {
 		Map<String, Object> payload = new LinkedHashMap<>();
@@ -71,14 +71,14 @@ public class EventService {
 				payload);
 	}
 
-	/** 끊겼던 장비의 보고가 다시 온다. */
+	/** 끊겼던 장비의 보고가 재개되었다. */
 	@Transactional
 	public void recordNodeOnline(Node node) {
 		save(EventType.NODE_ONLINE, node, null, null, EventMessages.nodeOnline(node.getName()),
 				Map.of("lastHeartbeatAt", node.getLastHeartbeatAt()));
 	}
 
-	/** 크레딧이 1시간 안에 바닥난다고 그 사용자에게 알린다. 판정에 쓴 값을 상세에 남긴다. */
+	/** 크레딧이 1시간 안에 소진된다고 사용자에게 알린다. 판정에 사용한 값을 상세 정보에 남긴다. */
 	@Transactional
 	public void recordCreditLow(User user, BigDecimal balance, BigDecimal burnRatePerHour, BigDecimal hoursLeft) {
 		Map<String, Object> payload = new LinkedHashMap<>();
@@ -90,7 +90,7 @@ public class EventService {
 
 	/**
 	 * 가입 신청이 들어왔다. 관리자 피드에만 남는다.
-	 * 신청을 거절하면 계정이 지워지므로 대상 사용자를 적지 않고, 신청자의 학번과 이름을 문장과 상세에 적는다.
+	 * 신청을 거절하면 계정이 삭제되므로 대상 사용자를 지정하지 않고, 신청자의 학번과 이름을 문장과 상세 정보에 넣는다.
 	 */
 	@Transactional
 	public void recordSignupRequested(String studentNo, String name) {
@@ -118,7 +118,7 @@ public class EventService {
 				user == null ? null : user.getId());
 	}
 
-	/** 인스턴스가 놓인 장비. 아직 어느 카드에도 놓이지 않았으면 없다 */
+	/** 인스턴스가 배치된 장비. 아직 어느 카드에도 배치되지 않았으면 없다 */
 	private static Node nodeOf(Instance instance) {
 		return instance.getGpu() == null ? null : instance.getGpu().getNode();
 	}

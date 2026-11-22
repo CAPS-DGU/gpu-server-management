@@ -22,13 +22,13 @@ public class CreditController {
 
 	private final CreditService creditService;
 
-	/** 내 잔액과 감소 속도. 화면이 열릴 때마다, 목록 화면에서는 몇 초마다 불린다. */
+	/** 내 잔액과 감소 속도. 화면이 열릴 때마다, 목록 화면에서는 몇 초마다 호출된다. */
 	@GetMapping
 	public CreditSummary summary(@AuthenticationPrincipal AuthUser me) {
 		return creditService.summary(me.userId());
 	}
 
-	/** 내 크레딧 내역(부여·조정·사용). 최신순이다. */
+	/** 내 크레딧 내역(부여, 조정, 사용). 최신순이다. */
 	@GetMapping("/transactions")
 	public PageResponse<CreditTransactionRow> transactions(@AuthenticationPrincipal AuthUser me,
 			@RequestParam(defaultValue = PageQuery.DEFAULT_PAGE) int page,

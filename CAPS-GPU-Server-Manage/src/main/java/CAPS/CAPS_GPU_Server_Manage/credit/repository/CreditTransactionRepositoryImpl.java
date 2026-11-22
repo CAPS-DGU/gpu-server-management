@@ -22,11 +22,11 @@ import CAPS.CAPS_GPU_Server_Manage.credit.dto.CreditSearchCondition;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.QUser;
 import lombok.RequiredArgsConstructor;
 
-/** 조건은 준 것만 건다. null을 돌려주는 조건은 QueryDSL이 건너뛴다. */
+/** 조건은 지정된 것만 적용한다. null을 반환하는 조건은 QueryDSL이 건너뛴다. */
 @RequiredArgsConstructor
 public class CreditTransactionRepositoryImpl implements CreditTransactionRepositoryCustom {
 
-	/** 부여·조정을 처리한 관리자. 대상 사용자와 같은 표라 이름을 따로 붙인다 */
+	/** 부여나 조정을 처리한 관리자. 대상 사용자와 같은 테이블이라 별칭을 따로 둔다 */
 	private static final QUser admin = new QUser("admin");
 
 	private final JPAQueryFactory queryFactory;
@@ -74,8 +74,8 @@ public class CreditTransactionRepositoryImpl implements CreditTransactionReposit
 	}
 
 	/**
-	 * 읽기 전용 집계라 instance를 여기서 바로 읽는다.
-	 * 과금은 실행을 시작한 때부터 끝난 때까지다. 그래서 상태가 아니라 두 시각으로 고른다(실행 중인 것과, 실행되다가 종료를 누른 것).
+	 * 읽기 전용 집계라 instance를 여기서 직접 조회한다.
+	 * 과금은 실행을 시작한 때부터 끝난 때까지다. 그래서 상태가 아니라 두 시각을 조건으로 조회한다(실행 중인 것과, 실행 중에 종료가 요청된 것).
 	 */
 	@Override
 	public List<Charging> findChargingByUserId(Long userId) {
@@ -86,7 +86,7 @@ public class CreditTransactionRepositoryImpl implements CreditTransactionReposit
 				.fetch();
 	}
 
-	/** 잔액이 바뀐 사용자의 학번이나 이름에 그 글자가 들어 있는 줄. 사용자 목록의 검색과 같은 방식이다 */
+	/** 잔액이 바뀐 사용자의 학번이나 이름에 q가 포함된 항목. 사용자 목록의 검색과 같은 방식이다 */
 	private BooleanExpression matches(String q) {
 		if (q == null || q.isBlank()) {
 			return null;

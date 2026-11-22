@@ -7,11 +7,11 @@ import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditTransaction;
 import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditType;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
 
-/** 내 크레딧 내역의 한 줄(API 명세서 4.7). instance는 사용분(USAGE)에만 있다. */
+/** 내 크레딧 내역의 항목 하나(API 명세서 4.7). instance는 사용분(USAGE)에만 있다. */
 public record CreditTransactionRow(Long id, CreditType type, BigDecimal amount, BigDecimal balanceAfter,
 		InstanceRef instance, String memo, Instant createdAt) {
 
-	/** 사용분이 생긴 인스턴스의 짧은 표현 */
+	/** 사용분이 발생한 인스턴스의 요약 정보 */
 	public record InstanceRef(Long id, String sshUsername) {
 
 		static InstanceRef from(Instance instance) {

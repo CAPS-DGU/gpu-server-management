@@ -31,7 +31,7 @@ import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
 import lombok.RequiredArgsConstructor;
 
-/** 조건은 준 것만 건다. null을 돌려주는 조건은 QueryDSL이 건너뛴다. */
+/** 조건은 지정된 것만 적용한다. null을 반환하는 조건은 QueryDSL이 건너뛴다. */
 @RequiredArgsConstructor
 public class EventRepositoryImpl implements EventRepositoryCustom {
 
@@ -82,7 +82,7 @@ public class EventRepositoryImpl implements EventRepositoryCustom {
 		return count == null ? 0 : count;
 	}
 
-	/** 읽기 전용이라 users를 여기서 바로 읽는다. 읽은 시각을 적는 일은 user 도메인의 Service가 한다. */
+	/** 읽기 전용이라 users를 여기서 직접 조회한다. 읽은 시각은 user 도메인의 Service가 기록한다. */
 	@Override
 	public Instant findNotificationsReadAt(Long userId) {
 		return queryFactory
@@ -101,7 +101,7 @@ public class EventRepositoryImpl implements EventRepositoryCustom {
 				.fetch();
 	}
 
-	/** 장비마다 보고 끊김·재개 이벤트 가운데 id가 가장 큰 것(가장 나중에 남긴 것)의 종류를 읽는다. */
+	/** 장비마다 보고 끊김과 재개 이벤트 중 id가 가장 큰 것(가장 나중에 남긴 것)의 종류를 조회한다. */
 	@Override
 	public Map<Long, EventType> findLatestHeartbeatEventTypes() {
 		QEvent latest = new QEvent("latest");
@@ -119,7 +119,7 @@ public class EventRepositoryImpl implements EventRepositoryCustom {
 				.collect(Collectors.toMap(row -> row.get(event.node.id), row -> row.get(event.type)));
 	}
 
-	/** 과금은 실행을 시작한 때부터 끝난 때까지다. 크레딧의 추정 잔액 계산과 같은 조건으로 고른다. */
+	/** 과금은 실행을 시작한 때부터 끝난 때까지다. 크레딧의 추정 잔액 계산과 같은 조건으로 조회한다. */
 	@Override
 	public List<ChargingUser> findCharging() {
 		return queryFactory

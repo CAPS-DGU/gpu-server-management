@@ -14,8 +14,8 @@ import jakarta.validation.constraints.Size;
 /**
  * POST /admin/credits/grants 요청. amount는 사용자 한 명에게 적용할 금액이다.
  * type은 GRANT(부여, 양수만)나 ADJUST(조정, 음수 가능)이고, ADJUST에는 memo(사유)가 있어야 한다.
- * 같은 사용자를 여러 번 적어도 한 번만 적용한다. 서로 다른 사용자는 한 번에 200명까지다.
- * 금액이 0인지, 부호가 종류에 맞는지는 Service가 보고 400 INVALID_AMOUNT로 답한다.
+ * 같은 사용자를 여러 번 지정해도 한 번만 적용한다. 서로 다른 사용자는 한 번에 200명까지 지정할 수 있다.
+ * 금액이 0이거나 부호가 종류에 맞지 않으면 Service가 400 INVALID_AMOUNT를 반환한다.
  */
 public record GrantRequest(
 		@NotEmpty(message = "대상을 한 명 이상 선택해 주세요.")
@@ -28,14 +28,14 @@ public record GrantRequest(
 		@DecimalMax(value = GrantRequest.MAX_AMOUNT, message = GrantRequest.AMOUNT_RANGE) BigDecimal amount,
 		@Size(max = 200, message = "사유는 200자까지 입력할 수 있습니다.") String memo) {
 
-	/** 한 번에 고칠 수 있는 서로 다른 사용자 수 */
+	/** 한 번에 지정할 수 있는 서로 다른 사용자 수 */
 	static final int MAX_USERS = 200;
 
 	/** 한 명에게 한 번에 적용할 수 있는 금액의 절댓값 */
 	static final String MAX_AMOUNT = "1000000";
 	static final String AMOUNT_RANGE = "금액은 -1,000,000에서 1,000,000 사이로 입력해 주세요.";
 
-	/** 같은 id를 여러 번 적은 것은 하나로 본다. 대상 수의 상한도 그 뒤에 센다 */
+	/** 같은 id를 여러 번 지정해도 하나로 본다. 대상 수의 상한도 그 뒤에 적용한다 */
 	public GrantRequest {
 		userIds = userIds == null ? null : userIds.stream().distinct().toList();
 	}

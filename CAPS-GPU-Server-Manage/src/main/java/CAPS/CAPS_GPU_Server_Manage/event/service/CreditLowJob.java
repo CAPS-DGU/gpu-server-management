@@ -23,17 +23,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 크레딧 점검. 감소 속도가 0보다 크고 남은 시간이 1시간 아래인 사용자에게 CREDIT_LOW를 남긴다.
+ * 크레딧 점검. 감소 속도가 0보다 크고 남은 시간이 1시간 미만인 사용자에게 CREDIT_LOW를 남긴다.
  * 추정 잔액, 감소 속도, 남은 시간은 내 크레딧(GET /users/me/credits)과 같은 식(CreditMath)으로 구한다.
- * 같은 사용자에게는 24시간에 한 번만 남긴다. 그 사용자의 마지막 CREDIT_LOW가 24시간 안에 있으면 건너뛴다.
- * 크레딧 강제가 꺼져 있어도 알린다. 백엔드는 한 대로 돌므로 중복 실행을 막는 장치는 두지 않는다.
+ * 같은 사용자에게는 24시간에 한 번만 남긴다. 마지막 CREDIT_LOW를 남긴 지 24시간이 지나지 않았으면 건너뛴다.
+ * 크레딧 강제가 꺼져 있어도 알린다. 백엔드는 한 대만 실행되므로 중복 실행을 방지하는 장치는 두지 않는다.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class CreditLowJob {
 
-	/** 남은 시간이 이것보다 적으면 알린다 */
+	/** 남은 시간이 이 값보다 적으면 알린다 */
 	private static final BigDecimal LOW_HOURS = BigDecimal.ONE;
 
 	/** 같은 사용자에게 다시 알리기까지 두는 간격 */
@@ -43,7 +43,7 @@ public class CreditLowJob {
 	private final EventService eventService;
 	private final Clock clock;
 
-	/** 곧 바닥나는 사용자 한 명과 판정에 쓴 값 */
+	/** 크레딧이 곧 소진되는 사용자 한 명과 판정에 사용한 값 */
 	private record Low(User user, BigDecimal balance, BigDecimal burnRate, BigDecimal hoursLeft) {
 	}
 
@@ -65,13 +65,13 @@ public class CreditLowJob {
 			try {
 				eventService.recordCreditLow(one.user(), one.balance(), one.burnRate(), one.hoursLeft());
 			} catch (RuntimeException e) {
-				// 한 명이 실패해도 나머지는 처리한다. 실패한 것은 다음 차례에 다시 본다
+				// 한 명이 실패해도 나머지는 처리한다. 실패한 것은 다음 차례에 다시 확인한다
 				log.error("크레딧 점검 실패 userId={}", userId, e);
 			}
 		}
 	}
 
-	/** 과금 중인 인스턴스가 있는 사용자 가운데 남은 시간이 1시간 아래인 사용자. 사용자 id로 찾는다. */
+	/** 과금 중인 인스턴스가 있는 사용자 중 남은 시간이 1시간 미만인 사용자. 결과 맵의 키는 사용자 id다. */
 	private Map<Long, Low> findLow(Instant now) {
 		Map<Long, User> users = new LinkedHashMap<>();
 		Map<Long, List<Charging>> charging = new LinkedHashMap<>();

@@ -33,7 +33,7 @@ public class AdminCreditController {
 
 	private final CreditService creditService;
 
-	/** 한 명 또는 여러 명에게 부여·조정한다. 한 명이라도 걸리면 아무에게도 적용하지 않는다. */
+	/** 한 명 또는 여러 명에게 부여하거나 조정한다. 한 명이라도 검증에 실패하면 아무에게도 적용하지 않는다. */
 	@ApiResponse(responseCode = "201", description = "적용됨")
 	@PostMapping("/grants")
 	public ResponseEntity<GrantResult> grant(@AuthenticationPrincipal AuthUser admin,
@@ -42,8 +42,8 @@ public class AdminCreditController {
 	}
 
 	/**
-	 * 크레딧 이력(부여·조정·사용). 최신순이고 비운 조건은 거르지 않는다.
-	 * q는 학번이나 이름에 들어 있는 글자, from과 to는 ISO-8601 시각이며 from부터 to 전까지를 본다.
+	 * 크레딧 내역(부여, 조정, 사용). 최신순이고 비운 조건은 적용하지 않는다.
+	 * q는 학번이나 이름에 포함된 문자열, from과 to는 ISO-8601 시각이며 from부터 to 전까지의 내역을 조회한다.
 	 */
 	@GetMapping("/transactions")
 	public PageResponse<AdminCreditTransactionRow> transactions(

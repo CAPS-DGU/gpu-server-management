@@ -9,13 +9,13 @@ import CAPS.CAPS_GPU_Server_Manage.credit.dto.CreditTransactionRow.InstanceRef;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 
 /**
- * 관리자 API의 크레딧 이력 한 줄(API 명세서 7.7). 누구의 잔액이 바뀌었는지와 누가 처리했는지가 함께 온다.
- * instance는 사용분(USAGE)에만 있고, createdBy는 관리자의 부여·조정에만 있다(시스템이 한 정산은 null).
+ * 관리자 API의 크레딧 내역 항목 하나(API 명세서 7.7). 잔액이 바뀐 사용자(user)와 처리한 관리자(createdBy)를 포함한다.
+ * instance는 사용분(USAGE)에만 있고, createdBy는 관리자의 부여와 조정에만 있다(시스템이 정산한 항목은 null).
  */
 public record AdminCreditTransactionRow(Long id, CreditType type, BigDecimal amount, BigDecimal balanceAfter,
 		UserRef user, InstanceRef instance, String memo, UserRef createdBy, Instant createdAt) {
 
-	/** 이력에 들어가는 사용자의 짧은 표현 */
+	/** 내역에 포함되는 사용자 요약 정보 */
 	public record UserRef(Long id, String studentNo, String name) {
 
 		static UserRef from(User user) {

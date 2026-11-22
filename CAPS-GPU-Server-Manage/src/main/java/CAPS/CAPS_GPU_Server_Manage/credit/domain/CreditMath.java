@@ -7,8 +7,8 @@ import java.time.Instant;
 import java.util.Collection;
 
 /**
- * 크레딧 계산(ERD 5장, API 명세서 4.6). 상태가 없어 어디서나 부른다. 공식은 여기 한 곳에만 둔다.
- * 금액은 소수 둘째 자리에서, 남은 시간은 소수 첫째 자리에서 반올림한다.
+ * 크레딧 계산(ERD 5장, API 명세서 4.6). 상태가 없어 어디서나 호출할 수 있다. 공식은 여기 한 곳에만 둔다.
+ * 금액은 소수 둘째 자리까지, 남은 시간은 소수 첫째 자리까지 반올림한다.
  */
 public final class CreditMath {
 
@@ -22,7 +22,7 @@ public final class CreditMath {
 
 	/**
 	 * 과금 중인 인스턴스 하나: 만들 때 복사해 둔 요율과 실행을 시작한 시각.
-	 * 과금 중이란 실행을 시작했고(started_at) 아직 끝나지 않은(ended_at 없음) 것이다. 실행 중인 것과, 실행되다가 종료를 누른 것이 들어간다.
+	 * 과금 중이란 실행을 시작했고(started_at) 아직 끝나지 않은(ended_at 없음) 것이다. 실행 중인 것과, 실행 중에 종료가 요청된 것이 포함된다.
 	 */
 	public record Charging(BigDecimal creditPerHour, Instant startedAt) {
 	}
@@ -40,7 +40,7 @@ public final class CreditMath {
 				.divide(SECONDS_PER_HOUR, AMOUNT_SCALE, RoundingMode.HALF_UP);
 	}
 
-	/** 과금 중인 인스턴스들이 지금까지 쓴 사용분의 합. 인스턴스마다 정산할 때와 같은 식으로 구해 더한다 */
+	/** 과금 중인 인스턴스가 지금까지 사용한 크레딧의 합. 인스턴스마다 정산할 때와 같은 식으로 구해 더한다 */
 	public static BigDecimal accrued(Collection<Charging> charging, Instant now) {
 		return charging.stream()
 				.map(one -> usage(one.creditPerHour(), one.startedAt(), now))

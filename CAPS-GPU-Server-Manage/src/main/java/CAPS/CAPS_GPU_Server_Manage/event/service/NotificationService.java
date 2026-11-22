@@ -14,9 +14,9 @@ import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 내 알림: 목록과 모두 읽음. 알림은 이벤트 가운데 대상 사용자가 나인 줄이다.
+ * 내 알림: 목록과 모두 읽음 처리. 알림은 대상 사용자가 나인 이벤트다.
  * 읽지 않은 알림은 알림을 마지막으로 모두 읽은 시각(users.notifications_read_at)보다 뒤에 생긴 것이고, 읽은 적이 없으면 전부다.
- * 그 시각은 계정의 값이라 user 도메인의 Service로 적는다.
+ * 읽은 시각은 계정의 값이라 user 도메인의 Service로 기록한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -26,7 +26,7 @@ public class NotificationService {
 	private final UserService userService;
 	private final Clock clock;
 
-	/** 내 알림. 최신순이고, unreadOnly면 읽지 않은 것만 온다. unreadCount는 거르는 것과 상관없이 읽지 않은 알림의 수다. */
+	/** 내 알림. 최신순이고, unreadOnly가 true면 읽지 않은 알림만 반환한다. unreadCount는 필터링 여부와 상관없이 읽지 않은 알림의 수다. */
 	@Transactional(readOnly = true)
 	public NotificationPage list(Long userId, boolean unreadOnly, Pageable pageable) {
 		Instant readAt = eventRepository.findNotificationsReadAt(userId);
@@ -37,7 +37,7 @@ public class NotificationService {
 								readAt == null || event.getCreatedAt().isAfter(readAt))));
 	}
 
-	/** 지금까지의 알림을 모두 읽은 것으로 한다. 알림 화면이 열릴 때마다 불린다. */
+	/** 지금까지의 알림을 모두 읽음으로 처리한다. 알림 화면이 열릴 때마다 호출된다. */
 	@Transactional
 	public void markAllRead(Long userId) {
 		userService.markNotificationsRead(userId, clock.instant());

@@ -1,8 +1,8 @@
 package CAPS.CAPS_GPU_Server_Manage.event.domain;
 
 /**
- * 이벤트의 종류(ERD 4.5). 종류가 심각도와 "사용자 알림인가"를 정한다. 기록하는 쪽은 종류와 대상만 넘긴다.
- * 사용자 알림인 종류는 그 사용자의 알림 화면에도 보이고, 아닌 종류는 관리자의 이벤트 화면에만 보인다.
+ * 이벤트의 종류(ERD 4.5). 종류에 따라 심각도와 사용자 알림 여부가 정해진다. 기록하는 쪽은 종류와 대상만 전달한다.
+ * 사용자 알림인 종류는 대상 사용자의 알림 화면에도 표시되고, 아닌 종류는 관리자의 이벤트 화면에만 표시된다.
  */
 public enum EventType {
 
@@ -18,17 +18,17 @@ public enum EventType {
 	INSTANCE_LOST(Severity.CRITICAL, true),
 	/** 장비의 보고가 끊김 */
 	NODE_OFFLINE(Severity.CRITICAL, false),
-	/** 끊겼던 장비의 보고가 다시 옴 */
+	/** 끊겼던 장비의 보고가 재개됨 */
 	NODE_ONLINE(Severity.INFO, false),
 	/** 측정이 끝남 */
 	NODE_CALIBRATED(Severity.INFO, false),
 	/** 측정 실패 */
 	NODE_CALIBRATION_FAILED(Severity.WARNING, false),
-	/** 처음 보는 서버가 연결됨 */
+	/** 등록되지 않은 서버가 처음 연결됨 */
 	NODE_CONNECTED(Severity.INFO, false),
-	/** 크레딧이 곧 바닥남 */
+	/** 크레딧이 곧 소진됨 */
 	CREDIT_LOW(Severity.WARNING, true),
-	/** 가입 신청이 들어옴. 신청을 거절하면 계정이 지워지므로 대상 사용자를 적지 않는다 */
+	/** 가입 신청이 들어옴. 신청을 거절하면 계정이 삭제되므로 대상 사용자를 지정하지 않는다 */
 	USER_SIGNUP_REQUESTED(Severity.INFO, false);
 
 	private final Severity severity;
@@ -43,7 +43,7 @@ public enum EventType {
 		return severity;
 	}
 
-	/** 대상 사용자의 알림으로도 가는 종류인지 */
+	/** 대상 사용자의 알림으로도 표시되는 종류인지 */
 	public boolean isUserNotification() {
 		return userNotification;
 	}

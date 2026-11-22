@@ -23,7 +23,7 @@ public class NotificationController {
 
 	private final NotificationService notificationService;
 
-	/** 내 알림 목록. 최신순이고, unreadOnly를 주면 읽지 않은 것만 온다. */
+	/** 내 알림 목록. 최신순이고, unreadOnly가 true면 읽지 않은 알림만 반환한다. */
 	@GetMapping
 	public NotificationPage list(@AuthenticationPrincipal AuthUser me,
 			@RequestParam(defaultValue = "false") boolean unreadOnly,
@@ -32,7 +32,7 @@ public class NotificationController {
 		return notificationService.list(me.userId(), unreadOnly, PageQuery.of(page, size));
 	}
 
-	/** 지금까지의 알림을 모두 읽음으로 바꾼다. 알림 화면이 열릴 때 부른다. */
+	/** 지금까지의 알림을 모두 읽음으로 처리한다. 알림 화면이 열릴 때 호출된다. */
 	@ApiResponse(responseCode = "204", description = "본문 없음")
 	@PostMapping("/read")
 	public ResponseEntity<Void> readAll(@AuthenticationPrincipal AuthUser me) {

@@ -15,10 +15,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 장비 보고 끊김 감시. 운영 전·정상·비우는 중인 장비의 보고가 끊기면 NODE_OFFLINE을, 다시 오면 NODE_ONLINE을 한 번씩 남긴다.
- * 끊겼는지는 장비 화면의 online과 같은 판정이다(마지막 보고가 app.node.offline-seconds보다 오래됐는가).
- * 이미 남겼는지는 따로 표시해 두지 않고 그 장비에 마지막으로 남긴 끊김·재개 이벤트로 가린다. 그래서 보고가 계속 없는 장비에도 한 번만 남는다.
- * 실행 중인 인스턴스는 건드리지 않는다. 백엔드는 한 대로 돌므로 중복 실행을 막는 장치는 두지 않는다.
+ * 장비 보고 끊김 감시. 운영 전, 정상, 비우는 중인 장비의 보고가 끊기면 NODE_OFFLINE을, 재개되면 NODE_ONLINE을 한 번씩 남긴다.
+ * 끊겼는지는 장비 화면의 online과 같은 기준으로 판정한다(마지막 보고가 app.node.offline-seconds보다 오래됐는가).
+ * 이미 남겼는지는 따로 표시해 두지 않고 장비마다 마지막으로 남긴 끊김 또는 재개 이벤트로 판별한다. 그래서 보고가 계속 없는 장비에도 한 번만 남는다.
+ * 실행 중인 인스턴스는 건드리지 않는다. 백엔드는 한 대만 실행되므로 중복 실행을 방지하는 장치는 두지 않는다.
  */
 @Slf4j
 @Component
@@ -50,7 +50,7 @@ public class NodeMonitorJob {
 					eventService.recordNodeOffline(node, offlineSeconds);
 				}
 			} catch (RuntimeException e) {
-				// 한 대가 실패해도 나머지는 처리한다. 실패한 것은 다음 차례에 다시 본다
+				// 한 대가 실패해도 나머지는 처리한다. 실패한 것은 다음 차례에 다시 확인한다
 				log.error("장비 보고 끊김 감시 실패 nodeId={}", node.getId(), e);
 			}
 		}

@@ -24,7 +24,7 @@ public class AdminEventController {
 
 	private final EventService eventService;
 
-	/** 이벤트 피드. 최신순이다. 비운 조건은 거르지 않고, type은 여러 개를 줄 수 있다. */
+	/** 이벤트 피드. 최신순이다. 비운 조건은 적용하지 않고, type은 여러 개를 지정할 수 있다. */
 	@GetMapping
 	public PageResponse<AdminEventRow> list(
 			@RequestParam(required = false) List<EventType> type,

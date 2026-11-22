@@ -31,17 +31,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 크레딧: 내 잔액과 내역, 관리자의 부여·조정과 이력, 인스턴스가 끝날 때의 사용분 정산, 생성 전의 잔액 확인.
- * 잔액(users.credit_balance)을 바꿀 때는 그 사용자의 행을 잠그고, 원장(credit_transaction)에 한 줄을 같은 트랜잭션에서 적는다.
- * 그래서 한 사용자의 원장을 모두 더하면 언제나 그 사용자의 정산된 잔액이다. 실행 중에는 원장을 건드리지 않고 추정 잔액을 계산해 보인다.
- * 로그에는 사용자와 인스턴스의 id, 금액만 남기고 사유의 글은 남기지 않는다.
+ * 크레딧: 내 잔액과 내역, 관리자의 부여와 조정, 관리자의 내역 조회, 인스턴스가 끝날 때의 사용분 정산, 생성 전의 잔액 확인.
+ * 잔액(users.credit_balance)을 바꿀 때는 사용자의 행을 잠그고, 같은 트랜잭션에서 원장(credit_transaction)에 항목을 기록한다.
+ * 그래서 한 사용자의 원장을 모두 더하면 항상 정산된 잔액과 같다. 실행 중에는 원장을 건드리지 않고 추정 잔액을 계산해 반환한다.
+ * 로그에는 사용자와 인스턴스의 id, 금액만 남기고 사유 내용은 남기지 않는다.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CreditService {
 
-	/** 잔액 칸(NUMERIC(12,2))에 담을 수 있는 가장 큰 값 */
+	/** 잔액 컬럼(NUMERIC(12,2))에 저장할 수 있는 최댓값 */
 	private static final BigDecimal MAX_BALANCE = new BigDecimal("9999999999.99");
 
 	private final CreditTransactionRepository creditTransactionRepository;
@@ -50,8 +50,8 @@ public class CreditService {
 	private final Clock clock;
 
 	/**
-	 * 내 크레딧: 추정 잔액, 정산된 잔액, 감소 속도, 남은 시간. 과금 중인 인스턴스의 지금까지의 사용분을 빼서 계산한다.
-	 * 크레딧 점검(event 도메인의 CreditLowJob)이 같은 식(CreditMath)으로 남은 시간이 1시간 아래인 사용자를 찾아 CREDIT_LOW를 남긴다
+	 * 내 크레딧: 추정 잔액, 정산된 잔액, 감소 속도, 남은 시간. 과금 중인 인스턴스가 지금까지 사용한 크레딧을 빼서 계산한다.
+	 * 크레딧 점검(event 도메인의 CreditLowJob)이 같은 식(CreditMath)으로 남은 시간이 1시간 미만인 사용자를 찾아 CREDIT_LOW를 남긴다
 	 */
 	@Transactional(readOnly = true)
 	public CreditSummary summary(Long userId) {
@@ -70,7 +70,7 @@ public class CreditService {
 				creditTransactionRepository.findByUserId(userId, pageable).map(CreditTransactionRow::from));
 	}
 
-	/** 관리자의 크레딧 이력(부여·조정·사용). 최신순이다. */
+	/** 관리자의 크레딧 내역(부여, 조정, 사용). 최신순이다. */
 	@Transactional(readOnly = true)
 	public PageResponse<AdminCreditTransactionRow> search(CreditSearchCondition condition, Pageable pageable) {
 		return PageResponse.from(
@@ -78,10 +78,10 @@ public class CreditService {
 	}
 
 	/**
-	 * 한 명 또는 여러 명에게 부여하거나 조정한다. 대상의 행을 id 순서로 모두 잠근 뒤 한 명씩 원장에 적고 잔액을 고친다.
-	 * 한 명이라도 걸리면 아무에게도 적용하지 않는다(전부 되돌린다).
+	 * 한 명 또는 여러 명에게 부여하거나 조정한다. 대상의 행을 id 순서로 모두 잠근 뒤 한 명씩 원장에 기록하고 잔액을 바꾼다.
+	 * 한 명이라도 검증에 실패하면 아무에게도 적용하지 않는다(전부 롤백한다).
 	 * 부여는 양수만, 조정은 0이 아니어야 하고 사유가 있어야 한다. 음수 조정으로 정산된 잔액이 0 아래로 내려가면 거절한다.
-	 * 잔액이 이미 음수인 계정에 더해 주는 것은 막지 않는다.
+	 * 잔액이 이미 음수인 계정에 금액을 더하는 것은 거절하지 않는다.
 	 */
 	@Transactional
 	public GrantResult grant(Long adminId, GrantRequest request) {
@@ -101,11 +101,11 @@ public class CreditService {
 			throw new ApiException(ErrorCode.INVALID_AMOUNT, "부여 금액은 0보다 커야 합니다. 크레딧을 줄이려면 종류를 조정으로 선택해 주세요.");
 		}
 
-		// 같은 계정들을 고치는 요청이 겹쳐도 서로를 기다리다 멈추지 않게, 잠그는 순서는 언제나 id가 작은 쪽부터다
+		// 같은 계정들을 수정하는 요청이 겹쳐도 데드락이 발생하지 않게, 잠그는 순서는 항상 id가 작은 쪽부터다
 		List<User> users = userService.lockAll(request.userIds());
 		for (User user : users) {
 			if (user.isPending()) {
-				// 승인 대기 계정은 이력이 없어야 가입 신청을 언제나 거절(삭제)할 수 있다(API 명세서 7.6)
+				// 승인 대기 계정은 크레딧 내역이 없어야 가입 신청을 항상 거절(삭제)할 수 있다(API 명세서 7.6)
 				throw new ApiException(ErrorCode.VALIDATION_FAILED, "승인 대기 계정에는 크레딧을 부여하거나 조정할 수 없습니다. 먼저 승인해 주세요.");
 			}
 			BigDecimal after = user.getCreditBalance().add(amount);
@@ -130,9 +130,9 @@ public class CreditService {
 	}
 
 	/**
-	 * 끝난 인스턴스의 사용분을 정산한다. 인스턴스가 끝나는 상태 전이(InstanceService.transit)와 같은 트랜잭션에서 불린다.
-	 * 사용분은 요율 × (끝난 시각 − 실행을 시작한 시각)이고, 사용(USAGE) 한 줄을 적고 잔액을 그만큼 줄인다.
-	 * 실행된 적이 없는 인스턴스(거절, 시작 실패, 놓이기 전의 종료)는 과금이 없어 아무것도 하지 않는다.
+	 * 종료된 인스턴스의 사용분을 정산한다. 인스턴스가 끝나는 상태 전이(InstanceService.transit)와 같은 트랜잭션에서 호출된다.
+	 * 사용분은 요율 × (끝난 시각 − 실행을 시작한 시각)이고, 사용(USAGE) 항목을 기록하고 잔액을 그만큼 줄인다.
+	 * 실행된 적이 없는 인스턴스(거절, 시작 실패, 배치 전의 종료)는 과금이 없어 아무것도 하지 않는다.
 	 * 크레딧 강제가 꺼져 있으면 잔액이 0 아래로 내려갈 수 있다. 원장의 합과 잔액이 같아야 하므로 사용분을 깎지 않는다.
 	 */
 	@Transactional
@@ -141,7 +141,7 @@ public class CreditService {
 			return;
 		}
 		BigDecimal used = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(), instance.getEndedAt());
-		// 같은 사용자의 부여·조정이나 다른 인스턴스의 정산과 겹쳐도 잔액을 잃지 않게, 그 사용자의 행을 잠그고 고친다
+		// 같은 사용자의 부여나 조정, 다른 인스턴스의 정산과 겹쳐도 잔액 변경이 유실되지 않게, 사용자의 행을 잠그고 수정한다
 		User user = userService.lock(instance.getUser().getId());
 		BigDecimal balanceAfter = userService.addCredit(user, used.negate());
 		creditTransactionRepository.save(CreditTransaction.usage(user, instance, used.negate(), balanceAfter));
@@ -149,8 +149,8 @@ public class CreditService {
 	}
 
 	/**
-	 * 새 인스턴스를 만들어도 되는 잔액인지 본다. 크레딧 강제가 켜져 있을 때만 보고, 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT다.
-	 * 인스턴스 생성이 그 사용자의 행을 잠근 뒤에 부른다.
+	 * 새 인스턴스를 만들어도 되는 잔액인지 확인한다. 크레딧 강제가 켜져 있을 때만 확인하고, 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT을 반환한다.
+	 * 인스턴스 생성에서 사용자 행을 잠근 뒤에 호출한다.
 	 */
 	@Transactional(readOnly = true)
 	public void requireCredit(User user) {
