@@ -16,7 +16,7 @@ public record PutGpuTiersRequest(
 
 	/** 한 티어의 자리 수 */
 	public record TierSlots(
-			@NotNull(message = "티어를 골라 주세요.") Long tierId,
+			@NotNull(message = "티어를 선택해 주세요.") Long tierId,
 			@NotNull(message = "자리 수를 입력해 주세요.")
 			@Min(value = 1, message = "자리 수는 1 이상이어야 합니다.") Integer slots) {
 	}

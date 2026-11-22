@@ -18,10 +18,10 @@ import jakarta.validation.constraints.Size;
  * 금액이 0인지, 부호가 종류에 맞는지는 Service가 보고 400 INVALID_AMOUNT로 답한다.
  */
 public record GrantRequest(
-		@NotEmpty(message = "대상을 한 명 이상 골라 주세요.")
-		@Size(max = GrantRequest.MAX_USERS, message = "한 번에 200명까지 고를 수 있습니다.")
+		@NotEmpty(message = "대상을 한 명 이상 선택해 주세요.")
+		@Size(max = GrantRequest.MAX_USERS, message = "한 번에 200명까지 선택할 수 있습니다.")
 		List<@NotNull(message = "빈 항목은 보낼 수 없습니다.") Long> userIds,
-		@NotNull(message = "종류를 골라 주세요.") CreditType type,
+		@NotNull(message = "종류를 선택해 주세요.") CreditType type,
 		@NotNull(message = "금액을 입력해 주세요.")
 		@Digits(integer = 7, fraction = 2, message = "금액은 소수 둘째 자리까지 입력해 주세요.")
 		@DecimalMin(value = "-" + GrantRequest.MAX_AMOUNT, message = GrantRequest.AMOUNT_RANGE)

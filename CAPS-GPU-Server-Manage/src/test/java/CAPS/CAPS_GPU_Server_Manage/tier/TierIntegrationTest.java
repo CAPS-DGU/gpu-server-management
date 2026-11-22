@@ -188,7 +188,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		call(admin, patch(ADMIN_TIERS + "/{id}", small), "{\"usableMib\": 3788, \"creditPerHour\": 9}")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("GPU_PLAN_TOO_LARGE"))
-				.andExpect(jsonPath("$.message").value(containsString("resize-node GPU 0(4MiB 넘침)")))
+				.andExpect(jsonPath("$.message").value(containsString("resize-node GPU 0(4MiB 초과)")))
 				.andExpect(jsonPath("$.message").value(not(containsString("GPU 1"))));
 		assertThat(jdbcTemplate.queryForMap("SELECT usable_mib, credit_per_hour::text AS rate FROM tier WHERE id = ?",
 				small))

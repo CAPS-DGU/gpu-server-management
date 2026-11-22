@@ -43,7 +43,7 @@ public record InstanceTransition(InstanceStatus to, EndReason endReason, String 
 	public InstanceTransition {
 		Objects.requireNonNull(to, "to");
 		if (to == REQUESTED) {
-			throw new IllegalArgumentException("REQUESTED는 생성으로만 생긴다");
+			throw new IllegalArgumentException("REQUESTED는 생성할 때만 지정되는 상태다");
 		}
 		if (to == STOPPING ? endReason == null || !endReason.isStopRequest()
 				: endReason != null && endReason.endStatus() != to) {

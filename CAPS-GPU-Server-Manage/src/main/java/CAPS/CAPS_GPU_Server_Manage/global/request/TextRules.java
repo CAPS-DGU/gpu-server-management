@@ -17,7 +17,7 @@ public final class TextRules {
 	 */
 	public static final String PERSON_NAME = "(?U)\\s*(?:[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} .,'·()\\-]*)?\\s*";
 
-	public static final String PERSON_NAME_MESSAGE = "이름에는 글자와 숫자, 빈칸, 그리고 . , ' · ( ) - 만 쓸 수 있습니다.";
+	public static final String PERSON_NAME_MESSAGE = "이름은 글자나 숫자로 시작해야 하고, 그 밖에는 공백과 기호 . , ' · ( ) - 만 사용할 수 있습니다.";
 
 	/** 주소처럼 한 덩어리로 적는 값. 공백(전각 공백 같은 유니코드 공백 포함)과 제어 문자를 받지 않는다 */
 	public static final String NO_WHITESPACE = "(?U)[^\\s\\p{Cc}]*";

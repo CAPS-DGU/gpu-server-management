@@ -196,12 +196,12 @@ public class TierService {
 					.toList();
 			CardPlan plan = card.planWith(resized);
 			if (!plan.fits(tolerance)) {
-				overflowing.add("%s(%,dMiB 넘침)".formatted(card.label(), plan.overflowMib()));
+				overflowing.add("%s(%,dMiB 초과)".formatted(card.label(), plan.overflowMib()));
 			}
 		}
 		if (!overflowing.isEmpty()) {
-			throw new ApiException(ErrorCode.GPU_PLAN_TOO_LARGE, "이 크기로는 정해 둔 자리가 들어가지 않는 그래픽카드가 있습니다: "
-					+ String.join(", ", overflowing) + ". 그 카드의 자리를 먼저 줄여 주세요.");
+			throw new ApiException(ErrorCode.GPU_PLAN_TOO_LARGE, "이 크기로는 지정한 자리가 들어가지 않는 그래픽카드가 있습니다: "
+					+ String.join(", ", overflowing) + ". 해당 카드의 자리를 먼저 줄여 주세요.");
 		}
 	}
 

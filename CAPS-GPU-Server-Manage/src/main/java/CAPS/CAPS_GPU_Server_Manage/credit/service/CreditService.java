@@ -92,13 +92,13 @@ public class CreditService {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "종류는 GRANT 또는 ADJUST여야 합니다.");
 		}
 		if (type == CreditType.ADJUST && memo == null) {
-			throw new ApiException(ErrorCode.VALIDATION_FAILED, "조정에는 사유를 적어 주세요.");
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "조정에는 사유를 입력해 주세요.");
 		}
 		if (amount.signum() == 0) {
 			throw new ApiException(ErrorCode.INVALID_AMOUNT, "금액은 0일 수 없습니다.");
 		}
 		if (type == CreditType.GRANT && amount.signum() < 0) {
-			throw new ApiException(ErrorCode.INVALID_AMOUNT, "부여는 0보다 큰 금액만 됩니다. 줄이려면 조정을 써 주세요.");
+			throw new ApiException(ErrorCode.INVALID_AMOUNT, "부여 금액은 0보다 커야 합니다. 크레딧을 줄이려면 종류를 조정으로 선택해 주세요.");
 		}
 
 		// 같은 계정들을 고치는 요청이 겹쳐도 서로를 기다리다 멈추지 않게, 잠그는 순서는 언제나 id가 작은 쪽부터다
@@ -106,14 +106,14 @@ public class CreditService {
 		for (User user : users) {
 			if (user.isPending()) {
 				// 승인 대기 계정은 이력이 없어야 가입 신청을 언제나 거절(삭제)할 수 있다(API 명세서 7.6)
-				throw new ApiException(ErrorCode.VALIDATION_FAILED, "승인 대기 계정에는 크레딧을 줄 수 없습니다. 먼저 승인해 주세요.");
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "승인 대기 계정에는 크레딧을 부여하거나 조정할 수 없습니다. 먼저 승인해 주세요.");
 			}
 			BigDecimal after = user.getCreditBalance().add(amount);
 			if (amount.signum() < 0 && after.signum() < 0) {
-				throw new ApiException(ErrorCode.INVALID_AMOUNT, "잔액보다 많이 뺄 수 없습니다.");
+				throw new ApiException(ErrorCode.INVALID_AMOUNT, "잔액보다 많이 차감할 수 없습니다.");
 			}
 			if (after.compareTo(MAX_BALANCE) > 0) {
-				throw new ApiException(ErrorCode.INVALID_AMOUNT, "잔액이 담을 수 있는 크기를 넘습니다.");
+				throw new ApiException(ErrorCode.INVALID_AMOUNT, "적용 후 잔액이 허용되는 최대 잔액을 초과합니다. 금액을 줄여 주세요.");
 			}
 		}
 

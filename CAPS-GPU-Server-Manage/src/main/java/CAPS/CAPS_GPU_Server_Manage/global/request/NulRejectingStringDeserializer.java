@@ -20,7 +20,7 @@ public class NulRejectingStringDeserializer extends StringDeserializer {
 		String value = super.deserialize(parser, context);
 		if (value != null && value.indexOf('\u0000') >= 0) {
 			// 값은 메시지에 넣지 않는다. 비밀번호일 수 있다
-			return context.reportInputMismatch(this, "널 문자가 든 문자열은 받지 않는다");
+			return context.reportInputMismatch(this, "널 문자가 포함된 문자열은 허용하지 않는다");
 		}
 		return value;
 	}

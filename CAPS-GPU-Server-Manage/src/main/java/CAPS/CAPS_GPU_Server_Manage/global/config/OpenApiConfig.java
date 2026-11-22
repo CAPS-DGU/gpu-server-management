@@ -30,8 +30,8 @@ public class OpenApiConfig {
 				.info(new Info()
 						.title("GPU 공동 사용 플랫폼 API")
 						.version("v1")
-						.description("로그인(/api/v1/auth/login)으로 받은 accessToken을 화면의 Authorize에 넣으면 "
-								+ "로그인이 필요한 API를 부를 수 있다."))
+						.description("로그인(/api/v1/auth/login)으로 받은 accessToken을 화면의 Authorize에 입력하면 "
+								+ "로그인이 필요한 API를 호출할 수 있다."))
 				// 액세스 토큰을 Authorization: Bearer 헤더로 보낸다
 				.components(new Components()
 						.addSecuritySchemes(BEARER,

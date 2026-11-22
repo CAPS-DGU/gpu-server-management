@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Pattern;
  * 끝난 인스턴스의 이름을 다시 쓰면 그 홈 디렉터리가 이어진다.
  */
 public record CreateInstanceRequest(
-		@NotNull(message = "티어를 골라 주세요.") Long tierId,
+		@NotNull(message = "티어를 선택해 주세요.") Long tierId,
 		Long imageId,
 		@Pattern(regexp = "^[a-z0-9]{1,12}$", message = "영소문자와 숫자 1~12자여야 합니다.") String name) {
 }

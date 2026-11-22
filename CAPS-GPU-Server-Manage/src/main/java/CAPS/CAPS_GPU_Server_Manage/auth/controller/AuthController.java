@@ -34,7 +34,7 @@ public class AuthController {
 	private final RefreshCookie refreshCookie;
 
 	/** 회원 가입 신청 */
-	@ApiResponse(responseCode = "201", description = "승인 대기 계정이 만들어짐")
+	@ApiResponse(responseCode = "201", description = "승인 대기 계정이 생성됨")
 	@PostMapping("/signup")
 	public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest request,
 			HttpServletRequest httpRequest) {

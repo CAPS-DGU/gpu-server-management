@@ -22,17 +22,17 @@ public final class EventMessages {
 					: "인스턴스를 시작하지 못했습니다. GPU 초기화에 실패했습니다.";
 			case INSTANCE_TERMINATED -> terminated(endReason);
 			case INSTANCE_LOST -> "장비와 연결이 끊겨 인스턴스가 종료되었습니다.";
-			default -> throw new IllegalArgumentException("인스턴스가 끝난 일의 종류가 아니다: " + type);
+			default -> throw new IllegalArgumentException("instanceEnded가 다루는 이벤트 종류가 아니다: " + type);
 		};
 	}
 
 	/** 실행 중에 비정상 종료된 까닭. 바깥에서 종료시킨 것(KILLED)은 까닭을 알 수 없어 종료된 사실만 적는다 */
 	private static String terminated(EndReason endReason) {
 		if (endReason == EndReason.HOST_OOM) {
-			return "메모리(RAM)를 너무 많이 써서 인스턴스가 종료되었습니다.";
+			return "메모리(RAM)를 너무 많이 사용해 인스턴스가 종료되었습니다.";
 		}
 		if (endReason == EndReason.VRAM_OVERUSE) {
-			return "배정된 GPU 메모리를 넘게 써서 인스턴스가 종료되었습니다.";
+			return "GPU 메모리 사용량이 배정된 크기를 초과해 인스턴스가 종료되었습니다.";
 		}
 		return "인스턴스가 종료되었습니다.";
 	}
@@ -43,7 +43,7 @@ public final class EventMessages {
 	}
 
 	public static String creditLow() {
-		return "크레딧이 1시간 안에 바닥납니다.";
+		return "크레딧이 1시간 안에 소진됩니다.";
 	}
 
 	public static String nodeOffline(String nodeName, int offlineSeconds) {

@@ -22,7 +22,7 @@ public class UpdateNodeRequest {
 	/** 이름. 앞뒤의 공백은 떼고 저장한다 */
 	@Size(max = 50, message = "이름은 50자까지 입력할 수 있습니다.")
 	@Pattern(regexp = TextRules.NOT_BLANK, message = "이름을 입력해 주세요.")
-	@Pattern(regexp = TextRules.NO_CONTROL, message = "이름에 쓸 수 없는 문자가 들어 있습니다.")
+	@Pattern(regexp = TextRules.NO_CONTROL, message = "이름에 줄바꿈이나 탭 같은 제어 문자는 사용할 수 없습니다.")
 	private String name;
 
 	/** 소유 연구실. null이면 소유 없음 */

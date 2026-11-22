@@ -23,7 +23,7 @@ public record CreateTierRequest(
 		@NotNull(message = "이름을 입력해 주세요.")
 		@Size(max = 30, message = "이름은 30자까지 입력할 수 있습니다.")
 		@Pattern(regexp = TextRules.NOT_BLANK, message = "이름을 입력해 주세요.")
-		@Pattern(regexp = TextRules.NO_CONTROL, message = "이름에 쓸 수 없는 문자가 들어 있습니다.") String name,
+		@Pattern(regexp = TextRules.NO_CONTROL, message = "이름에 줄바꿈이나 탭 같은 제어 문자는 사용할 수 없습니다.") String name,
 		TierColor color,
 		@NotNull(message = "가용 크기를 입력해 주세요.")
 		@Min(value = 1, message = "가용 크기는 1MiB 이상이어야 합니다.")

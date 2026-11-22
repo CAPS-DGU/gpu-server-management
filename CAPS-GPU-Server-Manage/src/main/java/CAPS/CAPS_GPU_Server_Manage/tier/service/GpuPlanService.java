@@ -59,7 +59,7 @@ public class GpuPlanService {
 		Map<Long, Integer> slotsByTier = new LinkedHashMap<>();
 		for (PutGpuTiersRequest.TierSlots entry : request.tiers()) {
 			if (slotsByTier.put(entry.tierId(), entry.slots()) != null) {
-				throw new ApiException(ErrorCode.VALIDATION_FAILED, "같은 티어를 두 번 적을 수 없습니다.");
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "같은 티어를 두 번 지정할 수 없습니다.");
 			}
 		}
 		nodeService.requireCardEditable(gpuId);
@@ -131,7 +131,7 @@ public class GpuPlanService {
 		CardPlan plan = card.planWith(seats);
 		if (!plan.fits(properties.tier().smallerToleranceMib())) {
 			throw new ApiException(ErrorCode.GPU_PLAN_TOO_LARGE,
-					"정한 자리의 필요량 합이 그래픽카드의 풀보다 %,dMiB 큽니다(필요량 합 %,dMiB, 풀 %,dMiB)."
+					"지정한 자리의 필요량 합계가 그래픽카드의 풀보다 %,dMiB 큽니다(필요량 합계 %,dMiB, 풀 %,dMiB)."
 							.formatted(plan.overflowMib(), plan.plannedMib(), plan.poolMib()));
 		}
 	}

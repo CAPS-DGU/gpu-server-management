@@ -31,7 +31,7 @@ public enum NodeStatus {
 
 		REGISTER(PENDING, "등록 대기 장비만 등록할 수 있습니다.", DISCOVERED),
 		/** 이름·소속·상한을 고친다. 상태는 그대로다 */
-		UPDATE(null, "등록 대기 장비는 고칠 수 없습니다. 먼저 등록해 주세요.", PENDING, READY, ACTIVE, DRAINING,
+		UPDATE(null, "등록 대기 장비는 수정할 수 없습니다. 먼저 등록해 주세요.", PENDING, READY, ACTIVE, DRAINING,
 				CALIBRATION_FAILED),
 		CALIBRATE(PENDING, "등록 대기이거나 측정 중인 장비는 다시 측정할 수 없습니다.", READY, ACTIVE, DRAINING,
 				CALIBRATION_FAILED),

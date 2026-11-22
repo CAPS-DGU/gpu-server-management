@@ -15,7 +15,7 @@ public class NulRejectingStringConverter implements Converter<String, String> {
 	public String convert(String source) {
 		if (source.indexOf('\u0000') >= 0) {
 			// 값은 메시지에 넣지 않는다
-			throw new IllegalArgumentException("널 문자가 든 문자열은 받지 않는다");
+			throw new IllegalArgumentException("널 문자가 포함된 문자열은 허용하지 않는다");
 		}
 		return source;
 	}

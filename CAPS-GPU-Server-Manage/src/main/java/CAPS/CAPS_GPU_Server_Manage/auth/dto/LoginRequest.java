@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
  */
 public record LoginRequest(
 		@NotBlank(message = "학번을 입력해 주세요.")
-		@Size(max = 20, message = "학번은 20자까지입니다.") String studentNo,
+		@Size(max = 20, message = "학번은 20자까지 입력할 수 있습니다.") String studentNo,
 		@NotBlank(message = "비밀번호를 입력해 주세요.")
-		@Size(max = 72, message = "비밀번호는 72자까지입니다.") String password) {
+		@Size(max = 72, message = "비밀번호는 72자까지 입력할 수 있습니다.") String password) {
 }

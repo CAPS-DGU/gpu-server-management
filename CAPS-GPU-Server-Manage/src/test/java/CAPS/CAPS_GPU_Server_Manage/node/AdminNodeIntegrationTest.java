@@ -97,7 +97,7 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 		call(admin, post(NODES + "/{id}/open", nodeId))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("NODE_NOT_READY"))
-				.andExpect(jsonPath("$.message").value(containsString("자리를 정한 그래픽카드가 없습니다")));
+				.andExpect(jsonPath("$.message").value(containsString("자리를 지정한 그래픽카드가 없습니다")));
 		int small = createTier(admin, "open.small", 3648);
 		int micro = createTier(admin, "open.micro", 1664);
 		call(admin, put("/api/v1/admin/gpus/{id}/tiers", gpuId),
@@ -109,7 +109,7 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 		call(admin, post(NODES + "/{id}/open", nodeId))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("NODE_NOT_READY"))
-				.andExpect(jsonPath("$.message").value(containsString("GPU 0(648MiB 넘침)")));
+				.andExpect(jsonPath("$.message").value(containsString("GPU 0(648MiB 초과)")));
 		jdbcTemplate.update("UPDATE gpu SET pool_mib = 7784 WHERE id = ?", gpuId);
 
 		// 조건 3: 보고가 끊겨 있으면 시작할 수 없다

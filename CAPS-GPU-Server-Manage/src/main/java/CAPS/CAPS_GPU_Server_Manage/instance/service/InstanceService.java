@@ -81,17 +81,17 @@ public class InstanceService {
 		Tier tier = tierService.findById(request.tierId())
 				.orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "티어를 찾을 수 없습니다."));
 		if (!tier.isEnabled()) {
-			throw new ApiException(ErrorCode.TIER_NOT_ALLOWED, "지금은 고를 수 없는 티어입니다.");
+			throw new ApiException(ErrorCode.TIER_NOT_ALLOWED, "지금은 선택할 수 없는 티어입니다.");
 		}
 		if (user.getRole() == Role.STUDENT && !tier.isPractice()) {
-			throw new ApiException(ErrorCode.TIER_NOT_ALLOWED, "수강생은 실습 티어만 고를 수 있습니다.");
+			throw new ApiException(ErrorCode.TIER_NOT_ALLOWED, "수강생은 실습 티어만 선택할 수 있습니다.");
 		}
 		Image image = imageOf(request.imageId());
 
 		int limit = properties.instance().maxActive().forRole(user.getRole());
 		if (instanceRepository.countActiveByUserId(userId) >= limit) {
 			throw new ApiException(ErrorCode.INSTANCE_LIMIT_EXCEEDED,
-					"동시에 띄울 수 있는 인스턴스는 %d개까지입니다. 먼저 다른 인스턴스를 종료해 주세요.".formatted(limit));
+					"동시에 실행할 수 있는 인스턴스는 %d개까지입니다. 먼저 다른 인스턴스를 종료해 주세요.".formatted(limit));
 		}
 		if (instanceRepository.existsActiveBySshUsername(Instance.sshUsernameOf(user.getStudentNo(), request.name()))) {
 			throw nameDuplicated(request.name());
@@ -120,7 +120,7 @@ public class InstanceService {
 		}
 		Transit result = transit(instance, InstanceTransition.stopping(EndReason.USER_STOP, null));
 		if (!result.applied() && instance.getStatus() != InstanceStatus.STOPPING) {
-			throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE, "이미 끝난 인스턴스입니다.");
+			throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE, "이미 종료된 인스턴스입니다.");
 		}
 		return instanceQueryService.toSummary(instance);
 	}
@@ -135,7 +135,7 @@ public class InstanceService {
 		Transit result = transit(instance, InstanceTransition.stopping(EndReason.ADMIN_STOP, request.reason().strip()));
 		if (!result.applied()) {
 			throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE,
-					instance.isActive() ? "이미 종료 중인 인스턴스입니다." : "이미 끝난 인스턴스입니다.");
+					instance.isActive() ? "이미 종료 중인 인스턴스입니다." : "이미 종료된 인스턴스입니다.");
 		}
 		eventService.recordInstanceForceStopped(instance, adminId);
 		// 사유의 글은 로그에 남기지 않는다. 인스턴스의 end_message에 있다
@@ -220,10 +220,10 @@ public class InstanceService {
 	private Image imageOf(Long imageId) {
 		if (imageId == null) {
 			return imageService.findDefault()
-					.orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "쓸 수 있는 기본 이미지가 없습니다."));
+					.orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "사용할 수 있는 기본 이미지가 없습니다."));
 		}
 		return imageService.findById(imageId).filter(Image::isEnabled)
-				.orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "고를 수 없는 이미지입니다."));
+				.orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "선택할 수 없는 이미지입니다."));
 	}
 
 	/** 바로 DB에 써서, 먼저 확인할 때는 없던 접속 이름이 그사이 생긴 경우(유일 제약)를 여기서 중복으로 답한다. */

@@ -262,7 +262,7 @@ class EventIntegrationTest extends IntegrationTestSupport {
 		charge("evtrich", "100000", tierId, imageId);
 
 		creditLowJobAfter(Duration.ZERO).run();
-		assertThat(creditLowMessages("evtlow")).containsExactly("크레딧이 1시간 안에 바닥납니다.");
+		assertThat(creditLowMessages("evtlow")).containsExactly("크레딧이 1시간 안에 소진됩니다.");
 		assertThat(creditLowMessages("evtrich")).isEmpty();
 
 		// 여전히 모자라도 24시간 안에는 다시 남기지 않는다

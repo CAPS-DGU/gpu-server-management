@@ -139,7 +139,7 @@ public class AdminUserService {
 	@Transactional
 	public void delete(Long adminId, Long userId) {
 		if (adminId.equals(userId)) {
-			throw new ApiException(ErrorCode.FORBIDDEN, "자기 계정은 지울 수 없습니다.");
+			throw new ApiException(ErrorCode.FORBIDDEN, "자기 계정은 삭제할 수 없습니다.");
 		}
 		User user = lockForChange(adminId, userId);
 		boolean pending = user.isPending();

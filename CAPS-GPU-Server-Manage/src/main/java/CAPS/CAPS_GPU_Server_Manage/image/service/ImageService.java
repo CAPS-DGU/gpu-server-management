@@ -69,8 +69,8 @@ public class ImageService {
 		boolean enabled = request.enabled() == null || request.enabled();
 		if (makeDefault && !enabled) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED,
-					Boolean.TRUE.equals(request.isDefault()) ? "기본 이미지는 꺼 둘 수 없습니다."
-							: "첫 이미지는 기본 이미지가 되므로 꺼 둔 채로 만들 수 없습니다.");
+					Boolean.TRUE.equals(request.isDefault()) ? "기본 이미지는 비활성화할 수 없습니다."
+							: "첫 이미지는 기본 이미지가 되므로 비활성화된 상태로 만들 수 없습니다.");
 		}
 		if (makeDefault) {
 			// 먼저 내리고 그다음에 올린다. 순서가 바뀌면 기본이 잠깐 둘이 되어 유니크 인덱스에 걸린다
@@ -93,14 +93,14 @@ public class ImageService {
 		boolean enabled = request.getEnabled() != null ? request.getEnabled() : image.isEnabled();
 		if (image.isDefaultImage() && Boolean.FALSE.equals(request.getIsDefault())) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED,
-					"기본 이미지는 내릴 수 없습니다. 다른 이미지를 기본으로 지정하면 바뀝니다.");
+					"기본 이미지 지정은 직접 해제할 수 없습니다. 다른 이미지를 기본으로 지정하면 자동으로 해제됩니다.");
 		}
 		if (image.isDefaultImage() && !enabled) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED,
-					"기본 이미지는 끌 수 없습니다. 다른 이미지를 기본으로 지정한 뒤에 꺼 주세요.");
+					"기본 이미지는 비활성화할 수 없습니다. 다른 이미지를 기본으로 지정한 뒤에 비활성화해 주세요.");
 		}
 		if (raise && !enabled) {
-			throw new ApiException(ErrorCode.VALIDATION_FAILED, "꺼진 이미지는 기본으로 지정할 수 없습니다.");
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "비활성화된 이미지는 기본으로 지정할 수 없습니다.");
 		}
 
 		// 실제로 달라진 칸만 고치고, 무엇이 바뀌었는지 로그에 남긴다

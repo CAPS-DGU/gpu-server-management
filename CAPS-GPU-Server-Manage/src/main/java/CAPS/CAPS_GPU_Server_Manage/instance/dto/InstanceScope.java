@@ -23,6 +23,6 @@ public enum InstanceScope {
 				return scope;
 			}
 		}
-		throw new ApiException(ErrorCode.VALIDATION_FAILED, "scope는 active, latest, all 가운데 하나여야 합니다.");
+		throw new ApiException(ErrorCode.VALIDATION_FAILED, "scope는 active, latest, all 중 하나여야 합니다.");
 	}
 }

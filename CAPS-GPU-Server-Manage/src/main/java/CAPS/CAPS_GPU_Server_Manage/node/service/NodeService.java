@@ -151,17 +151,17 @@ public class NodeService {
 		// 걸린 것을 모두 메시지에 적는다
 		List<String> reasons = new ArrayList<>();
 		if (cards.stream().allMatch(card -> card.plan().isEmpty())) {
-			reasons.add("자리를 정한 그래픽카드가 없습니다. 카드에 티어를 지정해 주세요.");
+			reasons.add("자리를 지정한 그래픽카드가 없습니다. 카드에 티어를 지정해 주세요.");
 		}
 		int tolerance = properties.tier().smallerToleranceMib();
 		List<String> overflowing = cards.stream()
 				.filter(card -> !card.plan().fits(tolerance))
-				.map(card -> "GPU %d(%,dMiB 넘침)".formatted(card.gpu().getDeviceIndex(), card.plan().overflowMib()))
+				.map(card -> "GPU %d(%,dMiB 초과)".formatted(card.gpu().getDeviceIndex(), card.plan().overflowMib()))
 				.toList();
 		if (!overflowing.isEmpty()) {
 			// 다시 측정해 풀이 줄었을 때 생긴다
-			reasons.add("정해 둔 자리가 풀을 넘는 그래픽카드가 있습니다: " + String.join(", ", overflowing)
-					+ ". 그 카드의 티어를 다시 지정해 주세요.");
+			reasons.add("지정한 자리가 들어가지 않는 그래픽카드가 있습니다: " + String.join(", ", overflowing)
+					+ ". 해당 카드의 티어를 다시 지정해 주세요.");
 		}
 		if (!isOnline(node, now)) {
 			reasons.add("장비의 보고가 끊겨 있습니다.");
