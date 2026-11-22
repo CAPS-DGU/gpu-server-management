@@ -29,7 +29,7 @@ public class AdminLabController {
 
 	private final LabService labService;
 
-	/** 연구실 목록. 만든 순서대로 온다. */
+	/** 연구실 목록. 만든 순서대로 반환한다. */
 	@GetMapping
 	public List<LabResponse> list() {
 		return labService.list();

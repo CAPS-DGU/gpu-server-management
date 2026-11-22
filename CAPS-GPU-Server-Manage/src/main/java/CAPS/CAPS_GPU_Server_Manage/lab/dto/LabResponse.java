@@ -5,10 +5,10 @@ import java.math.RoundingMode;
 
 import CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab;
 
-/** 관리자 API의 연구실 표현(API 명세서 7.6). creditBalanceTotal은 구성원 잔액의 합이다. */
+/** 관리자 API의 연구실 응답(API 명세서 7.6). creditBalanceTotal은 구성원 잔액의 합이다. */
 public record LabResponse(Long id, String name, long memberCount, long nodeCount, BigDecimal creditBalanceTotal) {
 
-	/** 구성원이 없으면 합이 비어 온다. 크레딧은 언제나 소수 둘째 자리까지 내보낸다 */
+	/** 구성원이 없으면 합이 null로 조회된다. 크레딧은 항상 소수 둘째 자리까지 출력한다 */
 	public LabResponse {
 		creditBalanceTotal = (creditBalanceTotal == null ? BigDecimal.ZERO : creditBalanceTotal)
 				.setScale(2, RoundingMode.HALF_UP);

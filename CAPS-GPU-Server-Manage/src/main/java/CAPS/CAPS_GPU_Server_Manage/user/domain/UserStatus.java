@@ -6,6 +6,6 @@ public enum UserStatus {
 	PENDING,
 	/** 사용 중 */
 	ACTIVE,
-	/** 관리자가 끈 계정. 로그인할 수 없다 */
+	/** 관리자가 비활성화한 계정. 로그인할 수 없다 */
 	DISABLED
 }

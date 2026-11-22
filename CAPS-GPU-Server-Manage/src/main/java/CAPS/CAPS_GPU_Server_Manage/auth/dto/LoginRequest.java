@@ -4,8 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * POST /auth/login 요청. 가입할 때 받는 길이(학번 20자, 비밀번호 72자)보다 긴 값은 어느 계정과도 맞을 수 없으므로
- * DB를 찾거나 해시를 맞춰 보기 전에 입력 오류로 돌려보낸다.
+ * POST /auth/login 요청. 가입할 때 허용하는 길이(학번 20자, 비밀번호 72자)보다 긴 값은 어떤 계정과도 일치할 수 없으므로
+ * DB를 조회하거나 해시를 비교하기 전에 입력 오류로 거절한다.
  */
 public record LoginRequest(
 		@NotBlank(message = "학번을 입력해 주세요.")

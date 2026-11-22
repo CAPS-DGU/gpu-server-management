@@ -18,7 +18,7 @@ public class ImageController {
 
 	private final ImageService imageService;
 
-	/** 인스턴스를 만들 때 고를 수 있는 이미지. 켜진 것만, 기본 이미지가 먼저 온다. */
+	/** 인스턴스를 만들 때 선택할 수 있는 이미지. 활성화된 이미지만 포함하고, 기본 이미지가 맨 앞에 나온다. */
 	@GetMapping
 	public List<ImageSummary> list() {
 		return imageService.listEnabled();

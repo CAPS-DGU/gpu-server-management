@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** POST /admin/labs, PATCH /admin/labs/{labId} 요청. 이름 앞뒤의 공백은 떼고 저장한다. */
+/** POST /admin/labs, PATCH /admin/labs/{labId} 요청. 이름 앞뒤 공백은 제거하고 저장한다. */
 public record LabNameRequest(
 		@NotNull(message = "이름을 입력해 주세요.")
 		@Size(max = 50, message = "이름은 50자까지 입력할 수 있습니다.")

@@ -35,7 +35,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 관리자의 사용자 관리: 목록, 가입 승인, 역할·소속·상태 변경, 삭제(가입 신청 거절), 비밀번호 초기화.
+ * 관리자의 사용자 관리: 목록, 가입 승인, 변경(역할, 소속, 이름, 상태), 삭제(가입 신청 거절), 비밀번호 초기화.
  * 로그에는 사용자 id만 남기고 이름과 임시 비밀번호는 남기지 않는다.
  */
 @Slf4j
@@ -59,7 +59,7 @@ public class AdminUserService {
 				activeInstances.getOrDefault(user.getId(), 0L).intValue())));
 	}
 
-	/** 가입 신청을 승인한다. 역할과 소속을 함께 정할 수 있다. adminId는 승인한 관리자다. */
+	/** 가입 신청을 승인한다. 역할과 소속을 함께 지정할 수 있다. adminId는 승인한 관리자다. */
 	@Transactional
 	public AdminUserResponse approve(Long adminId, Long userId, ApproveUserRequest request) {
 		User user = lockForChange(adminId, userId);
@@ -75,8 +75,8 @@ public class AdminUserService {
 	}
 
 	/**
-	 * 보낸 칸만 바꾼다. 상태는 ACTIVE와 DISABLED 사이에서만 바꾸고, 승인 대기 계정의 상태는 여기서 바꾸지 않는다.
-	 * 관리자는 자기 계정의 역할과 상태를 바꿀 수 없다. 실수로 관리자가 한 명도 남지 않는 일을 막는다.
+	 * 보낸 필드만 바꾼다. 상태는 ACTIVE와 DISABLED 사이에서만 바꾸고, 승인 대기 계정의 상태는 여기서 바꾸지 않는다.
+	 * 관리자는 자기 계정의 역할과 상태를 바꿀 수 없다. 실수로 관리자가 한 명도 남지 않는 상황을 막기 위해서다.
 	 */
 	@Transactional
 	public AdminUserResponse update(Long adminId, Long userId, UpdateUserRequest request) {
@@ -94,10 +94,10 @@ public class AdminUserService {
 		if (adminId.equals(userId) && (changesRole || changesStatus)) {
 			throw new ApiException(ErrorCode.FORBIDDEN, "자기 계정의 역할과 상태는 바꿀 수 없습니다.");
 		}
-		// 없는 연구실이면 아무것도 바꾸지 않고 404로 끝난다
+		// 없는 연구실이면 아무것도 바꾸지 않고 404를 반환한다
 		Lab lab = request.changesLab() && request.getLabId() != null ? labService.getById(request.getLabId()) : null;
 
-		// 실제로 달라진 칸만 고치고, 무엇이 바뀌었는지 로그에 남긴다
+		// 실제로 달라진 필드만 수정하고, 무엇이 바뀌었는지 로그에 남긴다
 		List<String> changed = new ArrayList<>();
 		String name = request.getName() == null ? null : request.getName().strip();
 		if (name != null && !name.equals(user.getName())) {
@@ -117,7 +117,7 @@ public class AdminUserService {
 			changed.add("status");
 		}
 		if (status == UserStatus.DISABLED) {
-			// 끈 계정의 로그인이 남지 않게 한다. 실행 중인 인스턴스는 그대로 둔다
+			// 비활성화한 계정의 로그인이 남지 않게 한다. 실행 중인 인스턴스는 그대로 둔다
 			refreshTokenService.revokeOthers(userId, null);
 		}
 		if (!changed.isEmpty()) {
@@ -133,8 +133,8 @@ public class AdminUserService {
 	}
 
 	/**
-	 * 가입 신청을 거절하거나 잘못 만든 계정을 지운다. SSH 키와 리프레시 토큰은 DB가 함께 지운다(ON DELETE CASCADE).
-	 * 인스턴스나 크레딧 원장이 이 계정을 참조하고 있으면 DB의 외래 키가 삭제를 막고, 그때는 409로 답한다.
+	 * 가입 신청을 거절하거나 잘못 만든 계정을 삭제한다. SSH 키와 리프레시 토큰은 DB가 함께 삭제한다(ON DELETE CASCADE).
+	 * 인스턴스나 크레딧 원장이 이 계정을 참조하고 있으면 외래 키 제약 때문에 삭제가 실패하고, 그때는 409를 반환한다.
 	 */
 	@Transactional
 	public void delete(Long adminId, Long userId) {
@@ -145,7 +145,7 @@ public class AdminUserService {
 		boolean pending = user.isPending();
 		try {
 			userRepository.delete(user);
-			// 바로 DB에 보내, 삭제가 막히면 여기서 알 수 있게 한다
+			// 바로 DB에 보내, 삭제가 실패하면 여기서 알 수 있게 한다
 			userRepository.flush();
 		} catch (DataIntegrityViolationException e) {
 			if (DbConstraints.isForeignKeyViolation(e)) {
@@ -156,7 +156,7 @@ public class AdminUserService {
 		log.info("{} userId={} adminId={}", pending ? "가입 신청 거절" : "계정 삭제", userId, adminId);
 	}
 
-	/** 임시 비밀번호로 바꾸고 그 계정의 로그인을 모두 끊는다. 임시 비밀번호는 응답으로만 나가고 어디에도 남기지 않는다. */
+	/** 임시 비밀번호로 바꾸고 계정의 로그인을 모두 끊는다. 임시 비밀번호는 응답으로만 전달하고 어디에도 남기지 않는다. */
 	@Transactional
 	public ResetPasswordResponse resetPassword(Long adminId, Long userId) {
 		User user = lockForChange(adminId, userId);
@@ -168,10 +168,10 @@ public class AdminUserService {
 	}
 
 	/**
-	 * 요청한 관리자와 대상 계정의 행을 잠그고 대상을 돌려준다. 트랜잭션이 끝날 때까지 같은 계정을 고치는 다른 요청은 기다린다.
-	 * 잠근 뒤에 요청한 쪽이 아직 활성 관리자인지 다시 본다. 두 관리자가 동시에 서로의 역할을 내리거나 서로를 지워도
-	 * 한쪽만 통과하므로 관리자가 한 명도 남지 않는 일이 없다.
-	 * 두 요청이 서로를 기다리다 멈추지 않게, 잠그는 순서는 언제나 id가 작은 쪽부터다.
+	 * 요청한 관리자와 대상 계정의 행을 잠그고 대상을 반환한다. 트랜잭션이 끝날 때까지 같은 계정을 수정하는 다른 요청은 기다린다.
+	 * 잠근 뒤에 요청한 쪽이 아직 활성 관리자인지 다시 확인한다. 두 관리자가 동시에 서로의 역할을 낮추거나 서로를 삭제해도
+	 * 한쪽만 통과하므로 관리자가 한 명도 남지 않는 상황은 생기지 않는다.
+	 * 두 요청 사이에 데드락이 발생하지 않도록, 항상 id가 작은 쪽부터 잠근다.
 	 */
 	private User lockForChange(Long adminId, Long userId) {
 		Optional<User> lower = userRepository.findWithLockById(Math.min(adminId, userId));

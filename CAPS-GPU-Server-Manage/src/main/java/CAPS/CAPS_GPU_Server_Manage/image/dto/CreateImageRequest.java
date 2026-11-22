@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * POST /admin/images 요청. 이름 앞뒤의 공백은 떼고 저장한다.
+ * POST /admin/images 요청. 이름 앞뒤 공백은 제거하고 저장한다.
  * libraries와 builtAt은 비워 둘 수 있고, isDefault를 보내지 않으면 false, enabled를 보내지 않으면 true로 본다.
  */
 public record CreateImageRequest(

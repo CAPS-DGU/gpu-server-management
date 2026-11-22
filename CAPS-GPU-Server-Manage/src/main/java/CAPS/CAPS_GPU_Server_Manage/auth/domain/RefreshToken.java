@@ -13,7 +13,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 리프레시 토큰. 원문은 저장하지 않고 SHA-256 해시만 둔다. 행을 지우면 무효가 된다. */
+/** 리프레시 토큰. 원문은 저장하지 않고 SHA-256 해시만 저장한다. 행을 삭제하면 무효가 된다. */
 @Entity
 @Table(name = "refresh_token")
 @Getter

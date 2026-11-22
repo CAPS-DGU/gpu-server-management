@@ -25,8 +25,8 @@ import lombok.NoArgsConstructor;
 
 /**
  * 사용자 계정. user는 PostgreSQL 예약어라 테이블 이름은 users다.
- * 수정할 때는 바뀐 칸만 쓴다(@DynamicUpdate). 한 계정의 다른 칸을 고치는 요청이 겹쳐도 서로의 결과를 덮어쓰지 않는다.
- * 예: 로그인 시각을 적는 사이에 관리자가 바꾼 상태가 예전 값으로 되돌아가지 않는다.
+ * 수정할 때는 바뀐 컬럼만 갱신한다(@DynamicUpdate). 한 계정의 서로 다른 컬럼을 수정하는 요청이 겹쳐도 서로의 결과를 덮어쓰지 않는다.
+ * 예: 로그인 시각을 기록하는 사이에 관리자가 바꾼 상태가 이전 값으로 되돌아가지 않는다.
  */
 @Entity
 @Table(name = "users")
@@ -53,7 +53,7 @@ public class User {
 	@Column(nullable = false, length = 20)
 	private Role role;
 
-	/** 소속 연구실. 가입할 때는 비어 있고 관리자가 정한다 */
+	/** 소속 연구실. 가입할 때는 비어 있고 관리자가 지정한다 */
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "lab_id")
 	private Lab lab;
@@ -62,7 +62,7 @@ public class User {
 	@Column(nullable = false, length = 20)
 	private UserStatus status;
 
-	/** 관리자가 비밀번호를 초기화하면 true. 바꾸기 전에는 다른 API를 쓸 수 없다 */
+	/** 관리자가 비밀번호를 초기화하면 true. 변경하기 전에는 다른 API를 사용할 수 없다 */
 	@Column(name = "must_change_password", nullable = false)
 	private boolean mustChangePassword;
 
@@ -81,7 +81,7 @@ public class User {
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
-	/** 회원 가입으로 생기는 계정. 승인 대기, 수강생, 소속 없음, 크레딧 0에서 시작한다. */
+	/** 가입 신청으로 생성되는 계정. 승인 대기, 수강생, 소속 없음, 크레딧 0으로 시작한다. */
 	public static User pending(String studentNo, String name, String passwordHash) {
 		User user = new User();
 		user.studentNo = studentNo;
@@ -98,12 +98,12 @@ public class User {
 		return status == UserStatus.PENDING;
 	}
 
-	/** 관리자 API를 쓸 수 있는 계정인지 */
+	/** 관리자 API를 사용할 수 있는 계정인지 */
 	public boolean isActiveAdmin() {
 		return role == Role.ADMIN && status == UserStatus.ACTIVE;
 	}
 
-	/** 가입 신청을 승인한다. 역할과 소속은 승인하면서 함께 정할 수 있다. */
+	/** 가입 신청을 승인한다. 역할과 소속은 승인하면서 함께 지정할 수 있다. */
 	public void approve(Role role, Lab lab) {
 		this.status = UserStatus.ACTIVE;
 		this.role = role;
@@ -123,18 +123,18 @@ public class User {
 		this.name = name;
 	}
 
-	/** 계정을 끄거나(DISABLED) 다시 켠다(ACTIVE). 승인은 approve로 한다. */
+	/** 계정을 비활성화하거나(DISABLED) 다시 활성화한다(ACTIVE). 승인은 approve로 한다. */
 	public void changeStatus(UserStatus status) {
 		this.status = status;
 	}
 
-	/** 비밀번호를 바꾸면 변경 강제도 풀린다. */
+	/** 비밀번호를 바꾸면 변경 강제도 해제된다. */
 	public void changePassword(String newPasswordHash) {
 		this.passwordHash = newPasswordHash;
 		this.mustChangePassword = false;
 	}
 
-	/** 관리자가 임시 비밀번호로 바꾼다. 다음 로그인 때 본인이 새로 정해야 한다. */
+	/** 관리자가 임시 비밀번호로 바꾼다. 다음 로그인 때 본인이 새 비밀번호로 변경해야 한다. */
 	public void resetPassword(String temporaryPasswordHash) {
 		this.passwordHash = temporaryPasswordHash;
 		this.mustChangePassword = true;
@@ -144,14 +144,14 @@ public class User {
 		this.lastLoginAt = now;
 	}
 
-	/** 지금까지의 알림을 모두 읽은 것으로 한다. 이 시각보다 뒤에 생긴 알림만 읽지 않은 알림이다. */
+	/** 지금까지의 알림을 모두 읽음으로 처리한다. 이 시각보다 뒤에 생긴 알림만 읽지 않은 알림이다. */
 	public void markNotificationsRead(Instant now) {
 		this.notificationsReadAt = now;
 	}
 
 	/**
-	 * 정산된 잔액에 그만큼을 더한다. 음수면 줄어든다. 크레딧 원장에 한 줄을 적는 것과 같은 트랜잭션에서, 이 계정의 행을 잠근 뒤에만 부른다.
-	 * 바뀐 칸만 쓰므로(@DynamicUpdate) 그사이 다른 요청이 고친 역할·상태·로그인 시각을 건드리지 않는다.
+	 * 정산된 잔액에 amount를 더한다. 음수면 줄어든다. 크레딧 원장에 항목을 기록하는 것과 같은 트랜잭션에서, 이 계정의 행을 잠근 뒤에만 호출한다.
+	 * 바뀐 컬럼만 갱신하므로(@DynamicUpdate) 그사이 다른 요청이 수정한 역할, 상태, 로그인 시각을 덮어쓰지 않는다.
 	 */
 	public void addCredit(BigDecimal amount) {
 		this.creditBalance = this.creditBalance.add(amount);

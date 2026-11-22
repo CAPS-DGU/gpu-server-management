@@ -22,7 +22,7 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** 리프레시 토큰의 발급, 교체, 폐기. 다른 도메인의 서비스에 기대지 않는다. */
+/** 리프레시 토큰의 발급, 교체, 폐기. 다른 도메인의 서비스에 의존하지 않는다. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -45,7 +45,7 @@ public class RefreshTokenService {
 		return new IssuedRefreshToken(saved.getId(), rawToken);
 	}
 
-	/** 쿠키로 온 원문에 해당하는, 아직 만료되지 않은 토큰 */
+	/** 쿠키로 전달된 원문에 해당하는, 아직 만료되지 않은 토큰 */
 	@Transactional(readOnly = true)
 	public Optional<RefreshToken> findValid(String rawToken) {
 		if (rawToken == null || rawToken.isBlank()) {
@@ -54,7 +54,7 @@ public class RefreshTokenService {
 		return refreshTokenRepository.findValidByHash(sha256(rawToken), Instant.now());
 	}
 
-	/** 쓴 토큰을 지우고 새 토큰을 준다. 같은 토큰으로 동시에 온 요청은 하나만 통과한다. */
+	/** 사용한 토큰을 삭제하고 새 토큰을 발급한다. 같은 토큰으로 동시에 들어온 요청은 하나만 통과한다. */
 	@Transactional
 	public IssuedRefreshToken rotate(RefreshToken current) {
 		if (refreshTokenRepository.revoke(current.getId()) == 0) {
@@ -70,7 +70,7 @@ public class RefreshTokenService {
 		}
 	}
 
-	/** keepId를 뺀 이 사용자의 토큰을 모두 폐기한다. keepId가 없으면 전부 폐기한다. */
+	/** keepId를 제외하고 이 사용자의 토큰을 모두 폐기한다. keepId가 없으면 전부 폐기한다. */
 	@Transactional
 	public void revokeOthers(Long userId, Long keepId) {
 		if (keepId == null) {

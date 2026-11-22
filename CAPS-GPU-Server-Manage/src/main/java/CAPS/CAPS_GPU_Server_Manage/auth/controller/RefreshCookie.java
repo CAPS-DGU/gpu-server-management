@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 
-/** 리프레시 토큰 쿠키. /api/v1/auth 아래로만 오가고 스크립트에서 읽을 수 없다. */
+/** 리프레시 토큰 쿠키. /api/v1/auth 하위 경로로만 전송되고 스크립트에서 읽을 수 없다. */
 @Component
 public class RefreshCookie {
 
@@ -26,7 +26,7 @@ public class RefreshCookie {
 		return build(rawToken, maxAge);
 	}
 
-	/** 쿠키를 지운다. */
+	/** 쿠키를 삭제한다. */
 	public ResponseCookie clear() {
 		return build("", Duration.ZERO);
 	}

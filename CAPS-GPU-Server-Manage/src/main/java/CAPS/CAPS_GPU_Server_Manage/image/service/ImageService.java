@@ -21,9 +21,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 이미지: 사용자용 목록, 관리자용 목록·추가·수정. 삭제는 없다(끈다).
- * 기본 이미지는 언제나 하나이고 켜져 있다. 끄거나 내릴 수 없고, 다른 이미지를 기본으로 올리면 바뀐다.
- * 이미지 없이 만든 인스턴스가 쓸 이미지가 늘 있게 하려는 것이다.
+ * 이미지: 사용자용 목록, 관리자용 기능(목록, 추가, 수정). 삭제는 없다(비활성화한다).
+ * 이미지가 하나라도 있으면 기본 이미지는 항상 하나이고 활성화되어 있다. 비활성화하거나 기본 지정을 해제할 수 없고, 다른 이미지를 기본으로 지정하면 바뀐다.
+ * 이미지를 선택하지 않고 만든 인스턴스가 사용할 이미지가 항상 있게 하기 위해서다.
  */
 @Slf4j
 @Service
@@ -32,25 +32,25 @@ public class ImageService {
 
 	private final ImageRepository imageRepository;
 
-	/** 생성 화면에 보일 이미지. 켜진 것만, 기본 이미지가 먼저 온다. */
+	/** 생성 화면에 표시할 이미지. 활성화된 이미지만 포함하고, 기본 이미지가 맨 앞에 나온다. */
 	@Transactional(readOnly = true)
 	public List<ImageSummary> listEnabled() {
 		return imageRepository.findAllInListOrder(true).stream().map(ImageSummary::from).toList();
 	}
 
-	/** 인스턴스를 만들 때 고른 이미지를 읽는다. 켜져 있는지는 부르는 쪽이 본다. */
+	/** 인스턴스를 만들 때 선택한 이미지를 조회한다. 활성화 여부는 호출하는 쪽에서 확인한다. */
 	@Transactional(readOnly = true)
 	public Optional<Image> findById(Long imageId) {
 		return imageRepository.findById(imageId);
 	}
 
-	/** 이미지를 고르지 않고 만든 인스턴스가 쓸 기본 이미지. 이미지가 하나도 없으면 비어 있다. */
+	/** 이미지를 선택하지 않고 만든 인스턴스가 사용할 기본 이미지. 이미지가 하나도 없으면 비어 있다. */
 	@Transactional(readOnly = true)
 	public Optional<Image> findDefault() {
 		return imageRepository.findByDefaultImageTrue();
 	}
 
-	/** 관리자용 목록. 꺼진 이미지도 온다. */
+	/** 관리자용 목록. 비활성화된 이미지도 포함한다. */
 	@Transactional(readOnly = true)
 	public List<ImageResponse> listAll() {
 		Map<Long, Long> activeInstances = imageRepository.countActiveInstancesByImage();
@@ -59,10 +59,10 @@ public class ImageService {
 				.toList();
 	}
 
-	/** 이미지를 추가한다. 이미지가 하나도 없을 때 만든 첫 이미지는 기본이 된다. */
+	/** 이미지를 추가한다. 이미지가 하나도 없을 때 만든 첫 이미지는 기본 이미지가 된다. */
 	@Transactional
 	public ImageResponse create(Long adminId, CreateImageRequest request) {
-		// 추가와 수정을 하나씩 차례로 처리한다. 기본 이미지를 동시에 바꿔도 둘이 되거나 없어지지 않는다
+		// 추가와 수정을 하나씩 순서대로 처리한다. 기본 이미지를 동시에 바꿔도 둘이 되거나 없어지지 않는다
 		imageRepository.lockForChange();
 		boolean first = imageRepository.count() == 0;
 		boolean makeDefault = first || Boolean.TRUE.equals(request.isDefault());
@@ -73,17 +73,17 @@ public class ImageService {
 							: "첫 이미지는 기본 이미지가 되므로 비활성화된 상태로 만들 수 없습니다.");
 		}
 		if (makeDefault) {
-			// 먼저 내리고 그다음에 올린다. 순서가 바뀌면 기본이 잠깐 둘이 되어 유니크 인덱스에 걸린다
+			// 먼저 해제하고 그다음에 지정한다. 순서가 바뀌면 기본 이미지가 잠깐 둘이 되어 유니크 인덱스를 위반한다
 			imageRepository.clearDefault();
 		}
 		Image image = imageRepository.save(Image.of(request.name().strip(), request.kind(), request.reference(),
 				blankToNull(request.libraries()), request.builtAt(), makeDefault, enabled));
 		log.info("이미지 추가 imageId={} default={} enabled={} adminId={}", image.getId(), makeDefault, enabled, adminId);
-		// 방금 만든 이미지로 떠 있는 인스턴스는 없다
+		// 방금 만든 이미지를 사용 중인 인스턴스는 없다
 		return ImageResponse.of(image, 0);
 	}
 
-	/** 보낸 칸만 바꾼다. isDefault를 true로 보내면 지금의 기본 이미지는 내려간다. */
+	/** 보낸 필드만 바꾼다. isDefault를 true로 보내면 현재 기본 이미지의 지정은 해제된다. */
 	@Transactional
 	public ImageResponse update(Long adminId, Long imageId, UpdateImageRequest request) {
 		imageRepository.lockForChange();
@@ -103,7 +103,7 @@ public class ImageService {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "비활성화된 이미지는 기본으로 지정할 수 없습니다.");
 		}
 
-		// 실제로 달라진 칸만 고치고, 무엇이 바뀌었는지 로그에 남긴다
+		// 실제로 달라진 필드만 수정하고, 무엇이 바뀌었는지 로그에 남긴다
 		List<String> changed = new ArrayList<>();
 		String name = request.getName() == null ? null : request.getName().strip();
 		if (name != null && !name.equals(image.getName())) {
@@ -131,7 +131,7 @@ public class ImageService {
 			changed.add("enabled");
 		}
 		if (raise) {
-			// 엔티티 둘을 고쳐 두고 맡기면 쓰는 순서가 정해지지 않는다. 일괄 수정으로 먼저 내리고 그다음에 올린다
+			// 엔티티 둘을 수정만 해 두면 DB에 반영되는 순서가 정해지지 않는다. 일괄 수정으로 먼저 해제하고 그다음에 지정한다
 			imageRepository.clearDefault();
 			image.markDefault();
 			changed.add("default");
@@ -143,7 +143,7 @@ public class ImageService {
 		return ImageResponse.of(image, imageRepository.countActiveInstancesByImage().getOrDefault(imageId, 0L));
 	}
 
-	/** 앞뒤의 공백을 떼고, 남는 글자가 없으면 비운 것으로 본다. */
+	/** 앞뒤 공백을 제거하고, 남는 문자가 없으면 비운 것으로 본다. */
 	private static String blankToNull(String text) {
 		return text == null || text.isBlank() ? null : text.strip();
 	}

@@ -35,7 +35,7 @@ public class AdminUserController {
 
 	private final AdminUserService adminUserService;
 
-	/** 사용자 목록. q는 학번이나 이름에 들어 있는 글자이고, 나머지는 비우면 거르지 않는다. */
+	/** 사용자 목록. q는 학번이나 이름에 포함된 문자열이고, 나머지 조건은 비우면 적용하지 않는다. */
 	@GetMapping
 	public PageResponse<AdminUserResponse> list(
 			@RequestParam(required = false) String q,
@@ -54,7 +54,7 @@ public class AdminUserController {
 		return adminUserService.approve(admin.userId(), userId, request);
 	}
 
-	/** 역할·소속·이름 변경, 비활성화와 다시 켜기. 보낸 칸만 바뀐다. */
+	/** 역할, 소속, 이름, 상태(비활성화, 다시 활성화) 변경. 보낸 필드만 바뀐다. */
 	@PatchMapping("/{userId}")
 	public AdminUserResponse update(@AuthenticationPrincipal AuthUser admin, @PathVariable Long userId,
 			@Valid @RequestBody UpdateUserRequest request) {

@@ -24,7 +24,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** 인증 API. 모두 로그인 없이 부를 수 있다. */
+/** 인증 API. 모두 로그인 없이 호출할 수 있다. */
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -33,7 +33,7 @@ public class AuthController {
 	private final AuthService authService;
 	private final RefreshCookie refreshCookie;
 
-	/** 회원 가입 신청 */
+	/** 가입 신청 */
 	@ApiResponse(responseCode = "201", description = "승인 대기 계정이 생성됨")
 	@PostMapping("/signup")
 	public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest request,
@@ -42,7 +42,7 @@ public class AuthController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(body);
 	}
 
-	/** 로그인. 리프레시 토큰은 쿠키로 내려간다. */
+	/** 로그인. 리프레시 토큰은 쿠키로 전달한다. */
 	@PostMapping("/login")
 	public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request,
 			HttpServletRequest httpRequest) {
@@ -65,7 +65,7 @@ public class AuthController {
 				.body(result.body());
 	}
 
-	/** 로그아웃. 액세스 토큰이 만료된 뒤에도 되도록 쿠키만 본다. */
+	/** 로그아웃. 액세스 토큰이 만료된 뒤에도 로그아웃할 수 있도록 쿠키만 확인한다. */
 	@ApiResponse(responseCode = "204", description = "본문 없음")
 	@PostMapping("/logout")
 	public ResponseEntity<Void> logout(@CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {

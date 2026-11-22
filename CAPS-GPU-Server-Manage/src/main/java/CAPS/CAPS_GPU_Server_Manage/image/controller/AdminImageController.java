@@ -30,7 +30,7 @@ public class AdminImageController {
 
 	private final ImageService imageService;
 
-	/** 이미지 목록. 꺼진 이미지도 오고, 기본 이미지가 먼저 온다. */
+	/** 이미지 목록. 비활성화된 이미지도 포함하고, 기본 이미지가 맨 앞에 나온다. */
 	@GetMapping
 	public List<ImageResponse> list() {
 		return imageService.listAll();
@@ -44,7 +44,7 @@ public class AdminImageController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(imageService.create(admin.userId(), request));
 	}
 
-	/** 이미지 수정. 보낸 칸만 바뀐다. */
+	/** 이미지 수정. 보낸 필드만 바뀐다. */
 	@PatchMapping("/{imageId}")
 	public ImageResponse update(@AuthenticationPrincipal AuthUser admin, @PathVariable Long imageId,
 			@Valid @RequestBody UpdateImageRequest request) {

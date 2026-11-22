@@ -28,7 +28,7 @@ import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSearchCondition;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 
-/** 조건은 준 것만 건다. null을 돌려주는 조건은 QueryDSL이 건너뛴다. */
+/** 조건은 지정된 것만 적용한다. null을 반환하는 조건은 QueryDSL이 건너뛴다. */
 @RequiredArgsConstructor
 public class UserRepositoryImpl implements UserRepositoryCustom {
 
@@ -60,7 +60,7 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 		return new PageImpl<>(content, pageable, total == null ? 0 : total);
 	}
 
-	/** 읽기 전용 집계라 instance를 여기서 바로 읽는다. */
+	/** 읽기 전용 집계라 instance를 여기서 직접 조회한다. */
 	@Override
 	public Map<Long, Long> countActiveInstancesByUser(Collection<Long> userIds) {
 		if (userIds.isEmpty()) {
@@ -77,7 +77,7 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 				.collect(Collectors.toMap(row -> row.get(instance.user.id), row -> row.get(count)));
 	}
 
-	/** 읽기 전용 집계라 event를 여기서 바로 읽는다. 알림은 이벤트 가운데 대상 사용자가 그 사용자인 줄이다. */
+	/** 읽기 전용 집계라 event를 여기서 직접 조회한다. 알림은 대상 사용자가 있는 이벤트이고, 여기서는 지정한 사용자의 알림만 센다. */
 	@Override
 	public long countNotificationsAfter(Long userId, Instant after) {
 		Long count = queryFactory
@@ -93,7 +93,7 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 		entityManager.refresh(user);
 	}
 
-	/** 학번이나 이름에 그 글자가 들어 있는 계정. 대소문자는 가리지 않고, %와 _도 글자 그대로 찾는다. */
+	/** 학번이나 이름에 q가 포함된 계정. 대소문자는 구분하지 않고, %와 _도 문자 그대로 찾는다. */
 	private BooleanExpression matches(String q) {
 		if (q == null || q.isBlank()) {
 			return null;

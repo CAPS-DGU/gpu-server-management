@@ -28,7 +28,7 @@ import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 회원 가입 신청, 로그인, 토큰 재발급, 로그아웃.
+ * 가입 신청, 로그인, 토큰 재발급, 로그아웃.
  * 로그에는 사용자 id만 남기고 비밀번호와 토큰은 남기지 않는다.
  */
 @Slf4j
@@ -44,7 +44,7 @@ public class AuthService {
 	private final EventService eventService;
 	private final JwtProvider jwtProvider;
 	private final PasswordEncoder passwordEncoder;
-	/** 없는 학번으로 로그인할 때 대신 맞춰 보는 해시. 뜰 때 아무 값으로 하나 만들어 두며, 어떤 계정의 것도 아니다 */
+	/** 없는 학번으로 로그인할 때 대신 비교하는 해시. 서버가 시작될 때 임의의 값으로 하나 만들어 두며, 어느 계정의 해시도 아니다 */
 	private final String unusedPasswordHash;
 
 	public AuthService(UserService userService, RefreshTokenService refreshTokenService,
@@ -60,7 +60,7 @@ public class AuthService {
 		this.unusedPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
-	/** 가입 신청. 승인 대기 계정을 만들 뿐 로그인시키지 않는다. 관리자가 볼 수 있게 이벤트를 같은 트랜잭션에서 남긴다. */
+	/** 가입 신청. 승인 대기 계정만 만들고 로그인 처리는 하지 않는다. 관리자가 볼 수 있게 같은 트랜잭션에서 이벤트를 기록한다. */
 	@Transactional
 	public SignupResponse signup(SignupRequest request, String clientIp) {
 		if (!signupRateLimiter.tryAcquire(clientIp)) {
@@ -74,8 +74,8 @@ public class AuthService {
 	}
 
 	/**
-	 * 비밀번호를 먼저 확인하고, 맞을 때만 승인 대기·비활성 상태를 알려 준다.
-	 * 같은 학번이나 같은 IP에서 비밀번호를 여러 번 틀리면 한동안 받지 않는다(429). 그동안에는 맞는 비밀번호도 받지 않는다.
+	 * 비밀번호를 먼저 확인하고, 맞을 때만 승인 대기나 비활성 상태를 알려 준다.
+	 * 같은 학번이나 같은 IP에서 비밀번호를 여러 번 틀리면 한동안 로그인을 거절한다(429). 그동안에는 맞는 비밀번호도 거절한다.
 	 */
 	@Transactional
 	public LoginResult login(LoginRequest request, String clientIp) {
@@ -84,11 +84,11 @@ public class AuthService {
 			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, TOO_MANY_LOGIN_FAILURES);
 		}
 		User user = userService.findByStudentNo(request.studentNo()).orElse(null);
-		// 없는 학번이어도 해시를 한 번 맞춰 본다. 응답까지 걸린 시간으로 그 학번이 있는지 알 수 없게 하려는 것이다
+		// 없는 학번이어도 해시를 한 번 비교한다. 응답까지 걸린 시간으로 학번이 있는지 알 수 없게 하기 위해서다
 		boolean matched = passwordEncoder.matches(request.password(),
 				user == null ? unusedPasswordHash : user.getPasswordHash());
 		if (user == null || !matched) {
-			// 입력한 학번은 남기지 않는다. 학번 칸에 비밀번호를 잘못 넣는 일이 있다
+			// 입력한 학번은 남기지 않는다. 학번 입력란에 비밀번호를 잘못 입력하는 경우가 있다
 			log.info("로그인 실패 userId={}", user == null ? "없음" : user.getId());
 			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
 		}
@@ -110,7 +110,7 @@ public class AuthService {
 		return new LoginResult(body, refreshToken.rawToken());
 	}
 
-	/** 리프레시 토큰을 새 값으로 바꾸고 액세스 토큰을 다시 준다. */
+	/** 리프레시 토큰을 새 값으로 바꾸고 액세스 토큰을 다시 발급한다. */
 	@Transactional
 	public RefreshResult refresh(String rawRefreshToken) {
 		RefreshToken current = refreshTokenService.findValid(rawRefreshToken)
@@ -124,7 +124,7 @@ public class AuthService {
 		return new RefreshResult(new TokenResponse(accessToken, jwtProvider.accessTtlSeconds()), next.rawToken());
 	}
 
-	/** 쿠키의 토큰을 폐기한다. 없거나 이미 폐기된 토큰이어도 그냥 끝낸다. */
+	/** 쿠키의 토큰을 폐기한다. 없거나 이미 폐기된 토큰이어도 오류 없이 끝낸다. */
 	@Transactional
 	public void logout(String rawRefreshToken) {
 		refreshTokenService.revoke(rawRefreshToken);

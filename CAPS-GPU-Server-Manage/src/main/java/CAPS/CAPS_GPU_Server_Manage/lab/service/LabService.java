@@ -16,7 +16,7 @@ import CAPS.CAPS_GPU_Server_Manage.lab.repository.LabRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** 연구실: 조회, 목록, 추가, 이름 수정. 삭제는 없다(이름을 고쳐 쓴다). */
+/** 연구실: 조회, 목록, 추가, 이름 수정. 삭제는 없다(이름을 바꿔 계속 사용한다). */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,7 +30,7 @@ public class LabService {
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
 	}
 
-	/** 연구실 목록. 구성원 수와 구성원 잔액의 합이 함께 온다. */
+	/** 연구실 목록. 구성원 수, 장비 수, 구성원 잔액의 합을 포함한다. */
 	@Transactional(readOnly = true)
 	public List<LabResponse> list() {
 		return labRepository.findAllWithStats();
@@ -47,7 +47,7 @@ public class LabService {
 		return LabResponse.created(lab);
 	}
 
-	/** 이름을 고친다. 지금 이름과 같으면 아무것도 하지 않는다. */
+	/** 이름을 수정한다. 현재 이름과 같으면 아무것도 하지 않는다. */
 	@Transactional
 	public LabResponse rename(Long adminId, Long labId, LabNameRequest request) {
 		Lab lab = getById(labId);
@@ -64,7 +64,7 @@ public class LabService {
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
 	}
 
-	/** 바로 DB에 써서, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유일 제약)를 여기서 중복으로 답한다. */
+	/** 바로 DB에 저장해, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유니크 제약)에는 여기서 중복 오류로 응답한다. */
 	private Lab saveUniqueName(Lab lab) {
 		try {
 			return labRepository.saveAndFlush(lab);

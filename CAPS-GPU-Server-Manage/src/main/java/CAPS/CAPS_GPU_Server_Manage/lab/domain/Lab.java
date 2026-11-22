@@ -24,7 +24,7 @@ public class Lab {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** 연구실끼리 겹치지 않는다 */
+	/** 중복될 수 없다 */
 	@Column(nullable = false, unique = true, length = 50)
 	private String name;
 

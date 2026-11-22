@@ -31,11 +31,11 @@ public class SshKey {
 	@Column(nullable = false, length = 50)
 	private String name;
 
-	/** "종류 본문 설명" 한 줄. 접속을 허용할 키 목록(authorized_keys)에 그대로 쓰인다 */
+	/** "종류 본문 설명" 한 줄. 접속을 허용할 키 목록(authorized_keys)에 그대로 기록된다 */
 	@Column(name = "public_key", nullable = false, columnDefinition = "text")
 	private String publicKey;
 
-	/** SHA256:… 꼴의 지문. 한 사용자 안에서 겹치지 않는다 */
+	/** SHA256:… 형식의 지문. 한 사용자 안에서 중복되지 않는다 */
 	@Column(nullable = false, length = 100)
 	private String fingerprint;
 

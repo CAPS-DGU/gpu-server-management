@@ -29,7 +29,7 @@ public class SshKeyController {
 
 	private final SshKeyService sshKeyService;
 
-	/** 내 SSH 키 목록. 등록한 순서대로 온다. */
+	/** 내 SSH 키 목록. 등록한 순서대로 반환한다. */
 	@GetMapping
 	public List<SshKeyResponse> list(@AuthenticationPrincipal AuthUser me) {
 		return sshKeyService.list(me.userId());

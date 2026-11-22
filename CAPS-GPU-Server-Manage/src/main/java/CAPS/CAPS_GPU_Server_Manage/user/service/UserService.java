@@ -27,7 +27,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 계정: 가입 신청 저장, 인증에 쓰는 조회, 내 정보, 비밀번호 변경, 정산된 크레딧 잔액을 읽고 고치는 일, 알림을 읽은 시각을 적는 일.
+ * 계정: 가입 신청 저장, 인증용 조회, 내 정보, 비밀번호 변경, 정산된 크레딧 잔액 조회와 변경, 알림을 읽은 시각 기록.
  * 관리자의 사용자 관리는 AdminUserService에 있다.
  */
 @Slf4j
@@ -41,7 +41,7 @@ public class UserService {
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final PasswordEncoder passwordEncoder;
 
-	/** 가입 신청을 승인 대기 계정으로 저장한다. 이름은 앞뒤의 공백을 떼고 저장한다. */
+	/** 가입 신청을 승인 대기 계정으로 저장한다. 이름은 앞뒤 공백을 제거하고 저장한다. */
 	@Transactional
 	public User registerPending(String studentNo, String name, String rawPassword) {
 		if (userRepository.existsByStudentNo(studentNo)) {
@@ -51,8 +51,8 @@ public class UserService {
 			return userRepository
 					.saveAndFlush(User.pending(studentNo, name.strip(), passwordEncoder.encode(rawPassword)));
 		} catch (DataIntegrityViolationException e) {
-			// 같은 학번의 신청이 동시에 들어와 유일 제약에 걸린 경우만 중복으로 답한다. 다른 DB 오류는 그대로 올린다.
-			// users에서 유일 제약이 걸린 값은 학번뿐이다
+			// 같은 학번의 신청이 동시에 들어와 유니크 제약을 위반한 경우만 중복 오류로 응답한다. 다른 DB 오류는 그대로 던진다.
+			// users에서 유니크 제약이 적용된 컬럼은 학번뿐이다
 			if (DbConstraints.isUniqueViolation(e)) {
 				throw new ApiException(ErrorCode.STUDENT_NO_DUPLICATED);
 			}
@@ -65,7 +65,7 @@ public class UserService {
 		return userRepository.findByStudentNo(studentNo);
 	}
 
-	/** 인증 필터와 토큰 재발급이 쓰는 계정의 현재 상태 */
+	/** 인증 필터와 토큰 재발급에서 사용하는 계정의 현재 상태 */
 	@Transactional(readOnly = true)
 	public Optional<AuthInfo> findAuthInfo(Long userId) {
 		return userRepository.findById(userId).map(user -> new AuthInfo(user.getId(), user.getStudentNo(),
@@ -73,21 +73,22 @@ public class UserService {
 	}
 
 	/**
-	 * 그 사용자의 행을 잠그고 읽는다. 트랜잭션이 끝날 때까지 같은 사용자의 다른 요청은 여기서 기다린다.
-	 * 인스턴스 생성이 동시 인스턴스 상한과 이름 중복을 하나씩 차례로 확인할 때, 크레딧 정산이 잔액을 고칠 때 쓴다.
-	 * 다른 도메인의 트랜잭션 안에서 불리므로, 그 트랜잭션이 잠그기 전에 이 계정을 읽어 두었더라도 잠근 뒤의 값을 돌려준다.
+	 * 사용자의 행을 잠그고 조회한다. 트랜잭션이 끝날 때까지 같은 사용자의 다른 요청은 여기서 기다린다.
+	 * 인스턴스 생성에서 동시 인스턴스 상한과 이름 중복을 한 번에 한 요청씩 확인할 때, 크레딧 정산에서 잔액을 변경할 때 사용한다.
+	 * 다른 도메인의 트랜잭션 안에서 호출되므로, 호출한 쪽에서 잠그기 전에 이 계정을 조회했더라도 잠근 뒤의 값을 반환한다.
 	 */
 	@Transactional
 	public User lock(Long userId) {
 		User user = userRepository.findWithLockById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-		// 잠그기 전에 읽어 둔 잔액에 더하면 그사이 다른 요청이 바꾼 것을 잃는다. 잠근 뒤의 값으로 다시 읽는다
+		// 잠그기 전에 조회한 잔액에 더하면 그사이 다른 요청이 바꾼 값이 유실된다. 잠근 뒤의 값을 다시 조회한다
 		userRepository.reload(user);
 		return user;
 	}
 
 	/**
-	 * 그 사용자들의 행을 id 순서로 잠그고 읽는다. 하나라도 없으면 404다.
-	 * 크레딧 부여처럼 여러 계정을 한꺼번에 고치는 처리가 쓴다. 그 트랜잭션에서 이 계정들을 처음 읽는 자리여야 한다(다시 읽지 않는다).
+	 * 지정한 사용자들의 행을 id 순서로 잠그고 조회한다. 하나라도 없으면 404를 반환한다.
+	 * 크레딧 부여처럼 여러 계정을 한꺼번에 수정하는 처리에서 사용한다.
+	 * 호출하는 트랜잭션에서 이 계정들을 처음 조회하는 지점이어야 한다(다시 조회하지 않는다).
 	 */
 	@Transactional
 	public List<User> lockAll(Collection<Long> userIds) {
@@ -98,7 +99,7 @@ public class UserService {
 		return users;
 	}
 
-	/** 행을 읽지 않고 그 사용자를 가리키기만 하는 참조. 다른 표의 줄에 "누가 했는지"를 적을 때 쓴다 */
+	/** 행을 조회하지 않고 사용자를 가리키기만 하는 참조. 다른 테이블의 행에 "누가 했는지"를 기록할 때 사용한다 */
 	public User reference(Long userId) {
 		return userRepository.getReferenceById(userId);
 	}
@@ -111,9 +112,9 @@ public class UserService {
 	}
 
 	/**
-	 * 잠가 둔 계정의 정산된 잔액에 그만큼을 더하고(음수면 줄인다) 바뀐 잔액을 돌려준다.
-	 * 부르는 쪽(크레딧)은 같은 트랜잭션에서 원장에 한 줄을 적는다. 잔액을 바꾸는 곳은 여기 하나뿐이다.
-	 * locked는 이 트랜잭션에서 lock이나 lockAll로 잠그고 읽은 것이어야 한다.
+	 * 잠가 둔 계정의 정산된 잔액에 amount를 더하고(음수면 줄인다) 바뀐 잔액을 반환한다.
+	 * 호출하는 쪽(크레딧)은 같은 트랜잭션에서 원장에 항목을 기록한다. 잔액을 바꾸는 곳은 여기 하나뿐이다.
+	 * locked는 이 트랜잭션에서 lock이나 lockAll로 잠그고 조회한 계정이어야 한다.
 	 */
 	@Transactional
 	public BigDecimal addCredit(User locked, BigDecimal amount) {
@@ -129,8 +130,8 @@ public class UserService {
 	}
 
 	/**
-	 * 지금까지의 알림을 모두 읽은 것으로 적는다(users.notifications_read_at). 알림(event 도메인)의 NotificationService가 부른다.
-	 * 바뀐 칸만 쓰므로 그사이 다른 요청이 고친 잔액이나 상태를 건드리지 않는다.
+	 * 지금까지의 알림을 모두 읽음으로 기록한다(users.notifications_read_at). 알림(event 도메인)의 NotificationService가 호출한다.
+	 * 바뀐 컬럼만 갱신하므로 그사이 다른 요청이 수정한 잔액이나 상태를 덮어쓰지 않는다.
 	 */
 	@Transactional
 	public void markNotificationsRead(Long userId, Instant now) {
@@ -139,9 +140,9 @@ public class UserService {
 	}
 
 	/**
-	 * 비밀번호를 바꾸고, 이 로그인을 뺀 나머지 리프레시 토큰을 폐기한다.
-	 * 현재 비밀번호를 여러 번 틀리면 로그인과 같은 횟수 제한에 걸린다(429). 남의 액세스 토큰을 손에 넣은 쪽이
-	 * 현재 비밀번호를 하나씩 넣어 보다가 맞히면 비밀번호를 바꿔 계정을 가져갈 수 있기 때문이다.
+	 * 비밀번호를 바꾸고, 이 로그인을 제외한 나머지 리프레시 토큰을 폐기한다.
+	 * 현재 비밀번호를 여러 번 틀리면 로그인과 같은 횟수 제한이 적용된다(429). 다른 사용자의 액세스 토큰을 얻은 공격자가
+	 * 현재 비밀번호를 하나씩 대입해 보다가 맞히면 비밀번호를 바꿔 계정을 탈취할 수 있기 때문이다.
 	 */
 	@Transactional
 	public void changePassword(Long userId, Long sessionId, ChangePasswordRequest request) {

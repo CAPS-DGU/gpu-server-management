@@ -5,7 +5,7 @@ import java.util.Optional;
 
 import CAPS.CAPS_GPU_Server_Manage.lab.dto.LabResponse;
 
-/** QueryDSL로 쓰는 연구실 쿼리. 연구실마다 구성원 수와 구성원 잔액의 합을 함께 읽는다. */
+/** QueryDSL로 작성하는 연구실 쿼리. 연구실마다 구성원 수, 장비 수, 구성원 잔액의 합을 함께 조회한다. */
 public interface LabRepositoryCustom {
 
 	/** 만든 순서대로 */

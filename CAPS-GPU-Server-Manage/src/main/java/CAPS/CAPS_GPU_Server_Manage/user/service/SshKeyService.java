@@ -37,7 +37,7 @@ public class SshKeyService {
 	@Transactional
 	public SshKeyResponse register(Long userId, AddSshKeyRequest request) {
 		SshPublicKey publicKey = SshPublicKey.parse(request.publicKey());
-		// 같은 사용자의 등록이 동시에 들어와도 중복 확인과 개수 제한이 지켜지게, 하나씩 차례로 처리한다
+		// 같은 사용자의 등록 요청이 동시에 들어와도 중복 확인과 개수 제한이 지켜지도록 하나씩 순서대로 처리한다
 		userRepository.findWithLockById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 		if (sshKeyRepository.existsByUserIdAndFingerprint(userId, publicKey.fingerprint())) {
 			throw new ApiException(ErrorCode.SSH_KEY_DUPLICATED);
@@ -50,7 +50,7 @@ public class SshKeyService {
 		return SshKeyResponse.from(saved);
 	}
 
-	/** 남의 키는 없는 키와 똑같이 404로 답한다. */
+	/** 다른 사용자의 키는 없는 키와 똑같이 404를 반환한다. */
 	@Transactional
 	public void delete(Long userId, Long keyId) {
 		if (sshKeyRepository.deleteOwned(userId, keyId) == 0) {

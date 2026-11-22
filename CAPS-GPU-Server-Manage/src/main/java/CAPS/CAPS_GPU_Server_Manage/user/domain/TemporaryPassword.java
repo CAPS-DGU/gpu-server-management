@@ -3,8 +3,8 @@ package CAPS.CAPS_GPU_Server_Manage.user.domain;
 import java.security.SecureRandom;
 
 /**
- * 관리자가 비밀번호를 초기화할 때 주는 임시 비밀번호. "k7Pm-x3Qd-9hTw" 꼴이다.
- * 사람이 옮겨 적는 값이라 헷갈리는 글자(0과 O, 1과 l과 I)는 쓰지 않는다. 비밀번호 규칙(PasswordPolicy)을 지킨다.
+ * 관리자가 비밀번호를 초기화할 때 발급하는 임시 비밀번호. "k7Pm-x3Qd-9hTw" 형식이다.
+ * 사람이 옮겨 적는 값이라 혼동하기 쉬운 문자(0과 O, 1과 l과 I)는 사용하지 않는다. 비밀번호 규칙(PasswordPolicy)을 지킨다.
  */
 public final class TemporaryPassword {
 
@@ -32,7 +32,7 @@ public final class TemporaryPassword {
 				hasDigit |= Character.isDigit(picked);
 				value.append(picked);
 			}
-			// 영문과 숫자가 모두 들어간 값이 나올 때까지 다시 뽑는다
+			// 영문과 숫자가 모두 포함된 값이 나올 때까지 다시 생성한다
 			if (hasLetter && hasDigit) {
 				return value.toString();
 			}

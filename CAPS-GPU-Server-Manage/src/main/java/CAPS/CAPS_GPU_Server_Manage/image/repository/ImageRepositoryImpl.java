@@ -15,7 +15,7 @@ import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 
-/** 일괄 수정과 잠금은 영속성 컨텍스트를 거치지 않고 바로 DB에 나간다. 부르는 쪽(Service)의 트랜잭션 안에서 실행된다. */
+/** 일괄 수정과 잠금 쿼리는 영속성 컨텍스트를 거치지 않고 DB에서 바로 실행된다. 호출하는 쪽(Service)의 트랜잭션 안에서 실행된다. */
 @RequiredArgsConstructor
 public class ImageRepositoryImpl implements ImageRepositoryCustom {
 
@@ -39,7 +39,7 @@ public class ImageRepositoryImpl implements ImageRepositoryCustom {
 				.execute();
 	}
 
-	/** 읽기 전용 집계라 instance를 여기서 바로 읽는다. */
+	/** 읽기 전용 집계라 instance를 여기서 직접 조회한다. */
 	@Override
 	public Map<Long, Long> countActiveInstancesByImage() {
 		NumberExpression<Long> count = instance.count();
@@ -53,7 +53,7 @@ public class ImageRepositoryImpl implements ImageRepositoryCustom {
 				.collect(Collectors.toMap(row -> row.get(instance.image.id), row -> row.get(count)));
 	}
 
-	/** 표 잠금은 QueryDSL로 쓸 수 없어 SQL로 보낸다. 표가 작고 관리자만 고치므로 표 하나를 통째로 잠근다 */
+	/** 테이블 잠금은 QueryDSL로 작성할 수 없어 SQL로 실행한다. 테이블이 작고 관리자만 수정하므로 테이블 전체를 잠근다 */
 	@Override
 	public void lockForChange() {
 		entityManager.createNativeQuery("LOCK TABLE image IN SHARE ROW EXCLUSIVE MODE").executeUpdate();

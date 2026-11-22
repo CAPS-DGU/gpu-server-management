@@ -15,7 +15,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 컨테이너 이미지. 인스턴스를 만들 때 고르는 실행 환경이다. 지우지 않고 끈다(enabled). */
+/** 컨테이너 이미지. 인스턴스를 만들 때 선택하는 실행 환경이다. 삭제하지 않고 비활성화한다(enabled). */
 @Entity
 @Table(name = "image")
 @Getter
@@ -26,7 +26,7 @@ public class Image {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** 화면에 보이는 이름 */
+	/** 화면에 표시되는 이름 */
 	@Column(nullable = false, length = 50)
 	private String name;
 
@@ -38,11 +38,11 @@ public class Image {
 	@Column(nullable = false, length = 255)
 	private String reference;
 
-	/** 라이브러리 목록. 화면에 보이기만 하는 글이다 */
+	/** 라이브러리 목록. 화면에 표시만 하는 텍스트다 */
 	@Column(columnDefinition = "text")
 	private String libraries;
 
-	/** 이미지를 마지막으로 만든 때 */
+	/** 이미지를 마지막으로 만든 시각 */
 	@Column(name = "built_at")
 	private Instant builtAt;
 
@@ -93,7 +93,7 @@ public class Image {
 		this.enabled = enabled;
 	}
 
-	/** 기본 이미지로 올린다. 다른 이미지의 기본을 먼저 내린 뒤에 부른다(ImageService). 내리는 메서드는 없다 */
+	/** 기본 이미지로 지정한다. 다른 이미지의 기본 지정을 먼저 해제한 뒤에 호출한다(ImageService). 해제하는 메서드는 없다 */
 	public void markDefault() {
 		this.defaultImage = true;
 	}

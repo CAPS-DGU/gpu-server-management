@@ -8,7 +8,7 @@ import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 
-/** 관리자 API의 사용자 표현(API 명세서 7.6) */
+/** 관리자 API의 사용자 응답(API 명세서 7.6) */
 public record AdminUserResponse(Long id, String studentNo, String name, Role role, LabRef lab, UserStatus status,
 		BigDecimal creditBalance, int activeInstances, Instant lastLoginAt, Instant createdAt) {
 
