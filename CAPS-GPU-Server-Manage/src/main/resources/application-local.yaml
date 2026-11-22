@@ -2,12 +2,12 @@
 # 값은 .env 파일에서 읽는다(.env.example을 복사해 만든다). 비밀 값은 저장소에 두지 않는다.
 spring:
   config:
-    # .env는 실행한 폴더에서 찾는다. 저장소 최상위 폴더에서 실행하는 IDE도 있어 두 곳을 본다
+    # .env는 실행한 폴더에서 찾는다. 저장소 최상위 폴더에서 실행하는 IDE도 있어 두 곳에서 찾는다
     import:
       - optional:file:.env[.properties]
       - optional:file:CAPS-GPU-Server-Manage/.env[.properties]
   datasource:
-    # compose.yaml이 띄우는 로컬 PostgreSQL
+    # compose.yaml로 실행하는 로컬 PostgreSQL
     url: jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME:gpu_platform}
     username: ${DB_USERNAME:gpu}
     password: ${DB_PASSWORD}
@@ -20,13 +20,13 @@ app:
     # 로그인 토큰 서명 키. 32자 이상
     secret: ${JWT_SECRET}
   auth:
-    # http://localhost 에서도 리프레시 쿠키가 오가게 한다
+    # http://localhost 에서도 리프레시 쿠키가 전송되게 한다
     refresh-cookie-secure: false
   access:
-    # 화면에 접속 주소로 보일 값. 로컬에는 접속할 서버가 없어 보이기만 한다
+    # 화면에 접속 주소로 표시할 값. 로컬에는 접속할 서버가 없어 표시만 된다
     host: ${ACCESS_HOST:localhost}
 
 logging:
   level:
-    # 우리 코드(CAPS 패키지)의 DEBUG 로그까지 본다. 거절한 요청과 그 오류 코드가 여기에 찍힌다
+    # 이 프로젝트 코드(CAPS 패키지)의 DEBUG 로그까지 출력한다. 거절한 요청과 오류 코드가 여기에 기록된다
     CAPS: DEBUG
