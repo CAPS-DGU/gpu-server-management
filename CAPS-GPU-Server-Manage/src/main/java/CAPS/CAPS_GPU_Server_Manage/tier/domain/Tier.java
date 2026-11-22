@@ -18,8 +18,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 티어. 사용자가 인스턴스를 만들 때 고르는 상품이고 관리자가 원하는 대로 만든다.
- * 어느 그래픽카드에 자리를 몇 개 둘지는 GpuTier에 적는다. 같은 티어는 어느 카드에 놓여도 가용 크기가 같다.
+ * 티어. 사용자가 인스턴스를 만들 때 선택하는 상품이고 관리자가 원하는 대로 만든다.
+ * 어느 그래픽카드에 자리를 몇 개 둘지는 GpuTier에 저장한다. 같은 티어는 어느 카드에 두어도 가용 크기가 같다.
  */
 @Entity
 @Table(name = "tier")
@@ -27,14 +27,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Tier {
 
-	/** 가용 크기의 상한(MiB). 1TiB다. 손실과 여유분을 더해도 정수 범위를 넘지 않게 막는 값이고, 실제 카드보다 훨씬 크다 */
+	/** 가용 크기의 상한(MiB). 1TiB다. 손실과 여유분을 더해도 정수 범위를 넘지 않게 하는 값이고, 실제 카드보다 훨씬 크다 */
 	public static final long MAX_USABLE_MIB = 1_048_576;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** 관리자가 붙인 상품명(예: v2.micro). 티어끼리 겹치지 않고, 서버는 그 뜻을 풀어 읽지 않는다 */
+	/** 관리자가 붙인 상품명(예: v2.micro). 중복될 수 없고, 서버는 이름의 의미를 해석하지 않는다 */
 	@Column(nullable = false, unique = true, length = 30)
 	private String name;
 
@@ -57,11 +57,11 @@ public class Tier {
 	@Column(name = "credit_per_hour", nullable = false, precision = 8, scale = 2)
 	private BigDecimal creditPerHour;
 
-	/** 실습용 티어. 수강생에게는 이 티어만 보인다 */
+	/** 실습용 티어. 수강생에게는 이 티어만 표시된다 */
 	@Column(nullable = false)
 	private boolean practice;
 
-	/** 생성 화면에 보일지 */
+	/** 생성 화면에 표시할지 */
 	@Column(nullable = false)
 	private boolean enabled;
 
@@ -93,7 +93,7 @@ public class Tier {
 		this.color = color;
 	}
 
-	/** 크기를 바꾼다. 이 티어의 자리를 둔 카드에 여전히 들어가는지 확인한 뒤에 부른다(TierService) */
+	/** 크기를 바꾼다. 이 티어의 자리를 둔 카드에 여전히 들어가는지 확인한 뒤에 호출한다(TierService) */
 	public void resize(int usableMib) {
 		this.usableMib = usableMib;
 	}

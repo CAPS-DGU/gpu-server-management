@@ -25,7 +25,7 @@ import lombok.NoArgsConstructor;
 /**
  * 장비(GPU 서버). 행은 관리자가 만들지 않고 서버의 연결 보고가 만든다(Runner 연동 단계).
  * 그 뒤 관리자가 등록하고, 측정이 끝나고, 운영을 시작해야 사용자에게 열린다.
- * 수정할 때는 바뀐 칸만 쓴다(@DynamicUpdate). 관리자의 수정이 그사이 들어온 보고 시각을 예전 값으로 되돌리지 않는다.
+ * 수정할 때는 바뀐 컬럼만 저장한다(@DynamicUpdate). 관리자의 수정이 그사이 들어온 보고 시각을 예전 값으로 되돌리지 않는다.
  */
 @Entity
 @Table(name = "node")
@@ -38,15 +38,15 @@ public class Node {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** 장비 이름. 연결 직후에는 서버의 호스트 이름이 들어 있고, 관리자가 등록할 때 정한다. 장비끼리 겹치지 않는다 */
+	/** 장비 이름. 연결 직후에는 서버의 호스트 이름이 들어 있고, 관리자가 등록할 때 정한다. 중복될 수 없다 */
 	@Column(nullable = false, unique = true, length = 50)
 	private String name;
 
-	/** 서버를 가리는 값. 같은 서버가 다시 연결해도 같은 장비로 이어진다 */
+	/** 서버를 식별하는 값. 같은 서버가 다시 연결해도 같은 장비로 이어진다 */
 	@Column(name = "machine_id", nullable = false, unique = true, updatable = false, length = 64)
 	private String machineId;
 
-	/** 서버가 알려 준 주소. 관리자가 고치지 않는다 */
+	/** 서버가 알려 준 주소. 관리자가 수정하는 값이 아니다 */
 	@Column(nullable = false, length = 100)
 	private String host;
 
@@ -68,14 +68,14 @@ public class Node {
 	@Column(name = "disk_gb")
 	private Integer diskGb;
 
-	/** 동시 인스턴스 상한. 측정 때 권고값을 받고 관리자가 고칠 수 있다. 측정 전에는 비어 있다 */
+	/** 동시 인스턴스 상한. 측정 때 권고값을 받고 관리자가 수정할 수 있다. 측정 전에는 비어 있다 */
 	@Column(name = "max_instances")
 	private Integer maxInstances;
 
 	@Column(name = "driver_version", length = 30)
 	private String driverVersion;
 
-	/** 서버가 알려 준 그래픽카드 요약. 측정 전에는 카드 행이 없어 화면이 이 값을 보인다 */
+	/** 서버가 알려 준 그래픽카드 요약. 측정 전에는 카드 행이 없어 화면에 이 값을 표시한다 */
 	@Column(name = "reported_gpus", length = 200)
 	private String reportedGpus;
 
@@ -85,7 +85,7 @@ public class Node {
 	@Column(name = "calibrated_at")
 	private Instant calibratedAt;
 
-	/** 장비의 정상 응답을 마지막으로 확인한 시각. 온라인 여부는 여기서 계산한다 */
+	/** 장비의 정상 응답을 마지막으로 확인한 시각. 온라인 여부는 이 값으로 계산한다 */
 	@Column(name = "last_heartbeat_at")
 	private Instant lastHeartbeatAt;
 
@@ -104,12 +104,12 @@ public class Node {
 		this.registeredAt = now;
 	}
 
-	/** 지금 상태에서 그 일을 할 수 있는지만 본다. 할 수 없으면 409다. 다른 조건을 보기 전에 상태부터 가릴 때 쓴다. */
+	/** 현재 상태에서 허용되는 작업인지만 확인한다. 허용되지 않으면 409 예외를 던진다. 다른 조건보다 상태를 먼저 확인할 때 사용한다. */
 	public void requireCan(NodeStatus.Action action) {
 		status.after(action);
 	}
 
-	/** 상태를 바꾸는 일(재측정, 운영 시작, 비우기, 해제)을 한다. 지금 상태에서 할 수 없으면 409다. */
+	/** 재측정, 운영 시작, 비우기, 해제에 따라 상태를 바꾼다. 현재 상태에서 허용되지 않으면 409 예외를 던진다. */
 	public void apply(NodeStatus.Action action) {
 		this.status = status.after(action);
 	}
@@ -127,7 +127,7 @@ public class Node {
 		this.maxInstances = maxInstances;
 	}
 
-	/** 마지막 보고가 offlineSeconds초 안에 있었는지. 응답의 online, 운영 시작, 빈 자리 계산이 같은 판정을 쓴다 */
+	/** 마지막 보고가 offlineSeconds초 안에 있었는지. 응답의 online, 운영 시작, 빈 자리 계산이 같은 판정을 사용한다 */
 	public boolean isOnline(Instant now, int offlineSeconds) {
 		return lastHeartbeatAt != null && lastHeartbeatAt.isAfter(now.minusSeconds(offlineSeconds));
 	}

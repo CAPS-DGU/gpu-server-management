@@ -31,13 +31,13 @@ public class AdminTierController {
 
 	private final TierService tierService;
 
-	/** 티어 목록. 꺼진 티어도 온다. gpuId를 주면 티어마다 그 카드에서의 필요량과 들어가는 수(match)가 함께 온다. */
+	/** 티어 목록. 비활성화된 티어도 포함한다. gpuId를 지정하면 티어마다 해당 카드 기준의 필요량과 들어가는 수(match)를 함께 반환한다. */
 	@GetMapping
 	public List<AdminTierResponse> list(@RequestParam(required = false) Long gpuId) {
 		return tierService.listAll(gpuId);
 	}
 
-	/** 티어 추가. gpuId를 주면 만들면서 그 카드에 자리를 더한다. */
+	/** 티어 추가. gpuId를 지정하면 티어를 만들면서 해당 카드에 자리를 추가한다. */
 	@ApiResponse(responseCode = "201", description = "추가됨")
 	@PostMapping
 	public ResponseEntity<AdminTierResponse> create(@AuthenticationPrincipal AuthUser admin,
@@ -45,7 +45,7 @@ public class AdminTierController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(tierService.create(admin.userId(), request));
 	}
 
-	/** 티어 수정. 보낸 칸만 바뀐다. */
+	/** 티어 수정. 보낸 필드만 바뀐다. */
 	@PatchMapping("/{tierId}")
 	public AdminTierResponse update(@AuthenticationPrincipal AuthUser admin, @PathVariable Long tierId,
 			@Valid @RequestBody UpdateTierRequest request) {

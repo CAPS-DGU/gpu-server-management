@@ -8,8 +8,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 카드 한 장을 티어별 개수로 나눈 결과. 자리마다의 필요량·비율·연산 상한과 카드의 계획량을 함께 가진다.
- * 장비 목록, 그래픽카드 목록, 카드 나누기의 저장 판정, 운영 시작의 판정이 모두 이 계산을 쓴다. 저장하지 않는 값이다.
+ * 카드 한 장을 티어별 개수로 나눈 결과. 자리별 필요량, 비율, 연산 상한과 카드의 계획량을 함께 담는다.
+ * 장비 목록, 그래픽카드 목록, 카드 나누기의 저장 판정, 운영 시작의 판정이 모두 이 계산을 사용한다. 저장하지 않는 값이다.
  */
 public record CardPlan(int poolMib, List<Line> lines) {
 
@@ -19,8 +19,8 @@ public record CardPlan(int poolMib, List<Line> lines) {
 			.thenComparing(CardSeat::tierId);
 
 	/**
-	 * 그 카드에서 본 한 티어의 자리. needMib와 sharePct는 자리 하나의 필요량과 비율이고,
-	 * computeLimitPct는 자리에 걸리는 연산 상한, computeBonusSlots는 그보다 1%를 더 받는 자리 수다.
+	 * 카드에서 본 한 티어의 자리. needMib와 sharePct는 자리 하나의 필요량과 비율이고,
+	 * computeLimitPct는 자리에 적용되는 연산 상한, computeBonusSlots는 그보다 1%를 더 받는 자리 수다.
 	 */
 	public record Line(CardSeat seat, int needMib, BigDecimal sharePct, int computeLimitPct, int computeBonusSlots) {
 
@@ -37,7 +37,7 @@ public record CardPlan(int poolMib, List<Line> lines) {
 		}
 	}
 
-	/** lossMib와 marginMib는 그 카드 모델의 측정 상수다. */
+	/** lossMib와 marginMib는 카드 모델의 측정 상수다. */
 	public static CardPlan of(int poolMib, int lossMib, int marginMib, Collection<CardSeat> seats) {
 		List<CardSeat> ordered = seats.stream().sorted(LARGER_FIRST).toList();
 		Map<Long, ComputeLimitPlan.Limit> limits = ComputeLimitPlan.of(poolMib, ordered.stream()
@@ -52,12 +52,12 @@ public record CardPlan(int poolMib, List<Line> lines) {
 		return new CardPlan(poolMib, lines);
 	}
 
-	/** 이 계획의 입력이었던 자리들. 일부를 바꿔 다시 계산할 때 쓴다 */
+	/** 이 계획의 입력이었던 자리들. 일부를 바꿔 다시 계산할 때 사용한다 */
 	public List<CardSeat> seats() {
 		return lines.stream().map(Line::seat).toList();
 	}
 
-	/** 계획량: 정해 둔 자리 전부의 필요량 합 */
+	/** 계획량: 지정한 자리 전체의 필요량 합계 */
 	public long plannedMib() {
 		return SlotMath.plannedMib(bundles());
 	}
@@ -66,22 +66,22 @@ public record CardPlan(int poolMib, List<Line> lines) {
 		return SlotMath.pct(plannedMib(), poolMib);
 	}
 
-	/** 정하지 않고 남은 양. 계획량이 풀을 넘으면(다시 측정해 풀이 줄었을 때) 0이다 */
+	/** 자리로 지정하지 않고 남은 양. 계획량이 풀을 초과하면(다시 측정해 풀이 줄었을 때) 0이다 */
 	public long unplannedMib() {
 		return Math.max(poolMib - plannedMib(), 0);
 	}
 
-	/** 계획량이 풀을 넘는 양. 넘지 않으면 0이다 */
+	/** 계획량이 풀을 초과한 양. 초과하지 않으면 0이다 */
 	public long overflowMib() {
 		return Math.max(plannedMib() - poolMib, 0);
 	}
 
-	/** 나눈 것이 카드에 들어가는가(자리마다 허용치까지는 봐준다) */
+	/** 나눈 결과가 카드에 들어가는지(자리마다 허용치까지는 모자라도 통과시킨다) */
 	public boolean fits(int toleranceMib) {
 		return SlotMath.fits(poolMib, bundles(), toleranceMib);
 	}
 
-	/** 자리를 정하지 않은 카드인지 */
+	/** 자리를 지정하지 않은 카드인지 */
 	public boolean isEmpty() {
 		return lines.isEmpty();
 	}

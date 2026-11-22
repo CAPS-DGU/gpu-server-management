@@ -26,13 +26,13 @@ public class AdminGpuController {
 
 	private final GpuPlanService gpuPlanService;
 
-	/** 그래픽카드 목록. 카드마다 정해 둔 자리와 지금 사용 중인 몫이 온다. nodeId를 주면 그 장비의 카드만 온다. */
+	/** 그래픽카드 목록. 카드별로 지정한 자리와 현재 사용 중인 몫을 포함한다. nodeId를 지정하면 해당 장비의 카드만 반환한다. */
 	@GetMapping
 	public List<GpuCard> list(@RequestParam(required = false) Long nodeId) {
 		return gpuPlanService.list(nodeId);
 	}
 
-	/** 그 카드를 티어별 개수로 나눈다. 본문이 그 카드의 자리 전부가 된다. */
+	/** 카드를 티어별 개수로 나눈다. 본문 내용으로 카드의 자리 구성 전체를 덮어쓴다. */
 	@PutMapping("/{gpuId}/tiers")
 	public GpuCard assign(@AuthenticationPrincipal AuthUser admin, @PathVariable Long gpuId,
 			@Valid @RequestBody PutGpuTiersRequest request) {

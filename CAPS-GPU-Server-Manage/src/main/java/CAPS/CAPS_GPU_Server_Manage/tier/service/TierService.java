@@ -39,9 +39,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 티어: 사용자용 목록, 관리자용 목록·추가·수정. 삭제는 없다(끈다).
- * 티어는 한 줄에 하나씩 있는 상품이고, 어느 카드에 자리를 몇 개 둘지는 카드 나누기(GpuPlanService)로 정한다.
- * 크기·요율·연산 제한을 고쳐도 이미 만든 인스턴스는 복사해 둔 값을 쓴다.
+ * 티어: 사용자용 목록과 관리자용 목록, 추가, 수정. 삭제는 없다(비활성화한다).
+ * 티어는 행 하나가 상품 하나이고, 어느 카드에 자리를 몇 개 둘지는 카드 나누기(GpuPlanService)로 정한다.
+ * 크기, 요율, 연산 제한을 수정해도 이미 만든 인스턴스는 복사해 둔 값을 사용한다.
  */
 @Slf4j
 @Service
@@ -56,8 +56,8 @@ public class TierService {
 	private final AppProperties properties;
 
 	/**
-	 * 생성 화면에 보일 티어. 노출 중인 티어만, 수강생에게는 실습 티어만 준다.
-	 * 자리가 0인 티어도 숨기지 않는다(화면이 흐리게 보인다).
+	 * 생성 화면에 표시할 티어. 활성화된 티어만, 수강생에게는 실습 티어만 반환한다.
+	 * 자리가 0인 티어도 숨기지 않는다(화면에서 흐리게 표시한다).
 	 */
 	@Transactional(readOnly = true)
 	public TierListResponse listForUser(Role role) {
@@ -69,19 +69,19 @@ public class TierService {
 					return TierCard.of(tier, tierSeats.total(), tierSeats.available());
 				})
 				.toList();
-		// 수강생에게는 빈 자리가 있는 첫 실습 티어를 미리 골라 준다. 그 밖에는 화면이 고른다
+		// 수강생에게는 빈 자리가 있는 첫 실습 티어를 미리 선택해 준다. 그 밖에는 화면이 선택한다
 		Long defaultTierId = !student ? null
 				: tiers.stream().filter(tier -> tier.availableSlots() > 0).map(TierCard::id).findFirst().orElse(null);
 		return new TierListResponse(defaultTierId, tiers);
 	}
 
-	/** 인스턴스를 만들 때 고른 티어를 읽는다. 고를 수 있는 티어인지는 부르는 쪽이 본다. */
+	/** 인스턴스를 만들 때 선택한 티어를 조회한다. 선택할 수 있는 티어인지는 호출하는 쪽에서 확인한다. */
 	@Transactional(readOnly = true)
 	public Optional<Tier> findById(Long tierId) {
 		return tierRepository.findById(tierId);
 	}
 
-	/** 관리자용 목록. 꺼진 티어도 온다. gpuId를 주면 티어마다 그 카드에서 본 값(match)이 함께 온다. */
+	/** 관리자용 목록. 비활성화된 티어도 포함한다. gpuId를 지정하면 티어마다 해당 카드에서 본 값(match)을 함께 반환한다. */
 	@Transactional(readOnly = true)
 	public List<AdminTierResponse> listAll(Long gpuId) {
 		List<CardSnapshot> cards = nodeService.findCards(null);
@@ -95,14 +95,14 @@ public class TierService {
 				.toList();
 	}
 
-	/** 티어를 추가한다. gpuId를 주면 같은 트랜잭션에서 그 카드에 자리를 더하고, 들어가지 않으면 티어도 만들지 않는다. */
+	/** 티어를 추가한다. gpuId를 지정하면 같은 트랜잭션에서 해당 카드에 자리를 추가하고, 들어가지 않으면 티어도 만들지 않는다. */
 	@Transactional
 	public AdminTierResponse create(Long adminId, CreateTierRequest request) {
 		String name = request.name().strip();
 		if (tierRepository.existsByName(name)) {
 			throw new ApiException(ErrorCode.TIER_NAME_DUPLICATED);
 		}
-		// 순서는 카드 잠금, 티어 저장, 자리 더하기다
+		// 순서는 카드 잠금, 티어 저장, 자리 추가다
 		CardSnapshot card = request.gpuId() == null ? null : gpuPlanService.lockForPlan(request.gpuId());
 		Tier tier = saveUniqueName(Tier.of(name,
 				request.color() == null ? TierColor.GRAY : request.color(),
@@ -121,12 +121,12 @@ public class TierService {
 	}
 
 	/**
-	 * 보낸 칸만 바꾼다. 크기를 바꾸면 이 티어의 자리를 둔 카드마다 자리의 합이 여전히 들어가는지 다시 본다.
-	 * 넘치게 되는 카드가 있으면 아무것도 바꾸지 않는다.
+	 * 보낸 필드만 바꾼다. 크기를 바꾸면 이 티어의 자리를 둔 카드마다 자리의 필요량 합계가 여전히 들어가는지 다시 확인한다.
+	 * 풀을 초과하게 되는 카드가 있으면 아무것도 바꾸지 않는다.
 	 */
 	@Transactional
 	public AdminTierResponse update(Long adminId, Long tierId, UpdateTierRequest request) {
-		// 같은 티어를 고치는 요청과, 이 티어의 자리를 카드에 두려는 요청이 차례로 지나가게 한다
+		// 같은 티어를 수정하는 요청과, 이 티어의 자리를 카드에 두려는 요청이 순서대로 처리되게 한다
 		Tier tier = tierRepository.findWithLockById(tierId)
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "티어를 찾을 수 없습니다."));
 		String name = request.name() == null ? null : request.name().strip();
@@ -139,7 +139,7 @@ public class TierService {
 			requireFitsEverywhere(tier, request.usableMib());
 		}
 
-		// 실제로 달라진 칸만 고치고, 무엇이 바뀌었는지 로그에 남긴다
+		// 실제로 달라진 필드만 수정하고, 무엇이 바뀌었는지 로그에 남긴다
 		List<String> changed = new ArrayList<>();
 		if (renames) {
 			tier.rename(name);
@@ -182,8 +182,8 @@ public class TierService {
 	}
 
 	/**
-	 * 이 티어의 자리를 둔 카드를 모두 id 순서로 잠그고, 새 크기로도 자리의 합이 들어가는지 본다.
-	 * 넘치는 카드가 있으면 409이고 메시지에 어느 카드인지 적는다.
+	 * 이 티어의 자리를 둔 카드를 모두 id 순서로 잠그고, 새 크기로도 자리의 필요량 합계가 들어가는지 확인한다.
+	 * 들어가지 않는 카드가 있으면 409를 반환하고, 어느 카드인지 메시지에 담는다.
 	 */
 	private void requireFitsEverywhere(Tier tier, int usableMib) {
 		int tolerance = properties.tier().smallerToleranceMib();
@@ -205,7 +205,7 @@ public class TierService {
 		}
 	}
 
-	/** 바로 DB에 써서, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유일 제약)를 여기서 중복으로 답한다. */
+	/** 바로 DB에 저장해, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유니크 제약)에는 여기서 중복 오류로 응답한다. */
 	private Tier saveUniqueName(Tier tier) {
 		try {
 			return tierRepository.saveAndFlush(tier);
@@ -222,7 +222,7 @@ public class TierService {
 				sharesOf(tier, nodeService.findCards(null)), null);
 	}
 
-	/** 이 티어의 자리를 둔 카드를 모델별로 묶는다. 비율은 그 모델의 카드 가운데 풀이 가장 작은 카드로 구한다. */
+	/** 이 티어의 자리를 둔 카드를 모델별로 묶는다. 비율은 같은 모델의 카드 중 풀이 가장 작은 카드 기준으로 구한다. */
 	private static List<TierGpuShare> sharesOf(Tier tier, List<CardSnapshot> cards) {
 		Map<Long, List<CardSnapshot>> byModel = new LinkedHashMap<>();
 		cards.stream()
@@ -241,7 +241,7 @@ public class TierService {
 		}).toList();
 	}
 
-	/** 그 카드에서 본 이 티어. 자리를 두지 않은 티어도 필요량과 들어가는 수를 계산해 준다. */
+	/** 카드에서 본 이 티어. 자리를 두지 않은 티어도 필요량과 들어가는 수를 계산한다. */
 	private TierMatch matchOf(Tier tier, CardSnapshot card) {
 		GpuModel model = card.gpu().getModel();
 		int needMib = SlotMath.needMib(tier.getUsableMib(), model.getLossMib(), model.getMarginMib());
@@ -252,7 +252,7 @@ public class TierService {
 				SlotMath.maxSlots(poolMib, needMib, properties.tier().smallerToleranceMib()));
 	}
 
-	/** 크레딧은 언제나 소수 둘째 자리까지 적는다 */
+	/** 크레딧은 항상 소수 둘째 자리로 맞춘다(반올림) */
 	private static BigDecimal scaled(BigDecimal creditPerHour) {
 		return creditPerHour.setScale(2, RoundingMode.HALF_UP);
 	}

@@ -39,17 +39,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 장비: 목록, 등록, 수정, 재측정 접수, 운영 시작, 비우기와 해제, 삭제. 그리고 카드를 읽고 잠그는 일.
+ * 장비: 목록, 등록, 수정, 재측정 접수, 운영 시작, 비우기와 해제, 삭제. 그리고 카드 조회와 잠금.
  * 장비 행은 서버의 연결 보고가, 카드 행은 측정 보고가 만든다(Runner 연동 단계). 여기서는 만들지 않는다.
- * 카드에 둔 자리는 tier 도메인이 고친다. 이 Service는 tier의 Service를 부르지 않고,
- * 자리를 읽을 때는 자기 Repository로, 계산할 때는 tier 도메인의 상태 없는 함수로 한다.
+ * 카드에 둔 자리는 tier 도메인이 수정한다. 이 Service는 tier의 Service를 호출하지 않고,
+ * 자리를 조회할 때는 자기 Repository를, 계산할 때는 tier 도메인의 상태 없는 함수를 사용한다.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class NodeService {
 
-	/** 보고가 끊겼을 때 목록 위쪽에 올려 "보고 중단"으로 보이는 상태 */
+	/** 보고가 끊겼을 때 목록 위쪽에 올리고 "보고 중단"으로 표시하는 상태 */
 	private static final List<NodeStatus> WATCHED = List.of(NodeStatus.READY, NodeStatus.ACTIVE, NodeStatus.DRAINING);
 
 	private final NodeRepository nodeRepository;
@@ -72,7 +72,7 @@ public class NodeService {
 				.toList();
 	}
 
-	/** 등록 대기 장비에 이름과 소유 연구실을 정한다. 그 뒤 Runner가 가져가 측정한다. */
+	/** 등록 대기 장비의 이름과 소유 연구실을 정한다. 그 뒤 Runner가 가져가 측정한다. */
 	@Transactional
 	public NodeResponse register(Long adminId, Long nodeId, RegisterNodeRequest request) {
 		Node node = lock(nodeId);
@@ -86,15 +86,15 @@ public class NodeService {
 		return toResponse(node);
 	}
 
-	/** 보낸 칸만 바꾼다. 주소는 서버가 알려 준 값이라 고치지 않고, 등록 대기 장비는 고칠 수 없다. */
+	/** 보낸 필드만 바꾼다. 주소는 서버가 알려 준 값이라 수정하지 않고, 등록 대기 장비는 수정할 수 없다. */
 	@Transactional
 	public NodeResponse update(Long adminId, Long nodeId, UpdateNodeRequest request) {
 		Node node = lock(nodeId);
 		node.requireCan(NodeStatus.Action.UPDATE);
-		// 없는 연구실이면 아무것도 바꾸지 않고 404로 끝난다
+		// 없는 연구실이면 아무것도 바꾸지 않고 404를 반환한다
 		Lab lab = request.changesLab() && request.getLabId() != null ? labService.getById(request.getLabId()) : null;
 
-		// 실제로 달라진 칸만 고치고, 무엇이 바뀌었는지 로그에 남긴다
+		// 실제로 달라진 필드만 수정하고, 무엇이 바뀌었는지 로그에 남긴다
 		List<String> changed = new ArrayList<>();
 		String name = request.getName() == null ? null : request.getName().strip();
 		if (name != null && !name.equals(node.getName())) {
@@ -121,8 +121,8 @@ public class NodeService {
 	}
 
 	/**
-	 * 다시 측정해 달라고 접수한다. 측정은 GPU가 비어 있어야 하므로 활성 인스턴스가 있으면 받지 않는다.
-	 * 끝나면 운영 전(READY)이 되므로 운영 시작을 다시 눌러야 한다. 카드에 정해 둔 자리는 그대로다.
+	 * 재측정 요청을 접수한다. 측정은 GPU가 비어 있어야 하므로 활성 인스턴스가 있으면 거절한다.
+	 * 끝나면 운영 전(READY)이 되므로 운영 시작을 다시 눌러야 한다. 카드에 지정한 자리는 그대로다.
 	 */
 	@Transactional
 	public NodeResponse calibrate(Long adminId, Long nodeId) {
@@ -137,8 +137,8 @@ public class NodeService {
 	}
 
 	/**
-	 * 운영을 시작한다. 이때부터 사용자의 생성 화면에 자리가 보이고 인스턴스가 놓인다.
-	 * 자리를 정한 카드가 한 장 이상 있고, 정해 둔 자리가 풀을 넘는 카드가 없고, 장비가 온라인이어야 한다.
+	 * 운영을 시작한다. 이때부터 사용자의 생성 화면에 자리가 표시되고 인스턴스가 배치된다.
+	 * 자리를 지정한 카드가 한 장 이상 있고, 지정한 자리가 풀을 초과하는 카드가 없고, 장비가 온라인이어야 한다.
 	 */
 	@Transactional
 	public NodeResponse open(Long adminId, Long nodeId) {
@@ -148,7 +148,7 @@ public class NodeService {
 		List<CardSnapshot> cards = snapshots(gpuRepository.findAllWithNodeAndModel(nodeId),
 				nodeRepository.findCardSeats(nodeId), now);
 
-		// 걸린 것을 모두 메시지에 적는다
+		// 만족하지 않는 조건을 모두 메시지에 담는다
 		List<String> reasons = new ArrayList<>();
 		if (cards.stream().allMatch(card -> card.plan().isEmpty())) {
 			reasons.add("자리를 지정한 그래픽카드가 없습니다. 카드에 티어를 지정해 주세요.");
@@ -159,7 +159,7 @@ public class NodeService {
 				.map(card -> "GPU %d(%,dMiB 초과)".formatted(card.gpu().getDeviceIndex(), card.plan().overflowMib()))
 				.toList();
 		if (!overflowing.isEmpty()) {
-			// 다시 측정해 풀이 줄었을 때 생긴다
+			// 다시 측정해 풀이 줄었을 때 발생한다
 			reasons.add("지정한 자리가 들어가지 않는 그래픽카드가 있습니다: " + String.join(", ", overflowing)
 					+ ". 해당 카드의 티어를 다시 지정해 주세요.");
 		}
@@ -174,7 +174,7 @@ public class NodeService {
 		return toResponse(node, cards, activeInstancesOf(nodeId), now);
 	}
 
-	/** 새 인스턴스를 받지 않게 한다. 실행 중인 것은 그대로 둔다. */
+	/** 이 장비에 새 인스턴스가 배치되지 않게 한다. 실행 중인 인스턴스는 그대로 둔다. */
 	@Transactional
 	public NodeResponse drain(Long adminId, Long nodeId) {
 		Node node = lock(nodeId);
@@ -192,9 +192,9 @@ public class NodeService {
 	}
 
 	/**
-	 * 장비를 지운다. 카드를 먼저 지우고(카드에 둔 자리는 DB가 함께 지운다) 장비를 지운다.
-	 * 인스턴스가 그 카드를 참조하고 있으면 DB의 외래 키가 삭제를 막고, 그때는 409로 답한다.
-	 * 등록 대기 장비는 카드도 인스턴스도 없어 언제나 지워진다. 그 장비의 이벤트는 남고 장비 칸만 비워진다.
+	 * 장비를 삭제한다. 카드를 먼저 삭제하고(카드에 둔 자리는 DB가 함께 삭제한다) 장비를 삭제한다.
+	 * 인스턴스가 카드를 참조하고 있으면 외래 키 제약 때문에 삭제가 실패하고, 그때는 409를 반환한다.
+	 * 등록 대기 장비는 카드도 인스턴스도 없어 항상 삭제할 수 있다. 삭제된 장비의 이벤트는 남고 장비 컬럼만 비워진다.
 	 */
 	@Transactional
 	public void delete(Long adminId, Long nodeId) {
@@ -203,7 +203,7 @@ public class NodeService {
 		try {
 			gpuRepository.deleteByNodeId(nodeId);
 			nodeRepository.delete(node);
-			// 바로 DB에 보내, 삭제가 막히면 여기서 알 수 있게 한다
+			// 바로 DB에 보내, 삭제가 실패하면 여기서 알 수 있게 한다
 			nodeRepository.flush();
 		} catch (DataIntegrityViolationException e) {
 			if (DbConstraints.isForeignKeyViolation(e)) {
@@ -214,9 +214,9 @@ public class NodeService {
 		log.info("장비 삭제 nodeId={} status={} adminId={}", nodeId, status, adminId);
 	}
 
-	// ── 아래는 tier 도메인이 카드를 읽고 잠글 때 부른다 ──
+	// ── 아래는 tier 도메인이 카드를 조회하고 잠글 때 호출한다 ──
 
-	/** 카드들을 나눈 결과와 함께 읽는다. 장비 이름순, 그 안에서는 카드 번호순이다. nodeId가 null이면 전부 읽는다. */
+	/** 카드와 카드를 나눈 결과를 함께 조회한다. 장비 이름순, 그 안에서는 카드 번호순이다. nodeId가 null이면 전체를 조회한다. */
 	@Transactional(readOnly = true)
 	public List<CardSnapshot> findCards(Long nodeId) {
 		return snapshots(gpuRepository.findAllWithNodeAndModel(nodeId), nodeRepository.findCardSeats(nodeId),
@@ -230,8 +230,8 @@ public class NodeService {
 	}
 
 	/**
-	 * 그 카드의 자리를 바꿔도 되는지 본다. 없는 카드면 404, 다시 측정하는 중(PENDING)인 장비의 카드면 409다.
-	 * 잠그기 전에 보는 것이라 카드를 읽어 두지 않고 상태만 읽는다.
+	 * 카드의 자리를 바꿀 수 있는지 확인한다. 없는 카드면 404, 다시 측정하는 중(PENDING)인 장비의 카드면 409를 반환한다.
+	 * 잠그기 전에 확인하는 것이라 카드 엔티티는 영속성 컨텍스트에 올리지 않고 상태만 조회한다.
 	 */
 	@Transactional(readOnly = true)
 	public void requireCardEditable(Long gpuId) {
@@ -241,15 +241,15 @@ public class NodeService {
 		}
 	}
 
-	/** 그 카드의 행을 잠그고 읽는다. 트랜잭션이 끝날 때까지 같은 카드를 나누는 다른 요청은 기다린다. */
+	/** 카드 행을 잠그고 조회한다. 트랜잭션이 끝날 때까지 같은 카드를 나누는 다른 요청은 기다린다. */
 	@Transactional
 	public CardSnapshot lockCard(Long gpuId) {
 		return lockCards(List.of(gpuId)).get(0);
 	}
 
 	/**
-	 * 여러 카드를 잠그고 읽는다. 하나라도 없으면 404다. 결과는 카드 id순이다.
-	 * 서로를 기다리다 멈추지 않게, 잠그는 순서는 언제나 id가 작은 쪽부터다(Repository가 지킨다).
+	 * 여러 카드를 잠그고 조회한다. 하나라도 없으면 404를 반환한다. 결과는 카드 id순이다.
+	 * 데드락이 발생하지 않게, 잠그는 순서는 항상 id가 작은 쪽부터다(Repository가 보장한다).
 	 */
 	@Transactional
 	public List<CardSnapshot> lockCards(Collection<Long> gpuIds) {
@@ -263,7 +263,7 @@ public class NodeService {
 
 	/**
 	 * 사용자에게 열려 있는 자리. 온라인이고 운영 중(ACTIVE)인 장비마다 티어별 자리를 구한 것이다.
-	 * 같은 티어가 장비 수만큼 여러 번 나온다. 더하는 일은 부르는 쪽이 한다.
+	 * 같은 티어가 장비 수만큼 여러 번 나온다. 합산은 호출하는 쪽에서 한다.
 	 */
 	@Transactional(readOnly = true)
 	public List<TierSeats> findOpenSeats() {
@@ -296,7 +296,7 @@ public class NodeService {
 		}
 	}
 
-	/** 바로 DB에 써서, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유일 제약)를 여기서 중복으로 답한다. */
+	/** 바로 DB에 저장해, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유니크 제약)에는 여기서 중복 오류로 응답한다. */
 	private void saveUniqueName(Node node) {
 		try {
 			nodeRepository.saveAndFlush(node);
@@ -312,7 +312,7 @@ public class NodeService {
 		return node.isOnline(now, properties.node().offlineSeconds());
 	}
 
-	/** 목록의 묶음: 등록 대기(0), 보고가 끊긴 장비(1), 그 밖(2) */
+	/** 목록의 그룹: 등록 대기(0), 보고가 끊긴 장비(1), 그 밖(2) */
 	private int listGroup(Node node, Instant now) {
 		if (node.getStatus() == NodeStatus.DISCOVERED) {
 			return 0;
@@ -324,7 +324,7 @@ public class NodeService {
 		return nodeRepository.countActiveInstancesByNode().getOrDefault(nodeId, 0L);
 	}
 
-	/** 카드마다 그 카드에 둔 자리를 붙여 나눈 결과를 계산한다. 카드의 순서는 그대로 둔다. */
+	/** 카드별로 자리를 모아 나눈 결과를 계산한다. 카드의 순서는 그대로 둔다. */
 	private List<CardSnapshot> snapshots(List<Gpu> gpus, List<CardSeat> seats, Instant now) {
 		Map<Long, List<CardSeat>> seatsByGpu = seats.stream().collect(Collectors.groupingBy(CardSeat::gpuId));
 		Map<Long, Long> allocated = gpuRepository.sumAllocatedMibByGpu();
@@ -334,7 +334,7 @@ public class NodeService {
 				.toList();
 	}
 
-	/** 장비 한 대의 티어별 자리. 카드마다 정한 자리를 더하고 장비의 동시 인스턴스 상한에 맞춰 자른다. */
+	/** 장비 한 대의 티어별 자리. 카드별로 지정한 자리를 합산하고 장비의 동시 인스턴스 상한에 맞춰 자른다. */
 	private static List<TierSeats> seatsOf(Node node, List<CardSnapshot> cards, long activeInstances) {
 		List<CardSeat> seats = cards.stream().flatMap(card -> card.plan().seats().stream()).toList();
 		return TierSeats.ofNode(node.getMaxInstances(), activeInstances, seats);
@@ -352,7 +352,7 @@ public class NodeService {
 				.sorted(Comparator.comparingInt(card -> card.gpu().getDeviceIndex()))
 				.map(NodeGpu::from)
 				.toList();
-		// 자리 칸에는 노출 중인 티어만 적는다
+		// 자리(capacity) 필드에는 활성화된 티어만 포함한다
 		List<NodeCapacity> capacity = seatsOf(node, cards, activeInstances).stream()
 				.filter(TierSeats::tierEnabled)
 				.map(NodeCapacity::from)

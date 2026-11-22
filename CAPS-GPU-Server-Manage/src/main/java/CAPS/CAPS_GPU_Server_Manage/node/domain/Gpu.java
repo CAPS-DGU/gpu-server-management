@@ -38,7 +38,7 @@ public class Gpu {
 	@JoinColumn(name = "gpu_model_id", nullable = false)
 	private GpuModel model;
 
-	/** 호스트의 GPU 번호. 한 장비 안에서 겹치지 않는다 */
+	/** 호스트의 GPU 번호. 한 장비 안에서 중복되지 않는다 */
 	@Column(name = "device_index", nullable = false)
 	private int deviceIndex;
 

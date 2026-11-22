@@ -10,7 +10,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** gpu_tier의 키. 같은 카드에 같은 티어의 줄은 하나다. */
+/** gpu_tier의 키. 같은 카드에 같은 티어의 행은 하나다. */
 @Embeddable
 @Getter
 @EqualsAndHashCode

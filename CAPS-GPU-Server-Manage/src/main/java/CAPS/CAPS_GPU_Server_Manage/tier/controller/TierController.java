@@ -18,7 +18,7 @@ public class TierController {
 
 	private final TierService tierService;
 
-	/** 인스턴스를 만들 때 고를 수 있는 티어와 지금의 자리. 수강생에게는 실습 티어만 온다. */
+	/** 인스턴스를 만들 때 선택할 수 있는 티어와 현재 자리 수. 수강생에게는 실습 티어만 반환한다. */
 	@GetMapping
 	public TierListResponse list(@AuthenticationPrincipal AuthUser me) {
 		return tierService.listForUser(me.role());

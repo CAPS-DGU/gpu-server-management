@@ -15,9 +15,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * POST /admin/tiers 요청. 이름 앞뒤의 공백은 떼고 저장한다.
+ * POST /admin/tiers 요청. 이름 앞뒤 공백은 제거하고 저장한다.
  * 보내지 않으면 color는 GRAY, computeMode는 SHARE, creditPerHour는 0, practice는 false, enabled는 true로 본다.
- * gpuId를 주면 티어를 만들면서 그 카드에 slots개(보내지 않으면 1)의 자리를 더한다. 들어가지 않으면 티어도 만들지 않는다.
+ * gpuId를 지정하면 티어를 만들면서 해당 카드에 slots개(보내지 않으면 1)의 자리를 추가한다. 들어가지 않으면 티어도 만들지 않는다.
  */
 public record CreateTierRequest(
 		@NotNull(message = "이름을 입력해 주세요.")

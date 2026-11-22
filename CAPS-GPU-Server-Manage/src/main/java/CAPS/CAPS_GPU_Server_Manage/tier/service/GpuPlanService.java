@@ -28,9 +28,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 그래픽카드 목록과 카드 나누기(API 명세서 7.3). 카드 한 장을 티어별 개수로 나누고, 정한 개수가 곧 자리다.
- * 저장되는 조건은 자리의 합이 카드의 풀에 들어가는 것 하나다. 공간이 남는 것은 막지 않는다.
- * 잠그는 순서는 언제나 티어 다음에 카드다(티어 크기 수정과 같은 순서라 서로를 기다리다 멈추지 않는다).
+ * 그래픽카드 목록과 카드 나누기(API 명세서 7.3). 카드 한 장을 티어별 개수로 나누고, 지정한 개수가 곧 자리다.
+ * 저장 조건은 자리의 필요량 합계가 카드의 풀에 들어가는 것 하나다. 공간이 남는 것은 허용한다.
+ * 잠그는 순서는 항상 티어 다음에 카드다(티어 크기 수정과 같은 순서라 데드락이 발생하지 않는다).
  */
 @Slf4j
 @Service
@@ -42,7 +42,7 @@ public class GpuPlanService {
 	private final NodeService nodeService;
 	private final AppProperties properties;
 
-	/** 그래픽카드 목록. 장비 이름순, 그 안에서는 카드 번호순이다. nodeId를 주면 그 장비의 카드만 온다. */
+	/** 그래픽카드 목록. 장비 이름순, 그 안에서는 카드 번호순이다. nodeId를 지정하면 해당 장비의 카드만 반환한다. */
 	@Transactional(readOnly = true)
 	public List<GpuCard> list(Long nodeId) {
 		List<CardSnapshot> cards = nodeService.findCards(nodeId);
@@ -53,7 +53,7 @@ public class GpuPlanService {
 				.toList();
 	}
 
-	/** 그 카드를 본문대로 나눈다. 본문에 없는 티어는 그 카드에서 빠진다. */
+	/** 카드를 본문대로 나눈다. 본문에 없는 티어는 카드에서 빠진다. */
 	@Transactional
 	public GpuCard assign(Long adminId, Long gpuId, PutGpuTiersRequest request) {
 		Map<Long, Integer> slotsByTier = new LinkedHashMap<>();
@@ -83,7 +83,7 @@ public class GpuPlanService {
 				.toList();
 		requireFits(card, seats);
 
-		// 본문에 없는 줄은 지우고, 있는 줄은 자리 수를 맞추고, 없던 줄은 넣는다
+		// 본문에 없는 행은 삭제하고, 있는 행은 자리 수를 맞추고, 없던 행은 추가한다
 		Set<Long> kept = new HashSet<>();
 		for (GpuTier row : gpuTierRepository.findByIdGpuId(gpuId)) {
 			Integer slots = slotsByTier.get(row.getTierId());
@@ -101,14 +101,14 @@ public class GpuPlanService {
 		});
 		gpuTierRepository.flush();
 		log.info("카드 나누기 gpuId={} slotsByTier={} adminId={}", gpuId, slotsByTier, adminId);
-		// 연산 상한은 저장하지 않는다. 방금 저장한 자리로 다시 읽어 계산해 담는다
+		// 연산 상한은 저장하지 않는다. 방금 저장한 자리를 다시 조회해 계산한 값을 담는다
 		return GpuCard.of(nodeService.getCard(gpuId),
 				gpuTierRepository.findSlicesByGpu(List.of(gpuId)).getOrDefault(gpuId, List.of()));
 	}
 
 	/**
-	 * 그 카드의 자리를 바꾸려고 잠근다. 없는 카드면 404, 측정 중인 장비의 카드면 409다.
-	 * 새 티어를 만들면서 카드에 자리를 더할 때(TierService) 티어를 저장하기 전에 부른다.
+	 * 카드의 자리를 바꾸려고 잠근다. 없는 카드면 404, 측정 중인 장비의 카드면 409를 반환한다.
+	 * 새 티어를 만들면서 카드에 자리를 추가할 때(TierService) 티어를 저장하기 전에 호출한다.
 	 */
 	@Transactional
 	public CardSnapshot lockForPlan(Long gpuId) {
@@ -116,7 +116,7 @@ public class GpuPlanService {
 		return nodeService.lockCard(gpuId);
 	}
 
-	/** 잠가 둔 카드에 새 티어의 자리를 더한다. 그 카드에 들어가지 않으면 409이고, 부른 쪽의 저장도 함께 되돌아간다. */
+	/** 잠가 둔 카드에 새 티어의 자리를 추가한다. 카드에 들어가지 않으면 409를 반환하고, 호출한 쪽의 저장도 함께 롤백된다. */
 	@Transactional
 	public void addSeats(CardSnapshot card, Tier tier, int slots) {
 		Long gpuId = card.gpu().getId();
@@ -126,7 +126,7 @@ public class GpuPlanService {
 		gpuTierRepository.save(GpuTier.of(gpuId, tier.getId(), slots));
 	}
 
-	/** 자리의 합이 카드에 들어가는지 본다. 넘치면 얼마나 넘는지를 메시지에 적는다. */
+	/** 자리의 필요량 합계가 카드에 들어가는지 확인한다. 초과하면 초과량을 메시지에 담는다. */
 	private void requireFits(CardSnapshot card, List<CardSeat> seats) {
 		CardPlan plan = card.planWith(seats);
 		if (!plan.fits(properties.tier().smallerToleranceMib())) {

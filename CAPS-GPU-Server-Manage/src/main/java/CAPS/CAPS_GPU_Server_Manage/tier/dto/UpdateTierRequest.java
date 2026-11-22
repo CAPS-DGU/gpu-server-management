@@ -14,8 +14,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * PATCH /admin/tiers/{tierId} 요청. 보낸 칸만 바꾼다. 비울 수 있는 칸이 없어 null은 "보내지 않음"과 같다.
- * 카드에 자리를 두거나 빼는 것은 PUT /admin/gpus/{gpuId}/tiers로 한다(gpuId는 받지 않는다).
+ * PATCH /admin/tiers/{tierId} 요청. 보낸 필드만 바꾼다. 비울 수 있는 필드가 없어 null은 "보내지 않음"과 같다.
+ * 카드에 자리를 두거나 빼는 것은 PUT /admin/gpus/{gpuId}/tiers로 한다(이 요청에는 gpuId 필드가 없다).
  */
 public record UpdateTierRequest(
 		@Size(max = 30, message = "이름은 30자까지 입력할 수 있습니다.")

@@ -7,8 +7,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 /**
- * PUT /admin/gpus/{gpuId}/tiers 요청. 본문이 그 카드의 자리 전부가 된다.
- * 목록에 없는 티어는 그 카드에서 빠지고, 빈 배열이면 자리가 없는 카드가 된다.
+ * PUT /admin/gpus/{gpuId}/tiers 요청. 본문 내용으로 카드의 자리 구성 전체를 덮어쓴다.
+ * 목록에 없는 티어는 카드에서 빠지고, 빈 배열이면 자리가 없는 카드가 된다.
  */
 public record PutGpuTiersRequest(
 		@NotNull(message = "티어 목록을 보내 주세요.")

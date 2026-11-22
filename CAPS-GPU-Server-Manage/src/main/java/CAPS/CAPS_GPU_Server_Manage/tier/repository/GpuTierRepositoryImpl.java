@@ -21,7 +21,7 @@ import CAPS.CAPS_GPU_Server_Manage.tier.domain.SlotMath;
 import CAPS.CAPS_GPU_Server_Manage.tier.dto.GpuSlice;
 import lombok.RequiredArgsConstructor;
 
-/** 사용 중인 자리는 읽기 전용 집계라 instance와 그 주인(users), 카드(gpu)를 여기서 바로 읽는다. */
+/** 사용 중인 자리는 읽기 전용 집계라 instance와 소유자(users), 카드(gpu)를 여기서 직접 조회한다. */
 @RequiredArgsConstructor
 public class GpuTierRepositoryImpl implements GpuTierRepositoryCustom {
 
@@ -37,7 +37,7 @@ public class GpuTierRepositoryImpl implements GpuTierRepositoryCustom {
 				.fetch();
 	}
 
-	/** 카드마다 놓인 순서(인스턴스 id순)대로 온다. */
+	/** 카드별로 인스턴스 id순(생성 순서)으로 반환한다. */
 	@Override
 	public Map<Long, List<GpuSlice>> findSlicesByGpu(Collection<Long> gpuIds) {
 		if (gpuIds.isEmpty()) {
@@ -59,7 +59,7 @@ public class GpuTierRepositoryImpl implements GpuTierRepositoryCustom {
 				Collectors.mapping(GpuTierRepositoryImpl::toSlice, Collectors.toList())));
 	}
 
-	/** 그 몫의 차감량은 그 카드에 건 설정값 + 그 카드 모델의 여유분이고, 비율은 그 카드의 풀에 대한 것이다. */
+	/** 몫의 차감량은 카드에 적용한 설정값 + 카드 모델의 여유분이고, 비율은 카드의 풀 대비 값이다. */
 	private static GpuSlice toSlice(Tuple row) {
 		int vramLimitMib = row.get(instance.vramLimitMib);
 		int debitMib = vramLimitMib + row.get(gpuModel.marginMib);

@@ -12,8 +12,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 그래픽카드에 둔 티어의 자리. 한 줄이 "이 카드에 이 티어의 자리 몇 개"다.
- * 정한 개수가 곧 사용자에게 열리는 자리다. 카드가 지워지면 DB가 함께 지운다(ON DELETE CASCADE).
+ * 그래픽카드에 둔 티어의 자리. 행 하나가 "이 카드에 이 티어의 자리 몇 개"를 나타낸다.
+ * 지정한 개수가 곧 사용자에게 열리는 자리다. 카드가 삭제되면 DB가 함께 삭제한다(ON DELETE CASCADE).
  */
 @Entity
 @Table(name = "gpu_tier")
@@ -24,7 +24,7 @@ public class GpuTier {
 	@EmbeddedId
 	private GpuTierId id;
 
-	/** 자리 수. 1 이상이다. 자리가 없는 줄은 두지 않고 지운다 */
+	/** 자리 수. 1 이상이다. 자리가 없는 행은 남기지 않고 삭제한다 */
 	@Column(nullable = false)
 	private int slots;
 

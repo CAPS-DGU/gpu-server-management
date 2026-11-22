@@ -15,7 +15,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 그래픽카드 모델. 측정 상수(손실, 여유분)의 단위다. 같은 모델의 카드는 이 값을 함께 쓴다.
+ * 그래픽카드 모델. 측정 상수(손실, 여유분)의 단위다. 같은 모델의 카드는 이 값을 공유한다.
  * 행은 측정 보고가 만든다(Runner 연동 단계).
  */
 @Entity
@@ -28,7 +28,7 @@ public class GpuModel {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** 예: RTX 4080 SUPER. 모델끼리 겹치지 않는다 */
+	/** 예: RTX 4080 SUPER. 중복될 수 없다 */
 	@Column(nullable = false, unique = true, length = 50)
 	private String name;
 
@@ -36,7 +36,7 @@ public class GpuModel {
 	@Column(name = "vram_mib", nullable = false)
 	private int vramMib;
 
-	/** 손실. 티어의 가용 크기에 이 값을 더한 것이 그 카드에 거는 설정값이다 */
+	/** 손실. 티어의 가용 크기에 이 값을 더한 것이 카드에 적용하는 설정값이다 */
 	@Column(name = "loss_mib", nullable = false)
 	private int lossMib;
 
