@@ -11,6 +11,12 @@ spring:
     url: jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME:gpu_platform}
     username: ${DB_USERNAME:gpu}
     password: ${DB_PASSWORD}
+  data:
+    redis:
+      # compose.yaml로 실행하는 로컬 Redis
+      host: localhost
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
 
 server:
   port: ${SERVER_PORT:8080}

@@ -1,9 +1,17 @@
-# 배포 환경(EC2 + RDS). 접속 정보와 비밀 값은 환경 변수로만 받는다.
+# 배포 환경(EC2 + RDS + Redis). 접속 정보와 비밀 값은 환경 변수로만 받는다.
 spring:
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        # 관리형 Redis(ElastiCache 등)에서 전송 구간 암호화를 사용하면 true로 설정한다
+        enabled: ${REDIS_SSL:false}
 
 server:
   # 리버스 프록시가 전달한 원래 클라이언트 주소를 사용한다(가입 신청 횟수와 비밀번호 시도 횟수를 IP별로 센다)

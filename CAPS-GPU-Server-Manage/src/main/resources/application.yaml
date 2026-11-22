@@ -15,6 +15,15 @@ spring:
         # 목록 쿼리는 응답에 필요한 연관을 함께 조회하도록 작성한다(fetch join). 이 값은 fetch join에서 빠진 연관이 생겨도
         # 행 수만큼 쿼리가 실행되지(N+1) 않게 하는 안전장치다
         default_batch_fetch_size: 100
+  data:
+    redis:
+      # 로그인 세션과 리프레시 토큰을 저장한다. 접속 정보는 프로필별 파일에서 설정한다.
+      # Redis가 응답하지 않으면 로그인과 인증이 필요한 요청이 오래 기다리지 않고 실패한다
+      connect-timeout: 2s
+      timeout: 2s
+      repositories:
+        # Redis는 키로 직접 읽고 쓴다. Spring Data의 Repository는 JPA만 사용한다
+        enabled: false
   web:
     resources:
       add-mappings: false

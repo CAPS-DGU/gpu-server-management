@@ -19,6 +19,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.jayway.jsonpath.JsonPath;
@@ -26,10 +27,10 @@ import com.jayway.jsonpath.JsonPath;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 통합 테스트의 공통 설정. 실제 PostgreSQL에서 실행한다.
- * 스키마는 Flyway가 만들고, DB는 테스트가 실행되는 동안에만 Testcontainers가 실행한다.
+ * 통합 테스트의 공통 설정. 실제 PostgreSQL과 Redis에서 실행한다.
+ * 스키마는 Flyway가 만들고, DB와 Redis는 테스트가 실행되는 동안에만 Testcontainers가 실행한다.
  * .env 파일이나 로컬 DB는 필요 없고, Docker만 실행 중이면 된다.
- * DB와 애플리케이션은 한 번만 시작하고 모든 테스트 클래스가 함께 사용한다. 그래서 테스트마다 다른 학번으로 계정을 만든다.
+ * DB, Redis, 애플리케이션은 한 번만 시작하고 모든 테스트 클래스가 함께 사용한다. 그래서 테스트마다 다른 학번으로 계정을 만든다.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -40,9 +41,19 @@ public abstract class IntegrationTestSupport {
 	@ServiceConnection
 	static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
 
+	/** 로그인 세션을 저장하는 Redis */
+	static final GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
 	static {
 		// 테스트 클래스마다 새로 실행하지 않도록 여기서 한 번만 시작한다. 테스트가 끝나면 Testcontainers가 삭제한다
 		postgres.start();
+		redis.start();
+	}
+
+	@DynamicPropertySource
+	static void redisConnection(DynamicPropertyRegistry registry) {
+		registry.add("spring.data.redis.host", redis::getHost);
+		registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
 	}
 
 	/** Runner 토큰. 저장소에 두지 않고 테스트를 실행할 때마다 새로 만든다 */
