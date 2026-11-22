@@ -10,15 +10,15 @@ import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierColor;
 
 /**
- * 인스턴스의 요약 표현(API 명세서 5.3). 목록과 종료 접수의 응답이다.
- * usableMib와 creditPerHour는 만들 때 복사해 둔 값이다. 어느 그래픽카드에 놓였는지는 사용자에게 내보내지 않는다.
+ * 인스턴스 요약 응답(API 명세서 5.3). 목록 조회와 종료 접수에서 반환한다.
+ * usableMib와 creditPerHour는 만들 때 복사해 둔 값이다. 어느 그래픽카드에 배치됐는지는 사용자 응답에 넣지 않는다.
  * sshCommand는 실행 중(RUNNING)일 때만 있다.
  */
 public record InstanceSummary(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		TierRef tier, int usableMib, BigDecimal creditPerHour, String sshCommand, Instant createdAt, Instant startedAt,
 		Instant endedAt) {
 
-	/** 인스턴스 응답 안에 들어가는 티어의 짧은 표현. 화면은 배지에 이름을 적고 색을 칠한다 */
+	/** 인스턴스 응답에 포함되는 티어 요약 정보. 화면은 배지에 이름과 색을 표시한다 */
 	public record TierRef(Long id, String name, TierColor color) {
 
 		public static TierRef from(Tier tier) {

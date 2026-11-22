@@ -18,7 +18,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** Runner와 GPU 서버가 결과를 올리는 API(API 명세서 8.3 ~ 8.6). Runner 토큰으로 부른다. */
+/** Runner와 GPU 서버가 결과를 보고하는 API(API 명세서 8.3 ~ 8.6). Runner 토큰으로 호출한다. */
 @RestController
 @RequestMapping("/internal/runner")
 @RequiredArgsConstructor
@@ -26,13 +26,13 @@ public class RunnerReportController {
 
 	private final RunnerReportService runnerReportService;
 
-	/** 인스턴스의 상태 보고. 상태가 바뀔 때마다 한 번 온다. */
+	/** 인스턴스의 상태 보고. 상태가 바뀔 때마다 Runner가 한 번 보낸다. */
 	@PostMapping("/instances/{instanceId}/status")
 	public StatusReply reportStatus(@PathVariable Long instanceId, @Valid @RequestBody StatusReport report) {
 		return runnerReportService.reportStatus(instanceId, report);
 	}
 
-	/** 장비의 생존 보고 */
+	/** 장비의 하트비트 보고 */
 	@ApiResponse(responseCode = "204", description = "본문 없음")
 	@PostMapping("/heartbeat")
 	public ResponseEntity<Void> heartbeat(@Valid @RequestBody HeartbeatReport report) {
@@ -46,7 +46,7 @@ public class RunnerReportController {
 		return runnerReportService.reportCalibration(nodeId, report);
 	}
 
-	/** GPU 서버의 연결 보고. 처음 온 서버는 등록 대기 장비가 된다. */
+	/** GPU 서버의 연결 보고. 처음 연결한 서버는 등록 대기 장비가 된다. */
 	@PostMapping("/nodes/connect")
 	public NodeReply connect(@Valid @RequestBody ConnectReport report) {
 		return runnerReportService.connect(report);

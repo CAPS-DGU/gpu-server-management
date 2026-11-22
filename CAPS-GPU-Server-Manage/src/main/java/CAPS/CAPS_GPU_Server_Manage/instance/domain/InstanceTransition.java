@@ -18,21 +18,21 @@ import java.util.Set;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 
 /**
- * 인스턴스의 상태 전이 하나: 어느 상태로 가는지와, 가면서 함께 적을 것.
- * 지금 상태에서 그 상태로 갈 수 있는지도 여기서 판정한다(아키텍처 문서 8장, API 명세서 8.3의 표).
- * 사용자 요청, 주기 작업, Runner 보고가 모두 이것을 만들어 InstanceService.transit에 넘긴다.
+ * 인스턴스의 상태 전이 하나. 어느 상태로 바뀌는지와 전이할 때 함께 기록할 값을 담는다.
+ * 현재 상태에서 전이할 수 있는지도 여기서 판정한다(아키텍처 문서 8장, API 명세서 8.3의 표).
+ * 사용자 요청, 스케줄 작업, Runner 보고가 모두 이 객체를 만들어 InstanceService.transit에 전달한다.
  */
 public record InstanceTransition(InstanceStatus to, EndReason endReason, String endMessage, Instant occurredAt,
 		Placement placement, String accessInfo) {
 
-	/** 갈 수 있는 길. 여기에 없는 조합은 갈 수 없고, 끝난 상태에서는 어디로도 가지 않는다 */
+	/** 허용되는 전이. 여기에 없는 조합은 허용되지 않고, 끝난 상태에서는 다른 상태로 바뀌지 않는다 */
 	private static final Map<InstanceStatus, Set<InstanceStatus>> ALLOWED = Map.of(
 			REQUESTED, EnumSet.of(PROVISIONING, REJECTED, FAILED, STOPPING),
 			PROVISIONING, EnumSet.of(RUNNING, FAILED, STOPPING),
 			RUNNING, EnumSet.of(STOPPING, STOPPED, LOST),
 			STOPPING, EnumSet.of(STOPPED, LOST));
 
-	/** 배치 결과: 놓인 카드, 그 카드에 건 설정값(가용 크기 + 그 카드 모델의 손실), 그 자리의 연산 상한(제한을 끈 티어면 null) */
+	/** 배치 결과: 배치된 카드, 그 카드에 적용한 설정값(가용 크기 + 카드 모델의 손실), 배치된 자리의 연산 상한(제한을 끈 티어면 null) */
 	public record Placement(Gpu gpu, int vramLimitMib, Integer computeLimitPct) {
 
 		public Placement {
@@ -60,24 +60,24 @@ public record InstanceTransition(InstanceStatus to, EndReason endReason, String 
 		}
 	}
 
-	/** Runner가 놓을 카드를 정했다. 배치 결과를 적는다. */
+	/** Runner가 배치할 카드를 정했다. 배치 결과를 기록한다. */
 	public static InstanceTransition provisioning(Placement placement) {
 		return new InstanceTransition(PROVISIONING, null, null, null, placement, null);
 	}
 
-	/** 컨테이너가 떴다. 접속 정보와 시작 시각(과금 시작)을 적는다. */
+	/** 컨테이너가 시작됐다. 접속 정보와 시작 시각(과금 시작)을 기록한다. */
 	public static InstanceTransition running(String accessInfo, Instant startedAt) {
 		return new InstanceTransition(RUNNING, null, null, startedAt, null, accessInfo);
 	}
 
-	/** 종료를 요청한다. 사유는 USER_STOP이나 ADMIN_STOP이고, 강제 종료면 관리자가 적은 글을 함께 적는다. */
+	/** 종료를 요청한다. 사유는 USER_STOP이나 ADMIN_STOP이고, 강제 종료면 관리자가 입력한 사유 내용을 함께 기록한다. */
 	public static InstanceTransition stopping(EndReason reason, String message) {
 		return new InstanceTransition(STOPPING, reason, message, null, null, null);
 	}
 
 	/**
-	 * 종료됨. 종료를 요청해 둔 인스턴스(STOPPING)가 꺼진 것이면 요청할 때 적은 사유가 그대로 남고 reason은 쓰이지 않는다.
-	 * 실행 중에 곧바로 끝난 것이면 비정상 종료의 사유(HOST_OOM, KILLED, VRAM_OVERUSE)를 준다.
+	 * 종료됨. 종료를 요청해 둔 인스턴스(STOPPING)가 종료된 것이면 요청할 때 기록한 사유가 그대로 남고 reason은 사용하지 않는다.
+	 * 실행 중(RUNNING)에서 곧바로 종료된 것이면 비정상 종료 사유(HOST_OOM, KILLED, VRAM_OVERUSE)를 지정한다.
 	 */
 	public static InstanceTransition stopped(EndReason reason, String message, Instant endedAt) {
 		return new InstanceTransition(STOPPED, reason, message, endedAt, null, null);
@@ -98,18 +98,18 @@ public record InstanceTransition(InstanceStatus to, EndReason endReason, String 
 		return new InstanceTransition(LOST, EndReason.NODE_LOST, message, endedAt, null, null);
 	}
 
-	/** 그 상태에서 그 상태로 가는 길이 있는가 */
+	/** from에서 to로 가는 전이가 허용되는가 */
 	public static boolean allowed(InstanceStatus from, InstanceStatus to) {
 		return ALLOWED.getOrDefault(from, Set.of()).contains(to);
 	}
 
-	/** 지금 상태에서 이 전이를 할 수 있는가. 길이 있어야 하고, 사유에 따라 더 좁아지는 길이 둘 있다. */
+	/** 현재 상태에서 이 전이가 허용되는가. 허용되는 조합이어야 하고, 사유에 따라 조건이 더 붙는 전이가 둘 있다. */
 	public boolean allowedFrom(InstanceStatus from) {
 		if (!allowed(from, to)) {
 			return false;
 		}
 		if (from == RUNNING && to == STOPPED) {
-			// 실행 중에 곧바로 종료됨이 되는 것은 비정상 종료뿐이다. 사용자·관리자의 종료는 STOPPING을 거친다
+			// 실행 중(RUNNING)에서 곧바로 종료됨(STOPPED)으로 바뀌는 것은 비정상 종료뿐이다. 사용자나 관리자의 종료는 STOPPING을 거친다
 			return endReason != null && !endReason.isStopRequest();
 		}
 		if (endReason == EndReason.RUNNER_TIMEOUT) {

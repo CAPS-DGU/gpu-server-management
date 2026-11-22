@@ -35,7 +35,7 @@ public class AdminInstanceController {
 	private final InstanceService instanceService;
 	private final InstanceQueryService instanceQueryService;
 
-	/** 인스턴스 목록. 비운 조건은 거르지 않고, status는 여러 개를 줄 수 있다. 주지 않으면 끝난 인스턴스까지 모두 온다. */
+	/** 인스턴스 목록. 비운 조건은 적용하지 않고, status는 여러 개를 지정할 수 있다. 지정하지 않으면 종료된 인스턴스까지 모두 포함한다. */
 	@GetMapping
 	public PageResponse<AdminInstanceRow> list(
 			@RequestParam(required = false) Long userId,

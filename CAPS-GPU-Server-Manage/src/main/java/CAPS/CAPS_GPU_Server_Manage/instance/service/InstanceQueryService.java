@@ -22,8 +22,8 @@ import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 인스턴스 조회: 내 목록, 상세, 관리자의 목록. 그리고 인스턴스를 응답 모양으로 바꾸는 일.
- * 접속 명령과 접속 방법은 저장하지 않고 설정값(접속 주소, 접속 명령의 틀)으로 그때그때 만든다. 실행 중일 때만 내보낸다.
+ * 인스턴스 조회: 내 목록, 상세, 관리자의 목록. 인스턴스를 응답 형식으로 변환하는 일도 담당한다.
+ * 접속 명령과 접속 방법은 저장하지 않고 설정값(접속 주소, 접속 명령 템플릿)으로 그때그때 만든다. 실행 중일 때만 반환한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -40,8 +40,8 @@ public class InstanceQueryService {
 	}
 
 	/**
-	 * 상세. 남의 인스턴스는 없는 것과 똑같이 404로 답한다. 관리자는 모든 인스턴스를 볼 수 있다.
-	 * 접속 방법(connection)은 주인에게만 준다. 웹 도구에 들어가는 토큰이 들어 있어, 관리자가 남의 인스턴스를 볼 때는 뺀다.
+	 * 상세. 다른 사용자의 인스턴스를 요청하면 인스턴스가 없을 때와 똑같이 404를 반환한다. 관리자는 모든 인스턴스를 조회할 수 있다.
+	 * 접속 방법(connection)은 소유자에게만 반환한다. 웹 도구 접속 토큰이 들어 있어, 관리자가 다른 사용자의 인스턴스를 조회할 때는 뺀다.
 	 */
 	@Transactional(readOnly = true)
 	public InstanceDetail get(Long userId, boolean admin, Long instanceId) {
@@ -51,19 +51,19 @@ public class InstanceQueryService {
 				.orElseThrow(InstanceQueryService::notFound);
 	}
 
-	/** 관리자의 인스턴스 목록. 최신순이고, 상태를 주지 않으면 끝난 인스턴스까지 모두 온다. */
+	/** 관리자의 인스턴스 목록. 최신순이고, 상태를 지정하지 않으면 종료된 인스턴스까지 모두 포함한다. */
 	@Transactional(readOnly = true)
 	public PageResponse<AdminInstanceRow> search(InstanceSearchCondition condition, Pageable pageable) {
 		return PageResponse.from(instanceRepository.search(condition, pageable).map(AdminInstanceRow::from));
 	}
 
-	// ── 아래는 InstanceService가 방금 만들거나 바꾼 인스턴스를 응답으로 바꿀 때도 부른다 ──
+	// ── 아래는 InstanceService가 방금 만들거나 바꾼 인스턴스를 응답으로 변환할 때도 호출한다 ──
 
 	public InstanceSummary toSummary(Instance instance) {
 		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null);
 	}
 
-	/** 주인에게 보내는 상세. 실행 중이면 접속 방법이 함께 간다. */
+	/** 소유자에게 반환하는 상세. 실행 중이면 접속 방법도 포함한다. */
 	public InstanceDetail toDetail(Instance instance) {
 		return toDetail(instance, true);
 	}
@@ -83,7 +83,7 @@ public class InstanceQueryService {
 		return instance.getStatus() == InstanceStatus.RUNNING;
 	}
 
-	/** 설정값의 틀에 접속 이름과 접속 주소를 넣은 접속 명령 */
+	/** 설정값의 템플릿에 접속 이름과 접속 주소를 넣은 접속 명령 */
 	private String sshCommand(Instance instance) {
 		return properties.access().sshCommandTemplate()
 				.replace("{username}", instance.getSshUsername())

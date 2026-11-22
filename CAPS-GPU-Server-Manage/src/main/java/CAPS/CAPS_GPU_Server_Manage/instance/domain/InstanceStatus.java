@@ -4,18 +4,18 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 인스턴스의 상태(ERD 4.3). 활성 상태의 인스턴스만 자리를 차지하고 동시 인스턴스 상한에 들어간다.
- * 어느 상태에서 어느 상태로 갈 수 있는지는 InstanceTransition이 가진다.
+ * 인스턴스의 상태(ERD 4.3). 활성 상태의 인스턴스만 자리를 차지하고 동시 인스턴스 상한 계산에 포함된다.
+ * 어느 상태에서 어느 상태로 전이할 수 있는지는 InstanceTransition에 정의되어 있다.
  */
 public enum InstanceStatus {
 
 	/** 요청 접수. Runner의 판정을 기다린다 */
 	REQUESTED(true),
-	/** 놓일 카드가 정해졌고 컨테이너를 시작하는 중이다 */
+	/** 배치할 카드가 정해졌고 컨테이너를 시작하는 중이다 */
 	PROVISIONING(true),
 	/** 실행 중. 접속할 수 있다 */
 	RUNNING(true),
-	/** 종료 요청됨. Runner가 컨테이너를 끄기를 기다린다 */
+	/** 종료 요청됨. Runner가 컨테이너를 종료하기를 기다린다 */
 	STOPPING(true),
 	/** 종료됨 */
 	STOPPED(false),
@@ -26,7 +26,7 @@ public enum InstanceStatus {
 	/** 상실됨. 장비가 사라졌다 */
 	LOST(false);
 
-	/** 활성 상태 넷. 쿼리의 조건으로 쓴다 */
+	/** 활성 상태 네 가지. 쿼리 조건으로 사용한다 */
 	public static final List<InstanceStatus> ACTIVE = Arrays.stream(values()).filter(InstanceStatus::isActive).toList();
 
 	private final boolean active;

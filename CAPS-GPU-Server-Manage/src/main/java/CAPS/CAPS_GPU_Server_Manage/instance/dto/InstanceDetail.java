@@ -11,15 +11,15 @@ import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSummary.TierRef;
 
 /**
- * 인스턴스의 상세 표현(API 명세서 5.6). 요약에 종료 사유의 상세, 이미지, 디스크, 지금까지 쓴 크레딧, 웹 도구, 접속 방법을 더한 것이다.
- * accruedCredit은 실행 중이면 지금까지, 끝났으면 끝난 시각까지 쓴 크레딧이다. connection은 실행 중일 때만 있다.
+ * 인스턴스 상세 응답(API 명세서 5.6). 요약 응답에 종료 사유의 상세, 이미지, 디스크, 지금까지 사용한 크레딧, 웹 도구, 접속 방법을 추가한 것이다.
+ * accruedCredit은 실행 중이면 지금까지, 끝났으면 끝난 시각까지 사용한 크레딧이다. connection은 실행 중일 때만 있다.
  */
 public record InstanceDetail(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		String endMessage, TierRef tier, ImageRef image, int usableMib, int diskQuotaGb, BigDecimal creditPerHour,
 		BigDecimal accruedCredit, Tools tools, String sshCommand, InstanceConnection connection, Instant createdAt,
 		Instant startedAt, Instant endedAt) {
 
-	/** 인스턴스 응답 안에 들어가는 이미지의 짧은 표현 */
+	/** 인스턴스 응답에 포함되는 이미지 요약 정보 */
 	public record ImageRef(Long id, String name, ImageKind kind) {
 
 		static ImageRef from(Image image) {
