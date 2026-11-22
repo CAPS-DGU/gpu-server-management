@@ -19,7 +19,7 @@ import CAPS.CAPS_GPU_Server_Manage.tier.domain.ComputeLimitPlan.Limit;
 /** 자리의 연산 상한. 숫자는 ERD 5장 "연산 상한"의 표 그대로다. */
 class ComputeLimitPlanTest {
 
-	/** 티어의 id. 값에는 뜻이 없다 */
+	/** 티어의 id. 값 자체에는 의미가 없다 */
 	private static final long LARGE = 1;
 	private static final long MEDIUM = 2;
 	private static final long SMALL = 3;
@@ -66,7 +66,7 @@ class ComputeLimitPlanTest {
 	}
 
 	@Test
-	@DisplayName("입력의 순서와 관계없이 가용 크기가 큰 티어부터, 크기가 같으면 이름순으로 받는다")
+	@DisplayName("입력 순서와 관계없이 가용 크기가 큰 티어부터, 크기가 같으면 이름순으로 남은 %를 받는다")
 	void largerTierThenNameFirst() {
 		// 세 자리가 33씩이고 남은 1은 하나만 받는다
 		Bundle b = new Bundle(11L, "v1.b", 300, 330, 1);
@@ -76,7 +76,7 @@ class ComputeLimitPlanTest {
 				.containsExactlyInAnyOrderEntriesOf(
 						Map.of(12L, new Limit(34, 0), 11L, new Limit(33, 0), 13L, new Limit(33, 0)));
 
-		// 작은 티어를 앞에 적어도 큰 티어가 먼저 받는다
+		// 작은 티어를 앞에 넣어도 큰 티어가 먼저 받는다
 		assertThat(ComputeLimitPlan.of(15904, List.of(micro(1984, 2), small(3968, 1), medium(7936, 1))))
 				.containsExactlyInAnyOrderEntriesOf(
 						Map.of(MEDIUM, new Limit(50, 0), SMALL, new Limit(25, 0), MICRO, new Limit(12, 1)));

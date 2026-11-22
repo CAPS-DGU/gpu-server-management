@@ -17,7 +17,7 @@ class CreditMathTest {
 	private static final Instant NOW = Instant.parse("2026-11-17T05:00:13Z");
 
 	@Test
-	@DisplayName("사용분은 요율 × 초 ÷ 3600이고 소수 둘째 자리에서 반올림한다. 3시간 21분 7초에 요율 50이면 167.60이다")
+	@DisplayName("사용분은 요율 × 초 ÷ 3600이고 소수 둘째 자리까지 반올림한다. 3시간 21분 7초에 요율 50이면 167.60이다")
 	void usageIsRateTimesSeconds() {
 		Instant startedAt = NOW.minusSeconds(3 * 3600 + 21 * 60 + 7);
 		assertThat(CreditMath.usage(new BigDecimal("50.00"), startedAt, NOW)).isEqualTo(new BigDecimal("167.60"));
@@ -55,7 +55,7 @@ class CreditMathTest {
 		assertThat(balance).isEqualTo(new BigDecimal("1909.30"));
 		assertThat(CreditMath.burnRate(none)).isEqualTo(new BigDecimal("0.00"));
 		assertThat(CreditMath.hoursLeft(balance, CreditMath.burnRate(none))).isNull();
-		// 요율이 0인 티어만 떠 있을 때도 줄어들지 않는다
+		// 요율이 0인 티어의 인스턴스만 실행 중일 때도 줄어들지 않는다
 		List<Charging> free = List.of(new Charging(new BigDecimal("0.00"), NOW.minusSeconds(3600)));
 		assertThat(CreditMath.hoursLeft(balance, CreditMath.burnRate(free))).isNull();
 	}

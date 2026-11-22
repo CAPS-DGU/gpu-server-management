@@ -31,10 +31,11 @@ import com.jayway.jsonpath.JsonPath;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /**
- * 5단계(장비·그래픽카드·티어) 가운데 카드 나누기, 티어, 사용자에게 보이는 자리를 실제 PostgreSQL에서 확인한다.
- * 숫자는 API 명세서 7.3의 예(RTX 2060 SUPER: 풀 7,784, 손실 160, 여유분 64)다.
- * 표는 테스트들이 함께 쓰므로, 테스트마다 자기가 만든 카드·티어의 id로만 확인한다.
- * 실습 티어는 "사용자의 빈 자리" 테스트만 만든다. 수강생의 기본 티어가 다른 테스트의 티어로 정해지지 않게 하려는 것이다.
+ * 5단계(장비, 그래픽카드, 티어) 중 카드 나누기, 티어, 사용자에게 표시되는 자리를 실제 PostgreSQL에서 확인한다.
+ * 숫자는 API 명세서 7.3의 예(RTX 2060 SUPER: 풀 7,784, 손실 160, 여유분 64)를 따른다.
+ * 테이블은 여러 테스트가 함께 사용하므로, 테스트마다 자기가 만든 카드와 티어의 id로만 확인한다.
+ * 실습 티어는 사용자에게 표시되는 자리를 확인하는 테스트(userSeatsAppearAfterOpen)에서만 만든다.
+ * 수강생의 기본 티어가 다른 테스트의 티어로 지정되지 않게 하기 위해서다.
  */
 class TierIntegrationTest extends IntegrationTestSupport {
 
@@ -44,7 +45,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 	private static final String NODES = "/api/v1/admin/nodes";
 
 	@Test
-	@DisplayName("카드 나누기: 풀에 들어가면 공간이 남아도 저장되고 연산 상한이 함께 온다. 넘치면 아무것도 바꾸지 않고 거절한다")
+	@DisplayName("카드 나누기: 풀에 들어가면 공간이 남아도 저장되고 연산 상한이 함께 반환된다. 풀을 초과하면 아무것도 바꾸지 않고 거절한다")
 	void assignSavesOrRejects() throws Exception {
 		insertUser("planadmin1", "ADMIN", "ACTIVE", false);
 		String admin = accessToken(login("planadmin1", PASSWORD));
@@ -54,7 +55,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		int small = createTier(admin, "plan.small", 3648);
 		int micro = createTier(admin, "plan.micro", 1664);
 
-		// 티어 지정 창: 그 카드에서의 필요량, 비율, 혼자 채울 때 들어가는 수. gpuId를 주지 않으면 match가 없다
+		// 티어 지정 창: 지정한 카드 기준의 필요량, 비율, 카드를 이 티어로만 채울 때 들어가는 수. gpuId를 지정하지 않으면 match가 없다
 		call(admin, get(ADMIN_TIERS).param("gpuId", String.valueOf(gpuId)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[?(@.id == " + micro + ")].match.needMib").value(contains(1888)))
@@ -92,19 +93,19 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.tiers[*].computeBonusSlots").value(contains(0, 0)))
 				.andExpect(jsonPath("$.slices", hasSize(0)));
 
-		// small을 2개로 늘리면 11,520MiB가 되어 3,736MiB가 넘친다. 저장해 둔 자리는 그대로다
+		// small을 2개로 늘리면 11,520MiB가 되어 풀을 3,736MiB 초과한다. 저장된 자리는 그대로다
 		assign(admin, gpuId, entry(micro, 2), entry(small, 2))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("GPU_PLAN_TOO_LARGE"))
 				.andExpect(jsonPath("$.message").value(containsString("3,736MiB")));
-		// 가용 7,616인 티어는 이 카드에 한 개도 들어가지 않는다(56MiB 넘침)
+		// 가용 7,616인 티어는 이 카드에 한 개도 들어가지 않는다(56MiB 초과)
 		assign(admin, gpuId, entry(medium, 1))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("GPU_PLAN_TOO_LARGE"))
 				.andExpect(jsonPath("$.message").value(containsString("56MiB")));
 		assertThat(slotsOn(gpuId)).containsExactlyInAnyOrderEntriesOf(Map.of(micro, 2, small, 1));
 
-		// 입력이 틀린 요청과 없는 대상
+		// 입력이 잘못된 요청과 없는 대상
 		assign(admin, gpuId, entry(micro, 1), entry(micro, 1))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
@@ -114,7 +115,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		assign(admin, 999999, entry(micro, 1)).andExpect(status().isNotFound());
 		assertThat(slotsOn(gpuId)).containsExactlyInAnyOrderEntriesOf(Map.of(micro, 2, small, 1));
 
-		// 본문이 그 카드의 자리 전부다. small 하나만 보내면 micro는 빠지고, 자리가 하나뿐인 카드의 연산 상한은 100이다
+		// 본문이 카드의 자리 구성 전체다. small 하나만 보내면 micro는 빠지고, 자리가 하나뿐인 카드의 연산 상한은 100이다
 		assign(admin, gpuId, entry(small, 1))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.unplannedMib").value(3912))
@@ -137,7 +138,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath(share + ".slots").value(contains(1)))
 				.andExpect(jsonPath(share + ".sharePct").value(contains(49.7)));
 
-		// 새 티어를 만들면서 이 카드에 자리를 더한다. 들어가지 않으면 티어도 만들지 않는다
+		// 새 티어를 만들면서 이 카드에 자리를 추가한다. 들어가지 않으면 티어도 만들지 않는다
 		call(admin, post(ADMIN_TIERS),
 				"{\"name\": \"plan.too-big\", \"usableMib\": 3700, \"diskQuotaGb\": 100, \"gpuId\": %d, \"slots\": 2}"
 						.formatted(gpuId))
@@ -171,7 +172,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("티어의 크기를 키워 자리가 넘치게 되는 카드가 있으면 바꾸지 않는다. 들어가는 크기면 바뀌고 비율과 연산 상한이 따라 바뀐다")
+	@DisplayName("티어의 크기를 키웠을 때 자리가 풀을 초과하는 카드가 있으면 바꾸지 않는다. 들어가는 크기면 바뀌고 비율과 연산 상한도 함께 바뀐다")
 	void resizeRejectedWhenACardWouldOverflow() throws Exception {
 		insertUser("planadmin2", "ADMIN", "ACTIVE", false);
 		String admin = accessToken(login("planadmin2", PASSWORD));
@@ -184,7 +185,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		assign(admin, tight, entry(micro, 2), entry(small, 1)).andExpect(status().isOk());
 		assign(admin, roomy, entry(small, 1)).andExpect(status().isOk());
 
-		// GPU 0은 136MiB가 남아 있고 자리마다 1MiB를 봐주므로, small은 139MiB까지 키울 수 있다. 140MiB는 넘친다
+		// GPU 0은 136MiB가 남아 있고 자리마다 1MiB의 초과를 허용하므로, small은 139MiB까지 키울 수 있다. 140MiB로 키우면 풀을 4MiB 초과해 허용치를 넘는다
 		call(admin, patch(ADMIN_TIERS + "/{id}", small), "{\"usableMib\": 3788, \"creditPerHour\": 9}")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("GPU_PLAN_TOO_LARGE"))
@@ -195,7 +196,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.containsEntry("usable_mib", 3648)
 				.containsEntry("rate", "0.00");
 
-		// 들어가는 크기면 바뀐다. 모델별 비율은 풀이 가장 작은 카드로 구한다
+		// 들어가는 크기면 바뀐다. 모델별 비율은 풀이 가장 작은 카드 기준으로 구한다
 		call(admin, patch(ADMIN_TIERS + "/{id}", small), "{\"usableMib\": 3787, \"creditPerHour\": 9}")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.usableMib").value(3787))
@@ -204,7 +205,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.gpus[0].gpuCount").value(2))
 				.andExpect(jsonPath("$.gpus[0].slots").value(2))
 				.andExpect(jsonPath("$.gpus[0].sharePct").value(51.5));
-		// 그 카드의 필요량과 연산 상한도 새 크기로 계산된다(4,011 + 1,888 × 2 = 7,787. 51 · 24, 24 → 남은 1은 small이 받는다)
+		// 카드의 필요량과 연산 상한도 새 크기로 계산된다(4,011 + 1,888 × 2 = 7,787. 51 · 24, 24 → 남은 1은 small이 받는다)
 		call(admin, get(ADMIN_GPUS).param("nodeId", String.valueOf(nodeId)))
 				.andExpect(jsonPath("$[0].id").value(tight))
 				.andExpect(jsonPath("$[0].plannedMib").value(7787))
@@ -212,7 +213,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$[0].tiers[*].needMib").value(contains(4011, 1888)))
 				.andExpect(jsonPath("$[0].tiers[*].computeLimitPct").value(contains(52, 24)));
 
-		// 이름은 다른 티어와 겹칠 수 없다. 자기 이름 그대로는 된다
+		// 이름은 다른 티어와 겹칠 수 없다. 자기 이름 그대로는 허용한다
 		call(admin, patch(ADMIN_TIERS + "/{id}", small), "{\"name\": \"resize.micro\"}")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("TIER_NAME_DUPLICATED"));
@@ -226,7 +227,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("사용자에게 보이는 자리는 운영을 시작한 뒤에야 늘고, 보고가 끊기거나 비우는 중이면 0이 된다")
+	@DisplayName("사용자에게 표시되는 자리는 운영을 시작한 뒤에야 늘고, 보고가 끊기거나 비우는 중이면 0이 된다")
 	void userSeatsAppearAfterOpen() throws Exception {
 		insertUser("seatadmin", "ADMIN", "ACTIVE", false);
 		insertUser("seatstudent", "STUDENT", "ACTIVE", false);
@@ -245,16 +246,16 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isCreated()));
 		assign(admin, gpuId, entry(micro, 2), entry(small, 1)).andExpect(status().isOk());
 
-		// 운영 전(READY): 카드를 나눠 저장해도 사용자에게는 자리가 0이다. 숨기지는 않는다
+		// 운영 전(READY): 카드를 나눠 저장해도 사용자에게는 자리가 0으로 표시된다. 티어를 숨기지는 않는다
 		expectSeats(researcher, small, 0, 0);
 		expectSeats(researcher, micro, 0, 0);
 		call(student, get(TIERS)).andExpect(jsonPath("$.defaultTierId").value((Object) null));
 
-		// 운영 시작: 그때부터 자리가 보인다
+		// 운영 시작: 이때부터 자리가 표시된다
 		call(admin, post(NODES + "/{id}/open", nodeId)).andExpect(status().isOk());
 		expectSeats(researcher, small, 1, 1);
 		expectSeats(researcher, micro, 2, 2);
-		// 연구자에게는 기본 티어를 정해 주지 않고, 꺼진 티어와 카드·연산 상한은 보이지 않는다
+		// 연구자에게는 기본 티어를 지정하지 않고, 카드와 연산 상한, 비활성화된 티어는 응답에 포함하지 않는다
 		call(researcher, get(TIERS))
 				.andExpect(jsonPath("$.defaultTierId").value((Object) null))
 				.andExpect(jsonPath("$.tiers[*].id").value(not(hasItem(hidden))))
@@ -262,7 +263,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.tiers[?(@.id == " + micro + ")].usableMib").value(contains(1664)))
 				.andExpect(jsonPath("$.tiers[?(@.id == " + micro + ")].computeMode").value(empty()))
 				.andExpect(jsonPath("$.tiers[?(@.id == " + micro + ")].gpus").value(empty()));
-		// 수강생에게는 실습 티어만 오고, 빈 자리가 있는 첫 실습 티어가 미리 골라진다
+		// 수강생에게는 실습 티어만 반환하고, 빈 자리가 있는 첫 실습 티어가 미리 선택된다
 		call(student, get(TIERS))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.defaultTierId").value(micro))
@@ -271,12 +272,12 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.tiers[*].practice").value(not(hasItem(false))));
 		call(student, get(ADMIN_TIERS)).andExpect(status().isForbidden());
 
-		// 장비의 동시 인스턴스 상한이 자리보다 적으면 그만큼만 보인다
+		// 장비의 동시 인스턴스 상한이 자리 수보다 적으면 상한만큼만 표시된다
 		call(admin, patch(NODES + "/{id}", nodeId), "{\"maxInstances\": 1}").andExpect(status().isOk());
 		expectSeats(researcher, micro, 1, 1);
 		call(admin, patch(NODES + "/{id}", nodeId), "{\"maxInstances\": 5}").andExpect(status().isOk());
 
-		// 보고가 끊기면 0, 돌아오면 다시 보인다. 비우는 중에도 0이다
+		// 보고가 끊기면 0이 되고, 재개되면 다시 표시된다. 비우는 중에도 0이다
 		setHeartbeatSecondsAgo(nodeId, 60);
 		expectSeats(researcher, micro, 0, 0);
 		setHeartbeatSecondsAgo(nodeId, 0);
@@ -301,7 +302,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		return call(token, request.contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
-	/** 그 카드를 주어진 자리들로 나눈다. 자리를 주지 않으면 빈 배열을 보낸다. */
+	/** 지정한 자리 구성대로 카드를 나눈다. 자리를 지정하지 않으면 빈 배열을 보낸다. */
 	private ResultActions assign(String token, int gpuId, String... entries) throws Exception {
 		return call(token, put(ADMIN_GPUS + "/{id}/tiers", gpuId), "{\"tiers\": [" + String.join(", ", entries) + "]}");
 	}
@@ -310,7 +311,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		return "{\"tierId\": %d, \"slots\": %d}".formatted(tierId, slots);
 	}
 
-	/** 실습용이 아닌 티어를 API로 만들고 그 id를 돌려준다. */
+	/** 실습용이 아닌 티어를 API로 만들고 id를 반환한다. */
 	private int createTier(String token, String name, int usableMib) throws Exception {
 		return idOf(call(token, post(ADMIN_TIERS),
 				"{\"name\": \"%s\", \"usableMib\": %d, \"diskQuotaGb\": 100}".formatted(name, usableMib))
@@ -321,7 +322,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		return JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id");
 	}
 
-	/** 그 카드에 저장된 자리(티어 id → 자리 수) */
+	/** 카드에 저장된 자리(티어 id → 자리 수) */
 	private Map<Integer, Integer> slotsOn(int gpuId) {
 		List<Map<String, Object>> rows = jdbcTemplate.queryForList("SELECT tier_id, slots FROM gpu_tier WHERE gpu_id = ?",
 				gpuId);

@@ -42,10 +42,10 @@ import CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceTimeoutJob;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /**
- * 6단계(인스턴스)를 실제 PostgreSQL에서 확인한다. Runner가 아직 없어 상태는 접수(REQUESTED)와 종료 중(STOPPING)까지만 간다.
- * 카드에 놓인 인스턴스가 필요한 확인은 테스트가 바로 넣는다. 놓는 일은 Runner의 배치 보고가 하는데, 그 API는 Runner 연동 단계에서 생긴다.
- * 표는 테스트들이 함께 쓰므로, 테스트마다 자기가 만든 장비·티어·인스턴스의 id로만 확인한다.
- * 숫자는 API 명세서 7.3의 예(RTX 2060 SUPER: 풀 7,784, 손실 160, 여유분 64)다.
+ * 6단계(인스턴스)를 실제 PostgreSQL에서 확인한다. Runner가 아직 없어 상태는 접수(REQUESTED)와 종료 중(STOPPING)까지만 바뀐다.
+ * 카드에 배치된 인스턴스가 필요한 테스트에서는 직접 넣는다. 배치는 Runner의 배치 보고로 이루어지는데, 보고 처리는 Runner 연동 단계에서 구현한다.
+ * 테이블은 여러 테스트가 함께 사용하므로, 테스트마다 자기가 만든 장비, 티어, 인스턴스의 id로만 확인한다.
+ * 숫자는 API 명세서 7.3의 예(RTX 2060 SUPER: 풀 7,784, 손실 160, 여유분 64)를 따른다.
  */
 class InstanceIntegrationTest extends IntegrationTestSupport {
 
@@ -105,14 +105,14 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.containsExactlyInAnyOrder(201, 409, 409, 409, 409);
 		assertThat(codesOfRejected(responses)).containsOnly("INSTANCE_NAME_DUPLICATED");
 		assertThat(activeCount("instname")).isEqualTo(1);
-		// 이름이 다르면 된다. 이름이 없는 기본 인스턴스의 접속 이름은 학번이다
+		// 이름이 다르면 만들 수 있다. 이름이 없는 기본 인스턴스의 접속 이름은 학번이다
 		create(researcher, tier, stage.imageId(), null)
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.sshUsername").value("instname"));
 	}
 
 	@Test
-	@DisplayName("수강생은 실습 티어만 고를 수 있고 하나까지만 띄운다. 만든 인스턴스는 접수 상태로 오고, 받은 사양은 티어와 이미지를 고쳐도 그대로다")
+	@DisplayName("수강생은 실습 티어만 선택할 수 있고 인스턴스는 하나까지다. 만든 인스턴스는 접수 상태로 반환되고, 만들 때 복사한 사양은 티어와 이미지를 수정해도 그대로다")
 	void studentPicksPracticeTierOnly() throws Exception {
 		insertUser("instadmin3", "ADMIN", "ACTIVE", false);
 		insertUser("inststudent", "STUDENT", "ACTIVE", false);
@@ -126,7 +126,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 					.andExpect(status().isForbidden())
 					.andExpect(jsonPath("$.code").value("TIER_NOT_ALLOWED"));
 
-			// 입력이 틀린 요청: 없는 티어, 없는 이미지, 형식이 다른 이름
+			// 입력이 잘못된 요청: 없는 티어, 없는 이미지, 형식이 맞지 않는 이름
 			create(student, 999999, stage.imageId(), null).andExpect(status().isBadRequest());
 			create(student, practice, 999999, null).andExpect(status().isBadRequest());
 			create(student, practice, stage.imageId(), "Bad_Name")
@@ -134,7 +134,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 					.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
 			assertThat(activeCount("inststudent")).isZero();
 
-			// 실습 티어는 된다. 티어의 크기와 요율이 복사되고, 접속 방법은 실행 중이 되어야 나온다
+			// 실습 티어는 선택할 수 있다. 티어의 크기와 요율이 복사되고, 접속 방법은 실행 중이 되어야 반환된다
 			String created = create(student, practice, stage.imageId(), "lab1")
 					.andExpect(status().isCreated())
 					.andExpect(header().string(HttpHeaders.LOCATION, matchesPattern("/api/v1/instances/\\d+")))
@@ -159,18 +159,18 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 			assertThat(jdbcTemplate.queryForObject("SELECT jupyter_token FROM instance WHERE id = ?", String.class,
 					instanceId)).matches("[0-9a-f]{64}");
 
-			// 수강생은 하나까지다
+			// 수강생은 하나까지만 실행할 수 있다
 			create(student, practice, stage.imageId(), "lab2")
 					.andExpect(status().isConflict())
 					.andExpect(jsonPath("$.code").value("INSTANCE_LIMIT_EXCEEDED"));
 
-			// 꺼진 티어는 누구도 고를 수 없다
+			// 비활성화된 티어는 누구도 선택할 수 없다
 			call(admin, patch(ADMIN_TIERS + "/{id}", practice), "{\"enabled\": false}").andExpect(status().isOk());
 			create(student, practice, stage.imageId(), "lab2")
 					.andExpect(status().isForbidden())
 					.andExpect(jsonPath("$.code").value("TIER_NOT_ALLOWED"));
 
-			// 티어의 디스크 할당량·요율과 이미지의 주소를 고쳐도, 이미 만든 인스턴스가 받은 값은 그대로다
+			// 티어의 디스크 할당량과 요율, 이미지의 주소를 수정해도, 이미 만든 인스턴스에 복사된 값은 그대로다
 			call(admin, patch(ADMIN_TIERS + "/{id}", practice), "{\"diskQuotaGb\": 50, \"creditPerHour\": 9}")
 					.andExpect(status().isOk());
 			call(admin, patch("/api/v1/admin/images/{id}", stage.imageId()),
@@ -182,13 +182,13 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 			assertThat(jdbcTemplate.queryForObject("SELECT image_reference FROM instance WHERE id = ?", String.class,
 					instanceId)).isEqualTo("registry.test.example/inst:1");
 		} finally {
-			// 다른 테스트의 수강생에게 이 실습 티어의 빈 자리가 기본 티어로 잡히지 않게 꺼 둔다
+			// 빈 자리가 있는 이 실습 티어가 다른 테스트의 수강생에게 기본 티어로 지정되지 않도록 비활성화해 둔다
 			jdbcTemplate.update("UPDATE tier SET enabled = FALSE WHERE id = ?", practice);
 		}
 	}
 
 	@Test
-	@DisplayName("Runner가 제한 시간 안에 가져가지 않은 요청은 시작 실패가 되고, 놓이기 전에 종료를 누른 것은 종료됨이 된다")
+	@DisplayName("Runner가 제한 시간 안에 가져가지 않은 요청은 시작 실패가 되고, 배치 전에 종료를 요청한 인스턴스는 종료됨이 된다")
 	void unansweredRequestsEndAfterTimeout() throws Exception {
 		insertUser("instadmin4", "ADMIN", "ACTIVE", false);
 		insertUser("insttimeout", "RESEARCHER", "ACTIVE", false);
@@ -202,7 +202,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		int stopped = idOf(create(researcher, tier, stage.imageId(), "old").andExpect(status().isCreated()));
 		int forced = idOf(create(researcher, tier, stage.imageId(), "idle").andExpect(status().isCreated()));
 
-		// 종료 접수: 종료 중이 되고, 다시 눌러도 그대로 202다. 남의 인스턴스는 없는 것처럼 보인다
+		// 종료 접수: 종료 중이 되고, 다시 요청해도 그대로 202를 반환한다. 다른 사용자의 인스턴스를 요청하면 인스턴스가 없을 때와 똑같이 응답한다
 		call(researcher, delete(INSTANCES + "/{id}", stopped))
 				.andExpect(status().isAccepted())
 				.andExpect(jsonPath("$.status").value("STOPPING"))
@@ -214,7 +214,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		call(other, get(INSTANCES + "/{id}", waiting)).andExpect(status().isNotFound());
 		call(admin, get(INSTANCES + "/{id}", waiting)).andExpect(status().isOk());
 
-		// 강제 종료 접수: 사유가 있어야 하고, 접수·준비·실행 중인 것에만 된다
+		// 강제 종료 접수: 사유가 있어야 하고 상태가 접수, 준비, 실행 중인 인스턴스만 강제 종료할 수 있다
 		call(admin, post(ADMIN_INSTANCES + "/{id}/force-stop", forced), "{\"reason\": \"  \"}")
 				.andExpect(status().isBadRequest());
 		call(researcher, post(ADMIN_INSTANCES + "/{id}/force-stop", forced), "{\"reason\": \"시험\"}")
@@ -228,7 +228,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		call(admin, post(ADMIN_INSTANCES + "/{id}/force-stop", stopped), "{\"reason\": \"시험\"}")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
-		// 관리자가 종료시킨 것을 사용자가 다시 눌러도 사유는 바뀌지 않는다
+		// 관리자가 강제 종료한 인스턴스에 사용자가 다시 종료를 요청해도 사유는 바뀌지 않는다
 		call(researcher, delete(INSTANCES + "/{id}", forced))
 				.andExpect(status().isAccepted())
 				.andExpect(jsonPath("$.endReason").value("ADMIN_STOP"));
@@ -238,7 +238,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		assertThat(statusOf(waiting)).isEqualTo("REQUESTED");
 		assertThat(statusOf(stopped)).isEqualTo("STOPPING");
 
-		// 지나면 접수 상태였던 것은 시작 실패로, 놓이기 전에 종료를 누른 것은 그때의 사유 그대로 종료됨으로 끝난다
+		// 제한 시간이 지나면 접수 상태였던 인스턴스는 시작 실패로, 배치 전에 종료를 요청한 인스턴스는 그때 기록한 사유 그대로 종료됨으로 끝난다
 		timeoutJobAfter(Duration.ofSeconds(121)).run();
 		call(researcher, get(INSTANCES + "/{id}", waiting))
 				.andExpect(status().isOk())
@@ -257,7 +257,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.endReason").value("ADMIN_STOP"))
 				.andExpect(jsonPath("$.endMessage").value("장시간 유휴 상태"));
 
-		// 끝난 인스턴스는 종료도 강제 종료도 받지 않는다
+		// 종료된 인스턴스는 종료 요청도 강제 종료 요청도 거절한다
 		call(researcher, delete(INSTANCES + "/{id}", waiting))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
@@ -265,13 +265,13 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
 
-		// 끝난 이름을 다시 쓰면 새 인스턴스가 생긴다(되살리기). 목록은 최신순이다
+		// 종료된 인스턴스의 이름을 다시 사용하면 새 인스턴스가 생긴다(되살리기). 목록은 최신순이다
 		int revived = idOf(create(researcher, tier, stage.imageId(), "old").andExpect(status().isCreated()));
 		call(researcher, get(INSTANCES))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[*].id").value(contains(revived)))
 				.andExpect(jsonPath("$.totalElements").value(1));
-		// latest: 활성 전부와 이름마다 가장 최근에 끝난 것 하나. 같은 이름의 활성 인스턴스가 있으면 끝난 것은 빠진다
+		// latest: 활성 인스턴스 전부와 이름별로 가장 최근에 종료된 인스턴스 하나. 같은 이름의 활성 인스턴스가 있으면 종료된 인스턴스는 제외된다
 		call(researcher, get(INSTANCES).param("scope", "latest"))
 				.andExpect(jsonPath("$.content[*].id").value(contains(revived, forced, waiting)))
 				.andExpect(jsonPath("$.content[*].status").value(contains("REQUESTED", "STOPPED", "FAILED")));
@@ -281,7 +281,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.totalPages").value(2));
 		call(researcher, get(INSTANCES).param("scope", "recent")).andExpect(status().isBadRequest());
 
-		// 관리자의 목록: 사용자와 상태로 거른다. 놓이지 않은 인스턴스는 장비와 카드가 비어 있다
+		// 관리자의 목록: 사용자와 상태로 필터링한다. 배치되지 않은 인스턴스는 장비와 카드가 비어 있다
 		call(admin, get(ADMIN_INSTANCES).param("userId", String.valueOf(userId("insttimeout")))
 				.param("status", "FAILED", "STOPPED"))
 				.andExpect(status().isOk())
@@ -295,7 +295,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("카드에 놓인 활성 인스턴스만큼 자리의 사용 중·빈 자리·배정량이 움직이고, 사용 중인 자리는 줄이지 못하며 재측정도 막힌다")
+	@DisplayName("카드에 배치된 활성 인스턴스만큼 사용 중인 자리, 빈 자리, 배정량이 바뀌고, 사용 중인 자리는 줄일 수 없으며 재측정도 거절된다")
 	void placedInstancesMoveTheCounts() throws Exception {
 		insertUser("instadmin5", "ADMIN", "ACTIVE", false);
 		insertUser("instcount", "RESEARCHER", "ACTIVE", false);
@@ -310,7 +310,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(0)))
 				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(1, 2)));
 
-		// micro 자리에 하나가 놓였다(설정값 1,824 = 1,664 + 손실 160. 차감량은 여유분 64를 더한 1,888)
+		// micro 자리에 하나가 배치됐다(설정값 1,824 = 1,664 + 손실 160. 차감량은 여유분 64를 더한 1,888)
 		int first = place("instcount", micro, stage, null, "RUNNING", 1664, 1824, 25);
 		call(admin, get(NODES))
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(1)))
@@ -319,7 +319,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath(node + ".gpus[0].tiers[*].used").value(contains(0, 1)))
 				.andExpect(jsonPath(node + ".capacity[*].used").value(contains(0, 1)))
 				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(1, 1)));
-		// 실행 중인 인스턴스의 접속 방법은 주인에게만 간다. 웹 도구에 들어가는 토큰이 들어 있어, 관리자에게는 빼고 준다
+		// 실행 중인 인스턴스의 접속 방법은 소유자에게만 반환한다. 웹 도구 접속 토큰이 들어 있어, 관리자에게는 빼고 반환한다
 		call(researcher, get(INSTANCES + "/{id}", first))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.sshCommand").value("ssh instcount@gpu.test.example"))
@@ -330,7 +330,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.sshCommand").value((Object) null))
 				.andExpect(jsonPath("$.connection").value((Object) null));
 
-		// small 자리에도 하나가 놓였다. 종료 중인 것도 꺼지기 전까지는 자리를 차지한다
+		// small 자리에도 하나가 배치됐다. 종료 중인 인스턴스도 종료되기 전까지는 자리를 차지한다
 		int second = place("instcount", small, stage, "big", "STOPPING", 3648, 3808, null);
 		// micro 자리가 하나 남았지만 장비의 상한 2가 찼으므로 빈 자리는 0이다
 		call(admin, get(NODES))
@@ -362,7 +362,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$[0].slices[*].computeLimitPct").value(contains(25, null)))
 				.andExpect(jsonPath("$[0].slices[0].user.studentNo").value("instcount"));
 
-		// 사용자·티어·이미지의 활성 인스턴스 수와 관리자의 인스턴스 목록
+		// 사용자, 티어, 이미지의 활성 인스턴스 수와 관리자의 인스턴스 목록
 		call(admin, get("/api/v1/admin/users").param("q", "instcount"))
 				.andExpect(jsonPath("$.content[?(@.studentNo == 'instcount')].activeInstances").value(contains(2)));
 		call(admin, get(ADMIN_TIERS))
@@ -383,7 +383,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				String.valueOf(micro)).param("status", "RUNNING"))
 				.andExpect(jsonPath("$.content[*].id").value(contains(first)));
 
-		// 사용 중인 수보다 적게 줄이거나 빼지 못한다. 사용 중인 수까지는 줄일 수 있다
+		// 사용 중인 자리 수보다 적게 줄이거나 카드에서 뺄 수 없다. 사용 중인 자리 수까지는 줄일 수 있다
 		assign(admin, stage.gpuId(), entry(small, 1))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("GPU_TIER_IN_USE"));
@@ -397,7 +397,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("NODE_NOT_EMPTY"));
 
-		// 인스턴스가 끝나면 자리가 돌아오고 재측정도 된다
+		// 인스턴스가 종료되면 자리가 다시 비고 재측정도 할 수 있다
 		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id IN (?, ?)", first, second);
 		call(admin, get(NODES))
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(0)))
@@ -407,7 +407,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		call(admin, post(NODES + "/{id}/calibrate", stage.nodeId())).andExpect(status().isAccepted());
 	}
 
-	/** 운영 중이고 온라인인 장비 한 대, 그 장비의 카드 한 장, 이미지 하나 */
+	/** 운영 중이고 온라인인 장비 한 대와 카드 한 장, 이미지 하나 */
 	private record Stage(int nodeId, int gpuId, int imageId) {
 	}
 
@@ -419,7 +419,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		return new Stage(nodeId, gpuId, imageId);
 	}
 
-	/** 티어를 API로 만들면서 그 카드에 자리를 둔다. 요율은 4다. */
+	/** 티어를 API로 만들면서 카드에 자리를 둔다. 요율은 4다. */
 	private int createTier(String admin, String name, int usableMib, boolean practice, int gpuId, int slots)
 			throws Exception {
 		return idOf(call(admin, post(ADMIN_TIERS),
@@ -434,8 +434,8 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 	}
 
 	/**
-	 * 카드에 놓인 인스턴스를 바로 넣고 그 id를 돌려준다. Runner의 배치 보고와 실행 보고가 하는 일이다.
-	 * vramLimitMib는 그 카드에 건 설정값(가용 크기 + 손실)이다.
+	 * 카드에 배치된 인스턴스를 직접 넣고 id를 반환한다. Runner의 배치 보고와 실행 보고를 받았을 때의 처리를 대신한다.
+	 * vramLimitMib는 카드에 적용한 설정값(가용 크기 + 손실)이다.
 	 */
 	private int place(String studentNo, int tierId, Stage stage, String name, String status, int usableMib,
 			int vramLimitMib, Integer computeLimitPct) {
@@ -447,7 +447,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				name == null ? studentNo : studentNo + "-" + name, status, usableMib, vramLimitMib, computeLimitPct);
 	}
 
-	/** 지금보다 그만큼 뒤의 시각으로 도는 요청 무응답 처리. 기다리지 않고 제한 시간이 지난 뒤를 본다 */
+	/** 지정한 시간이 지난 것처럼 실행하는 요청 무응답 처리. 기다리지 않고 제한 시간이 지난 뒤의 동작을 확인한다 */
 	private InstanceTimeoutJob timeoutJobAfter(Duration later) {
 		return new InstanceTimeoutJob(instanceRepository, instanceService, properties,
 				Clock.offset(Clock.systemUTC(), later));
@@ -467,7 +467,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		ResultActions send() throws Exception;
 	}
 
-	/** 요청들을 한꺼번에 보내고 응답을 모은다. */
+	/** 여러 요청을 한꺼번에 보내고 응답을 모은다. */
 	private List<MockHttpServletResponse> together(List<Request> requests) throws Exception {
 		ExecutorService pool = Executors.newFixedThreadPool(requests.size());
 		try {
@@ -490,7 +490,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		}
 	}
 
-	/** 거절된(201이 아닌) 응답들의 오류 코드 */
+	/** 거절된(201이 아닌) 응답의 오류 코드 */
 	private static List<String> codesOfRejected(List<MockHttpServletResponse> responses) throws Exception {
 		List<String> codes = new ArrayList<>();
 		for (MockHttpServletResponse response : responses) {
@@ -509,7 +509,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		return call(token, request.contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
-	/** 그 카드를 주어진 자리들로 나눈다. */
+	/** 지정한 자리 구성대로 카드를 나눈다. */
 	private ResultActions assign(String token, int gpuId, String... entries) throws Exception {
 		return call(token, put(ADMIN_GPUS + "/{id}/tiers", gpuId), "{\"tiers\": [" + String.join(", ", entries) + "]}");
 	}

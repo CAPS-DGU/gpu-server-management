@@ -21,7 +21,7 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 
 /**
  * 공개 키 형식 검사와 지문 계산.
- * 키는 ssh-keygen으로 만든 시험용이고(개인 키는 만들자마자 지웠다), 기대하는 지문은 ssh-keygen -lf 가 보여 준 값이다.
+ * 키는 ssh-keygen으로 만든 테스트용이고(개인 키는 만든 직후 삭제했다), 기대하는 지문은 ssh-keygen -lf 가 출력한 값이다.
  */
 class SshPublicKeyTest {
 
@@ -50,7 +50,7 @@ class SshPublicKeyTest {
 
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("supportedKeys")
-	@DisplayName("받는 종류의 키는 종류와 지문이 ssh-keygen과 같게 나온다")
+	@DisplayName("허용하는 종류의 키는 종류와 지문이 ssh-keygen의 출력과 같다")
 	void acceptsSupportedKeys(String keyType, String line, String fingerprint) {
 		SshPublicKey key = SshPublicKey.parse(line);
 
@@ -81,7 +81,7 @@ class SshPublicKeyTest {
 
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("invalidKeys")
-	@DisplayName("형식이 틀린 입력은 SSH_KEY_INVALID로 거절한다")
+	@DisplayName("형식이 잘못된 입력은 SSH_KEY_INVALID로 거절한다")
 	void rejectsInvalidKeys(String why, String input) {
 		assertThatThrownBy(() -> SshPublicKey.parse(input))
 				.isInstanceOfSatisfying(ApiException.class,
@@ -115,7 +115,7 @@ class SshPublicKeyTest {
 				arguments("너무 긴 입력", ED25519 + " " + "x".repeat(4096)));
 	}
 
-	/** 값마다 4바이트 길이를 앞에 붙여 이은 SSH 본문을 Base64로 만든다. */
+	/** 값마다 4바이트 길이를 앞에 붙여 이은 SSH 본문을 Base64로 인코딩한다. */
 	private static String wire(byte[]... values) {
 		ByteArrayOutputStream blob = new ByteArrayOutputStream();
 		for (byte[] value : values) {

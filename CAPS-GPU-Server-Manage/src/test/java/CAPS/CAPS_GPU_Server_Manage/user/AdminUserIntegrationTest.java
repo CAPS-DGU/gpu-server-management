@@ -35,7 +35,7 @@ import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 
-/** 3단계(연구실·사용자 관리) 가운데 사용자 관리의 "끝났다는 기준"을 실제 PostgreSQL에서 확인한다. */
+/** 3단계(연구실, 사용자 관리) 중 사용자 관리의 완료 기준을 실제 PostgreSQL에서 확인한다. */
 class AdminUserIntegrationTest extends IntegrationTestSupport {
 
 	private static final String USERS = "/api/v1/admin/users";
@@ -49,13 +49,13 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 	TransactionTemplate transactionTemplate;
 
 	@Test
-	@DisplayName("목록은 승인 대기가 맨 위, 그다음 최근 가입순이고 검색어·역할·연구실·상태로 거른다")
+	@DisplayName("목록은 승인 대기가 맨 위, 그다음 최근 가입순이고 검색어, 역할, 연구실, 상태로 필터링한다")
 	void listPendingFirstAndFilters() throws Exception {
 		insertUser("listadmin", "ADMIN", "ACTIVE", false);
 		insertUser("listuser0", "STUDENT", "ACTIVE", false);
 		String admin = accessToken(login("listadmin", PASSWORD));
 		int labId = insertLab("목록 연구실");
-		// 이름에 같은 표식을 넣어, 다른 테스트가 만든 계정과 섞이지 않게 검색어로 가른다
+		// 이름에 같은 표식을 넣어, 다른 테스트가 만든 계정과 섞이지 않게 검색어로 구분한다
 		int oldActive = insertListed("list0001", "목록표식 오래된", "STUDENT", "ACTIVE", null, "2026-11-01T00:00:00Z");
 		int newActive = insertListed("list0002", "목록표식 최근", "RESEARCHER", "ACTIVE", labId, "2026-11-10T00:00:00Z");
 		int oldPending = insertListed("list0003", "목록표식 대기 먼저", "STUDENT", "PENDING", null, "2026-11-02T00:00:00Z");
@@ -75,7 +75,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.content[3].createdAt").value("2026-11-10T00:00:00Z"))
 				.andExpect(jsonPath("$.content[0].lab").value(nullValue()));
 
-		// 검색어는 학번에도 걸리고, 대소문자를 가리지 않으며, %와 _는 글자 그대로 찾는다
+		// 검색어는 학번에서도 찾고, 대소문자를 구분하지 않으며, %와 _는 문자 그대로 검색한다
 		list(admin, "q", "LIST0002").andExpect(jsonPath("$.content[*].id").value(contains(newActive)));
 		list(admin, "q", "목록표식%").andExpect(jsonPath("$.totalElements").value(0));
 		list(admin, "q", "목록표식_").andExpect(jsonPath("$.totalElements").value(0));
@@ -90,7 +90,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.totalPages").value(2));
 		list(admin, "q", "목록표식", "size", "2", "page", "1")
 				.andExpect(jsonPath("$.content[*].id").value(contains(disabled, newActive)));
-		// 범위를 벗어난 page·size는 가까운 값으로 맞춘다
+		// 범위를 벗어난 page, size는 가까운 값으로 보정한다
 		list(admin, "q", "목록표식", "size", "1000", "page", "-1")
 				.andExpect(jsonPath("$.size").value(100))
 				.andExpect(jsonPath("$.page").value(0));
@@ -98,7 +98,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		list(admin, "role", "BOSS")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-		// 널 문자가 든 검색어는 DB까지 가지 않는다
+		// 널 문자가 포함된 검색어는 DB까지 가지 않는다
 		list(admin, "q", "목록\u0000표식")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
@@ -108,7 +108,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("역할과 소속을 바꾸면 그 계정의 권한이 바로 달라지고, 끄면 로그인과 재발급이 막힌다")
+	@DisplayName("역할과 소속을 바꾸면 계정의 권한이 바로 달라지고, 비활성화하면 로그인과 재발급이 거절된다")
 	void updateRoleLabAndStatus() throws Exception {
 		insertUser("updadmin", "ADMIN", "ACTIVE", false);
 		insertUser("upduser01", "STUDENT", "ACTIVE", false);
@@ -127,7 +127,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.role").value("RESEARCHER"))
 				.andExpect(jsonPath("$.lab.id").value(labId));
 
-		// 관리자로 올리면 이미 받은 토큰으로도 관리자 API를 쓸 수 있고, 내리면 다시 막힌다
+		// 관리자로 변경하면 이미 발급된 토큰으로도 관리자 API를 호출할 수 있고, 역할을 낮추면 다시 거절된다
 		list(user).andExpect(status().isForbidden());
 		update(admin, userId, Map.of("role", "ADMIN")).andExpect(status().isOk());
 		list(user).andExpect(status().isOk());
@@ -135,11 +135,11 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		update(admin, userId, Map.of("role", "STUDENT")).andExpect(jsonPath("$.lab.name").value("변경 연구실"));
 		list(user).andExpect(status().isForbidden());
 
-		// labId를 null로 보내면 소속 없음이 되고, 이름은 앞뒤 공백을 떼고 저장한다
+		// labId를 null로 보내면 소속이 해제되고, 이름은 앞뒤 공백을 제거하고 저장한다
 		update(admin, userId, Collections.singletonMap("labId", null)).andExpect(jsonPath("$.lab").value(nullValue()));
 		update(admin, userId, Map.of("name", "  새 이름  ")).andExpect(jsonPath("$.name").value("새 이름"));
 
-		// 끄면 로그인이 거절되고, 갖고 있던 액세스 토큰과 리프레시 토큰도 통하지 않는다
+		// 비활성화하면 로그인이 거절되고, 이미 발급된 액세스 토큰과 리프레시 토큰도 사용할 수 없다
 		update(admin, userId, Map.of("status", "DISABLED")).andExpect(jsonPath("$.status").value("DISABLED"));
 		mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", "upduser01", "password", PASSWORD)))
 				.andExpect(status().isForbidden())
@@ -149,14 +149,14 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
 		assertThat(count("refresh_token", userId)).isZero();
 
-		// 다시 켜면 로그인은 되지만, 끊긴 로그인이 되살아나지는 않는다
+		// 다시 활성화하면 로그인은 되지만, 끊긴 로그인이 복구되지는 않는다
 		update(admin, userId, Map.of("status", "ACTIVE")).andExpect(jsonPath("$.status").value("ACTIVE"));
 		mockMvc.perform(post("/api/v1/auth/refresh").cookie(userCookie)).andExpect(status().isUnauthorized());
 		login("upduser01", PASSWORD);
 	}
 
 	@Test
-	@DisplayName("승인 대기 계정의 상태와 자기 계정의 역할·상태는 바꿀 수 없고, 거절한 요청은 아무것도 바꾸지 않는다")
+	@DisplayName("승인 대기 계정의 상태, 자기 계정의 역할과 상태는 바꿀 수 없고, 거절한 요청은 아무것도 바꾸지 않는다")
 	void updateRejections() throws Exception {
 		insertUser("rejadmin", "ADMIN", "ACTIVE", false);
 		insertUser("rejpend01", "STUDENT", "PENDING", false);
@@ -176,7 +176,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		assertThat(column("status", pendingId)).isEqualTo("PENDING");
 		assertThat(column("status", userId)).isEqualTo("ACTIVE");
 
-		// 자기 계정: 역할과 상태는 못 바꾸고, 지금 값 그대로 보내거나 이름만 고치는 것은 된다
+		// 자기 계정: 역할과 상태는 바꿀 수 없고, 현재 값 그대로 보내거나 이름만 수정하는 것은 허용한다
 		update(admin, adminId, Map.of("role", "STUDENT"))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("FORBIDDEN"));
@@ -199,7 +199,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("가입 신청 거절과 계정 삭제: 키와 로그인이 함께 지워지고 같은 학번으로 다시 신청할 수 있다. 이력이 있으면 409")
+	@DisplayName("가입 신청 거절과 계정 삭제: 키와 로그인이 함께 삭제되고 같은 학번으로 다시 신청할 수 있다. 이력이 있으면 409를 반환한다")
 	void deleteUsers() throws Exception {
 		insertUser("deladmin", "ADMIN", "ACTIVE", false);
 		insertUser("delpend01", "STUDENT", "PENDING", false);
@@ -208,7 +208,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		insertUser("delinst01", "STUDENT", "ACTIVE", false);
 		String admin = accessToken(login("deladmin", PASSWORD));
 
-		// 가입 신청 거절: 계정이 지워지고 그 학번으로 다시 신청할 수 있다
+		// 가입 신청 거절: 계정이 삭제되고 같은 학번으로 다시 신청할 수 있다
 		int pendingId = userId("delpend01");
 		remove(admin, pendingId).andExpect(status().isNoContent());
 		remove(admin, pendingId)
@@ -218,7 +218,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				Map.of("studentNo", "delpend01", "name", "다시 신청", "password", PASSWORD)))
 				.andExpect(status().isCreated());
 
-		// 로그인과 SSH 키가 있던 계정: 둘 다 함께 지워지고, 갖고 있던 토큰은 통하지 않는다
+		// 로그인과 SSH 키가 있던 계정: 둘 다 함께 삭제되고, 이미 발급된 토큰은 사용할 수 없다
 		int userId = userId("deluser01");
 		String user = accessToken(login("deluser01", PASSWORD));
 		jdbcTemplate.update("INSERT INTO ssh_key (user_id, name, public_key, fingerprint) VALUES (?, '노트북', 'ssh-ed25519 AAAA', 'SHA256:x')",
@@ -230,7 +230,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
 
-		// 크레딧 이력이나 인스턴스 이력이 있으면 지워지지 않는다
+		// 크레딧 내역이나 인스턴스 이력이 있으면 삭제되지 않는다
 		int creditId = userId("delcred01");
 		jdbcTemplate.update("INSERT INTO credit_transaction (user_id, type, amount, balance_after) VALUES (?, 'GRANT', 10, 10)", creditId);
 		remove(admin, creditId)
@@ -250,14 +250,14 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		assertThat(column("status", creditId)).isEqualTo("ACTIVE");
 		assertThat(column("status", instanceOwnerId)).isEqualTo("ACTIVE");
 
-		// 자기 계정은 지울 수 없다
+		// 자기 계정은 삭제할 수 없다
 		remove(admin, userId("deladmin"))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("FORBIDDEN"));
 	}
 
 	@Test
-	@DisplayName("비밀번호를 초기화하면 임시 비밀번호로만 로그인되고, 바꾸기 전까지 다른 API가 막힌다")
+	@DisplayName("비밀번호를 초기화하면 임시 비밀번호로만 로그인되고, 바꾸기 전까지 다른 API를 사용할 수 없다")
 	void resetPassword() throws Exception {
 		insertUser("rstadmin", "ADMIN", "ACTIVE", false);
 		insertUser("rstuser01", "STUDENT", "ACTIVE", false);
@@ -271,7 +271,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		String temporary = JsonPath.read(reset.getResponse().getContentAsString(), "$.temporaryPassword");
 		assertThat(temporary).matches(PasswordPolicy.REGEX);
 
-		// 예전 비밀번호와 예전 로그인은 끊긴다
+		// 이전 비밀번호와 이전 로그인은 더 이상 사용할 수 없다
 		mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", "rstuser01", "password", PASSWORD)))
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/v1/auth/refresh").cookie(before)).andExpect(status().isUnauthorized());
@@ -293,7 +293,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("두 관리자가 동시에 서로의 역할을 내려도 한쪽만 통과해 관리자가 남는다")
+	@DisplayName("두 관리자가 동시에 서로의 역할을 낮춰도 한쪽만 통과해 관리자가 남는다")
 	void mutualDemotionKeepsAnAdmin() throws Exception {
 		insertUser("mutadmin1", "ADMIN", "ACTIVE", false);
 		insertUser("mutadmin2", "ADMIN", "ACTIVE", false);
@@ -324,7 +324,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("로그인을 처리하는 사이에 관리자가 계정을 꺼도, 로그인 시각을 적으면서 꺼진 상태를 되돌리지 않는다")
+	@DisplayName("로그인을 처리하는 사이에 관리자가 계정을 비활성화해도, 로그인 시각을 기록하면서 비활성화된 상태를 되돌리지 않는다")
 	void loginInProgressDoesNotRevertDisable() throws Exception {
 		insertUser("dynadmin", "ADMIN", "ACTIVE", false);
 		insertUser("dynuser01", "STUDENT", "ACTIVE", false);
@@ -334,9 +334,9 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		ExecutorService otherRequest = Executors.newSingleThreadExecutor();
 		try {
 			transactionTemplate.executeWithoutResult(tx -> {
-				// 로그인이 하는 일과 같다. 계정을 읽고(이때는 ACTIVE), 조금 뒤에 로그인 시각을 적는다
+				// 로그인 처리와 같은 순서다. 계정을 조회하고(이때는 ACTIVE), 조금 뒤에 로그인 시각을 기록한다
 				User loaded = userRepository.findByStudentNo("dynuser01").orElseThrow();
-				// 그사이 다른 요청에서 관리자가 계정을 끈다
+				// 그사이 다른 요청에서 관리자가 계정을 비활성화한다
 				assertThat(await(otherRequest.submit(
 						() -> update(admin, userId, Map.of("status", "DISABLED")).andReturn().getResponse().getStatus())))
 						.isEqualTo(200);
@@ -365,7 +365,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		return mockMvc.perform(delete(USERS + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer(token)));
 	}
 
-	/** 로그인하지 않는 계정을 가입 시각까지 정해 넣는다. */
+	/** 가입 시각까지 지정해 로그인하지 않는 계정을 넣는다. */
 	private int insertListed(String studentNo, String name, String role, String status, Integer labId, String createdAt) {
 		return jdbcTemplate.queryForObject(
 				"INSERT INTO users (student_no, password_hash, name, role, status, lab_id, created_at) "

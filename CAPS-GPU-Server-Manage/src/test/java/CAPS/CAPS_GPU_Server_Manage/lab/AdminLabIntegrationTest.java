@@ -28,19 +28,19 @@ import com.jayway.jsonpath.JsonPath;
 
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
-/** 3단계(연구실·사용자 관리) 가운데 연구실의 목록·추가·이름 수정을 실제 PostgreSQL에서 확인한다. */
+/** 3단계(연구실, 사용자 관리) 중 연구실의 목록, 추가, 이름 수정을 실제 PostgreSQL에서 확인한다. */
 class AdminLabIntegrationTest extends IntegrationTestSupport {
 
 	private static final String LABS = "/api/v1/admin/labs";
 
 	@Test
-	@DisplayName("연구실 추가 → 목록의 구성원 수와 잔액 합 → 이름 수정. 겹치는 이름은 409")
+	@DisplayName("연구실 추가 → 목록의 구성원 수와 잔액 합 → 이름 수정. 이름이 중복되면 409를 반환한다")
 	void createListRename() throws Exception {
 		insertUser("labadmin", "ADMIN", "ACTIVE", false);
 		insertUser("labuser00", "STUDENT", "ACTIVE", false);
 		String admin = accessToken(login("labadmin", PASSWORD));
 
-		// 이름 앞뒤의 공백은 떼고 저장한다. 크레딧은 0이어도 소수 둘째 자리까지 나간다
+		// 이름 앞뒤의 공백은 제거하고 저장한다. 크레딧은 0이어도 소수 둘째 자리까지 출력된다
 		MvcResult created = create(admin, "  가나 연구실  ")
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.name").value("가나 연구실"))
@@ -53,7 +53,7 @@ class AdminLabIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("LAB_NAME_DUPLICATED"));
 
-		// 구성원 둘의 잔액을 더한다. 다른 연구실 사람과 소속 없는 사람은 세지 않는다
+		// 구성원 둘의 잔액을 더한다. 다른 연구실 구성원과 소속이 없는 사용자는 포함하지 않는다
 		int otherLabId = insertLab("마바 연구실");
 		insertMember("labmem01", labId, "100.50");
 		insertMember("labmem02", labId, "20.25");
@@ -65,7 +65,7 @@ class AdminLabIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$[?(@.id == " + labId + ")].creditBalanceTotal").value(contains(120.75)))
 				.andExpect(jsonPath("$[?(@.id == " + otherLabId + ")].memberCount").value(contains(1)));
 
-		// 이름 수정: 다른 연구실이 쓰는 이름은 안 되고, 지금 이름 그대로는 된다
+		// 이름 수정: 다른 연구실이 사용 중인 이름은 거절하고, 현재 이름 그대로는 허용한다
 		rename(admin, labId, "다라 연구실")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.name").value("다라 연구실"))
@@ -88,7 +88,7 @@ class AdminLabIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("같은 이름의 연구실 추가가 동시에 와도 하나만 만들어진다")
+	@DisplayName("같은 이름의 연구실 추가 요청이 동시에 들어와도 하나만 만들어진다")
 	void concurrentCreateSameName() throws Exception {
 		insertUser("labrace", "ADMIN", "ACTIVE", false);
 		String admin = accessToken(login("labrace", PASSWORD));
@@ -109,7 +109,7 @@ class AdminLabIntegrationTest extends IntegrationTestSupport {
 			for (Future<Integer> response : responses) {
 				statuses.add(response.get());
 			}
-			// 먼저 확인할 때는 없던 이름이 저장할 때 유일 제약에 걸린 요청도 409다
+			// 중복 확인을 통과한 뒤 저장할 때 유니크 제약을 위반한 요청에도 409를 반환한다
 			assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409, 409, 409);
 		} finally {
 			pool.shutdownNow();
@@ -125,7 +125,7 @@ class AdminLabIntegrationTest extends IntegrationTestSupport {
 				.header(HttpHeaders.AUTHORIZATION, bearer(token)));
 	}
 
-	/** 로그인하지 않는 계정을 소속과 잔액을 정해 넣는다. */
+	/** 소속과 잔액을 지정해 로그인하지 않는 계정을 넣는다. */
 	private void insertMember(String studentNo, Integer labId, String creditBalance) {
 		jdbcTemplate.update(
 				"INSERT INTO users (student_no, password_hash, name, role, status, lab_id, credit_balance) "

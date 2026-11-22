@@ -15,12 +15,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.SlotMath.Seats;
 
-/** 카드 나누기와 장비의 자리 계산(SlotMath, TierSeats). 숫자는 ERD 5장과 7장, API 명세서 7.3·7.4의 예 그대로다. */
+/** 카드 나누기와 장비의 자리 계산(SlotMath, TierSeats). 숫자는 ERD 5장과 7장, API 명세서 7.3과 7.4의 예 그대로다. */
 class SlotMathTest {
 
 	private static final int TOLERANCE = 1;
 
-	/** 카드의 풀 / 그 모델의 손실 / 여유분 */
+	/** 카드의 풀 / 카드 모델의 손실 / 여유분 */
 	private record Card(int pool, int loss, int margin) {
 
 		int need(int usableMib) {
@@ -41,7 +41,7 @@ class SlotMathTest {
 
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("needs")
-	@DisplayName("필요량은 가용 크기 + 손실 + 여유분이고, 비율은 풀에 대한 소수 첫째 자리 값이다")
+	@DisplayName("필요량은 가용 크기 + 손실 + 여유분이고, 비율은 풀 대비 필요량을 소수 첫째 자리까지 나타낸 값이다")
 	void needAndShare(String label, Card card, int usableMib, int needMib, String sharePct) {
 		assertThat(card.need(usableMib)).isEqualTo(needMib);
 		assertThat(SlotMath.pct(needMib, card.pool())).isEqualByComparingTo(sharePct);
@@ -94,13 +94,13 @@ class SlotMathTest {
 	@Test
 	@DisplayName("자리의 합이 풀을 넘으면 들어가지 않는다")
 	void overflowingPlansDoNotFit() {
-		// 2060 SUPER에 micro 2 + small 2: 11,520MiB로 3,736MiB가 넘친다
+		// 2060 SUPER에 micro 2 + small 2: 11,520MiB로 풀을 3,736MiB 초과한다
 		List<Seats> tooMany = List.of(seats(RTX_2060_SUPER, MICRO, 2), seats(RTX_2060_SUPER, SMALL, 2));
 		assertThat(SlotMath.plannedMib(tooMany)).isEqualTo(11520);
 		assertThat(SlotMath.plannedMib(tooMany) - RTX_2060_SUPER.pool()).isEqualTo(3736);
 		assertThat(SlotMath.fits(RTX_2060_SUPER.pool(), tooMany, TOLERANCE)).isFalse();
 
-		// 가용 7,616인 티어는 필요량이 7,840이라 2060 SUPER에 한 개도 들어가지 않는다(56MiB 모자람)
+		// 가용 7,616인 티어는 필요량이 7,840이라 2060 SUPER에 한 개도 들어가지 않는다(56MiB 초과)
 		List<Seats> tooLarge = List.of(seats(RTX_2060_SUPER, MEDIUM, 1));
 		assertThat(SlotMath.plannedMib(tooLarge) - RTX_2060_SUPER.pool()).isEqualTo(56);
 		assertThat(SlotMath.fits(RTX_2060_SUPER.pool(), tooLarge, TOLERANCE)).isFalse();
@@ -114,12 +114,12 @@ class SlotMathTest {
 		assertThat(SlotMath.fits(pool, List.of(new Seats(pool / 2, 2)), TOLERANCE)).isTrue();
 		assertThat(SlotMath.fits(pool, List.of(new Seats(pool / 2 + 1, 2)), TOLERANCE)).isTrue();
 		assertThat(SlotMath.fits(pool, List.of(new Seats(pool / 2 + 2, 2)), TOLERANCE)).isFalse();
-		// 허용치를 0으로 두면 1MiB도 봐주지 않는다
+		// 허용치를 0으로 두면 1MiB의 초과도 허용하지 않는다
 		assertThat(SlotMath.fits(pool, List.of(new Seats(pool / 2 + 1, 2)), 0)).isFalse();
 	}
 
 	@Test
-	@DisplayName("혼자 채울 때 들어가는 수. 0이면 그 카드보다 큰 티어다")
+	@DisplayName("카드를 한 티어로만 채울 때 들어가는 자리 수. 0이면 카드보다 큰 티어다")
 	void maxSlots() {
 		assertThat(SlotMath.maxSlots(RTX_3060.pool(), RTX_3060.need(SMALL), TOLERANCE)).isEqualTo(3);
 		assertThat(SlotMath.maxSlots(RTX_3060.pool(), RTX_3060.need(MEDIUM), TOLERANCE)).isEqualTo(1);
@@ -129,12 +129,12 @@ class SlotMathTest {
 	}
 
 	@Test
-	@DisplayName("장비의 자리는 동시 인스턴스 상한을, 빈 자리는 더 띄울 수 있는 수를 넘지 않는다")
+	@DisplayName("장비의 자리는 동시 인스턴스 상한을, 빈 자리는 더 실행할 수 있는 수를 넘지 않는다")
 	void nodeSeatsAreCappedByMaxInstances() {
-		// 상한 5인 장비의 카드에 자리 8개를 정했다
+		// 상한 5인 장비의 카드에 자리 8개를 지정했다
 		assertThat(SlotMath.nodeTotal(8, 5)).isEqualTo(5);
 		assertThat(SlotMath.nodeTotal(3, 5)).isEqualTo(3);
-		// 빈 자리가 6개여도, 활성 인스턴스가 이미 4개면 하나만 더 띄울 수 있다
+		// 빈 자리가 6개여도, 활성 인스턴스가 이미 4개면 하나만 더 실행할 수 있다
 		assertThat(SlotMath.nodeAvailable(6, 5, 4)).isEqualTo(1);
 		assertThat(SlotMath.nodeAvailable(2, 5, 1)).isEqualTo(2);
 		assertThat(SlotMath.nodeAvailable(2, 5, 7)).isZero();
@@ -144,7 +144,7 @@ class SlotMathTest {
 	}
 
 	@Test
-	@DisplayName("장비의 티어별 자리는 카드마다 정한 자리의 합이고, 동시 인스턴스 상한에 맞춰 잘린다")
+	@DisplayName("장비의 티어별 자리는 카드마다 지정한 자리의 합이고, 동시 인스턴스 상한에 맞춰 잘린다")
 	void nodeSeatsSumTheCards() {
 		// gpu-a6000의 예시 계획: GPU 0에 large 2 + medium 1 + small 2, GPU 1에 large 2 + medium 2. large 하나가 사용 중이다
 		List<CardSeat> plan = List.of(
@@ -158,7 +158,7 @@ class SlotMathTest {
 						tuple("v3.large", 4, 1, 3),
 						tuple("v3.medium", 3, 0, 3),
 						tuple("v3.small", 2, 0, 2));
-		// 상한이 3이고 이미 하나가 떠 있으면, 어느 티어든 둘까지만 더 띄울 수 있다
+		// 상한이 3이고 이미 하나가 실행 중이면, 어느 티어든 둘까지만 더 실행할 수 있다
 		assertThat(TierSeats.ofNode(3, 1, plan))
 				.extracting(TierSeats::total, TierSeats::available)
 				.containsExactly(tuple(3, 2), tuple(3, 2), tuple(2, 2));
@@ -168,7 +168,7 @@ class SlotMathTest {
 		return new Seats(card.need(usableMib), slots);
 	}
 
-	/** 카드에 둔 한 티어의 자리. used는 그 가운데 사용 중인 수다 */
+	/** 카드에 둔 한 티어의 자리. used는 그중 사용 중인 수다 */
 	private static CardSeat cardSeat(Long gpuId, Long tierId, String name, int usableMib, int slots, int used) {
 		return new CardSeat(gpuId, tierId, name, TierColor.GRAY, usableMib, true, slots, used);
 	}

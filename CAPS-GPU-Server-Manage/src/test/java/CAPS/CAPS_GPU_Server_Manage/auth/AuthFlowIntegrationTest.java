@@ -41,7 +41,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.Cookie;
 
-/** 1단계(인증·계정)의 "끝났다는 기준"을 실제 PostgreSQL에서 확인한다. */
+/** 1단계(인증, 계정)의 완료 기준을 실제 PostgreSQL에서 확인한다. */
 class AuthFlowIntegrationTest extends IntegrationTestSupport {
 
 	private static final String REFRESH_COOKIE = "refresh_token";
@@ -68,7 +68,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 		assertThat(signup.getResponse().getCookie(REFRESH_COOKIE)).isNull();
 		int userId = JsonPath.read(signup.getResponse().getContentAsString(), "$.id");
 
-		// 비밀번호가 맞을 때만 승인 대기를 알려 준다
+		// 비밀번호가 맞을 때만 승인 대기 상태를 알려 준다
 		mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", "2021113377", "password", PASSWORD)))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("ACCOUNT_PENDING"));
@@ -85,7 +85,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("USER_NOT_PENDING"));
 
-		// 로그인: 액세스 토큰은 본문, 리프레시 토큰은 쿠키
+		// 로그인: 액세스 토큰은 응답 본문으로, 리프레시 토큰은 쿠키로 전달된다
 		MvcResult login = login("2021113377", PASSWORD);
 		String userToken = accessToken(login);
 		Cookie refreshCookie = login.getResponse().getCookie(REFRESH_COOKIE);
@@ -94,19 +94,19 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 		assertThat(refreshCookie.getPath()).isEqualTo("/api/v1/auth");
 		assertThat(login.getResponse().getHeader(HttpHeaders.SET_COOKIE)).contains("SameSite=Strict");
 
-		// 시각은 초 단위의 ISO-8601 UTC로 나간다
+		// 시각은 초 단위의 ISO-8601 UTC 형식으로 반환된다
 		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(userToken)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.studentNo").value("2021113377"))
 				.andExpect(jsonPath("$.mustChangePassword").value(false))
 				.andExpect(jsonPath("$.createdAt", matchesPattern("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$")));
 
-		// 일반 사용자는 관리자 API를 부를 수 없다
+		// 일반 사용자는 관리자 API를 호출할 수 없다
 		mockMvc.perform(post("/api/v1/admin/users/{id}/approve", userId).header(HttpHeaders.AUTHORIZATION, bearer(userToken)))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
-		// 재발급: 리프레시 토큰이 새 값으로 바뀌고, 쓴 토큰은 다시 못 쓴다
+		// 재발급: 리프레시 토큰이 새 값으로 바뀌고, 사용한 토큰은 다시 사용할 수 없다
 		MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh").cookie(refreshCookie))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.accessToken").isNotEmpty())
@@ -125,14 +125,14 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("임시 비밀번호 계정은 비밀번호를 바꾸기 전까지 막히고, 바꾸면 다른 로그인의 리프레시 토큰이 폐기된다")
+	@DisplayName("임시 비밀번호 계정은 비밀번호를 바꾸기 전까지 다른 API를 사용할 수 없고, 바꾸면 다른 로그인의 리프레시 토큰이 폐기된다")
 	void passwordChangeRequired() throws Exception {
 		insertUser("tempuser", "STUDENT", "ACTIVE", true);
 		MvcResult here = login("tempuser", PASSWORD);
 		MvcResult other = login("tempuser", PASSWORD);
 		String token = accessToken(here);
 
-		// 내 정보는 볼 수 있지만 다른 API는 막힌다
+		// 내 정보는 조회할 수 있지만 다른 API는 거절된다
 		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.mustChangePassword").value(true));
@@ -150,7 +150,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(status().isNoContent());
 
-		// 변경 강제가 풀려 이제는 권한 검사까지 간다
+		// 변경 강제가 해제되어 이제는 권한 검사에서 거절된다
 		mockMvc.perform(post("/api/v1/admin/users/1/approve").header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("FORBIDDEN"));
@@ -165,7 +165,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("같은 IP의 가입 신청이 한 시간 한도를 넘으면 429")
+	@DisplayName("같은 IP의 가입 신청이 한 시간 한도를 넘으면 429를 반환한다")
 	void signupRateLimit() throws Exception {
 		int limit = appProperties.signup().maxPerIpPerHour();
 		for (int i = 0; i < limit; i++) {
@@ -199,17 +199,17 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("NOT_FOUND"))
 				.andExpect(jsonPath("$.message").isNotEmpty());
-		// 형식이 틀린 입력은 어느 필드가 걸렸는지 함께 온다
+		// 형식이 잘못된 입력이면 검증에 실패한 필드도 함께 반환된다
 		mockMvc.perform(json(post("/api/v1/auth/signup"), Map.of("studentNo", "AB", "name", "", "password", "short")))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 				.andExpect(jsonPath("$.fieldErrors.length()").value(3));
-		// 이름은 관리자 화면에 그대로 보이는 값이다. 태그가 될 수 있는 기호는 받지 않는다
+		// 이름은 관리자 화면에 그대로 표시되는 값이다. 태그로 해석될 수 있는 기호는 허용하지 않는다
 		mockMvc.perform(json(post("/api/v1/auth/signup"),
 				Map.of("studentNo", "tagname01", "name", "<img src=x onerror=alert(1)>", "password", PASSWORD)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
-		// 본문이 1MB를 넘으면 다 읽지 않고 거절한다. 모르는 칸에 실어 보내도 같다
+		// 본문이 1MB를 넘으면 끝까지 읽지 않고 거절한다. 알 수 없는 필드에 담아 보내도 마찬가지다
 		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"studentNo\": \"nosuch0000\", \"password\": \"wrong-Pass9999\", \"filler\": \""
 						+ "a".repeat(1_100_000) + "\"}"))
@@ -218,7 +218,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("비밀번호를 여러 번 틀리면 그 계정의 로그인과 비밀번호 변경을 한동안 받지 않고, 그동안에는 맞는 비밀번호도 받지 않는다")
+	@DisplayName("비밀번호를 여러 번 틀리면 해당 계정의 로그인과 비밀번호 변경을 한동안 거절하고, 그동안에는 맞는 비밀번호도 거절한다")
 	void repeatedWrongPasswordsAreLimited() throws Exception {
 		insertUser("lockme01", "STUDENT", "ACTIVE", false);
 		insertUser("lockme02", "STUDENT", "ACTIVE", false);
@@ -229,13 +229,13 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 					.andExpect(status().isUnauthorized())
 					.andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
 		}
-		// 한도를 채우면 맞는 비밀번호도 받지 않는다. 다른 IP에서 와도 같다
+		// 한도를 채우면 맞는 비밀번호도 거절한다. 다른 IP에서 요청해도 마찬가지다
 		mockMvc.perform(loginFrom("203.0.113.40", "lockme01", PASSWORD))
 				.andExpect(status().isTooManyRequests())
 				.andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"));
 		mockMvc.perform(loginFrom("203.0.113.41", "lockme01", PASSWORD)).andExpect(status().isTooManyRequests());
 
-		// 없는 학번도 같은 횟수에서 막힌다. 막히는지로 그 학번이 있는지를 알 수 없다
+		// 없는 학번도 같은 횟수에서 차단된다. 차단 여부로는 학번이 존재하는지 알 수 없다
 		for (int i = 0; i < limit; i++) {
 			mockMvc.perform(loginFrom("203.0.113.42", "nosuch0001", "wrong-Pass9999"))
 					.andExpect(status().isUnauthorized())
@@ -244,7 +244,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 		mockMvc.perform(loginFrom("203.0.113.42", "nosuch0001", "wrong-Pass9999"))
 				.andExpect(status().isTooManyRequests());
 
-		// 다른 계정은 같은 IP에서도 그대로 된다. 비밀번호 변경에서 현재 비밀번호를 틀린 것도 같은 횟수로 센다
+		// 다른 계정은 같은 IP에서도 그대로 로그인된다. 비밀번호 변경에서 현재 비밀번호를 틀린 것도 같은 횟수로 센다
 		String token = accessToken(mockMvc.perform(loginFrom("203.0.113.40", "lockme02", PASSWORD))
 				.andExpect(status().isOk())
 				.andReturn());
@@ -260,7 +260,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("같은 학번의 가입 신청이 동시에 오면 하나만 통과하고, 저장 중의 다른 DB 오류는 학번 중복으로 답하지 않는다")
+	@DisplayName("같은 학번의 가입 신청이 동시에 들어오면 하나만 통과하고, 저장 중에 발생한 다른 DB 오류는 학번 중복으로 응답하지 않는다")
 	void signupConflictOnlyForDuplicateStudentNo() throws Exception {
 		int requests = 5;
 		ExecutorService pool = Executors.newFixedThreadPool(requests);
@@ -278,22 +278,22 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 			for (Future<Integer> response : responses) {
 				statuses.add(response.get());
 			}
-			// 먼저 확인할 때는 없던 학번이 저장할 때 유일 제약에 걸린 요청도 409다
+			// 중복 확인을 통과한 뒤 저장할 때 유니크 제약을 위반한 요청에도 409를 반환한다
 			assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409, 409, 409);
 		} finally {
 			pool.shutdownNow();
 		}
 
-		// 유일 제약이 아닌 오류(이름이 열 길이를 넘음)는 중복으로 바꾸지 않고 그대로 올린다
+		// 유니크 제약 위반이 아닌 오류(이름이 컬럼 길이를 초과함)는 중복으로 바꾸지 않고 그대로 던진다
 		assertThatThrownBy(() -> userService.registerPending("toolong01", "가".repeat(51), PASSWORD))
 				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
 	@Test
-	@DisplayName("널 문자가 든 입력은 DB까지 가지 않고 400으로 돌아온다")
+	@DisplayName("널 문자가 포함된 입력은 DB까지 가지 않고 400으로 거절된다")
 	void rejectsNulCharacter() throws Exception {
 		assertAll(
-				// 로그인 학번은 조회 조건으로 쓰인다
+				// 로그인 학번은 조회 조건으로 사용된다
 				() -> mockMvc.perform(json(post("/api/v1/auth/login"),
 						Map.of("studentNo", "2021\u00003377", "password", PASSWORD)))
 						.andExpect(status().isBadRequest())

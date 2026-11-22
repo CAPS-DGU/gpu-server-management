@@ -23,12 +23,12 @@ import com.jayway.jsonpath.JsonPath;
 
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
-/** 2단계(SSH 키)의 "끝났다는 기준": 내 키의 목록·등록·삭제를 실제 PostgreSQL에서 확인한다. */
+/** 2단계(SSH 키)의 완료 기준: 내 키의 목록, 등록, 삭제를 실제 PostgreSQL에서 확인한다. */
 class SshKeyIntegrationTest extends IntegrationTestSupport {
 
 	private static final String KEYS = "/api/v1/users/me/ssh-keys";
 
-	/** ssh-keygen으로 만든 시험용 키와, ssh-keygen -lf 가 보여 준 그 키의 지문 */
+	/** ssh-keygen으로 만든 테스트용 키와, ssh-keygen -lf 가 출력한 키의 지문 */
 	private static final String PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJRM3Xd0OJ4BZsSlsX6R2YYs3uSjaxgbUqtQhlKi4B4z";
 	private static final String FINGERPRINT = "SHA256:/TP9f+Ml1KCPfjSlO3zIgrZTbeNJwI4nJRzOH69p7S8";
 
@@ -38,7 +38,7 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 		insertUser("keyowner", "STUDENT", "ACTIVE", false);
 		String token = accessToken(login("keyowner", PASSWORD));
 
-		// 공개 키가 아닌 입력은 400 SSH_KEY_INVALID이고 저장하지 않는다. 형식 검사 하나하나는 SshPublicKeyTest가 본다
+		// 공개 키가 아닌 입력에는 400 SSH_KEY_INVALID를 반환하고 저장하지 않는다. 개별 형식 검사는 SshPublicKeyTest에서 확인한다
 		register(token, "노트북", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk=\n-----END OPENSSH PRIVATE KEY-----")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("SSH_KEY_INVALID"));
@@ -46,7 +46,7 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(0));
 
-		// 등록: 종류와 지문을 계산해 돌려준다. 공개 키 본문은 응답에 넣지 않는다
+		// 등록: 종류와 지문을 계산해 반환한다. 공개 키 본문은 응답에 넣지 않는다
 		MvcResult added = register(token, " 노트북 ", PUBLIC_KEY + " me@laptop\n")
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.name").value("노트북"))
@@ -70,7 +70,7 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("SSH_KEY_DUPLICATED"));
 
-		// 삭제하면 목록에서 빠지고, 이미 지운 키는 없는 키다
+		// 삭제하면 목록에서 빠지고, 이미 삭제한 키는 없는 키와 똑같이 404를 반환한다
 		mockMvc.perform(delete(KEYS + "/{id}", keyId).header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(status().isNoContent());
 		mockMvc.perform(delete(KEYS + "/{id}", keyId).header(HttpHeaders.AUTHORIZATION, bearer(token)))
@@ -81,7 +81,7 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("키는 10개까지 등록되고, 남의 키는 목록에 보이지 않으며 지울 수도 없다")
+	@DisplayName("키는 10개까지 등록되고, 다른 사용자의 키는 목록에 보이지 않으며 삭제할 수도 없다")
 	void limitAndOwnership() throws Exception {
 		insertUser("keyfull", "STUDENT", "ACTIVE", false);
 		insertUser("keyother", "STUDENT", "ACTIVE", false);
@@ -97,7 +97,7 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("SSH_KEY_LIMIT_EXCEEDED"));
 
-		// 다른 사용자에게는 보이지 않고, 지우려 하면 없는 키로 답한다
+		// 다른 사용자에게는 보이지 않고, 삭제하려 하면 없는 키와 똑같이 404를 반환한다
 		mockMvc.perform(get(KEYS).header(HttpHeaders.AUTHORIZATION, bearer(other)))
 				.andExpect(jsonPath("$.length()").value(0));
 		mockMvc.perform(delete(KEYS + "/{id}", firstId).header(HttpHeaders.AUTHORIZATION, bearer(other)))
@@ -107,7 +107,7 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.length()").value(10))
 				.andExpect(jsonPath("$[0].id").value(firstId));
 
-		// 하나를 지우면 그만큼 다시 등록할 수 있다
+		// 하나를 삭제하면 그만큼 다시 등록할 수 있다
 		mockMvc.perform(delete(KEYS + "/{id}", firstId).header(HttpHeaders.AUTHORIZATION, bearer(owner)))
 				.andExpect(status().isNoContent());
 		register(owner, "키 11", newEd25519Key()).andExpect(status().isCreated());

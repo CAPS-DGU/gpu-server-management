@@ -7,11 +7,11 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 내부 API 토큰의 판정. 토큰을 넣지 않은 서버는 통합 테스트로 띄울 수 없어 여기서 본다. */
+/** 내부 API의 토큰 검증. 토큰을 설정하지 않은 서버는 통합 테스트에서는 실행할 수 없어 여기서 확인한다. */
 class InternalTokenFilterTest {
 
 	@Test
-	@DisplayName("서버에 토큰을 넣지 않았으면 무엇을 보내도 맞지 않는다")
+	@DisplayName("서버에 토큰을 설정하지 않았으면 어떤 값을 보내도 통과하지 못한다")
 	void refusesEverythingWithoutConfiguredToken() {
 		for (String configured : new String[] { null, "", "   " }) {
 			InternalTokenFilter filter = new InternalTokenFilter(configured, "RUNNER", null);
@@ -24,7 +24,7 @@ class InternalTokenFilterTest {
 	}
 
 	@Test
-	@DisplayName("Bearer 뒤의 값이 서버의 토큰과 같을 때만 맞는다")
+	@DisplayName("Bearer 뒤의 값이 서버의 토큰과 일치할 때만 통과한다")
 	void matchesOnlyTheExactToken() {
 		String token = UUID.randomUUID().toString();
 		InternalTokenFilter filter = new InternalTokenFilter(token, "RUNNER", null);

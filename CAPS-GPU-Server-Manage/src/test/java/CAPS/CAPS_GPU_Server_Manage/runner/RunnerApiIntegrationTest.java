@@ -17,8 +17,8 @@ import CAPS.CAPS_GPU_Server_Manage.runner.controller.RunnerSyncController;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /**
- * Runner 연동 API(/internal/runner/**)의 인증을 확인한다. Runner 토큰으로만 열리고, 사용자의 액세스 토큰과는 서로 통하지 않는다.
- * API마다 무엇을 답하는지는 여기서 보지 않는다. 그 동작의 테스트는 9단계의 구현과 함께 더한다.
+ * Runner 연동 API(/internal/runner/**)의 인증을 확인한다. Runner 토큰으로만 호출할 수 있고, Runner 토큰과 사용자의 액세스 토큰은 서로를 대신할 수 없다.
+ * API별 응답 내용은 여기서 확인하지 않는다. 해당 동작의 테스트는 9단계를 구현할 때 함께 추가한다.
  */
 class RunnerApiIntegrationTest extends IntegrationTestSupport {
 
@@ -26,7 +26,7 @@ class RunnerApiIntegrationTest extends IntegrationTestSupport {
 	private static final String HEARTBEAT = "/internal/runner/heartbeat";
 
 	@Test
-	@DisplayName("Runner 연동 API는 토큰이 없거나 다르면 401이고, 맞는 Runner 토큰이면 인증을 지나 컨트롤러에 닿는다")
+	@DisplayName("Runner 연동 API는 토큰이 없거나 다르면 401을 반환하고, Runner 토큰이 맞으면 요청이 인증을 통과해 컨트롤러까지 전달된다")
 	void runnerTokenOpensTheApi() throws Exception {
 		mockMvc.perform(get(SYNC))
 				.andExpect(status().isUnauthorized())
@@ -35,16 +35,16 @@ class RunnerApiIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
 
-		// 맞는 토큰이면 컨트롤러까지 간다. 거기서 무엇을 답하는지는 API마다의 일이라 보지 않는다
+		// 토큰이 맞으면 요청이 컨트롤러까지 전달된다. 응답 내용은 API마다 다르므로 여기서는 확인하지 않는다
 		mockMvc.perform(get(SYNC).header(HttpHeaders.AUTHORIZATION, bearer(RUNNER_TOKEN)))
 				.andExpect(handler().handlerType(RunnerSyncController.class));
-		// 보고는 POST로 온다. 본문이 맞는지와 관계없이 인증은 지난다
+		// 보고는 POST로 온다. 본문이 올바른지와 관계없이 인증은 통과한다
 		mockMvc.perform(json(post(HEARTBEAT), Map.of()).header(HttpHeaders.AUTHORIZATION, bearer(RUNNER_TOKEN)))
 				.andExpect(handler().handlerType(RunnerReportController.class));
 	}
 
 	@Test
-	@DisplayName("사용자의 액세스 토큰으로는 Runner 연동 API를 부를 수 없고, Runner 토큰은 다른 경로를 열지 않는다")
+	@DisplayName("사용자의 액세스 토큰으로는 Runner 연동 API를 호출할 수 없고, Runner 토큰으로는 다른 경로를 호출할 수 없다")
 	void tokensDoNotCross() throws Exception {
 		insertUser("runneradm1", "ADMIN", "ACTIVE", false);
 		String admin = accessToken(login("runneradm1", PASSWORD));
@@ -54,7 +54,7 @@ class RunnerApiIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
 
-		// Runner 토큰으로 사용자 API는 열리지 않고, 그 밖의 내부 경로는 전처럼 막혀 있다
+		// Runner 토큰으로 사용자 API는 호출할 수 없고, 그 밖의 내부 경로는 이전처럼 차단되어 있다
 		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(RUNNER_TOKEN)))
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/internal/access/resolve").header(HttpHeaders.AUTHORIZATION, bearer(RUNNER_TOKEN)))
