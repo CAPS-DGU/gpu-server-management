@@ -16,6 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+import CAPS.CAPS_GPU_Server_Manage.auth.service.LoginSessionService;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
@@ -63,9 +64,11 @@ public class SecurityConfig {
 	/** 그 밖의 모든 경로를 처리하는 체인 */
 	@Bean
 	@Order(2)
-	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProvider jwtProvider, UserService userService,
+	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProvider jwtProvider,
+			LoginSessionService loginSessionService, UserService userService,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
-		JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtProvider, userService, exceptionResolver);
+		JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtProvider, loginSessionService, userService,
+				exceptionResolver);
 
 		stateless(http, exceptionResolver)
 				.authorizeHttpRequests(auth -> auth

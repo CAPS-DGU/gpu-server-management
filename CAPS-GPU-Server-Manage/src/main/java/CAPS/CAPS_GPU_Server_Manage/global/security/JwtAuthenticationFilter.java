@@ -12,6 +12,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+import CAPS.CAPS_GPU_Server_Manage.auth.service.LoginSessionService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider.AccessTokenClaims;
@@ -25,7 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Authorization 헤더의 액세스 토큰으로 사용자를 인증한다.
+ * Authorization 헤더의 액세스 토큰으로 사용자를 인증한다. 서명과 만료를 확인한 뒤 로그인 세션이 살아 있는지 확인한다.
  * 토큰이 없으면 그대로 통과시키고(보호된 경로면 뒤에서 401), 토큰이 잘못됐으면 여기서 오류를 반환한다.
  */
 @RequiredArgsConstructor
@@ -38,6 +39,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	private static final String PASSWORD_PATH = "/api/v1/users/me/password";
 
 	private final JwtProvider jwtProvider;
+	private final LoginSessionService loginSessionService;
 	private final UserService userService;
 	private final HandlerExceptionResolver exceptionResolver;
 
@@ -58,7 +60,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		}
 		try {
 			authenticate(request, header.substring(BEARER.length()).trim());
-		} catch (ApiException e) {
+		} catch (RuntimeException e) {
+			// 인증 오류(ApiException)뿐 아니라 Redis나 DB에 연결하지 못한 경우도 같은 형식의 오류 응답으로 반환한다
 			SecurityContextHolder.clearContext();
 			exceptionResolver.resolveException(request, response, null, e);
 			return;
@@ -76,6 +79,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		}
 		if (user.status() == UserStatus.DISABLED) {
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
+		}
+		// 로그아웃했거나 폐기된 로그인에서 발급한 토큰은 만료 전이어도 거절한다
+		if (!loginSessionService.isActive(claims.sessionId(), claims.userId())) {
+			throw new ApiException(ErrorCode.TOKEN_INVALID);
 		}
 		if (user.mustChangePassword() && !allowedBeforePasswordChange(request)) {
 			throw new ApiException(ErrorCode.PASSWORD_CHANGE_REQUIRED);

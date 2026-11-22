@@ -117,15 +117,25 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
 
-		// 로그아웃 뒤에는 재발급되지 않는다
+		// 재발급해도 로그인 세션은 그대로라, 먼저 받은 액세스 토큰도 만료 전까지 사용할 수 있다
+		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(userToken)))
+				.andExpect(status().isOk());
+
+		// 로그아웃 뒤에는 재발급되지 않고, 이미 발급된 액세스 토큰도 바로 사용할 수 없다
 		mockMvc.perform(post("/api/v1/auth/logout").cookie(rotatedCookie)).andExpect(status().isNoContent());
 		mockMvc.perform(post("/api/v1/auth/refresh").cookie(rotatedCookie))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(userToken)))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(accessToken(refreshed))))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
 	}
 
 	@Test
-	@DisplayName("임시 비밀번호 계정은 비밀번호를 바꾸기 전까지 다른 API를 사용할 수 없고, 바꾸면 다른 로그인의 리프레시 토큰이 폐기된다")
+	@DisplayName("임시 비밀번호 계정은 비밀번호를 바꾸기 전까지 다른 API를 사용할 수 없고, 바꾸면 다른 로그인은 바로 끊긴다")
 	void passwordChangeRequired() throws Exception {
 		insertUser("tempuser", "STUDENT", "ACTIVE", true);
 		MvcResult here = login("tempuser", PASSWORD);
@@ -155,7 +165,12 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
-		// 비밀번호를 바꾼 로그인만 재발급된다
+		// 비밀번호를 바꾼 로그인만 남는다. 다른 로그인은 액세스 토큰도 바로 사용할 수 없고 재발급도 되지 않는다
+		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(accessToken(other))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk());
 		mockMvc.perform(post("/api/v1/auth/refresh").cookie(other.getResponse().getCookie(REFRESH_COOKIE)))
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/v1/auth/refresh").cookie(here.getResponse().getCookie(REFRESH_COOKIE)))

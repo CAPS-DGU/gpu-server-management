@@ -14,7 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import CAPS.CAPS_GPU_Server_Manage.auth.service.RefreshTokenService;
+import CAPS.CAPS_GPU_Server_Manage.auth.service.LoginSessionService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.DbConstraints;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
@@ -45,7 +45,7 @@ public class AdminUserService {
 
 	private final UserRepository userRepository;
 	private final LabService labService;
-	private final RefreshTokenService refreshTokenService;
+	private final LoginSessionService loginSessionService;
 	private final PasswordEncoder passwordEncoder;
 	private final SecureRandom secureRandom = new SecureRandom();
 
@@ -118,7 +118,7 @@ public class AdminUserService {
 		}
 		if (status == UserStatus.DISABLED) {
 			// 비활성화한 계정의 로그인이 남지 않게 한다. 실행 중인 인스턴스는 그대로 둔다
-			refreshTokenService.revokeOthers(userId, null);
+			loginSessionService.revokeOthers(userId, null);
 		}
 		if (!changed.isEmpty()) {
 			log.info("사용자 정보 변경 userId={} changed={} role={} labId={} status={} adminId={}", userId, changed,
@@ -133,7 +133,7 @@ public class AdminUserService {
 	}
 
 	/**
-	 * 가입 신청을 거절하거나 잘못 만든 계정을 삭제한다. SSH 키와 리프레시 토큰은 DB가 함께 삭제한다(ON DELETE CASCADE).
+	 * 가입 신청을 거절하거나 잘못 만든 계정을 삭제한다. SSH 키는 DB가 함께 삭제하고(ON DELETE CASCADE), 로그인 세션은 Redis에서 삭제한다.
 	 * 인스턴스나 크레딧 원장이 이 계정을 참조하고 있으면 외래 키 제약 때문에 삭제가 실패하고, 그때는 409를 반환한다.
 	 */
 	@Transactional
@@ -153,6 +153,7 @@ public class AdminUserService {
 			}
 			throw e;
 		}
+		loginSessionService.revokeOthers(userId, null);
 		log.info("{} userId={} adminId={}", pending ? "가입 신청 거절" : "계정 삭제", userId, adminId);
 	}
 
@@ -162,7 +163,7 @@ public class AdminUserService {
 		User user = lockForChange(adminId, userId);
 		String temporaryPassword = TemporaryPassword.generate(secureRandom);
 		user.resetPassword(passwordEncoder.encode(temporaryPassword));
-		refreshTokenService.revokeOthers(userId, null);
+		loginSessionService.revokeOthers(userId, null);
 		log.info("비밀번호 초기화 userId={} adminId={}", userId, adminId);
 		return new ResetPasswordResponse(temporaryPassword);
 	}

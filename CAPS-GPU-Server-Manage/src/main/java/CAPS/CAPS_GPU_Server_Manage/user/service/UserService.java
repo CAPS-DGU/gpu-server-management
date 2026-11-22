@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import CAPS.CAPS_GPU_Server_Manage.auth.service.PasswordAttemptLimiter;
-import CAPS.CAPS_GPU_Server_Manage.auth.service.RefreshTokenService;
+import CAPS.CAPS_GPU_Server_Manage.auth.service.LoginSessionService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.DbConstraints;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
@@ -37,7 +37,7 @@ public class UserService {
 
 	private final UserRepository userRepository;
 	private final SshKeyRepository sshKeyRepository;
-	private final RefreshTokenService refreshTokenService;
+	private final LoginSessionService loginSessionService;
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final PasswordEncoder passwordEncoder;
 
@@ -140,7 +140,7 @@ public class UserService {
 	}
 
 	/**
-	 * 비밀번호를 바꾸고, 이 로그인을 제외한 나머지 리프레시 토큰을 폐기한다.
+	 * 비밀번호를 바꾸고, 이 로그인을 제외한 나머지 로그인 세션을 삭제한다. 다른 기기의 액세스 토큰도 바로 무효가 된다.
 	 * 현재 비밀번호를 여러 번 틀리면 로그인과 같은 횟수 제한이 적용된다(429). 다른 사용자의 액세스 토큰을 얻은 공격자가
 	 * 현재 비밀번호를 하나씩 대입해 보다가 맞히면 비밀번호를 바꿔 계정을 탈취할 수 있기 때문이다.
 	 */
@@ -157,7 +157,7 @@ public class UserService {
 		}
 		passwordAttemptLimiter.succeeded(user.getStudentNo(), null);
 		user.changePassword(passwordEncoder.encode(request.newPassword()));
-		refreshTokenService.revokeOthers(userId, sessionId);
+		loginSessionService.revokeOthers(userId, sessionId);
 		log.info("비밀번호 변경 userId={}", userId);
 	}
 }

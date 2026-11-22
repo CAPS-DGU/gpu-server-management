@@ -147,7 +147,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		mockMvc.perform(get(ME).header(HttpHeaders.AUTHORIZATION, bearer(user)))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
-		assertThat(count("refresh_token", userId)).isZero();
+		mockMvc.perform(post("/api/v1/auth/refresh").cookie(userCookie)).andExpect(status().isUnauthorized());
 
 		// 다시 활성화하면 로그인은 되지만, 끊긴 로그인이 복구되지는 않는다
 		update(admin, userId, Map.of("status", "ACTIVE")).andExpect(jsonPath("$.status").value("ACTIVE"));
@@ -220,12 +220,14 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 
 		// 로그인과 SSH 키가 있던 계정: 둘 다 함께 삭제되고, 이미 발급된 토큰은 사용할 수 없다
 		int userId = userId("deluser01");
-		String user = accessToken(login("deluser01", PASSWORD));
+		MvcResult deletedLogin = login("deluser01", PASSWORD);
+		String user = accessToken(deletedLogin);
 		jdbcTemplate.update("INSERT INTO ssh_key (user_id, name, public_key, fingerprint) VALUES (?, '노트북', 'ssh-ed25519 AAAA', 'SHA256:x')",
 				userId);
 		remove(admin, userId).andExpect(status().isNoContent());
 		assertThat(count("ssh_key", userId)).isZero();
-		assertThat(count("refresh_token", userId)).isZero();
+		mockMvc.perform(post("/api/v1/auth/refresh").cookie(deletedLogin.getResponse().getCookie(REFRESH_COOKIE)))
+				.andExpect(status().isUnauthorized());
 		mockMvc.perform(get(ME).header(HttpHeaders.AUTHORIZATION, bearer(user)))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));

@@ -7,11 +7,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import CAPS.CAPS_GPU_Server_Manage.auth.domain.RefreshToken;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.IssuedRefreshToken;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginRequest;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginResponse;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginResult;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginSession;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.RefreshResult;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.SignupRequest;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.SignupResponse;
@@ -38,7 +38,7 @@ public class AuthService {
 	private static final String TOO_MANY_LOGIN_FAILURES = "로그인에 여러 번 실패했습니다. 잠시 뒤에 다시 시도해 주세요.";
 
 	private final UserService userService;
-	private final RefreshTokenService refreshTokenService;
+	private final LoginSessionService loginSessionService;
 	private final SignupRateLimiter signupRateLimiter;
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final EventService eventService;
@@ -47,11 +47,11 @@ public class AuthService {
 	/** 없는 학번으로 로그인할 때 대신 비교하는 해시. 서버가 시작될 때 임의의 값으로 하나 만들어 두며, 어느 계정의 해시도 아니다 */
 	private final String unusedPasswordHash;
 
-	public AuthService(UserService userService, RefreshTokenService refreshTokenService,
+	public AuthService(UserService userService, LoginSessionService loginSessionService,
 			SignupRateLimiter signupRateLimiter, PasswordAttemptLimiter passwordAttemptLimiter,
 			EventService eventService, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
 		this.userService = userService;
-		this.refreshTokenService = refreshTokenService;
+		this.loginSessionService = loginSessionService;
 		this.signupRateLimiter = signupRateLimiter;
 		this.passwordAttemptLimiter = passwordAttemptLimiter;
 		this.eventService = eventService;
@@ -103,30 +103,30 @@ public class AuthService {
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
 		}
 		user.recordLogin(Instant.now());
-		IssuedRefreshToken refreshToken = refreshTokenService.issue(user.getId());
+		IssuedRefreshToken refreshToken = loginSessionService.issue(user.getId());
 		String accessToken = jwtProvider.createAccessToken(user.getId(), refreshToken.id());
 		LoginResponse body = new LoginResponse(accessToken, jwtProvider.accessTtlSeconds(), UserSummary.from(user));
 		log.info("로그인 userId={} sessionId={}", user.getId(), refreshToken.id());
 		return new LoginResult(body, refreshToken.rawToken());
 	}
 
-	/** 리프레시 토큰을 새 값으로 바꾸고 액세스 토큰을 다시 발급한다. */
+	/** 리프레시 토큰을 새 값으로 바꾸고 액세스 토큰을 다시 발급한다. 로그인 세션은 그대로 이어진다. */
 	@Transactional
 	public RefreshResult refresh(String rawRefreshToken) {
-		RefreshToken current = refreshTokenService.findValid(rawRefreshToken)
+		LoginSession current = loginSessionService.find(rawRefreshToken)
 				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
-		AuthInfo user = userService.findAuthInfo(current.getUserId())
+		AuthInfo user = userService.findAuthInfo(current.userId())
 				.filter(info -> info.status() == UserStatus.ACTIVE)
 				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
-		IssuedRefreshToken next = refreshTokenService.rotate(current);
+		IssuedRefreshToken next = loginSessionService.rotate(rawRefreshToken);
 		String accessToken = jwtProvider.createAccessToken(user.id(), next.id());
 		log.debug("토큰 재발급 userId={} sessionId={}", user.id(), next.id());
 		return new RefreshResult(new TokenResponse(accessToken, jwtProvider.accessTtlSeconds()), next.rawToken());
 	}
 
-	/** 쿠키의 토큰을 폐기한다. 없거나 이미 폐기된 토큰이어도 오류 없이 끝낸다. */
+	/** 쿠키의 토큰이 속한 로그인 세션을 삭제한다. 없거나 이미 폐기된 토큰이어도 오류 없이 끝낸다. */
 	@Transactional
 	public void logout(String rawRefreshToken) {
-		refreshTokenService.revoke(rawRefreshToken);
+		loginSessionService.revoke(rawRefreshToken);
 	}
 }
