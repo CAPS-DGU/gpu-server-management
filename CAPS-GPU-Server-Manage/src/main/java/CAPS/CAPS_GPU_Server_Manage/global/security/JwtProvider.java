@@ -24,7 +24,7 @@ public class JwtProvider {
 
 	private static final String CLAIM_SESSION = "sid";
 
-	/** HS256 서명 키의 가장 짧은 길이(바이트) */
+	/** HS256 서명 키의 최소 길이(바이트) */
 	private static final int MIN_SECRET_BYTES = 32;
 
 	private final SecretKey key;
@@ -32,7 +32,7 @@ public class JwtProvider {
 
 	public JwtProvider(AppProperties appProperties) {
 		byte[] secret = appProperties.jwt().secret().getBytes(StandardCharsets.UTF_8);
-		// 짧은 키로는 뜨지 않는다. 오류 글에는 값을 적지 않는다(로그에 남는다)
+		// 키가 짧으면 애플리케이션이 시작되지 않는다. 오류 메시지는 로그에 남으므로 값을 넣지 않는다
 		if (secret.length < MIN_SECRET_BYTES) {
 			throw new IllegalStateException("로그인 토큰 서명 키(JWT_SECRET)는 32바이트 이상이어야 합니다.");
 		}
@@ -40,7 +40,7 @@ public class JwtProvider {
 		this.accessTtl = appProperties.jwt().accessTtl();
 	}
 
-	/** 토큰에는 사용자 id와 로그인 세션 id만 싣는다. 역할과 상태는 요청마다 DB에서 읽는다. */
+	/** 토큰에는 사용자 id와 로그인 세션 id만 담는다. 역할과 상태는 요청마다 DB에서 조회한다. */
 	public String createAccessToken(Long userId, Long sessionId) {
 		Instant now = Instant.now();
 		return Jwts.builder()
@@ -56,7 +56,7 @@ public class JwtProvider {
 		return accessTtl.toSeconds();
 	}
 
-	/** 만료면 TOKEN_EXPIRED, 그 밖의 문제는 TOKEN_INVALID */
+	/** 만료된 토큰은 TOKEN_EXPIRED, 그 밖의 문제는 TOKEN_INVALID */
 	public AccessTokenClaims parse(String token) {
 		try {
 			Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();

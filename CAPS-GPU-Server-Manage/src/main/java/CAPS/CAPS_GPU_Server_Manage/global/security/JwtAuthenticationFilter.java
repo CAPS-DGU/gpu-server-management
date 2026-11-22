@@ -26,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Authorization 헤더의 액세스 토큰으로 사용자를 인증한다.
- * 토큰이 없으면 그냥 넘기고(보호된 경로면 뒤에서 401), 토큰이 잘못됐으면 여기서 오류로 답한다.
+ * 토큰이 없으면 그대로 통과시키고(보호된 경로면 뒤에서 401), 토큰이 잘못됐으면 여기서 오류를 반환한다.
  */
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -41,7 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	private final UserService userService;
 	private final HandlerExceptionResolver exceptionResolver;
 
-	/** 인증 API는 만료된 액세스 토큰이 붙어 와도 막지 않도록 건너뛴다. */
+	/** 인증 API는 만료된 액세스 토큰이 함께 들어와도 거절하지 않도록 건너뛴다. */
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
 		String path = request.getRequestURI();
@@ -68,7 +68,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private void authenticate(HttpServletRequest request, String token) {
 		AccessTokenClaims claims = jwtProvider.parse(token);
-		// 역할과 상태가 바뀌면 바로 반영되도록 요청마다 계정을 다시 읽는다
+		// 역할과 상태가 바뀌면 바로 반영되도록 요청마다 계정을 다시 조회한다
 		AuthInfo user = userService.findAuthInfo(claims.userId())
 				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
 		if (user.status() == UserStatus.PENDING) {
@@ -88,7 +88,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		SecurityContextHolder.setContext(context);
 	}
 
-	/** 임시 비밀번호 계정이 비밀번호를 바꾸기 전에 쓸 수 있는 것은 내 정보 조회와 비밀번호 변경뿐이다. */
+	/** 임시 비밀번호 계정이 비밀번호를 변경하기 전에 사용할 수 있는 API는 내 정보 조회와 비밀번호 변경뿐이다. */
 	private boolean allowedBeforePasswordChange(HttpServletRequest request) {
 		String path = request.getRequestURI();
 		String method = request.getMethod();

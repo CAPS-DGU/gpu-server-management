@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-/** API 명세서 11장의 오류 코드. 단계가 진행되면 그 단계의 코드를 더한다. */
+/** API 명세서 11장의 오류 코드. 개발 단계가 진행되면 해당 단계의 코드를 추가한다. */
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
@@ -51,7 +51,7 @@ public enum ErrorCode {
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "가입 신청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
-	/** 주소와 인증만 열어 둔 API. 그 단계의 구현이 들어오면 쓰지 않는다 */
+	/** 경로와 인증만 열어 둔 API에 사용한다. API를 구현하면 더는 사용하지 않는다 */
 	NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "아직 구현하지 않은 API입니다.");
 
 	private final HttpStatus status;

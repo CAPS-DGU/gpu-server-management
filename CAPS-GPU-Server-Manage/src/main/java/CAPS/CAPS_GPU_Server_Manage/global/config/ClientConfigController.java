@@ -16,7 +16,7 @@ public class ClientConfigController {
 
 	private final AppProperties properties;
 
-	/** 접속 주소와 접속 명령의 틀, 요청한 사용자의 역할에 따른 동시 인스턴스 상한 */
+	/** 접속 주소와 접속 명령 템플릿, 요청한 사용자의 역할에 따른 동시 인스턴스 상한 */
 	@GetMapping
 	public ClientConfigResponse config(@AuthenticationPrincipal AuthUser me) {
 		return new ClientConfigResponse(properties.access().host(), properties.access().sshCommandTemplate(),

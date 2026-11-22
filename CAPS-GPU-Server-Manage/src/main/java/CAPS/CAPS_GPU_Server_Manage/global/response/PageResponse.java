@@ -4,7 +4,7 @@ import java.util.List;
 
 import org.springframework.data.domain.Page;
 
-/** 페이지가 있는 목록의 응답 모양(API 명세서 1.3) */
+/** 페이지 단위로 조회하는 목록의 응답 형식(API 명세서 1.3) */
 public record PageResponse<T>(List<T> content, int page, int size, long totalElements, int totalPages) {
 
 	public static <T> PageResponse<T> from(Page<T> page) {

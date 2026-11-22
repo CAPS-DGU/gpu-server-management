@@ -23,7 +23,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 모든 예외를 API 명세서 1.4의 오류 응답으로 바꾼다. 보안 필터에서 난 오류도 여기로 넘어온다.
+ * 모든 예외를 API 명세서 1.4의 오류 응답으로 변환한다. 보안 필터에서 발생한 오류도 여기서 처리한다.
  * 거절한 요청(4xx)은 DEBUG로, 서버 오류(5xx)는 ERROR로 남긴다. 요청 본문은 남기지 않는다.
  */
 @Slf4j
@@ -35,20 +35,20 @@ public class GlobalExceptionHandler {
 		return respond(request, e.getErrorCode(), e.getMessage());
 	}
 
-	/** 요청 본문의 필드 검증 실패. 어느 필드가 왜 걸렸는지 함께 준다. */
+	/** 요청 본문의 필드 검증 실패. 실패한 필드와 이유를 함께 반환한다. */
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<ApiErrorResponse> handleInvalidBody(MethodArgumentNotValidException e,
 			HttpServletRequest request) {
 		List<FieldErrorDetail> fieldErrors = e.getBindingResult().getFieldErrors().stream()
 				.map(error -> new FieldErrorDetail(error.getField(), error.getDefaultMessage()))
 				.toList();
-		// 걸린 필드의 이름만 남긴다. 값에는 비밀번호가 들어 있을 수 있다
+		// 실패한 필드의 이름만 남긴다. 값에는 비밀번호가 들어 있을 수 있다
 		log.debug("{} {} → 400 VALIDATION_FAILED fields={}", request.getMethod(), request.getRequestURI(),
 				fieldErrors.stream().map(FieldErrorDetail::field).toList());
 		return ResponseEntity.badRequest().body(ApiErrorResponse.validation(fieldErrors));
 	}
 
-	/** 읽을 수 없는 본문, 형식이 다른 경로 변수 등 */
+	/** 읽을 수 없는 본문, 형식이 맞지 않는 경로 변수 등 */
 	@ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
 			HandlerMethodValidationException.class })
 	public ResponseEntity<ApiErrorResponse> handleBadRequest(Exception e, HttpServletRequest request) {
@@ -77,7 +77,7 @@ public class GlobalExceptionHandler {
 		return respond(request, ErrorCode.FORBIDDEN);
 	}
 
-	/** 위에서 다루지 않은 예외. 스프링이 상태 코드를 정해 둔 것은 그 상태로, 나머지는 500으로 답한다. */
+	/** 위에서 처리하지 않은 예외. 스프링이 상태 코드를 정해 둔 예외는 그 코드로, 나머지는 500으로 응답한다. */
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity<ApiErrorResponse> handleOthers(Exception e, HttpServletRequest request) {
 		if (e instanceof ErrorResponse springError) {

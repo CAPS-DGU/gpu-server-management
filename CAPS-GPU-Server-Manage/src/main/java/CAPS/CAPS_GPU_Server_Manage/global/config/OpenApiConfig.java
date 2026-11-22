@@ -13,8 +13,8 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 
 /**
- * API 문서(Swagger) 설정. 문서는 /v3/api-docs, 화면은 /swagger-ui.html에서 본다.
- * 배포 환경에서는 application-prod.yaml이 둘 다 꺼 둔다.
+ * API 문서(Swagger) 설정. OpenAPI 명세는 /v3/api-docs, Swagger UI는 /swagger-ui.html에서 제공한다.
+ * 배포 환경에서는 application-prod.yaml에서 둘 다 끈다.
  */
 @Configuration
 public class OpenApiConfig {
@@ -43,8 +43,8 @@ public class OpenApiConfig {
 	}
 
 	/**
-	 * 인증 API는 토큰 없이 부르므로 문서에서도 토큰 표시를 빼고, Runner 연동 API에는 Runner 토큰을 적는다.
-	 * SecurityConfig의 경로와 맞춘다.
+	 * 인증 API는 토큰 없이 호출하므로 문서에서도 토큰 표시를 빼고, Runner 연동 API에는 Runner 토큰을 지정한다.
+	 * 경로는 SecurityConfig와 일치해야 한다.
 	 */
 	@Bean
 	OpenApiCustomizer securityByPath() {

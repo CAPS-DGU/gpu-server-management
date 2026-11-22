@@ -4,8 +4,8 @@ import org.springframework.core.convert.converter.Converter;
 import org.springframework.stereotype.Component;
 
 /**
- * 쿼리 문자열과 경로로 받는 문자열에 널 문자(U+0000)가 있으면 받지 않는다. 400 VALIDATION_FAILED로 나간다.
- * 본문의 문자열은 NulRejectingStringDeserializer가 막고, 본문 밖에서 오는 문자열은 여기서 막는다.
+ * 쿼리 문자열과 경로로 받는 문자열에 널 문자(U+0000)가 있으면 거절하고 400 VALIDATION_FAILED를 반환한다.
+ * 본문의 문자열은 NulRejectingStringDeserializer가 검사하고, 본문 외의 문자열은 여기서 검사한다.
  * 컨트롤러가 String으로 받는 값(@RequestParam, @PathVariable 등)에 모두 적용된다.
  */
 @Component
