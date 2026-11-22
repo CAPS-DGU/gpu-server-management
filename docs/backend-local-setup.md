@@ -6,8 +6,8 @@ Docker와 Gradle에 익숙하다면 아래 명령만 실행해도 된다.
 
 ```bash
 cd CAPS-GPU-Server-Manage
-cp .env.example .env          # DB_PASSWORD, JWT_SECRET 값을 입력한다(3.2)
-docker compose up -d --wait   # DB
+cp .env.example .env          # DB_PASSWORD, REDIS_PASSWORD, JWT_SECRET 값을 입력한다(3.2)
+docker compose up -d --wait   # DB와 Redis
 sh gradlew bootRun            # 백엔드
 curl http://localhost:8080/actuator/health
 ```
@@ -15,8 +15,9 @@ curl http://localhost:8080/actuator/health
 ## 1. 개요
 
 - 이 프로젝트는 교내 GPU 서버를 여러 사람이 나눠 쓰는 플랫폼이다. `CAPS-GPU-Server-Manage` 폴더에 백엔드(Spring Boot API 서버)가 있다.
-- 로컬에서는 두 가지를 실행한다.
+- 로컬에서는 세 가지를 실행한다.
   - PostgreSQL: Docker 컨테이너로 실행하므로 PC에 따로 설치할 필요가 없다. 내 PC에서만 접속할 수 있다.
+  - Redis: 로그인 세션(리프레시 토큰)을 저장한다. PostgreSQL과 같은 방법으로 실행한다.
   - 백엔드: Gradle로 실행한다. 기본 주소는 `http://localhost:8080`이다.
 - DB 테이블은 백엔드를 실행할 때 Flyway가 자동으로 만든다. SQL 파일을 직접 실행할 필요가 없다.
 - GPU가 없는 노트북에서도 실행할 수 있다. 계정, SSH 키, 연구실, 이미지, 티어, 크레딧, 알림 기능이 모두 동작한다.
@@ -30,7 +31,7 @@ curl http://localhost:8080/actuator/health
 | Docker (Compose v2 포함) | `docker compose version` | Docker Desktop이 실행 중이어야 한다 |
 | Git | `git --version` | |
 
-Gradle과 PostgreSQL은 따로 설치할 필요가 없다. Gradle은 저장소에 포함된 `gradlew`가 내려받고, PostgreSQL은 Docker로 실행한다.
+Gradle, PostgreSQL, Redis는 따로 설치할 필요가 없다. Gradle은 저장소에 포함된 `gradlew`가 내려받고, PostgreSQL과 Redis는 Docker로 실행한다.
 
 Windows에서는 Git Bash에서 같은 명령을 사용한다. 이 문서의 명령은 macOS에서 처음부터 끝까지 실행해 확인했다.
 
@@ -55,30 +56,32 @@ cd gpu-server-management/CAPS-GPU-Server-Manage
 cp .env.example .env
 ```
 
-`.env`를 편집기로 열어 아래 두 값을 입력한다. 둘 다 백엔드를 실행하는 데 꼭 필요하다.
+`.env`를 편집기로 열어 아래 세 값을 입력한다. 모두 백엔드를 실행하는 데 꼭 필요하다.
 
 | 키 | 입력할 값 |
 |---|---|
 | `DB_PASSWORD` | 직접 정한 문자열. 영문과 숫자만 사용하고 따옴표 없이 입력한다. 다른 곳에서 쓰는 비밀번호는 사용하지 않는다 |
+| `REDIS_PASSWORD` | 직접 정한 문자열. 조건은 `DB_PASSWORD`와 같다 |
 | `JWT_SECRET` | 32자 이상의 무작위 문자열. 아래 명령의 출력을 그대로 붙여 넣는다 |
 
 ```bash
 openssl rand -base64 48
 ```
 
-- 나머지 값(`DB_NAME`, `DB_USERNAME`, `DB_PORT`, `SERVER_PORT`, `ACCESS_HOST`)은 그대로 둔다. 포트가 충돌할 때만 변경한다(8장).
+- 나머지 값(`DB_NAME`, `DB_USERNAME`, `DB_PORT`, `REDIS_PORT`, `SERVER_PORT`, `ACCESS_HOST`)은 그대로 둔다. 포트가 충돌할 때만 변경한다(8장).
 - `ACCESS_HOST`는 화면에 접속 주소로 표시되는 값이다. 로컬에는 접속할 서버가 없으므로 `localhost`로 둔다.
 - `RUNNER_API_TOKEN`은 Runner 연동 API(`/internal/runner/**`)를 호출해 볼 때만 입력한다. 값은 `JWT_SECRET`을 만들 때와 같은 명령으로 만들며 32자 이상이어야 한다. 비워 두어도 백엔드는 실행되며, 이때 Runner 연동 API는 모두 `401`을 반환한다.
+- 이전에 만든 `.env`를 계속 쓰고 있다면 `REDIS_PASSWORD`와 `REDIS_PORT`를 추가한다. 없으면 3.3의 명령이 `required variable REDIS_PASSWORD is missing a value`로 실패한다.
 - `.env`는 `.gitignore`에 등록되어 있어 git에 올라가지 않는다. 파일의 값을 메신저, 이슈, 커밋에 붙여 넣지 않는다.
 - `.env`의 값은 내 PC에서만 사용한다. 다른 사람과 같은 값을 쓸 필요가 없고, 배포 환경에서는 다른 값을 사용한다.
 
-### 3.3 DB 실행
+### 3.3 DB와 Redis 실행
 
 ```bash
 docker compose up -d --wait
 ```
 
-마지막 줄에 `Healthy`가 표시되면 DB가 준비된 것이다. 상태는 `docker compose ps`로 다시 확인할 수 있다.
+두 컨테이너(`db`, `redis`)에 `Healthy`가 표시되면 준비된 것이다. 상태는 `docker compose ps`로 다시 확인할 수 있다.
 
 ### 3.4 백엔드 실행
 
@@ -103,7 +106,7 @@ curl http://localhost:8080/actuator/health
 {"groups":["liveness","readiness"],"status":"UP"}
 ```
 
-`"status":"UP"`이면 백엔드가 실행 중이고 DB에도 연결된 상태다.
+`"status":"UP"`이면 백엔드가 실행 중이고 DB와 Redis에도 연결된 상태다.
 
 ## 4. 사용 예시
 
@@ -279,7 +282,9 @@ DB 도구(DBeaver, IntelliJ 등)로 접속할 때는 주소 `localhost`, 포트 
 - 같은 IP에서는 한 시간에 10번까지만 가입을 신청할 수 있다. 초과하면 `429 TOO_MANY_REQUESTS`를 반환한다.
 - 같은 계정으로 15분 안에 비밀번호를 10번 틀리면 최대 15분 동안 로그인과 비밀번호 변경 요청에 `429 TOO_MANY_REQUESTS`를 반환한다. 이 동안에는 올바른 비밀번호를 입력해도 로그인할 수 없다. 비밀번호를 변경할 때 현재 비밀번호를 틀린 횟수도 여기에 합산한다. 같은 IP에서 계정과 관계없이 15분 안에 100번 틀려도 로그인이 같은 방식으로 제한된다(설정값 `app.auth.password-attempts`).
 - 재발급과 로그아웃에는 로그인할 때 받은 `refresh_token` 쿠키를 사용한다. curl로 호출할 때는 로그인 요청에 `-c <쿠키 파일>`, 로그아웃 요청에 `-b <쿠키 파일>` 옵션을 추가한다. 재발급하면 쿠키가 새 값으로 바뀌므로 재발급 요청에는 `-b <쿠키 파일> -c <쿠키 파일>`을 함께 지정한다. 쿠키 파일은 저장소 밖에 둔다.
-- 로그아웃하면 토큰을 재발급받을 수 없다. 이미 발급된 액세스 토큰은 만료될 때까지(최대 30분) 유효하다.
+- 로그인 세션은 Redis에 저장한다. 액세스 토큰은 서명과 만료 시각이 유효해도 세션이 남아 있을 때만 사용할 수 있다. 로그아웃하면 그 로그인의 액세스 토큰과 리프레시 토큰이 바로 무효가 되고(`401 TOKEN_INVALID`), 비밀번호를 변경하면 다른 기기의 로그인이 모두 끊긴다. 관리자가 계정을 비활성화하거나 비밀번호를 초기화해도 그 계정의 로그인이 모두 끊긴다.
+- 리프레시 토큰은 14일 동안 유효하고, 재발급할 때마다 유효 기간이 다시 14일로 늘어난다. 한 번 사용한 리프레시 토큰은 다시 사용할 수 없다.
+- Redis에 연결할 수 없으면 로그인과 로그인이 필요한 API가 `500 INTERNAL_ERROR`를 반환하고, `/actuator/health`가 `503`과 `DOWN`을 반환한다.
 - 등록할 수 있는 SSH 키 종류는 `ssh-ed25519`, `ssh-rsa`(2048비트 이상), `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`이다. 키는 계정마다 최대 10개다.
 
 ### 5.3 사용자와 연구실 관리
@@ -422,8 +427,8 @@ Runner가 호출하는 API다. 지금은 경로, 인증, 요청과 응답 형식
 sh gradlew test
 ```
 
-- **Docker가 실행 중이어야 한다.** 테스트는 Testcontainers로 일회용 PostgreSQL 컨테이너를 실행하고, 끝나면 삭제한다.
-- 따라서 `.env`나 3.3에서 실행한 DB가 없어도 테스트를 실행할 수 있다. 로컬 DB의 데이터에도 영향을 주지 않는다.
+- **Docker가 실행 중이어야 한다.** 테스트는 Testcontainers로 일회용 PostgreSQL과 Redis 컨테이너를 실행하고, 끝나면 삭제한다.
+- 따라서 `.env`나 3.3에서 실행한 DB와 Redis가 없어도 테스트를 실행할 수 있다. 로컬 DB의 데이터에도 영향을 주지 않는다.
 - 결과 보고서는 `build/reports/tests/test/index.html`에 생성된다.
 
 ## 7. 종료와 초기화
@@ -431,11 +436,12 @@ sh gradlew test
 | 작업 | 방법 |
 |---|---|
 | 백엔드 종료 | 백엔드를 실행한 터미널에서 `Ctrl + C`를 누른다 |
-| DB 종료(데이터 유지) | `docker compose down` |
-| DB 다시 실행 | `docker compose up -d --wait` |
-| DB 초기화 | `docker compose down -v`를 실행한 뒤 DB를 다시 실행한다 |
+| DB와 Redis 종료(데이터 유지) | `docker compose down` |
+| DB와 Redis 다시 실행 | `docker compose up -d --wait` |
+| DB와 Redis 초기화 | `docker compose down -v`를 실행한 뒤 다시 실행한다 |
+| 모든 로그인만 끊기 | `docker compose exec redis redis-cli FLUSHDB` |
 
-`-v`는 데이터까지 삭제하는 옵션이다. 가입한 계정도 모두 삭제된다.
+`-v`는 데이터까지 삭제하는 옵션이다. 가입한 계정과 로그인 세션이 모두 삭제된다.
 
 ## 8. 문제 해결
 
@@ -450,6 +456,10 @@ DEBUG ... GlobalExceptionHandler : POST /api/v1/auth/login → 401 INVALID_CREDE
 | 증상 | 원인과 해결 |
 |---|---|
 | `required variable DB_PASSWORD is missing a value` | `.env`가 없거나 `DB_PASSWORD`가 비어 있다. 3.2를 참고해 값을 입력한다 |
+| `required variable REDIS_PASSWORD is missing a value` | `.env`에 `REDIS_PASSWORD`가 없거나 비어 있다. 3.2를 참고해 값을 입력한다 |
+| `Bind for 127.0.0.1:6379 failed: port is already allocated` | 다른 프로그램이 6379 포트를 사용 중이다. `.env`의 `REDIS_PORT`를 `6380` 등으로 변경하고 3.3을 다시 실행한다 |
+| 로그인하면 `500 INTERNAL_ERROR` 응답이 오고 로그에 `Unable to connect to Redis`가 출력된다 | Redis가 실행 중이 아니다. `docker compose up -d --wait`를 실행한다 |
+| 로그에 `WRONGPASS` 또는 `NOAUTH`가 출력된다 | Redis를 처음 실행한 뒤에 `REDIS_PASSWORD`를 변경했다. `docker compose up -d --wait`를 다시 실행하면 컨테이너가 새 값으로 다시 만들어진다 |
 | `Bind for 127.0.0.1:5432 failed: port is already allocated` | 다른 프로그램이 5432 포트를 사용 중이다. `.env`의 `DB_PORT`를 `5433` 등으로 변경하고 3.3을 다시 실행한다 |
 | `Port 8080 was already in use`가 출력되거나, `localhost:8080`에서 다른 프로그램의 응답이 온다 | 다른 프로그램이 8080 포트를 사용 중이다. `.env`의 `SERVER_PORT`를 `18080` 등으로 변경하고 백엔드를 다시 실행한다. 주소도 `http://localhost:18080`으로 바뀐다 |
 | `Property: app.jwt.secret` … `공백일 수 없습니다`(또는 `must not be blank`) | `JWT_SECRET`이 비어 있다. 3.2를 참고해 값을 입력한다 |
@@ -469,12 +479,13 @@ DEBUG ... GlobalExceptionHandler : POST /api/v1/auth/login → 401 INVALID_CREDE
 
 ## 9. 환경별 설정
 
-| 환경 | 프로필 | 설정 위치 | DB |
-|---|---|---|---|
-| 로컬 | `local`(기본) | `.env` 파일 | Docker Compose의 PostgreSQL |
-| 배포 | `prod` | 서버의 환경 변수 | Amazon RDS(예정) |
+| 환경 | 프로필 | 설정 위치 | DB | Redis |
+|---|---|---|---|---|
+| 로컬 | `local`(기본) | `.env` 파일 | Docker Compose의 PostgreSQL | Docker Compose의 Redis |
+| 배포 | `prod` | 서버의 환경 변수 | Amazon RDS(예정) | 미정(`REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_SSL`로 설정) |
 
 - 로컬 환경 변수 목록은 `.env.example`에, 배포 환경 변수 목록은 `.env.prod.example`에 있다. 두 파일에는 변수 이름과 설명만 있고 비밀 값은 없다.
+- 배포 환경의 Redis는 인터넷에서 접근할 수 없는 곳에 두고 비밀번호를 설정한다. Redis의 데이터가 사라지면 모든 사용자가 다시 로그인해야 하므로, 재시작해도 데이터가 유지되게 설정한다(로컬의 `compose.yaml`은 AOF를 사용한다).
 - 배포 프로필은 `.env` 파일을 읽지 않는다. `SPRING_PROFILES_ACTIVE=prod`와 필요한 환경 변수를 프로세스에 직접 설정한다.
 - **비밀 값은 저장소에 커밋하지 않는다.** 예시 파일에도 값은 넣지 않는다. 새 설정이 필요하면 값은 `.env`에, 변수 이름과 설명은 `.env.example`에 추가한다.
 
@@ -482,13 +493,13 @@ DEBUG ... GlobalExceptionHandler : POST /api/v1/auth/login → 401 INVALID_CREDE
 
 ```text
 CAPS-GPU-Server-Manage/
-├── compose.yaml              로컬 DB
+├── compose.yaml              로컬 DB와 Redis
 ├── .env.example              로컬 환경 변수 예시 (복사해 .env로 사용)
 ├── .env.prod.example         배포 환경 변수 이름
 ├── build.gradle              의존성
 └── src/
     ├── main/java/CAPS/CAPS_GPU_Server_Manage/
-    │   ├── auth/             가입 신청, 로그인, 토큰 재발급, 가입 신청 횟수와 비밀번호 시도 횟수 제한
+    │   ├── auth/             가입 신청, 로그인, 토큰 재발급, 로그인 세션(Redis), 가입 신청 횟수와 비밀번호 시도 횟수 제한
     │   ├── user/             내 정보, SSH 키, 관리자의 사용자 관리(승인, 수정, 삭제, 비밀번호 초기화)
     │   ├── lab/              연구실 목록, 추가, 이름 수정
     │   ├── image/            이미지 목록, 추가, 수정
@@ -507,4 +518,4 @@ CAPS-GPU-Server-Manage/
     └── test/                 테스트
 ```
 
-도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`, `instance`, `credit`, `event`)는 `controller`, `service`, `repository`, `domain`, `dto`로 구성된다. `runner`는 다른 도메인의 기능을 조합하므로 `controller`, `service`, `dto`만 있다.
+도메인 폴더(`auth`, `user`, `lab`, `image`, `node`, `tier`, `instance`, `credit`, `event`)는 `controller`, `service`, `repository`, `domain`, `dto`로 구성된다. `auth`는 저장하는 엔티티가 없어 `repository`와 `domain`이 없다. `runner`는 다른 도메인의 기능을 조합하므로 `controller`, `service`, `dto`만 있다.
