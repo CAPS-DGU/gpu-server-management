@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 그래픽카드(장치). 나눠 줄 수 있는 양(풀)은 장비가 아니라 카드 단위로 관리한다.
- * 카드를 어떻게 나눴는지는 tier 도메인의 GpuTier에 있다. 행은 측정 보고가 만든다(Runner 연동 단계).
+ * 카드를 어떻게 나눴는지는 tier 도메인의 GpuTier에 있다. 행은 측정 보고가 만든다(RunnerReportService.reportCalibration, 아직 구현하지 않았다).
  */
 @Entity
 @Table(name = "gpu")
@@ -38,7 +38,7 @@ public class Gpu {
 	@JoinColumn(name = "gpu_model_id", nullable = false)
 	private GpuModel model;
 
-	/** 호스트의 GPU 번호. 한 장비 안에서 중복되지 않는다 */
+	/** 장비의 GPU 번호. 한 장비 안에서 중복되지 않는다 */
 	@Column(name = "device_index", nullable = false)
 	private int deviceIndex;
 

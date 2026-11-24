@@ -29,13 +29,13 @@ import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierColor;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 
-/** 인스턴스의 상태 전이표(아키텍처 문서 8장, API 명세서 8.3)와, 전이마다 함께 기록되는 값. */
+/** 인스턴스의 상태 전이표와, 전이마다 함께 기록되는 값. */
 class InstanceTransitionTest {
 
 	private static final Instant T0 = Instant.parse("2026-11-17T05:00:13Z");
 	private static final Gpu CARD = mock(Gpu.class);
 
-	/** 문서의 표: 현재 상태 → 전이할 수 있는 상태. 끝난 상태에서는 다른 상태로 바뀌지 않는다 */
+	/** 기대하는 전이표: 현재 상태 → 전이할 수 있는 상태. 끝난 상태에서는 다른 상태로 바뀌지 않는다 */
 	private static final Map<InstanceStatus, Set<InstanceStatus>> DOCUMENTED = Map.of(
 			REQUESTED, EnumSet.of(PROVISIONING, REJECTED, FAILED, STOPPING),
 			PROVISIONING, EnumSet.of(RUNNING, FAILED, STOPPING),
@@ -106,7 +106,7 @@ class InstanceTransitionTest {
 		assertThat(instance.apply(InstanceTransition.stopping(EndReason.USER_STOP, null))).isFalse();
 		assertThat(instance.getEndReason()).isEqualTo(EndReason.ADMIN_STOP);
 
-		// 3시간 21분 7초 뒤에 종료됐다. 요율 50이면 167.60이다(API 명세서 4.7의 예)
+		// 3시간 21분 7초 뒤에 종료됐다. 요율 50이면 167.60이다
 		Instant endedAt = T0.plusSeconds(3 * 3600 + 21 * 60 + 7);
 		assertThat(instance.accruedCredit(T0.plusSeconds(3600))).isEqualByComparingTo("50.00");
 		instance.apply(InstanceTransition.stopped(EndReason.KILLED, null, endedAt));
@@ -123,7 +123,7 @@ class InstanceTransitionTest {
 		assertThat(failed.accruedCredit(T0.plusSeconds(3600))).isEqualTo(new BigDecimal("0.00"));
 	}
 
-	/** 지정한 상태로 가는 전이 하나 */
+	/** to 상태로 가는 전이 하나 */
 	private static InstanceTransition to(InstanceStatus to) {
 		return switch (to) {
 			case PROVISIONING -> InstanceTransition.provisioning(new Placement(CARD, 1920, 13));
@@ -137,7 +137,7 @@ class InstanceTransitionTest {
 		};
 	}
 
-	/** 지정한 상태의 인스턴스. 접수 상태에서 표의 경로를 따라 해당 상태까지 전이시킨다 */
+	/** status 상태의 인스턴스. 접수 상태에서 표의 경로를 따라 status까지 전이시킨다 */
 	private static Instance instanceIn(InstanceStatus status) {
 		Instance instance = Instance.request(User.pending("2020112028", "이서준", "hash"),
 				Tier.of("v2.micro", TierColor.BLACK, 1664, ComputeMode.SHARE, 100, new BigDecimal("50.00"), true, true),

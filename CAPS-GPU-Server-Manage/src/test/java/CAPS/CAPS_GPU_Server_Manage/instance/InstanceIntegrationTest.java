@@ -42,10 +42,10 @@ import CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceTimeoutJob;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /**
- * 6단계(인스턴스)를 실제 PostgreSQL에서 확인한다. Runner가 아직 없어 상태는 접수(REQUESTED)와 종료 중(STOPPING)까지만 바뀐다.
- * 카드에 배치된 인스턴스가 필요한 테스트에서는 직접 넣는다. 배치는 Runner의 배치 보고로 이루어지는데, 보고 처리는 Runner 연동 단계에서 구현한다.
+ * 인스턴스 API(생성, 종료, 강제 종료, 목록)와 요청 무응답 처리를 실제 PostgreSQL에서 확인한다.
+ * Runner 보고 처리가 아직 없어, API만으로는 상태가 접수(REQUESTED)와 종료 중(STOPPING)까지만 바뀐다. 카드에 배치된 인스턴스가 필요한 테스트에서는 직접 넣는다.
  * 테이블은 여러 테스트가 함께 사용하므로, 테스트마다 자기가 만든 장비, 티어, 인스턴스의 id로만 확인한다.
- * 숫자는 API 명세서 7.3의 예(RTX 2060 SUPER: 풀 7,784, 손실 160, 여유분 64)를 따른다.
+ * 숫자는 RTX 2060 SUPER의 예(풀 7,784, 손실 160, 여유분 64)를 따른다.
  */
 class InstanceIntegrationTest extends IntegrationTestSupport {
 
@@ -182,7 +182,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 			assertThat(jdbcTemplate.queryForObject("SELECT image_reference FROM instance WHERE id = ?", String.class,
 					instanceId)).isEqualTo("registry.test.example/inst:1");
 		} finally {
-			// 빈 자리가 있는 이 실습 티어가 다른 테스트의 수강생에게 기본 티어로 지정되지 않도록 비활성화해 둔다
+			// 빈 자리가 있는 이 실습 티어가 다른 테스트의 수강생에게 미리 선택되는 티어(defaultTierId)가 되지 않도록 비활성화해 둔다
 			jdbcTemplate.update("UPDATE tier SET enabled = FALSE WHERE id = ?", practice);
 		}
 	}
@@ -214,7 +214,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		call(other, get(INSTANCES + "/{id}", waiting)).andExpect(status().isNotFound());
 		call(admin, get(INSTANCES + "/{id}", waiting)).andExpect(status().isOk());
 
-		// 강제 종료 접수: 사유가 있어야 하고 상태가 접수, 준비, 실행 중인 인스턴스만 강제 종료할 수 있다
+		// 강제 종료 접수: 사유가 있어야 하고 상태가 접수, 준비 중, 실행 중인 인스턴스만 강제 종료할 수 있다
 		call(admin, post(ADMIN_INSTANCES + "/{id}/force-stop", forced), "{\"reason\": \"  \"}")
 				.andExpect(status().isBadRequest());
 		call(researcher, post(ADMIN_INSTANCES + "/{id}/force-stop", forced), "{\"reason\": \"시험\"}")
@@ -257,7 +257,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.endReason").value("ADMIN_STOP"))
 				.andExpect(jsonPath("$.endMessage").value("장시간 유휴 상태"));
 
-		// 종료된 인스턴스는 종료 요청도 강제 종료 요청도 거절한다
+		// 끝난 인스턴스는 종료 요청도 강제 종료 요청도 거절한다
 		call(researcher, delete(INSTANCES + "/{id}", waiting))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
@@ -265,13 +265,13 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
 
-		// 종료된 인스턴스의 이름을 다시 사용하면 새 인스턴스가 생긴다(되살리기). 목록은 최신순이다
+		// 끝난 인스턴스의 이름을 다시 사용하면 새 인스턴스가 생긴다. 목록은 최신순이다
 		int revived = idOf(create(researcher, tier, stage.imageId(), "old").andExpect(status().isCreated()));
 		call(researcher, get(INSTANCES))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[*].id").value(contains(revived)))
 				.andExpect(jsonPath("$.totalElements").value(1));
-		// latest: 활성 인스턴스 전부와 이름별로 가장 최근에 종료된 인스턴스 하나. 같은 이름의 활성 인스턴스가 있으면 종료된 인스턴스는 제외된다
+		// latest: 활성 인스턴스 전부와 이름별로 가장 최근에 끝난 인스턴스 하나. 같은 이름의 활성 인스턴스가 있으면 끝난 인스턴스는 제외된다
 		call(researcher, get(INSTANCES).param("scope", "latest"))
 				.andExpect(jsonPath("$.content[*].id").value(contains(revived, forced, waiting)))
 				.andExpect(jsonPath("$.content[*].status").value(contains("REQUESTED", "STOPPED", "FAILED")));
@@ -310,7 +310,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(0)))
 				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(1, 2)));
 
-		// micro 자리에 하나가 배치됐다(설정값 1,824 = 1,664 + 손실 160. 차감량은 여유분 64를 더한 1,888)
+		// micro 자리에 하나가 배치됐다(메모리 제한값 1,824 = 1,664 + 손실 160. 필요량은 여유분 64를 더한 1,888)
 		int first = place("instcount", micro, stage, null, "RUNNING", 1664, 1824, 25);
 		call(admin, get(NODES))
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(1)))
@@ -330,7 +330,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.sshCommand").value((Object) null))
 				.andExpect(jsonPath("$.connection").value((Object) null));
 
-		// small 자리에도 하나가 배치됐다. 종료 중인 인스턴스도 종료되기 전까지는 자리를 차지한다
+		// small 자리에도 하나가 배치됐다. 종료 중인 인스턴스도 끝나기 전까지는 자리를 차지한다
 		int second = place("instcount", small, stage, "big", "STOPPING", 3648, 3808, null);
 		// micro 자리가 하나 남았지만 장비의 상한 2가 찼으므로 빈 자리는 0이다
 		call(admin, get(NODES))
@@ -435,7 +435,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 
 	/**
 	 * 카드에 배치된 인스턴스를 직접 넣고 id를 반환한다. Runner의 배치 보고와 실행 보고를 받았을 때의 처리를 대신한다.
-	 * vramLimitMib는 카드에 적용한 설정값(가용 크기 + 손실)이다.
+	 * vramLimitMib는 메모리 제한값(가용 크기 + 손실)이다.
 	 */
 	private int place(String studentNo, int tierId, Stage stage, String name, String status, int usableMib,
 			int vramLimitMib, Integer computeLimitPct) {
@@ -447,7 +447,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				name == null ? studentNo : studentNo + "-" + name, status, usableMib, vramLimitMib, computeLimitPct);
 	}
 
-	/** 지정한 시간이 지난 것처럼 실행하는 요청 무응답 처리. 기다리지 않고 제한 시간이 지난 뒤의 동작을 확인한다 */
+	/** later만큼 시간이 지난 것처럼 실행하는 요청 무응답 처리. 기다리지 않고 제한 시간이 지난 뒤의 동작을 확인한다 */
 	private InstanceTimeoutJob timeoutJobAfter(Duration later) {
 		return new InstanceTimeoutJob(instanceRepository, instanceService, properties,
 				Clock.offset(Clock.systemUTC(), later));
@@ -509,7 +509,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		return call(token, request.contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
-	/** 지정한 자리 구성대로 카드를 나눈다. */
+	/** entries의 자리 구성대로 카드를 나눈다. */
 	private ResultActions assign(String token, int gpuId, String... entries) throws Exception {
 		return call(token, put(ADMIN_GPUS + "/{id}/tiers", gpuId), "{\"tiers\": [" + String.join(", ", entries) + "]}");
 	}

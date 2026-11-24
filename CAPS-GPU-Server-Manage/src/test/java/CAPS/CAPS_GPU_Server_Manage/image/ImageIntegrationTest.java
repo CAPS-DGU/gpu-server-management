@@ -28,7 +28,7 @@ import com.jayway.jsonpath.JsonPath;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /**
- * 4단계(이미지, 설정) 중 이미지의 기본 지정과 목록을 실제 PostgreSQL에서 확인한다.
+ * 이미지의 기본 지정과 목록을 실제 PostgreSQL에서 확인한다.
  * 이미지 테이블은 여러 테스트가 함께 사용하므로, 테스트마다 자기가 만든 이미지의 id로만 확인한다.
  */
 class ImageIntegrationTest extends IntegrationTestSupport {

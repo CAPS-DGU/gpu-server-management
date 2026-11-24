@@ -104,7 +104,7 @@ class SshPublicKeyTest {
 				arguments("앞에 적은 종류와 본문 안의 종류가 다름", "ssh-rsa " + ed25519Blob),
 				arguments("ed25519 키가 32바이트가 아님", "ssh-ed25519 " + wire(ascii("ssh-ed25519"), new byte[31])),
 				arguments("본문 뒤에 남는 값", "ssh-ed25519 " + wire(ascii("ssh-ed25519"), new byte[32], new byte[1])),
-				arguments("RSA의 수가 비어 있음", "ssh-rsa " + wire(ascii("ssh-rsa"), new byte[0], new byte[0])),
+				arguments("RSA의 지수와 모듈러스가 비어 있음", "ssh-rsa " + wire(ascii("ssh-rsa"), new byte[0], new byte[0])),
 				arguments("ECDSA의 곡선 이름이 종류와 다름",
 						"ecdsa-sha2-nistp256 " + wire(ascii("ecdsa-sha2-nistp256"), ascii("nistp384"), uncompressedPoint)),
 				arguments("ECDSA의 점이 압축 형식",

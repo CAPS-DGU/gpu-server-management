@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditMath.Charging;
 
-/** 크레딧 계산. 숫자는 API 명세서 4.6과 4.7의 예다. */
+/** 크레딧 계산(CreditMath). */
 class CreditMathTest {
 
 	private static final Instant NOW = Instant.parse("2026-11-17T05:00:13Z");

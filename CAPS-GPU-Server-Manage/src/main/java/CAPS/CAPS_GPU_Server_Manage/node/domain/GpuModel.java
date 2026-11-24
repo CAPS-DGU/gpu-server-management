@@ -15,8 +15,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 그래픽카드 모델. 측정 상수(손실, 여유분)의 단위다. 같은 모델의 카드는 이 값을 공유한다.
- * 행은 측정 보고가 만든다(Runner 연동 단계).
+ * 그래픽카드 모델. 손실과 여유분은 카드마다 따로 두지 않고 모델마다 하나씩 둔다.
+ * 행은 측정 보고가 만든다(RunnerReportService.reportCalibration, 아직 구현하지 않았다).
  */
 @Entity
 @Table(name = "gpu_model")
@@ -36,11 +36,11 @@ public class GpuModel {
 	@Column(name = "vram_mib", nullable = false)
 	private int vramMib;
 
-	/** 손실. 티어의 가용 크기에 이 값을 더한 것이 카드에 적용하는 설정값이다 */
+	/** 손실(MiB). 인스턴스의 GPU 메모리 제한값(vramLimitMib)은 티어의 가용 크기 + 손실이다 */
 	@Column(name = "loss_mib", nullable = false)
 	private int lossMib;
 
-	/** 배정 여유분 */
+	/** 여유분(MiB). 자리 하나의 필요량은 가용 크기 + 손실 + 여유분이다(SlotMath.needMib) */
 	@Column(name = "margin_mib", nullable = false)
 	private int marginMib;
 

@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.util.Collection;
 
 /**
- * 크레딧 계산(ERD 5장, API 명세서 4.6). 상태가 없어 어디서나 호출할 수 있다. 공식은 여기 한 곳에만 둔다.
+ * 크레딧 계산. 상태가 없어 어디서나 호출할 수 있다. 공식은 여기 한 곳에만 둔다.
  * 금액은 소수 둘째 자리까지, 남은 시간은 소수 첫째 자리까지 반올림한다.
  */
 public final class CreditMath {

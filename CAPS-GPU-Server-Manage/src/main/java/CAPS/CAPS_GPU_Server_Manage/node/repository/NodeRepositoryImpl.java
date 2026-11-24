@@ -23,7 +23,7 @@ import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardSeat;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 장비 목록과 카드별 자리. 자리와 사용 중인 수는 읽기 전용 집계라 gpu_tier, tier, instance를 여기서 직접 조회한다.
+ * 장비 목록과 카드별 자리. gpu_tier, tier, instance는 다른 도메인의 테이블이지만 읽기 전용 집계라 직접 조회한다.
  * 자리 수정은 tier 도메인의, 인스턴스 수정은 instance 도메인의 Service가 담당한다.
  */
 @RequiredArgsConstructor
@@ -87,7 +87,6 @@ public class NodeRepositoryImpl implements NodeRepositoryCustom {
 						row -> row.get(count).intValue()));
 	}
 
-	/** 장비의 카드에 배치된 활성 인스턴스를 장비별로 센다. */
 	@Override
 	public Map<Long, Long> countActiveInstancesByNode() {
 		NumberExpression<Long> count = instance.count();

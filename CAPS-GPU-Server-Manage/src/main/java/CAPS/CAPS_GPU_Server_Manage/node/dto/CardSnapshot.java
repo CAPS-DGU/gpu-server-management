@@ -9,7 +9,7 @@ import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardSeat;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.SlotMath;
 
 /**
- * 카드 한 장을 조회한 결과: 카드(장비와 모델 포함), 카드를 나눈 결과, 현재 사용 중인 몫의 합계.
+ * 카드 한 장을 조회한 결과: 카드(장비와 모델 포함), 카드를 나눈 결과, 현재 사용 중인 양의 합계.
  * 응답으로 반환하지 않고 Service 사이에서 주고받는다. 장비 응답과 그래픽카드 응답을 모두 이 값으로 만든다.
  */
 public record CardSnapshot(Gpu gpu, NodeRef node, CardPlan plan, long allocatedMib) {
@@ -23,7 +23,7 @@ public record CardSnapshot(Gpu gpu, NodeRef node, CardPlan plan, long allocatedM
 		return planOf(gpu, seats);
 	}
 
-	/** 사용 중인 몫의 비율(%). 100을 넘으면 100.0으로 자른다 */
+	/** 사용 중인 양의 비율(%). 100을 넘으면 100.0으로 자른다 */
 	public BigDecimal allocatedPct() {
 		return SlotMath.pct(Math.min(allocatedMib, gpu.getPoolMib()), gpu.getPoolMib());
 	}

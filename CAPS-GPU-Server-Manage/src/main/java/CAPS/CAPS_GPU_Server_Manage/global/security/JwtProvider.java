@@ -34,7 +34,7 @@ public class JwtProvider {
 		byte[] secret = appProperties.jwt().secret().getBytes(StandardCharsets.UTF_8);
 		// 키가 짧으면 애플리케이션이 시작되지 않는다. 오류 메시지는 로그에 남으므로 값을 넣지 않는다
 		if (secret.length < MIN_SECRET_BYTES) {
-			throw new IllegalStateException("로그인 토큰 서명 키(JWT_SECRET)는 32바이트 이상이어야 합니다.");
+			throw new IllegalStateException("액세스 토큰 서명 키(JWT_SECRET)는 32바이트 이상이어야 합니다.");
 		}
 		this.key = Keys.hmacShaKeyFor(secret);
 		this.accessTtl = appProperties.jwt().accessTtl();

@@ -23,8 +23,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 모든 예외를 API 명세서 1.4의 오류 응답으로 변환한다. 보안 필터에서 발생한 오류도 여기서 처리한다.
- * 거절한 요청(4xx)은 DEBUG로, 서버 오류(5xx)는 ERROR로 남긴다. 요청 본문은 남기지 않는다.
+ * 모든 예외를 오류 응답(ApiErrorResponse)으로 변환한다. 보안 필터에서 발생한 오류도 여기서 처리한다.
+ * 거절한 요청(4xx와 501)은 DEBUG로, 처리하지 못한 예외(500)는 ERROR로 남긴다. 요청 본문은 남기지 않는다.
  */
 @Slf4j
 @RestControllerAdvice
@@ -77,7 +77,11 @@ public class GlobalExceptionHandler {
 		return respond(request, ErrorCode.FORBIDDEN);
 	}
 
-	/** 위에서 처리하지 않은 예외. 스프링이 상태 코드를 정해 둔 예외는 그 코드로, 나머지는 500으로 응답한다. */
+	/**
+	 * 위에서 처리하지 않은 예외. 스프링이 4xx 상태 코드를 정해 둔 예외(415 등)는 그 상태 코드로 응답하고,
+	 * 오류 코드는 404면 NOT_FOUND, 그 밖에는 VALIDATION_FAILED를 사용한다.
+	 * 나머지 예외는 500 INTERNAL_ERROR로 응답하고 ERROR 로그를 남긴다.
+	 */
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity<ApiErrorResponse> handleOthers(Exception e, HttpServletRequest request) {
 		if (e instanceof ErrorResponse springError) {

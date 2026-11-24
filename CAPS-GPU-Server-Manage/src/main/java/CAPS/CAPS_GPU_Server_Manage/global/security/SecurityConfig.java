@@ -24,7 +24,7 @@ import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 보안 설정. 세션 없이 토큰으로만 인증한다. 사용자와 관리자는 액세스 토큰(JWT)으로, Runner는 Runner 토큰으로 인증한다.
+ * 보안 설정. HTTP 세션을 만들지 않고 요청마다 토큰으로 인증한다. 사용자와 관리자는 액세스 토큰(JWT)으로, Runner는 Runner 토큰으로 인증한다.
  * 필터에서 발생한 인증 오류와 권한 오류도 GlobalExceptionHandler를 거쳐 같은 형식으로 응답한다.
  */
 @Slf4j
@@ -75,7 +75,7 @@ public class SecurityConfig {
 						.requestMatchers("/api/v1/auth/**").permitAll()
 						.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 						.requestMatchers("/api/v1/**").authenticated()
-						// Runner 연동 API는 위의 체인이 처리한다. 접근 계층 연동 API는 구현할 때 전용 토큰 필터와 함께 추가한다
+						// /internal/runner/**는 위의 runnerFilterChain이 처리한다. 그 밖의 /internal/** 경로는 아직 없으므로 모두 거절한다
 						.requestMatchers("/internal/**").denyAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers("/actuator/**").denyAll()
@@ -85,7 +85,7 @@ public class SecurityConfig {
 		return http.build();
 	}
 
-	/** 두 체인의 공통 설정. 세션과 로그인 화면을 사용하지 않고, 인증 오류와 권한 오류를 오류 응답으로 반환한다 */
+	/** 두 체인의 공통 설정. HTTP 세션과 스프링 시큐리티의 기본 로그인 화면을 사용하지 않고, 인증 오류와 권한 오류를 오류 응답으로 반환한다 */
 	private static HttpSecurity stateless(HttpSecurity http, HandlerExceptionResolver exceptionResolver)
 			throws Exception {
 		return http
@@ -108,7 +108,7 @@ public class SecurityConfig {
 		return new BCryptPasswordEncoder();
 	}
 
-	/** 스프링이 기본 계정과 임시 비밀번호를 만들지 않게 한다. 로그인은 AuthService가 처리한다. */
+	/** 스프링 시큐리티가 기본 계정(user)과 무작위 비밀번호를 자동으로 만들지 않게 한다. 로그인은 AuthService가 처리한다. */
 	@Bean
 	UserDetailsService userDetailsService() {
 		return username -> {

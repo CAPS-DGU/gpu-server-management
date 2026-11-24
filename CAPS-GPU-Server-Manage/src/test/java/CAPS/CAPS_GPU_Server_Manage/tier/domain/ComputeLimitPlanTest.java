@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.ComputeLimitPlan.Bundle;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.ComputeLimitPlan.Limit;
 
-/** 자리의 연산 상한. 숫자는 ERD 5장 "연산 상한"의 표 그대로다. */
+/** 자리의 연산 상한(ComputeLimitPlan). */
 class ComputeLimitPlanTest {
 
 	/** 티어의 id. 값 자체에는 의미가 없다 */
@@ -27,7 +27,7 @@ class ComputeLimitPlanTest {
 
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("documentedPlans")
-	@DisplayName("버림한 값에 남은 %를 큰 티어부터 1씩 나눠 주고, 모두 더하면 100이다")
+	@DisplayName("자리마다 풀 대비 필요량(%)을 버림한 값에, 남은 %를 큰 티어의 자리부터 1씩 나눠 준다. 모두 더하면 100이다")
 	void documentedPlans(String label, int poolMib, List<Bundle> bundles, Map<Long, Limit> expected) {
 		Map<Long, Limit> limits = ComputeLimitPlan.of(poolMib, bundles);
 
@@ -39,7 +39,7 @@ class ComputeLimitPlanTest {
 	}
 
 	static Stream<Arguments> documentedPlans() {
-		// 필요량 = 가용 크기 + 손실 + 여유분
+		// 필요량 = 가용 크기 + 손실 + 여유분. 아래 주석의 숫자는 자리별 연산 상한이다. 가운뎃점은 티어를, 쉼표는 같은 티어의 자리를 나눈다
 		return Stream.of(
 				// 버림한 값 49 · 24 · 12, 12 → 남은 3 → 50 · 25 · 13, 12
 				arguments("4080 SUPER: medium 1 + small 1 + micro 2", 15904,

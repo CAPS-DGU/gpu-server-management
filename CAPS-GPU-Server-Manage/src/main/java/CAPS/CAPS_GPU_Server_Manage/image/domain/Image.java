@@ -34,7 +34,7 @@ public class Image {
 	@Column(nullable = false, length = 20)
 	private ImageKind kind;
 
-	/** 레지스트리 주소. 가능하면 digest로 고정한 값이다 */
+	/** 이미지 주소(레지스트리 경로 포함). 가능하면 digest로 고정한 값이다 */
 	@Column(nullable = false, length = 255)
 	private String reference;
 
@@ -42,7 +42,7 @@ public class Image {
 	@Column(columnDefinition = "text")
 	private String libraries;
 
-	/** 이미지를 마지막으로 만든 시각 */
+	/** 이미지를 마지막으로 빌드한 시각 */
 	@Column(name = "built_at")
 	private Instant builtAt;
 
@@ -93,7 +93,7 @@ public class Image {
 		this.enabled = enabled;
 	}
 
-	/** 기본 이미지로 지정한다. 다른 이미지의 기본 지정을 먼저 해제한 뒤에 호출한다(ImageService). 해제하는 메서드는 없다 */
+	/** 기본 이미지로 지정한다. 다른 이미지의 기본 지정을 먼저 해제한 뒤에 호출한다(ImageService). 해제는 엔티티가 아니라 일괄 수정 쿼리로 한다(ImageRepositoryCustom.clearDefault) */
 	public void markDefault() {
 		this.defaultImage = true;
 	}

@@ -13,12 +13,12 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 
 /**
  * 사용자가 붙여 넣은 SSH 공개 키 한 줄("종류 본문 설명")을 검사한 결과.
- * 허용하는 종류는 ssh-ed25519, ssh-rsa(2048비트 이상), ecdsa-sha2-nistp256/384/521이다(API 명세서 4.4).
+ * 허용하는 종류는 ssh-ed25519, ssh-rsa(2048비트 이상), ecdsa-sha2-nistp256/384/521이다.
  * 종류 이름만 확인하지 않고 본문을 디코딩해 내부 구조까지 검사하며, 맞지 않으면 SSH_KEY_INVALID로 거절한다.
  *
  * @param keyType     종류. 예: ssh-ed25519
  * @param line        저장할 한 줄. 종류, 본문, 설명을 공백 하나로 구분한다
- * @param fingerprint 지문. ssh-keygen -l 이 출력하는 SHA256:… 형식
+ * @param fingerprint 지문. ssh-keygen -l이 출력하는 SHA256:… 형식
  */
 public record SshPublicKey(String keyType, String line, String fingerprint) {
 
@@ -49,7 +49,7 @@ public record SshPublicKey(String keyType, String line, String fingerprint) {
 		// 이 줄은 접속을 허용할 키 목록(authorized_keys)에 그대로 들어간다.
 		// 줄바꿈이 섞이면 검사하지 않은 줄이 끼어들 수 있으므로 한 줄만 허용한다
 		if (text.chars().anyMatch(c -> Character.isISOControl(c) && c != '\t')) {
-			throw invalid("공개 키는 한 줄이어야 합니다. 공개 키(.pub) 파일의 내용을 키 하나만 붙여 넣어 주세요.");
+			throw invalid("공개 키는 한 줄이어야 합니다. 공개 키(.pub) 파일에서 키 하나만 붙여 넣어 주세요.");
 		}
 
 		String[] parts = text.split("[ \t]+", 3);
@@ -76,7 +76,7 @@ public record SshPublicKey(String keyType, String line, String fingerprint) {
 
 	/** 본문(RFC 4253 6.6)이 키 종류에 맞는 구조인지 검사한다. 남는 바이트가 있어도 거절한다. */
 	private static void verifyStructure(String keyType, ByteBuffer blob) {
-		// 본문 맨 앞에도 종류 이름이 들어 있다. 앞에 적힌 종류와 같아야 한다
+		// 본문 안에도 종류 이름이 들어 있다. 줄 맨 앞에 적힌 종류와 같아야 한다
 		if (!keyType.equals(text(next(blob)))) {
 			throw invalid();
 		}

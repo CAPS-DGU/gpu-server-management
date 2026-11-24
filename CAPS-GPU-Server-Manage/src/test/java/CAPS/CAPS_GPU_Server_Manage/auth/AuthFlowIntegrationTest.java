@@ -41,7 +41,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.Cookie;
 
-/** 1단계(인증, 계정)의 완료 기준을 실제 PostgreSQL에서 확인한다. */
+/** 가입 신청, 로그인, 재발급, 로그아웃, 비밀번호 변경과 시도 제한을 실제 PostgreSQL과 Redis에서 확인한다. */
 class AuthFlowIntegrationTest extends IntegrationTestSupport {
 
 	private static final String REFRESH_COOKIE = "refresh_token";
@@ -194,7 +194,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("만료된 토큰은 TOKEN_EXPIRED, 토큰이 없으면 TOKEN_INVALID, 없는 경로는 404 오류 응답")
+	@DisplayName("만료된 토큰에는 TOKEN_EXPIRED, 토큰이 없으면 TOKEN_INVALID, 없는 경로에는 404를 반환하고, 형식이 잘못된 입력과 1MB를 넘는 본문은 400으로 거절한다")
 	void tokenErrorsAndUnknownPath() throws Exception {
 		Instant now = Instant.now();
 		String expired = Jwts.builder()
@@ -233,7 +233,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("비밀번호를 여러 번 틀리면 해당 계정의 로그인과 비밀번호 변경을 한동안 거절하고, 그동안에는 맞는 비밀번호도 거절한다")
+	@DisplayName("비밀번호를 한도만큼 틀린 계정은 로그인과 비밀번호 변경이 한동안 거절되고, 그동안에는 맞는 비밀번호도 거절된다")
 	void repeatedWrongPasswordsAreLimited() throws Exception {
 		insertUser("lockme01", "STUDENT", "ACTIVE", false);
 		insertUser("lockme02", "STUDENT", "ACTIVE", false);

@@ -55,10 +55,10 @@ import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
 
 /**
- * 7단계(크레딧)를 실제 PostgreSQL에서 확인한다.
+ * 크레딧 API(부여, 조정, 내역, 내 크레딧)와 사용분 정산을 실제 PostgreSQL에서 확인한다.
  * Runner가 아직 없어, 인스턴스의 배치, 실행, 종료 보고는 테스트에서 상태 전이(InstanceService.transit)를 직접 호출해 대신한다.
  * 테이블은 여러 테스트가 함께 사용하므로, 테스트마다 자기가 만든 계정과 인스턴스의 id로만 확인한다.
- * 정산의 숫자는 API 명세서 4.7의 예(요율 50으로 3시간 21분 7초에 167.60)를 따른다.
+ * 정산의 숫자는 요율 50으로 3시간 21분 7초에 167.60인 예를 따른다.
  */
 class CreditIntegrationTest extends IntegrationTestSupport {
 
@@ -229,7 +229,7 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 		assertThat(together(single)).containsOnly(201);
 		assertThat(balance(first)).isEqualTo("360.00");
 		assertThat(lines(first)).isEqualTo(8);
-		// 항목마다 기록된 직후 잔액은 순서대로 누적된 값이다. 같은 잔액에서 시작한 항목이 둘이면 중복된 값이 생긴다
+		// 항목마다 기록된 직후 잔액은 순서대로 누적된 값이라 여덟 개가 모두 다르고, 가장 큰 값이 최종 잔액 360이다
 		assertThat(jdbcTemplate.queryForObject("SELECT count(DISTINCT balance_after) FROM credit_transaction "
 				+ "WHERE user_id = ?", Integer.class, first)).isEqualTo(8);
 		assertThat(jdbcTemplate.queryForObject("SELECT max(balance_after)::text FROM credit_transaction "
@@ -247,7 +247,7 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("실행된 인스턴스가 끝나면 사용분이 정산된다. 원장에 사용 항목 하나가 생기고 잔액이 줄며, 내 크레딧의 추정 잔액과 감소 속도도 그에 맞게 바뀐다")
+	@DisplayName("실행된 인스턴스가 끝나면 사용분이 정산된다. 원장에 사용분 항목 하나가 생기고 잔액이 줄며, 내 크레딧의 추정 잔액과 감소 속도도 그에 맞게 바뀐다")
 	void endedInstanceIsSettled() throws Exception {
 		insertUser("credadmin3", "ADMIN", "ACTIVE", false);
 		insertUser("credrun", "RESEARCHER", "ACTIVE", false);
@@ -281,7 +281,7 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 				.andExpect(content().string(containsString("\"burnRatePerHour\":50.00")))
 				.andExpect(jsonPath("$.hoursLeft").value(16.6));
 
-		// 종료를 요청해도 종료될 때까지는 과금 중이고, 원장에 사용 항목은 아직 없다
+		// 종료를 요청해도 종료될 때까지는 과금 중이고, 원장에 사용분 항목은 아직 없다
 		call(researcher, delete(INSTANCES + "/{id}", instance))
 				.andExpect(status().isAccepted())
 				.andExpect(jsonPath("$.status").value("STOPPING"));

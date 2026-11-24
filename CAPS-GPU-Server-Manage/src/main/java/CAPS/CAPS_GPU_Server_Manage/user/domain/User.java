@@ -39,7 +39,7 @@ public class User {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** 학번. 로그인 ID이자 SSH 사용자 이름의 앞부분 */
+	/** 학번. 로그인 ID이고, 인스턴스의 접속 이름(학번 또는 학번-인스턴스 이름)에도 사용한다 */
 	@Column(name = "student_no", nullable = false, unique = true, length = 20)
 	private String studentNo;
 
@@ -62,10 +62,14 @@ public class User {
 	@Column(nullable = false, length = 20)
 	private UserStatus status;
 
-	/** 관리자가 비밀번호를 초기화하면 true. 변경하기 전에는 다른 API를 사용할 수 없다 */
+	/** 관리자가 비밀번호를 초기화하면 true. 변경하기 전에는 내 정보 조회와 비밀번호 변경만 할 수 있다 */
 	@Column(name = "must_change_password", nullable = false)
 	private boolean mustChangePassword;
 
+	/**
+	 * 정산된 크레딧 잔액. 관리자의 부여와 조정, 끝난 인스턴스의 사용분만 반영된다.
+	 * 과금 중인 인스턴스의 사용분까지 뺀 값은 추정 잔액이라 하고 CreditMath가 계산한다
+	 */
 	@Column(name = "credit_balance", nullable = false, precision = 12, scale = 2)
 	private BigDecimal creditBalance;
 

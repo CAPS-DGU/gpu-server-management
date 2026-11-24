@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 내부 API의 토큰 검증. 토큰을 설정하지 않은 서버는 통합 테스트에서는 실행할 수 없어 여기서 확인한다. */
+/** 내부 API의 토큰 검증. 통합 테스트는 토큰을 설정한 애플리케이션 하나를 함께 사용하므로, 토큰을 설정하지 않은 경우는 여기서 확인한다. */
 class InternalTokenFilterTest {
 
 	@Test

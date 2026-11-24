@@ -31,11 +31,11 @@ import com.jayway.jsonpath.JsonPath;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /**
- * 5단계(장비, 그래픽카드, 티어) 중 카드 나누기, 티어, 사용자에게 표시되는 자리를 실제 PostgreSQL에서 확인한다.
- * 숫자는 API 명세서 7.3의 예(RTX 2060 SUPER: 풀 7,784, 손실 160, 여유분 64)를 따른다.
+ * 카드 나누기, 티어, 사용자에게 표시되는 자리를 실제 PostgreSQL에서 확인한다.
+ * 숫자는 RTX 2060 SUPER의 예(풀 7,784, 손실 160, 여유분 64)를 따른다.
  * 테이블은 여러 테스트가 함께 사용하므로, 테스트마다 자기가 만든 카드와 티어의 id로만 확인한다.
  * 실습 티어는 사용자에게 표시되는 자리를 확인하는 테스트(userSeatsAppearAfterOpen)에서만 만든다.
- * 수강생의 기본 티어가 다른 테스트의 티어로 지정되지 않게 하기 위해서다.
+ * 수강생에게 미리 선택되는 티어(defaultTierId)가 다른 테스트의 티어가 되지 않게 하기 위해서다.
  */
 class TierIntegrationTest extends IntegrationTestSupport {
 
@@ -255,7 +255,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		call(admin, post(NODES + "/{id}/open", nodeId)).andExpect(status().isOk());
 		expectSeats(researcher, small, 1, 1);
 		expectSeats(researcher, micro, 2, 2);
-		// 연구자에게는 기본 티어를 지정하지 않고, 카드와 연산 상한, 비활성화된 티어는 응답에 포함하지 않는다
+		// 연구자에게는 미리 선택되는 티어(defaultTierId)가 없고, 카드와 연산 상한, 비활성화된 티어는 응답에 포함하지 않는다
 		call(researcher, get(TIERS))
 				.andExpect(jsonPath("$.defaultTierId").value((Object) null))
 				.andExpect(jsonPath("$.tiers[*].id").value(not(hasItem(hidden))))
@@ -302,7 +302,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		return call(token, request.contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
-	/** 지정한 자리 구성대로 카드를 나눈다. 자리를 지정하지 않으면 빈 배열을 보낸다. */
+	/** entries의 자리 구성대로 카드를 나눈다. entries가 없으면 빈 배열을 보낸다. */
 	private ResultActions assign(String token, int gpuId, String... entries) throws Exception {
 		return call(token, put(ADMIN_GPUS + "/{id}/tiers", gpuId), "{\"tiers\": [" + String.join(", ", entries) + "]}");
 	}

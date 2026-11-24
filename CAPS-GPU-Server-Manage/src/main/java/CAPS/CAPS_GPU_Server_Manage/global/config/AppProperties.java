@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-/** application.yaml의 app.* 설정값. 값이 없거나 잘못되면 애플리케이션이 시작되지 않는다. */
+/** application.yaml의 app.* 설정값. 필수 값이 없거나 형식이 잘못되면 애플리케이션이 시작되지 않는다. */
 @Validated
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup signup, @NotNull @Valid Auth auth,
@@ -24,7 +24,7 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	/**
 	 * 액세스 토큰의 서명 키와 토큰 유효 시간.
 	 * 서명 키의 길이는 여기서 검사하지 않는다. 설정값 검증에 실패하면 시작 오류 메시지에 값이 그대로 출력되기 때문이다.
-	 * 길이는 키를 사용하는 JwtProvider가 값을 노출하지 않고 검사한다
+	 * 길이는 키를 사용하는 JwtProvider가 값을 노출하지 않고 검사한다.
 	 */
 	public record Jwt(
 			@NotBlank String secret,
@@ -40,15 +40,15 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	public record Auth(boolean refreshCookieSecure, @NotNull @Valid PasswordAttempts passwordAttempts) {
 
 		/**
-		 * 비밀번호를 틀린 횟수의 한도. window 안에 한도만큼 틀리면 window가 지날 때까지 해당 계정(또는 IP)의 로그인과
-		 * 비밀번호 변경을 거절한다
+		 * 비밀번호를 틀린 횟수의 한도. 최근 window 동안 틀린 횟수가 한도에 도달해 있으면 계정(또는 IP)의 로그인과
+		 * 비밀번호 변경을 거절한다.
 		 */
 		public record PasswordAttempts(@NotNull Duration window, @Min(1) int maxFailuresPerAccount,
 				@Min(1) int maxFailuresPerIp) {
 		}
 	}
 
-	/** 인스턴스 접속 안내. 화면에는 GET /config로 전달한다. 접속 주소는 환경마다 달라 기본값이 없다 */
+	/** 인스턴스 접속 안내. 화면에는 GET /config로 전달한다. 접속 주소는 환경마다 달라 기본값이 없다. */
 	public record Access(
 			@NotBlank(message = "접속 주소(ACCESS_HOST)가 비어 있습니다") String host,
 			@NotBlank String sshCommandTemplate) {
@@ -57,7 +57,7 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	/** 인스턴스 제한 */
 	public record Instance(@NotNull @Valid MaxActive maxActive) {
 
-		/** 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생과 그 밖의 역할이 다르다 */
+		/** 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생과 그 밖의 역할이 다르다. */
 		public record MaxActive(@Min(1) int student, @Name("default") @Min(1) int defaultLimit) {
 
 			public int forRole(Role role) {
@@ -66,36 +66,42 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 		}
 	}
 
-	/** 카드 나누기. 자리의 필요량 합계가 풀에 들어가는지 검사할 때 자리마다 적용하는 허용치(MiB)다 */
+	/**
+	 * 카드 나누기. 한 카드에 지정한 자리들의 메모리 필요량 합계가 카드의 풀(나눠 줄 수 있는 메모리)에 들어가는지 검사할 때,
+	 * 자리마다 이 값(MiB)만큼 모자라는 것은 허용한다.
+	 */
 	public record Tier(@Min(0) int smallerToleranceMib) {
 	}
 
-	/** 장비. 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다 */
+	/** 장비. 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다. */
 	public record Node(@Min(1) int offlineSeconds) {
 	}
 
 	/**
 	 * Runner 연동. requestTimeoutSeconds(초) 안에 Runner가 가져가지 않은 인스턴스 요청은 시작 실패로 처리한다.
-	 * apiToken은 Runner가 내부 API(/internal/runner/**)를 호출할 때 보내는 토큰이다.
-	 * 비밀 값이라 기본값이 없고, 설정하지 않은 서버는 내부 API 요청을 모두 거절한다.
-	 * 길이(32자 이상)는 서명 키와 같은 이유로 여기서 검사하지 않고, 토큰을 사용하는 SecurityConfig가 검사한다
+	 * apiToken은 Runner가 Runner 연동 API(/internal/runner/**)를 호출할 때 보내는 토큰이다.
+	 * 비밀 값이라 기본값이 없고, 설정하지 않은 백엔드는 Runner 연동 API 요청을 모두 거절한다.
+	 * 길이(32자 이상)는 서명 키와 같은 이유로 여기서 검사하지 않고, 토큰을 사용하는 SecurityConfig가 검사한다.
 	 */
 	public record Runner(@Min(1) int requestTimeoutSeconds, String apiToken) {
 
-		/** 빈 값도 설정하지 않은 것으로 본다 */
+		/** 빈 값도 설정하지 않은 것으로 본다. */
 		public Runner {
 			apiToken = apiToken == null || apiToken.isBlank() ? null : apiToken.strip();
 		}
 	}
 
-	/** 크레딧. enforce를 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 끄면 기록만 하고 잔액이 0 아래로 내려갈 수 있다 */
+	/**
+	 * 크레딧. enforce를 켜면 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 사용분을 뺀 값)이 0 이하인 사용자는
+	 * 새 인스턴스를 만들 수 없다. 끄면 사용분을 기록만 하므로 잔액이 0 아래로 내려갈 수 있다.
+	 */
 	public record Credit(boolean enforce) {
 	}
 
-	/** 웹 푸시. 공개 키를 설정하지 않은 서버는 푸시를 사용하지 않는다 */
+	/** 웹 푸시. 공개 키를 설정하지 않은 백엔드는 푸시를 사용하지 않는다. */
 	public record Push(String publicKey) {
 
-		/** 빈 값도 설정하지 않은 것으로 본다 */
+		/** 빈 값도 설정하지 않은 것으로 본다. */
 		public Push {
 			publicKey = publicKey == null || publicKey.isBlank() ? null : publicKey.strip();
 		}

@@ -19,7 +19,7 @@ import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 
 /**
  * 인스턴스의 상태 전이 하나. 어느 상태로 바뀌는지와 전이할 때 함께 기록할 값을 담는다.
- * 현재 상태에서 전이할 수 있는지도 여기서 판정한다(아키텍처 문서 8장, API 명세서 8.3의 표).
+ * 현재 상태에서 전이할 수 있는지도 여기서 판정한다.
  * 사용자 요청, 스케줄 작업, Runner 보고가 모두 이 객체를 만들어 InstanceService.transit에 전달한다.
  */
 public record InstanceTransition(InstanceStatus to, EndReason endReason, String endMessage, Instant occurredAt,
@@ -32,7 +32,7 @@ public record InstanceTransition(InstanceStatus to, EndReason endReason, String 
 			RUNNING, EnumSet.of(STOPPING, STOPPED, LOST),
 			STOPPING, EnumSet.of(STOPPED, LOST));
 
-	/** 배치 결과: 배치된 카드, 그 카드에 적용한 설정값(가용 크기 + 카드 모델의 손실), 배치된 자리의 연산 상한(제한을 끈 티어면 null) */
+	/** 배치 결과: 배치된 카드, 메모리 제한값(가용 크기 + 카드 모델의 손실), 배치된 자리의 연산 상한(제한을 끈 티어면 null) */
 	public record Placement(Gpu gpu, int vramLimitMib, Integer computeLimitPct) {
 
 		public Placement {
@@ -76,7 +76,7 @@ public record InstanceTransition(InstanceStatus to, EndReason endReason, String 
 	}
 
 	/**
-	 * 종료됨. 종료를 요청해 둔 인스턴스(STOPPING)가 종료된 것이면 요청할 때 기록한 사유가 그대로 남고 reason은 사용하지 않는다.
+	 * 종료됨. 종료를 요청해 둔 인스턴스(STOPPING)가 종료된 것이면 요청할 때 기록한 사유(end_reason)가 그대로 남고 reason은 사용하지 않는다. message는 null이 아니면 end_message를 덮어쓴다.
 	 * 실행 중(RUNNING)에서 곧바로 종료된 것이면 비정상 종료 사유(HOST_OOM, KILLED, VRAM_OVERUSE)를 지정한다.
 	 */
 	public static InstanceTransition stopped(EndReason reason, String message, Instant endedAt) {
@@ -93,7 +93,7 @@ public record InstanceTransition(InstanceStatus to, EndReason endReason, String 
 		return new InstanceTransition(FAILED, reason, message, endedAt, null, null);
 	}
 
-	/** 장비가 사라짐 */
+	/** 상실됨. 장비가 재부팅되거나 꺼지거나 회수되어 인스턴스가 없어졌다 */
 	public static InstanceTransition lost(String message, Instant endedAt) {
 		return new InstanceTransition(LOST, EndReason.NODE_LOST, message, endedAt, null, null);
 	}

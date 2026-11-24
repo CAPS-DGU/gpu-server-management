@@ -32,9 +32,9 @@ import lombok.NoArgsConstructor;
 /**
  * 인스턴스. 사용자가 티어와 이미지를 선택해 만든 실행 환경 하나다.
  * 티어의 가용 크기, 요율, 디스크 할당량과 이미지의 주소는 만들 때 복사해 둔다. 티어나 이미지를 나중에 수정해도 이미 만든 인스턴스의 값은 바뀌지 않는다.
- * 배치된 카드와 그 카드에 적용한 설정값은 Runner가 배치를 보고할 때 채워진다. 그 전에는 비어 있다.
- * 행은 삭제하지 않는다. 종료된 인스턴스도 이력으로 남고, 같은 접속 이름으로 새로 만들면 기존 홈 디렉터리를 이어받는다.
- * 수정할 때는 바뀐 컬럼만 저장한다(@DynamicUpdate). 웹 도구 스위치를 바꾸는 요청이 그사이의 상태 변경을 이전 값으로 되돌리지 않는다.
+ * 배치된 카드와 메모리 제한값은 Runner가 배치를 보고할 때 채워진다. 그 전에는 비어 있다.
+ * 행은 삭제하지 않는다. 끝난 인스턴스도 이력으로 남고, 같은 접속 이름으로 새로 만들면 기존 홈 디렉터리를 이어받는다.
+ * 수정할 때는 바뀐 컬럼만 저장한다(@DynamicUpdate). 한 요청이 일부 컬럼만 바꿀 때, 그사이 다른 요청이 바꾼 컬럼을 이전 값으로 덮어쓰지 않는다.
  */
 @Entity
 @Table(name = "instance")
@@ -65,7 +65,7 @@ public class Instance {
 	@JoinColumn(name = "gpu_id")
 	private Gpu gpu;
 
-	/** 인스턴스 이름. 비어 있으면 기본 인스턴스다 */
+	/** 인스턴스 이름. null이면 기본 인스턴스다 */
 	@Column(length = 20, updatable = false)
 	private String name;
 
@@ -85,7 +85,7 @@ public class Instance {
 	@Column(name = "end_message", length = 500)
 	private String endMessage;
 
-	/** 배치된 카드에 적용한 설정값(가용 크기 + 카드 모델의 손실). 배치 전에는 비어 있다 */
+	/** 메모리 제한값(MiB). 가용 크기에 배치된 카드 모델의 손실을 더한 값이고, 배치 전에는 비어 있다 */
 	@Column(name = "vram_limit_mib")
 	private Integer vramLimitMib;
 
@@ -193,6 +193,7 @@ public class Instance {
 				if (!(status == InstanceStatus.STOPPING && transition.to() == InstanceStatus.STOPPED)) {
 					endReason = transition.endReason();
 				}
+				// 전이에 endMessage가 있으면 end_message를 바꾼다. 종료를 요청할 때 기록한 내용(관리자의 강제 종료 사유)도 덮어쓴다
 				if (transition.endMessage() != null) {
 					endMessage = transition.endMessage();
 				}
@@ -212,7 +213,7 @@ public class Instance {
 	}
 
 	/**
-	 * 이 인스턴스가 사용한 크레딧. 실행 중이면 지금까지, 끝났으면 끝난 시각까지이고(끝날 때의 정산 금액과 같다), 실행된 적이 없으면 0이다.
+	 * 이 인스턴스가 사용한 크레딧. 실행을 시작했고 아직 끝나지 않았으면(종료 중 포함) 지금까지, 끝났으면 끝난 시각까지이고(끝날 때의 정산 금액과 같다), 실행된 적이 없으면 0이다.
 	 * 식은 CreditMath에 있다.
 	 */
 	public BigDecimal accruedCredit(Instant now) {

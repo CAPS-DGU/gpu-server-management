@@ -51,7 +51,7 @@ public class InstanceService {
 	/** 웹 도구 토큰의 길이. 난수 32바이트를 16진수 64자로 변환한다 */
 	private static final int TOKEN_BYTES = 32;
 
-	private static final String TIMEOUT_MESSAGE = "장비가 제한 시간 안에 요청을 가져가지 않았습니다.";
+	private static final String TIMEOUT_MESSAGE = "장비가 제한 시간 안에 응답하지 않아 인스턴스를 시작하지 못했습니다.";
 
 	private final InstanceRepository instanceRepository;
 	private final InstanceQueryService instanceQueryService;
@@ -70,8 +70,8 @@ public class InstanceService {
 	}
 
 	/**
-	 * 생성 요청을 접수한다. 티어 → 이미지 → 동시 인스턴스 상한 → 이름 중복 → 빈 자리 → 크레딧 순서로 확인하고 REQUESTED로 저장한다.
-	 * 빈 자리 확인은 안내용이다. 실제로 배치할 수 있는지는 Runner가 판정하고, 그사이 자리가 차면 거절됨(REJECTED)으로 끝난다.
+	 * 생성 요청을 접수한다. 티어 → 이미지 → 사용자의 동시 인스턴스 상한 → 이름 중복 → 빈 자리 → 크레딧 순서로 확인하고 REQUESTED로 저장한다.
+	 * 빈 자리는 요청을 받을 때 미리 확인해 바로 알려 줄 뿐이다. 실제로 배치할 수 있는지는 Runner가 판정하고, 그사이 자리가 차면 거절됨(REJECTED)으로 끝난다.
 	 * 크레딧은 강제가 켜져 있을 때만 확인한다(app.credit.enforce).
 	 */
 	@Transactional
@@ -99,7 +99,7 @@ public class InstanceService {
 		if (seatService.countByTier().getOrDefault(tier.getId(), SeatService.Seats.NONE).available() <= 0) {
 			throw new ApiException(ErrorCode.NO_CAPACITY);
 		}
-		// 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT을 반환한다
+		// 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다
 		creditService.requireCredit(user);
 
 		Instance instance = saveUniqueName(Instance.request(user, tier, image, request.name(), newToken()));
@@ -109,7 +109,7 @@ public class InstanceService {
 	}
 
 	/**
-	 * 종료를 접수한다. 접수(REQUESTED), 준비(PROVISIONING), 실행 중(RUNNING)이면 종료 중(STOPPING)으로 바꾼다. 이미 종료 중이면 그대로 두고, 종료된 인스턴스면 409를 반환한다.
+	 * 종료를 접수한다. 접수(REQUESTED), 준비 중(PROVISIONING), 실행 중(RUNNING)이면 종료 중(STOPPING)으로 바꾼다. 이미 종료 중이면 그대로 두고, 끝난 인스턴스면 409를 반환한다.
 	 * 다른 사용자의 인스턴스를 요청하면 인스턴스가 없을 때와 똑같이 404를 반환한다. 관리자가 다른 사용자의 인스턴스를 종료할 때는 사유를 남기는 강제 종료를 사용한다.
 	 */
 	@Transactional
@@ -126,8 +126,8 @@ public class InstanceService {
 	}
 
 	/**
-	 * 관리자가 사유를 입력해 요청한 종료를 접수한다. 접수, 준비, 실행 중 상태의 인스턴스만 강제 종료할 수 있다.
-	 * 이미 종료 중이거나 종료된 인스턴스면 409를 반환한다. 소유자에게 사유와 함께 알림을 남긴다.
+	 * 관리자가 사유를 입력해 요청한 종료를 접수한다. 접수, 준비 중, 실행 중 상태의 인스턴스만 강제 종료할 수 있다.
+	 * 이미 종료 중이거나 끝난 인스턴스면 409를 반환한다. 소유자에게 사유와 함께 알림을 남긴다.
 	 */
 	@Transactional
 	public AdminInstanceRow forceStop(Long adminId, Long instanceId, ForceStopRequest request) {
@@ -147,7 +147,7 @@ public class InstanceService {
 	/**
 	 * 모든 상태 전이가 거치는 곳. 인스턴스 행을 잠그고, 현재 상태에서 전이할 수 있는지 판정한 뒤, 상태를 바꾸고 전이에 따른 값을 함께 기록한다.
 	 * 허용되지 않는 전이면 아무것도 바꾸지 않고 결과의 applied가 false다. 어떻게 응답할지는 호출한 쪽이 정한다
-	 * (사용자 요청은 409 INVALID_INSTANCE_STATE, Runner 보고는 같은 상태의 재전송이면 200이고 아니면 409 INVALID_TRANSITION).
+	 * (사용자 요청은 409 INVALID_INSTANCE_STATE로 응답한다. Runner 보고의 응답은 보고 처리를 구현할 때 정한다).
 	 */
 	@Transactional
 	public Transit transit(Long instanceId, InstanceTransition transition) {
@@ -155,7 +155,7 @@ public class InstanceService {
 	}
 
 	/**
-	 * 요청 무응답 처리 한 건. 지정한 시각보다 먼저 요청됐는데 아직 어느 카드에도 배치되지 않은 인스턴스를 끝낸다.
+	 * 요청 무응답 처리 한 건. createdBefore보다 먼저 요청됐는데 아직 어느 카드에도 배치되지 않은 인스턴스를 끝낸다.
 	 * 접수 상태면 시작 실패(RUNNER_TIMEOUT)로, 배치 전에 종료를 요청한 인스턴스면 그때 기록한 사유 그대로 종료됨으로 바꾼다.
 	 * 실행된 적이 없으므로 과금은 없다. 잠그는 사이에 Runner의 보고가 먼저 왔으면 건드리지 않고 false를 반환한다.
 	 */
@@ -196,7 +196,7 @@ public class InstanceService {
 	}
 
 	/**
-	 * 종료된 인스턴스에 남길 이벤트의 종류. 사용자나 관리자의 종료 요청으로 끝난 경우는 알릴 대상이 아니라서 null이다
+	 * 끝난 인스턴스에 남길 이벤트의 종류. 사용자나 관리자의 종료 요청으로 끝난 경우는 알릴 대상이 아니라서 null이다
 	 * (강제 종료는 접수할 때 이미 알렸다).
 	 */
 	private static EventType endEventOf(Instance ended) {
@@ -226,7 +226,7 @@ public class InstanceService {
 				.orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "선택할 수 없는 이미지입니다."));
 	}
 
-	/** 바로 DB에 저장해, 먼저 확인할 때는 없던 접속 이름이 그사이 생긴 경우(유니크 제약)에는 여기서 중복 오류로 응답한다. */
+	/** 중복을 확인한 뒤 저장하기 전에 같은 접속 이름의 활성 인스턴스가 생겼을 수 있다. 바로 DB에 반영해(flush) 유니크 제약 위반을 여기서 이름 중복 오류로 바꾼다. */
 	private Instance saveUniqueName(Instance instance) {
 		try {
 			return instanceRepository.saveAndFlush(instance);

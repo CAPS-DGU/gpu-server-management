@@ -14,7 +14,7 @@ public interface ImageRepositoryCustom {
 	/** 현재 기본 이미지의 지정을 해제하고 해제한 행 수를 반환한다. 새 기본 이미지를 지정하기 직전에 호출한다. */
 	long clearDefault();
 
-	/** 이미지 id별로 해당 이미지를 사용 중인 활성 인스턴스 수. 활성 인스턴스가 없는 이미지는 결과에 포함되지 않는다. */
+	/** 이미지 id별 활성 인스턴스 수. 활성 인스턴스가 없는 이미지는 결과에 포함되지 않는다. */
 	Map<Long, Long> countActiveInstancesByImage();
 
 	/**

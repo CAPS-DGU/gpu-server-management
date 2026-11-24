@@ -19,7 +19,7 @@ public interface UserRepositoryCustom {
 	 */
 	Page<User> search(UserSearchCondition condition, Pageable pageable);
 
-	/** 지정한 사용자들의 활성 인스턴스 수. 활성 인스턴스가 없는 사용자는 결과에 포함되지 않는다. */
+	/** userIds의 사용자별 활성 인스턴스 수. 활성 인스턴스가 없는 사용자는 결과에 포함되지 않는다. */
 	Map<Long, Long> countActiveInstancesByUser(Collection<Long> userIds);
 
 	/**

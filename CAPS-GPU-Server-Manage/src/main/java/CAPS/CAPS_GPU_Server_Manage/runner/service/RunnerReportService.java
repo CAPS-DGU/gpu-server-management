@@ -12,7 +12,7 @@ import CAPS.CAPS_GPU_Server_Manage.runner.dto.StatusReply;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.StatusReport;
 
 /**
- * Runner와 GPU 서버가 보내는 보고(API 명세서 8.3 ~ 8.6): 인스턴스의 상태, 장비의 하트비트, 측정 결과, 서버의 연결.
+ * Runner와 GPU 서버가 보내는 보고: 인스턴스의 상태, 장비의 하트비트, 측정 결과, 서버의 연결.
  * 지금은 뼈대만 있다. 경로와 인증, 요청과 응답 형식만 있고 보고를 반영하지 않는다.
  */
 @Service
@@ -22,15 +22,15 @@ public class RunnerReportService {
 	 * 인스턴스의 상태 보고를 반영한다. 구현할 때 할 일:
 	 * - status에 맞는 필드가 있는지 검사한다(PROVISIONING이면 nodeId와 gpuIndex, RUNNING이면 accessInfo, 끝난 상태면 endReason)
 	 * - 상태는 InstanceService.transit을 거쳐서만 바꾼다. 허용되지 않는 전이에는 409 INVALID_TRANSITION을 반환하고
-	 *   현재 status와 desired를 함께 담는다
+	 *   현재 status와 desired를 함께 담는다(오류 코드는 ErrorCode에 추가해야 한다)
 	 * - 현재 상태와 같은 status가 다시 오면 아무것도 바꾸지 않고 200을 반환한다. PROVISIONING이면 처음 정한 computeLimitPct를 다시 반환한다
 	 * - PROVISIONING(배치 보고): 인스턴스, 카드 순서로 잠근다. 장비가 ACTIVE가 아니거나 보고한 카드에 인스턴스 티어의 빈 자리가 없으면
-	 *   409 TIER_NOT_REGISTERED를 반환한다. 카드와 메모리 설정값(가용 크기 + 카드 모델의 손실)을 기록하고,
+	 *   409 TIER_NOT_REGISTERED를 반환한다(오류 코드는 ErrorCode에 추가해야 한다). 카드와 메모리 제한값(가용 크기 + 카드 모델의 손실)을 기록하고,
 	 *   연산 제한이 켜진 티어면 연산 상한을 정해 기록하고 응답에 담는다
 	 * - RUNNING: 접속 정보를 기록하고 시작 시각을 occurredAt으로 설정한다(과금 시작)
-	 * - REJECTED, FAILED: 끝난 시각과 사유를 기록하고 이벤트를 남긴다
-	 * - STOPPED, LOST: 끝난 시각을 기록하고 사용분을 정산한다. 비정상 종료(HOST_OOM, KILLED, VRAM_OVERUSE)와 상실은 이벤트를 남긴다
-	 * - occurredAt이 서버 시각보다 1분 넘게 앞서거나 생성 시각보다 이르면 가까운 쪽으로 맞추고 WARN을 남긴다
+	 * - REJECTED, FAILED, STOPPED, LOST: 전이(InstanceTransition)를 만들어 transit에 전달한다. 끝난 시각과 사유의 기록, 사용분 정산,
+	 *   소유자 알림은 transit이 처리하므로 여기서 다시 하지 않는다
+	 * - occurredAt이 서버 시각보다 1분 넘게 미래이면 서버 시각으로, 인스턴스 생성 시각보다 과거이면 생성 시각으로 바꾸고 WARN 로그를 남긴다
 	 */
 	public StatusReply reportStatus(Long instanceId, StatusReport report) {
 		throw new ApiException(ErrorCode.NOT_IMPLEMENTED);
@@ -38,7 +38,7 @@ public class RunnerReportService {
 
 	/**
 	 * 장비의 하트비트 보고를 반영한다. 구현할 때 할 일:
-	 * - reachable이 true인 장비의 마지막 보고 시각을 일괄 수정 한 번으로 갱신한다
+	 * - reachable이 true인 장비의 마지막 보고 시각을 UPDATE 쿼리 한 번으로 갱신한다
 	 * - 없는 장비 id는 건너뛴다
 	 */
 	public void heartbeat(HeartbeatReport report) {
@@ -47,9 +47,10 @@ public class RunnerReportService {
 
 	/**
 	 * 장비의 측정 결과를 반영한다. 측정 중(PENDING)인 장비의 보고만 허용한다. 구현할 때 할 일:
+	 * - 성공한 보고에 gpus가 있는지 검사한다
 	 * - 카드의 모델을 찾거나 만들고 손실과 여유분을 갱신한다
-	 * - 카드를 번호로 찾아 만들거나 풀을 갱신한다. 카드에 지정한 자리는 건드리지 않는다
-	 * - 장비를 운영 전(READY)으로 바꾸고 측정 시각, CPU, RAM, 디스크, 동시 인스턴스 상한(관리자가 수정한 값이 없을 때만 권고값)을 채운다
+	 * - 카드를 번호로 찾아 풀을 갱신하고, 없으면 만든다. 카드에 지정한 자리는 건드리지 않는다
+	 * - 장비를 운영 전(READY)으로 바꾸고 측정 시각, CPU, RAM, 디스크, 장비의 동시 인스턴스 상한(관리자가 수정한 값이 없을 때만 권고값)을 채운다
 	 * - NODE_CALIBRATED 이벤트에 측정 원본값을 남긴다
 	 * - 실패 보고면 장비를 CALIBRATION_FAILED로 바꾸고 NODE_CALIBRATION_FAILED 이벤트에 error를 남긴다
 	 */

@@ -5,7 +5,7 @@ import java.math.RoundingMode;
 import java.util.Collection;
 
 /**
- * 카드를 티어별 개수로 나눌 때 사용하는 계산(ERD 5장). 상태가 없어 어디서나 호출할 수 있다.
+ * 카드를 티어별 개수로 나눌 때 사용하는 계산. 상태가 없어 어디서나 호출할 수 있다.
  * 들어가는지는 모두 MiB로 판정하고, %는 화면에 표시하는 값이다(소수 첫째 자리까지 반올림).
  */
 public final class SlotMath {
@@ -15,7 +15,7 @@ public final class SlotMath {
 	private SlotMath() {
 	}
 
-	/** 한 티어의 자리 묶음: 자리 하나의 필요량과 자리 수 */
+	/** 카드에 들어가는지 계산할 때의 입력. 한 티어의 자리 묶음이다(자리 하나의 필요량과 자리 수) */
 	public record Seats(int needMib, int slots) {
 	}
 
@@ -67,7 +67,7 @@ public final class SlotMath {
 		return (int) Math.max(Math.min(freeSlots, room), 0);
 	}
 
-	/** 상한이 정해지지 않은 장비(측정 전)는 자르지 않는다 */
+	/** 상한이 정해지지 않은 장비(maxInstances가 null)는 자르지 않는다 */
 	private static long cap(long value, Integer maxInstances) {
 		return maxInstances == null ? value : Math.min(value, Math.max(maxInstances, 0));
 	}

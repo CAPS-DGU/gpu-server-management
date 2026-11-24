@@ -74,7 +74,7 @@ public class CreditTransactionRepositoryImpl implements CreditTransactionReposit
 	}
 
 	/**
-	 * 읽기 전용 집계라 instance를 여기서 직접 조회한다.
+	 * credit 도메인의 Repository지만, 읽기만 하는 쿼리라 instance 테이블을 직접 조회한다.
 	 * 과금은 실행을 시작한 때부터 끝난 때까지다. 그래서 상태가 아니라 두 시각을 조건으로 조회한다(실행 중인 것과, 실행 중에 종료가 요청된 것).
 	 */
 	@Override

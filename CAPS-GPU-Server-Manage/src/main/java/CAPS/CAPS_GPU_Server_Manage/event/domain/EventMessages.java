@@ -4,29 +4,29 @@ import CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason;
 
 /**
  * 이벤트의 문구. 화면에 그대로 표시되는 문장은 여기 한 곳에만 둔다.
- * 사용자에게 전달하는 문장은 종료 사유마다 정해 둔 것이고, Runner가 보낸 메시지를 넣지 않는다(재시도 횟수 같은 내부 사정이 화면에 표시되지 않게 한다).
- * Runner의 메시지는 이벤트의 payload와 인스턴스의 end_message에 남아 관리자가 볼 수 있다.
- * 관리자 피드에만 남는 문장은 "{대상} {일어난 일}: {추가 정보}" 형식으로 작성한다.
+ * 인스턴스가 끝날 때의 알림 문장은 종료 사유마다 정해 둔 것이고, Runner가 보낸 메시지를 넣지 않는다.
+ * Runner의 메시지는 이벤트의 payload(관리자만 조회)와 인스턴스의 end_message(인스턴스 상세 응답의 endMessage)에 남는다.
+ * 장비 이벤트의 문장은 "{장비 이름} {일어난 일}: {추가 정보}" 형식으로 작성한다(추가 정보가 없으면 쌍점부터 생략한다).
  */
 public final class EventMessages {
 
 	private EventMessages() {
 	}
 
-	/** 인스턴스 종료 이벤트(거절, 시작 실패, 비정상 종료, 상실)를 소유자에게 알리는 문장. 종류와 종료 사유에 따라 정해진다. */
+	/** 인스턴스가 끝날 때의 이벤트(거절, 시작 실패, 비정상 종료, 상실)를 소유자에게 알리는 문장. 종류와 종료 사유에 따라 정해진다. */
 	public static String instanceEnded(EventType type, EndReason endReason) {
 		return switch (type) {
 			case INSTANCE_REJECTED -> "빈 자리가 없어 인스턴스를 시작하지 못했습니다.";
 			case INSTANCE_START_FAILED -> endReason == EndReason.RUNNER_TIMEOUT
 					? "인스턴스를 시작하지 못했습니다. 장비가 응답하지 않았습니다."
-					: "인스턴스를 시작하지 못했습니다. GPU 초기화에 실패했습니다.";
+					: "인스턴스를 시작하지 못했습니다. 컨테이너를 준비하는 중에 오류가 발생했습니다.";
 			case INSTANCE_TERMINATED -> terminated(endReason);
 			case INSTANCE_LOST -> "장비와 연결이 끊겨 인스턴스가 종료되었습니다.";
 			default -> throw new IllegalArgumentException("instanceEnded가 다루는 이벤트 종류가 아니다: " + type);
 		};
 	}
 
-	/** 실행 중에 비정상 종료된 원인. 외부에서 종료시킨 경우(KILLED)는 원인을 알 수 없어 종료된 사실만 적는다 */
+	/** 실행 중에 비정상 종료된 원인. 플랫폼의 종료 요청 없이 컨테이너가 종료된 경우(KILLED)는 원인을 알 수 없어 종료된 사실만 적는다 */
 	private static String terminated(EndReason endReason) {
 		if (endReason == EndReason.HOST_OOM) {
 			return "메모리(RAM)를 너무 많이 사용해 인스턴스가 종료되었습니다.";

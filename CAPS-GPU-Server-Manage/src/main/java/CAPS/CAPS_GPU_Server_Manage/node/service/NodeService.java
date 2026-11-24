@@ -40,8 +40,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 장비: 목록, 등록, 수정, 재측정 접수, 운영 시작, 비우기와 해제, 삭제. 그리고 카드 조회와 잠금.
- * 장비 행은 서버의 연결 보고가, 카드 행은 측정 보고가 만든다(Runner 연동 단계). 여기서는 만들지 않는다.
- * 카드에 둔 자리는 tier 도메인이 수정한다. 이 Service는 tier의 Service를 호출하지 않고,
+ * 장비 행은 서버의 연결 보고가, 카드 행은 측정 보고가 만든다(RunnerReportService의 connect와 reportCalibration, 아직 구현하지 않았다). 여기서는 만들지 않는다.
+ * 카드에 지정한 자리는 tier 도메인이 수정한다. 이 Service는 tier의 Service를 호출하지 않고,
  * 자리를 조회할 때는 자기 Repository를, 계산할 때는 tier 도메인의 상태 없는 함수를 사용한다.
  */
 @Slf4j
@@ -49,7 +49,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class NodeService {
 
-	/** 보고가 끊겼을 때 목록 위쪽에 올리고 "보고 중단"으로 표시하는 상태 */
+	/** 보고가 끊기면 목록에서 등록 대기 장비 다음 순서가 되는 상태. 측정 중과 측정 실패는 포함하지 않는다 */
 	private static final List<NodeStatus> WATCHED = List.of(NodeStatus.READY, NodeStatus.ACTIVE, NodeStatus.DRAINING);
 
 	private final NodeRepository nodeRepository;
@@ -57,7 +57,7 @@ public class NodeService {
 	private final LabService labService;
 	private final AppProperties properties;
 
-	/** 장비 목록. 등록 대기 장비가 맨 위, 그다음 보고가 끊긴 장비, 그다음 이름순이다. */
+	/** 장비 목록. 등록 대기 장비, 보고가 끊긴 장비(운영 전, 운영 중, 비우는 중만), 그 밖의 장비 순서이고 각 그룹 안에서는 이름순이다. */
 	@Transactional(readOnly = true)
 	public List<NodeResponse> list() {
 		Instant now = Instant.now();
@@ -72,7 +72,7 @@ public class NodeService {
 				.toList();
 	}
 
-	/** 등록 대기 장비의 이름과 소유 연구실을 정한다. 그 뒤 Runner가 가져가 측정한다. */
+	/** 등록 대기 장비의 이름과 소유 연구실을 정한다. 장비는 측정 중(PENDING)이 되고 Runner의 측정을 기다린다. */
 	@Transactional
 	public NodeResponse register(Long adminId, Long nodeId, RegisterNodeRequest request) {
 		Node node = lock(nodeId);
@@ -91,7 +91,7 @@ public class NodeService {
 	public NodeResponse update(Long adminId, Long nodeId, UpdateNodeRequest request) {
 		Node node = lock(nodeId);
 		node.requireCan(NodeStatus.Action.UPDATE);
-		// 없는 연구실이면 아무것도 바꾸지 않고 404를 반환한다
+		// 없는 연구실이면 아무것도 바꾸지 않고 404 예외를 던진다
 		Lab lab = request.changesLab() && request.getLabId() != null ? labService.getById(request.getLabId()) : null;
 
 		// 실제로 달라진 필드만 수정하고, 무엇이 바뀌었는지 로그에 남긴다
@@ -192,8 +192,8 @@ public class NodeService {
 	}
 
 	/**
-	 * 장비를 삭제한다. 카드를 먼저 삭제하고(카드에 둔 자리는 DB가 함께 삭제한다) 장비를 삭제한다.
-	 * 인스턴스가 카드를 참조하고 있으면 외래 키 제약 때문에 삭제가 실패하고, 그때는 409를 반환한다.
+	 * 장비를 삭제한다. 카드를 먼저 삭제하고(카드에 지정한 자리는 DB가 함께 삭제한다) 장비를 삭제한다.
+	 * 이 장비의 카드에 배치된 적이 있는 인스턴스가 하나라도 있으면(끝난 인스턴스 포함) 외래 키 제약 때문에 삭제가 실패하고, 그때는 409 NODE_IN_USE를 반환한다.
 	 * 등록 대기 장비는 카드도 인스턴스도 없어 항상 삭제할 수 있다. 삭제된 장비의 이벤트는 남고 장비 컬럼만 비워진다.
 	 */
 	@Transactional
@@ -230,8 +230,8 @@ public class NodeService {
 	}
 
 	/**
-	 * 카드의 자리를 바꿀 수 있는지 확인한다. 없는 카드면 404, 다시 측정하는 중(PENDING)인 장비의 카드면 409를 반환한다.
-	 * 잠그기 전에 확인하는 것이라 카드 엔티티는 영속성 컨텍스트에 올리지 않고 상태만 조회한다.
+	 * 카드의 자리를 바꿀 수 있는지 확인한다. 없는 카드면 404, 측정 중(PENDING)인 장비의 카드면 409 예외를 던진다.
+	 * 카드를 잠그기 전에 호출한다. 카드 엔티티를 영속성 컨텍스트에 올리지 않도록 장비의 상태만 조회한다(findNodeStatusByGpuId).
 	 */
 	@Transactional(readOnly = true)
 	public void requireCardEditable(Long gpuId) {
@@ -248,8 +248,8 @@ public class NodeService {
 	}
 
 	/**
-	 * 여러 카드를 잠그고 조회한다. 하나라도 없으면 404를 반환한다. 결과는 카드 id순이다.
-	 * 데드락이 발생하지 않게, 잠그는 순서는 항상 id가 작은 쪽부터다(Repository가 보장한다).
+	 * 여러 카드를 잠그고 조회한다. 하나라도 없으면 404 예외를 던진다. 결과는 카드 id순이다.
+	 * 데드락을 피하려고 항상 id가 작은 행부터 잠근다(Repository가 보장한다).
 	 */
 	@Transactional
 	public List<CardSnapshot> lockCards(Collection<Long> gpuIds) {
@@ -263,7 +263,7 @@ public class NodeService {
 
 	/**
 	 * 사용자에게 열려 있는 자리. 온라인이고 운영 중(ACTIVE)인 장비마다 티어별 자리를 구한 것이다.
-	 * 같은 티어가 장비 수만큼 여러 번 나온다. 합산은 호출하는 쪽에서 한다.
+	 * 한 티어의 자리가 여러 장비에 있으면 장비마다 하나씩 나온다. 합산은 호출하는 쪽에서 한다.
 	 */
 	@Transactional(readOnly = true)
 	public List<TierSeats> findOpenSeats() {
@@ -296,7 +296,7 @@ public class NodeService {
 		}
 	}
 
-	/** 바로 DB에 저장해, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유니크 제약)에는 여기서 중복 오류로 응답한다. */
+	/** 바로 DB에 저장한다. 중복 확인을 통과한 뒤에 다른 요청이 같은 이름을 먼저 저장했으면 여기서 유니크 제약 위반이 발생하고, 이름 중복 오류(409)로 바꿔 던진다. */
 	private void saveUniqueName(Node node) {
 		try {
 			nodeRepository.saveAndFlush(node);
@@ -312,7 +312,7 @@ public class NodeService {
 		return node.isOnline(now, properties.node().offlineSeconds());
 	}
 
-	/** 목록의 그룹: 등록 대기(0), 보고가 끊긴 장비(1), 그 밖(2) */
+	/** 목록의 그룹: 등록 대기(0), WATCHED 상태에서 보고가 끊긴 장비(1), 그 밖(2) */
 	private int listGroup(Node node, Instant now) {
 		if (node.getStatus() == NodeStatus.DISCOVERED) {
 			return 0;
@@ -324,7 +324,7 @@ public class NodeService {
 		return nodeRepository.countActiveInstancesByNode().getOrDefault(nodeId, 0L);
 	}
 
-	/** 카드별로 자리를 모아 나눈 결과를 계산한다. 카드의 순서는 그대로 둔다. */
+	/** seats를 카드별로 묶어 카드마다 CardSnapshot을 만든다. gpus의 순서를 유지한다. */
 	private List<CardSnapshot> snapshots(List<Gpu> gpus, List<CardSeat> seats, Instant now) {
 		Map<Long, List<CardSeat>> seatsByGpu = seats.stream().collect(Collectors.groupingBy(CardSeat::gpuId));
 		Map<Long, Long> allocated = gpuRepository.sumAllocatedMibByGpu();

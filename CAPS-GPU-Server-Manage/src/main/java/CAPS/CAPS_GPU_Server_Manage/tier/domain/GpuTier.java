@@ -12,7 +12,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 그래픽카드에 둔 티어의 자리. 행 하나가 "이 카드에 이 티어의 자리 몇 개"를 나타낸다.
+ * 그래픽카드에 지정한 티어의 자리. 행 하나가 "이 카드에 이 티어의 자리 몇 개"를 나타낸다.
  * 지정한 개수가 곧 사용자에게 열리는 자리다. 카드가 삭제되면 DB가 함께 삭제한다(ON DELETE CASCADE).
  */
 @Entity

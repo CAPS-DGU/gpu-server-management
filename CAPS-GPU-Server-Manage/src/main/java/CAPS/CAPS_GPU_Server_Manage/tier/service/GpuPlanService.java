@@ -28,8 +28,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 그래픽카드 목록과 카드 나누기(API 명세서 7.3). 카드 한 장을 티어별 개수로 나누고, 지정한 개수가 곧 자리다.
- * 저장 조건은 자리의 필요량 합계가 카드의 풀에 들어가는 것 하나다. 공간이 남는 것은 허용한다.
+ * 그래픽카드 목록과 카드 나누기. 카드 한 장을 티어별 개수로 나누고, 지정한 개수가 곧 자리다.
+ * 용량 조건은 자리의 필요량 합계가 카드의 풀에 들어가는 것 하나다(공간이 남는 것은 허용한다). 그 밖에 측정 중인 장비의 카드와, 자리를 사용 중인 수보다 적게 줄이는 요청은 거절한다.
  * 잠그는 순서는 항상 티어 다음에 카드다(티어 크기 수정과 같은 순서라 데드락이 발생하지 않는다).
  */
 @Slf4j
@@ -63,7 +63,7 @@ public class GpuPlanService {
 			}
 		}
 		nodeService.requireCardEditable(gpuId);
-		// 이 카드에 두려는 티어의 크기가 확인과 저장 사이에 바뀌지 않게 잠근다. 티어를 먼저, 카드를 그다음에 잠근다
+		// 이 카드에 지정하려는 티어의 크기가 확인과 저장 사이에 바뀌지 않게 잠근다. 티어를 먼저, 카드를 그다음에 잠근다
 		List<Tier> tiers = tierRepository.findAllWithShareLock(slotsByTier.keySet());
 		if (tiers.size() != slotsByTier.size()) {
 			throw new ApiException(ErrorCode.NOT_FOUND, "티어를 찾을 수 없습니다.");
@@ -107,7 +107,7 @@ public class GpuPlanService {
 	}
 
 	/**
-	 * 카드의 자리를 바꾸려고 잠근다. 없는 카드면 404, 측정 중인 장비의 카드면 409를 반환한다.
+	 * 카드의 자리를 바꾸려고 잠근다. 없는 카드면 404, 측정 중인 장비의 카드면 409 예외를 던진다.
 	 * 새 티어를 만들면서 카드에 자리를 추가할 때(TierService) 티어를 저장하기 전에 호출한다.
 	 */
 	@Transactional
@@ -116,7 +116,7 @@ public class GpuPlanService {
 		return nodeService.lockCard(gpuId);
 	}
 
-	/** 잠가 둔 카드에 새 티어의 자리를 추가한다. 카드에 들어가지 않으면 409를 반환하고, 호출한 쪽의 저장도 함께 롤백된다. */
+	/** 잠가 둔 카드에 새 티어의 자리를 추가한다. 카드에 들어가지 않으면 409 예외를 던지고, 호출한 쪽의 저장도 함께 롤백된다. */
 	@Transactional
 	public void addSeats(CardSnapshot card, Tier tier, int slots) {
 		Long gpuId = card.gpu().getId();

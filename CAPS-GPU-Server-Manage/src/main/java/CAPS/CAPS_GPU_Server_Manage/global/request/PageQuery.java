@@ -4,7 +4,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 /**
- * 페이지 단위로 조회하는 목록의 page, size 쿼리 파라미터(API 명세서 1.3). page는 0부터 시작하고 size는 기본 20, 최대 100이다.
+ * 페이지 단위로 조회하는 목록의 page, size 쿼리 파라미터. page는 0부터 시작하고 size는 기본 20, 최대 100이다.
  * 범위를 벗어난 값은 오류로 처리하지 않고 가까운 값으로 보정한다. 실제로 적용한 값은 응답의 page, size로 반환한다.
  */
 public final class PageQuery {

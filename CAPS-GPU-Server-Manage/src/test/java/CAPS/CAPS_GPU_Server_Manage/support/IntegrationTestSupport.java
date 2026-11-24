@@ -112,7 +112,7 @@ public abstract class IntegrationTestSupport {
 		return jdbcTemplate.queryForObject("INSERT INTO lab (name) VALUES (?) RETURNING id", Integer.class, name);
 	}
 
-	/** 그래픽카드 모델을 직접 넣고 id를 반환한다. 모델은 측정 보고가 만드는데, 측정 보고 처리는 Runner 연동 단계에서 구현한다. */
+	/** 그래픽카드 모델을 직접 넣고 id를 반환한다. 모델은 측정 보고가 만드는데, 측정 보고 처리는 아직 구현하지 않았다. */
 	protected int insertGpuModel(String name, int vramMib, int lossMib, int marginMib) {
 		return jdbcTemplate.queryForObject(
 				"INSERT INTO gpu_model (name, vram_mib, loss_mib, margin_mib) VALUES (?, ?, ?, ?) RETURNING id",
@@ -120,7 +120,7 @@ public abstract class IntegrationTestSupport {
 	}
 
 	/**
-	 * 장비를 직접 넣고 id를 반환한다. 장비는 서버의 연결 보고가 만드는데, 연결 보고 처리는 Runner 연동 단계에서 구현한다.
+	 * 장비를 직접 넣고 id를 반환한다. 장비는 서버의 연결 보고가 만드는데, 연결 보고 처리는 아직 구현하지 않았다.
 	 * 방금 보고한 상태로 넣는다. 등록 대기(DISCOVERED)가 아니면 등록과 측정이 끝난 상태로 넣는다.
 	 */
 	protected int insertNode(String name, String status, Integer labId, Integer maxInstances) {
@@ -140,7 +140,7 @@ public abstract class IntegrationTestSupport {
 				Integer.class, nodeId, gpuModelId, deviceIndex, poolMib);
 	}
 
-	/** 장비의 마지막 보고 시각을 지정한 시간만큼 전으로 바꾼다. 0이면 방금 보고한 것이 된다. */
+	/** 장비의 마지막 보고 시각을 seconds초 전으로 바꾼다. 0이면 방금 보고한 것이 된다. */
 	protected void setHeartbeatSecondsAgo(int nodeId, int seconds) {
 		jdbcTemplate.update("UPDATE node SET last_heartbeat_at = now() - make_interval(secs => ?) WHERE id = ?", seconds,
 				nodeId);

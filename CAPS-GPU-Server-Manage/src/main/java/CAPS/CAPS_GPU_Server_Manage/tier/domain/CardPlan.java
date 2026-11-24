@@ -37,7 +37,7 @@ public record CardPlan(int poolMib, List<Line> lines) {
 		}
 	}
 
-	/** lossMib와 marginMib는 카드 모델의 측정 상수다. */
+	/** lossMib와 marginMib는 카드 모델의 손실과 여유분이다(GpuModel). */
 	public static CardPlan of(int poolMib, int lossMib, int marginMib, Collection<CardSeat> seats) {
 		List<CardSeat> ordered = seats.stream().sorted(LARGER_FIRST).toList();
 		Map<Long, ComputeLimitPlan.Limit> limits = ComputeLimitPlan.of(poolMib, ordered.stream()
@@ -52,7 +52,7 @@ public record CardPlan(int poolMib, List<Line> lines) {
 		return new CardPlan(poolMib, lines);
 	}
 
-	/** 이 계획의 입력이었던 자리들. 일부를 바꿔 다시 계산할 때 사용한다 */
+	/** 이 결과의 입력이었던 자리들. 일부를 바꿔 다시 계산할 때 사용한다 */
 	public List<CardSeat> seats() {
 		return lines.stream().map(Line::seat).toList();
 	}

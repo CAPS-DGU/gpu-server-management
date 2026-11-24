@@ -23,7 +23,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 장비(GPU 서버). 행은 관리자가 만들지 않고 서버의 연결 보고가 만든다(Runner 연동 단계).
+ * 장비(GPU 서버). 행은 관리자가 만들지 않고 서버의 연결 보고가 만든다(RunnerReportService.connect, 아직 구현하지 않았다).
  * 그 뒤 관리자가 등록하고, 측정이 끝나고, 운영을 시작해야 사용자에게 열린다.
  * 수정할 때는 바뀐 컬럼만 저장한다(@DynamicUpdate). 관리자의 수정이 그사이 들어온 보고 시각을 예전 값으로 되돌리지 않는다.
  */
@@ -68,7 +68,7 @@ public class Node {
 	@Column(name = "disk_gb")
 	private Integer diskGb;
 
-	/** 동시 인스턴스 상한. 측정 때 권고값을 받고 관리자가 수정할 수 있다. 측정 전에는 비어 있다 */
+	/** 동시 인스턴스 상한. 관리자가 정하지 않았으면 측정 보고가 권고값을 넣는다(아직 구현하지 않았다). null이면 자리 계산에 상한을 적용하지 않는다 */
 	@Column(name = "max_instances")
 	private Integer maxInstances;
 
@@ -85,7 +85,7 @@ public class Node {
 	@Column(name = "calibrated_at")
 	private Instant calibratedAt;
 
-	/** 장비의 정상 응답을 마지막으로 확인한 시각. 온라인 여부는 이 값으로 계산한다 */
+	/** 마지막 보고 시각. 온라인인지는 이 값으로 판정한다(isOnline) */
 	@Column(name = "last_heartbeat_at")
 	private Instant lastHeartbeatAt;
 
@@ -109,7 +109,7 @@ public class Node {
 		status.after(action);
 	}
 
-	/** 재측정, 운영 시작, 비우기, 해제에 따라 상태를 바꾼다. 현재 상태에서 허용되지 않으면 409 예외를 던진다. */
+	/** 재측정, 운영 시작, 비우기, 비우기 해제에 따라 상태를 바꾼다. 현재 상태에서 허용되지 않으면 409 예외를 던진다. */
 	public void apply(NodeStatus.Action action) {
 		this.status = status.after(action);
 	}

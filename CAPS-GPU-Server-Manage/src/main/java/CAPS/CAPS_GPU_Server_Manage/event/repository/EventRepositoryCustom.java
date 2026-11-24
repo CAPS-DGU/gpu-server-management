@@ -25,13 +25,13 @@ public interface EventRepositoryCustom {
 	/** 관리자의 이벤트 피드. 최신순이고 장비, 인스턴스, 사용자를 함께 조회한다. */
 	Page<Event> search(EventSearchCondition condition, Pageable pageable);
 
-	/** 지정한 사용자의 알림. 최신순이고 인스턴스를 함께 조회한다. after가 있으면 after보다 뒤에 생긴 알림만 조회한다. */
+	/** userId 사용자의 알림. 최신순이고 인스턴스를 함께 조회한다. after가 있으면 after보다 뒤에 생긴 알림만 조회한다. */
 	Page<Event> findNotifications(Long userId, Instant after, Pageable pageable);
 
-	/** 지정한 사용자의 알림 수. after가 있으면 after보다 뒤에 생긴 알림만 센다(읽지 않은 알림 수). */
+	/** userId 사용자의 알림 수. after가 있으면 after보다 뒤에 생긴 알림만 센다(읽지 않은 알림 수). */
 	long countNotifications(Long userId, Instant after);
 
-	/** 지정한 사용자가 알림을 마지막으로 모두 읽은 시각. 읽은 적이 없으면 null이다. */
+	/** userId 사용자가 알림을 마지막으로 모두 읽은 시각. 읽은 적이 없으면 null이다. */
 	Instant findNotificationsReadAt(Long userId);
 
 	/** 보고 끊김 감시 대상 장비: 운영 전, 정상, 비우는 중인 것 */

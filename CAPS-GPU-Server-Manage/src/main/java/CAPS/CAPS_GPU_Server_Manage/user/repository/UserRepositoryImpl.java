@@ -77,7 +77,7 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 				.collect(Collectors.toMap(row -> row.get(instance.user.id), row -> row.get(count)));
 	}
 
-	/** 읽기 전용 집계라 event를 여기서 직접 조회한다. 알림은 대상 사용자가 있는 이벤트이고, 여기서는 지정한 사용자의 알림만 센다. */
+	/** 읽기 전용 집계라 event를 여기서 직접 조회한다. 알림은 대상 사용자가 있는 이벤트이고, 여기서는 userId의 알림만 센다. */
 	@Override
 	public long countNotificationsAfter(Long userId, Instant after) {
 		Long count = queryFactory

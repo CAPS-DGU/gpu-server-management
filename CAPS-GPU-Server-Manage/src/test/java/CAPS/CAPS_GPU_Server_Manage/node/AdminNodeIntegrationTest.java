@@ -27,7 +27,7 @@ import com.jayway.jsonpath.JsonPath;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /**
- * 5단계(장비, 그래픽카드, 티어) 중 장비의 등록부터 운영 시작까지를 실제 PostgreSQL에서 확인한다.
+ * 장비의 등록부터 운영 시작까지를 실제 PostgreSQL에서 확인한다.
  * 장비와 카드는 서버의 보고가 만드는데 보고 처리가 아직 구현되지 않아, 테스트에서 직접 넣는다.
  * 테이블은 여러 테스트가 함께 사용하므로, 테스트마다 자기가 만든 장비와 티어의 id로만 확인한다.
  */
@@ -147,7 +147,7 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("운영 중인 장비의 비우기, 비우기 해제, 재측정 접수와 수정, 그리고 인스턴스 이력이 있으면 거절되는 삭제")
+	@DisplayName("운영 중인 장비를 비우고, 비우기를 해제하고, 수정하고, 다시 측정할 수 있다. 인스턴스 이력이 있는 장비는 삭제할 수 없다")
 	void stateChangesAndDelete() throws Exception {
 		insertUser("nodeadmin2", "ADMIN", "ACTIVE", false);
 		String admin = accessToken(login("nodeadmin2", PASSWORD));
@@ -157,7 +157,7 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 		call(admin, put("/api/v1/admin/gpus/{id}/tiers", gpuId),
 				"{\"tiers\": [{\"tierId\": %d, \"slots\": 1}]}".formatted(tier)).andExpect(status().isOk());
 
-		// 비우기 ⇄ 해제. 표에 없는 조합에는 409를 반환한다
+		// 비우기 ⇄ 해제. 현재 상태에서 할 수 없는 작업에는 409를 반환한다
 		call(admin, post(NODES + "/{id}/resume", nodeId))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_NODE_STATE"));

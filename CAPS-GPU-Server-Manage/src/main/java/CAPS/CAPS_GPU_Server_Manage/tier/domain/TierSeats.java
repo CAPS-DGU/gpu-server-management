@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 장비 한 대에 있는 한 티어의 자리(ERD 5장 "장비의 티어별 자리").
+ * 장비 한 대에 있는 한 티어의 자리.
  * total은 장비의 카드별로 지정한 자리의 합계, used는 그중 사용 중인 수, available은 빈 자리다.
  * total과 available은 장비의 동시 인스턴스 상한에 맞춰 자른 값이다.
  */
@@ -21,8 +21,8 @@ public record TierSeats(Long tierId, String tierName, TierColor color, int usabl
 			.thenComparing(TierSeats::tierId);
 
 	/**
-	 * 장비 한 대의 카드에 둔 자리를 티어별로 합산한다.
-	 * maxInstances는 장비의 동시 인스턴스 상한(측정 전에는 null), activeInstances는 장비의 활성 인스턴스 수다.
+	 * 장비 한 대의 카드에 지정한 자리를 티어별로 합산한다.
+	 * maxInstances는 장비의 동시 인스턴스 상한(정해지지 않았으면 null), activeInstances는 장비의 활성 인스턴스 수다.
 	 */
 	public static List<TierSeats> ofNode(Integer maxInstances, long activeInstances, Collection<CardSeat> seats) {
 		Map<Long, List<CardSeat>> byTier = new LinkedHashMap<>();

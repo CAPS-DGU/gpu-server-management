@@ -49,7 +49,7 @@ management:
 springdoc:
   default-produces-media-type: application/json
 
-# 운영 중에 바뀔 수 있는 값
+# 운영하면서 조정할 수 있는 값. 바꾼 값은 애플리케이션을 다시 시작해야 적용된다
 app:
   jwt:
     access-ttl: 30m
@@ -67,7 +67,7 @@ app:
       # 같은 IP에서 틀릴 수 있는 횟수. 여러 사람이 IP 하나를 함께 쓰는 교내망을 고려해 넉넉하게 둔다
       max-failures-per-ip: 100
   access:
-    # 화면에 표시할 접속 명령 템플릿. {username}과 {host}는 화면이 채운다
+    # 접속 명령 템플릿. 백엔드가 {username}과 {host}를 채워 인스턴스 응답의 sshCommand를 만든다. 화면에도 GET /config로 템플릿을 그대로 전달한다
     # 접속 주소(app.access.host)는 환경마다 달라 여기에 기본값을 두지 않고 프로필별 파일에서 설정한다
     ssh-command-template: "ssh {username}@{host}"
   instance:
@@ -88,6 +88,7 @@ app:
     # 32자 이상이어야 한다. 설정하지 않은 서버는 내부 API 요청을 모두 401로 거절한다
     api-token: ${RUNNER_API_TOKEN:}
   credit:
-    # 크레딧 강제. 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 끄면 사용분을 기록만 한다
+    # 크레딧 강제. 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 끄면 잔액과 관계없이 만들 수 있다.
+    # 사용분은 어느 쪽이든 잔액에서 차감하고, 실행 중에는 잔액이 0 아래로 내려갈 수 있다
     enforce: false
   # 웹 푸시의 서버 공개 키(app.push.public-key)는 푸시를 사용할 때만 설정한다. 없으면 화면이 푸시 스위치를 숨긴다

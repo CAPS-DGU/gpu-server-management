@@ -40,9 +40,9 @@ import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 import jakarta.persistence.EntityManager;
 
 /**
- * 8단계(이벤트, 알림)를 실제 PostgreSQL에서 확인한다. Runner가 아직 없어 인스턴스의 이벤트는 요청 무응답 처리와 강제 종료로 만든다.
+ * 이벤트 기록, 관리자의 이벤트 피드, 내 알림을 실제 PostgreSQL에서 확인한다. Runner가 아직 없어 인스턴스의 이벤트는 요청 무응답 처리와 강제 종료로 만든다.
  * 테이블은 여러 테스트가 함께 사용하므로, 테스트마다 자기가 만든 계정, 장비, 인스턴스의 데이터만 확인한다.
- * 스케줄 작업 둘은 애플리케이션 안에서도 실행되고 있다. 이 작업과 같은 장비나 사용자를 두고 충돌하지 않도록,
+ * 스케줄 작업(NodeMonitorJob, CreditLowJob)은 테스트 중에도 애플리케이션 안에서 주기적으로 실행된다. 이 작업과 같은 장비나 사용자를 두고 충돌하지 않도록,
  * 스케줄 작업의 테스트는 커밋하지 않는 트랜잭션 안에서 실행한다(트랜잭션 외부에서는 이 테스트가 넣은 행이 보이지 않는다).
  */
 class EventIntegrationTest extends IntegrationTestSupport {
@@ -212,7 +212,7 @@ class EventIntegrationTest extends IntegrationTestSupport {
 		call(admin, get(EVENTS).param("type", "NO_SUCH_TYPE")).andExpect(status().isBadRequest());
 		call(researcher, get(EVENTS)).andExpect(status().isForbidden());
 
-		// 실행 중 상태로 넣어 둔 인스턴스가 과금 중으로 남지 않게 종료 처리한다
+		// 실행 중 상태로 넣어 둔 인스턴스가 과금 중으로 남지 않게 종료됨으로 바꾼다
 		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", forced);
 	}
 
@@ -323,19 +323,19 @@ class EventIntegrationTest extends IntegrationTestSupport {
 				userId(studentNo), tierId, imageId, studentNo);
 	}
 
-	/** 지정한 시간이 지난 것처럼 실행하는 요청 무응답 처리 */
+	/** later만큼 시간이 지난 것처럼 실행하는 요청 무응답 처리 */
 	private InstanceTimeoutJob timeoutJobAfter(Duration later) {
 		return new InstanceTimeoutJob(instanceRepository, instanceService, properties,
 				Clock.offset(Clock.systemUTC(), later));
 	}
 
-	/** 지정한 시간이 지난 것처럼 실행하는 크레딧 점검 */
+	/** later만큼 시간이 지난 것처럼 실행하는 크레딧 점검 */
 	private CreditLowJob creditLowJobAfter(Duration later) {
 		return new CreditLowJob(eventRepository, eventService, Clock.offset(Clock.systemUTC(), later));
 	}
 
 	/**
-	 * 장비의 마지막 보고 시각을 지정한 시간만큼 전으로 바꾼다. 같은 트랜잭션에서 이미 조회한 장비가 이전 값으로 남지 않게 영속성 컨텍스트를 비운다
+	 * 장비의 마지막 보고 시각을 seconds초 전으로 바꾼다. 같은 트랜잭션에서 이미 조회한 장비가 이전 값으로 남지 않게 영속성 컨텍스트를 비운다
 	 * (스케줄 작업은 평소에 트랜잭션 외부에서 실행되어 매번 새로 조회한다).
 	 */
 	private void heartbeatSecondsAgo(int nodeId, int seconds) {

@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.SlotMath.Seats;
 
-/** 카드 나누기와 장비의 자리 계산(SlotMath, TierSeats). 숫자는 ERD 5장과 7장, API 명세서 7.3과 7.4의 예 그대로다. */
+/** 카드 나누기와 장비의 자리 계산(SlotMath, TierSeats). */
 class SlotMathTest {
 
 	private static final int TOLERANCE = 1;
@@ -64,7 +64,7 @@ class SlotMathTest {
 
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("seedPlans")
-	@DisplayName("예시 계획은 모두 들어가고, 계획량과 비율이 ERD 7장의 표와 같다")
+	@DisplayName("예시 계획은 모두 들어가고, 계획량, 비율, 남는 양이 기대한 값과 같다")
 	void seedPlansFit(String label, Card card, List<Seats> plan, long plannedMib, String plannedPct, long leftMib) {
 		assertThat(SlotMath.plannedMib(plan)).isEqualTo(plannedMib);
 		assertThat(SlotMath.pct(plannedMib, card.pool())).isEqualByComparingTo(plannedPct);

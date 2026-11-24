@@ -25,7 +25,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 이벤트 한 건. 관리자의 이벤트 피드와 사용자의 알림을 한 테이블이 겸한다(ERD 3.13).
+ * 이벤트 한 건. 관리자의 이벤트 피드와 사용자의 알림을 한 테이블이 겸한다.
  * 대상 사용자(user)가 있는 행은 그 사용자의 알림이다. 읽음 여부는 행마다 저장하지 않고 users.notifications_read_at 하나로 판별한다.
  * 행은 수정하거나 삭제하지 않는다. 장비나 계정이 삭제되면 이를 참조하는 컬럼만 비워진다(DB의 ON DELETE SET NULL).
  */

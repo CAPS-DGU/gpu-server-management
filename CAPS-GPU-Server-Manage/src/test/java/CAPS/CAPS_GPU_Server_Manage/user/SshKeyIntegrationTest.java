@@ -23,7 +23,7 @@ import com.jayway.jsonpath.JsonPath;
 
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
-/** 2단계(SSH 키)의 완료 기준: 내 키의 목록, 등록, 삭제를 실제 PostgreSQL에서 확인한다. */
+/** 내 SSH 키의 목록, 등록, 삭제를 실제 PostgreSQL에서 확인한다. */
 class SshKeyIntegrationTest extends IntegrationTestSupport {
 
 	private static final String KEYS = "/api/v1/users/me/ssh-keys";

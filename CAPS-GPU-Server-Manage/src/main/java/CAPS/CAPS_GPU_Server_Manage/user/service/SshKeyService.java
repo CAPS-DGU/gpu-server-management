@@ -16,13 +16,13 @@ import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** 내 SSH 키: 목록, 등록, 삭제. 로그에는 키의 id와 종류만 남긴다. */
+/** 내 SSH 키 목록, 등록, 삭제. 로그에는 키의 이름과 공개 키, 지문을 남기지 않는다. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SshKeyService {
 
-	/** 한 사람이 등록할 수 있는 키 수(API 명세서 4.4). SSH_KEY_LIMIT_EXCEEDED의 문구와 같은 값이다 */
+	/** 한 사람이 등록할 수 있는 키 수. 바꿀 때는 ErrorCode.SSH_KEY_LIMIT_EXCEEDED의 메시지에 적힌 숫자도 함께 수정한다 */
 	private static final int MAX_KEYS_PER_USER = 10;
 
 	private final SshKeyRepository sshKeyRepository;
@@ -37,7 +37,7 @@ public class SshKeyService {
 	@Transactional
 	public SshKeyResponse register(Long userId, AddSshKeyRequest request) {
 		SshPublicKey publicKey = SshPublicKey.parse(request.publicKey());
-		// 같은 사용자의 등록 요청이 동시에 들어와도 중복 확인과 개수 제한이 지켜지도록 하나씩 순서대로 처리한다
+		// 사용자 행을 잠근다. 같은 사용자의 등록 요청이 동시에 들어와도 중복 확인과 개수 확인이 한 번에 하나씩 실행된다
 		userRepository.findWithLockById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 		if (sshKeyRepository.existsByUserIdAndFingerprint(userId, publicKey.fingerprint())) {
 			throw new ApiException(ErrorCode.SSH_KEY_DUPLICATED);
@@ -50,7 +50,7 @@ public class SshKeyService {
 		return SshKeyResponse.from(saved);
 	}
 
-	/** 다른 사용자의 키는 없는 키와 똑같이 404를 반환한다. */
+	/** 다른 사용자의 키이면 없는 키와 똑같이 404 예외를 던진다. */
 	@Transactional
 	public void delete(Long userId, Long keyId) {
 		if (sshKeyRepository.deleteOwned(userId, keyId) == 0) {

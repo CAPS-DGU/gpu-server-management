@@ -28,7 +28,7 @@ import com.jayway.jsonpath.JsonPath;
 
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
-/** 3단계(연구실, 사용자 관리) 중 연구실의 목록, 추가, 이름 수정을 실제 PostgreSQL에서 확인한다. */
+/** 연구실의 목록, 추가, 이름 수정을 실제 PostgreSQL에서 확인한다. */
 class AdminLabIntegrationTest extends IntegrationTestSupport {
 
 	private static final String LABS = "/api/v1/admin/labs";

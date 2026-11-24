@@ -17,7 +17,8 @@ import CAPS.CAPS_GPU_Server_Manage.lab.dto.LabResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 연구실 목록에 포함되는 집계는 행마다 서브쿼리로 조회한다(연구실 수만큼 쿼리가 실행되지 않는다).
+ * 연구실 목록의 집계(구성원 수, 구성원의 정산된 잔액 합, 장비 수)는 목록 쿼리 안의 서브쿼리로 함께 조회한다.
+ * 연구실 수만큼 쿼리를 따로 실행하지 않는다.
  * 읽기 전용 집계라 사용자 테이블과 장비 테이블을 여기서 직접 조회한다. 사용자와 장비를 수정하는 작업은 각 도메인의 Service가 담당한다.
  */
 @RequiredArgsConstructor
@@ -39,7 +40,7 @@ public class LabRepositoryImpl implements LabRepositoryCustom {
 	private List<LabResponse> select(Predicate condition) {
 		List<Tuple> rows = queryFactory
 				.select(lab.id, lab.name,
-						// 각 연구실에 속한 사용자의 수와 크레딧 잔액 합
+						// 각 연구실에 속한 사용자의 수와 정산된 잔액 합
 						JPAExpressions.select(user.count()).from(user).where(user.lab.eq(lab)),
 						JPAExpressions.select(user.creditBalance.sumBigDecimal()).from(user).where(user.lab.eq(lab)),
 						// 각 연구실의 장비 수

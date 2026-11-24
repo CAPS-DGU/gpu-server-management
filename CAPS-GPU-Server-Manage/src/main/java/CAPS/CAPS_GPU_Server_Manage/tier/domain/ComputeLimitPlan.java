@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 카드 한 장의 자리마다 적용되는 연산 상한(%)을 구한다(ERD 5장 "연산 상한", API 명세서 7.3).
+ * 카드 한 장의 자리마다 적용되는 연산 상한(%)을 구한다.
  * 관리자가 입력하는 값이 아니고, 카드를 나눈 결과(자리 수, 티어의 크기, 카드의 풀)에 따라 정해진다. 저장하지 않고 그때그때 계산한다.
  *
  * 1. 자리마다 floor(필요량 ÷ 풀 × 100)을 구한다. 0이면 1로 올린다(HAMi-core는 0을 제한 없음으로 해석한다).
@@ -26,7 +26,7 @@ public final class ComputeLimitPlan {
 	private ComputeLimitPlan() {
 	}
 
-	/** 카드에 둔 한 티어의 자리 묶음 */
+	/** 연산 상한을 계산할 때의 입력. 카드에 지정한 한 티어의 자리 묶음이다 */
 	public record Bundle(Long tierId, String tierName, int usableMib, int needMib, int slots) {
 	}
 
@@ -48,7 +48,7 @@ public final class ComputeLimitPlan {
 			return limits;
 		}
 		long rest = Math.max(100 - floored, 0);
-		// 모든 자리가 똑같이 받는 몫과, 앞에서부터 한 자리씩 더 받는 나머지
+		// 남은 %를 자리 수로 나눠 모든 자리에 똑같이 주는 값(everyone)과, 앞에서부터 한 자리에 1씩 더 주는 나머지(remainder)
 		long everyone = rest / totalSlots;
 		long remainder = rest % totalSlots;
 		for (Bundle bundle : ordered) {

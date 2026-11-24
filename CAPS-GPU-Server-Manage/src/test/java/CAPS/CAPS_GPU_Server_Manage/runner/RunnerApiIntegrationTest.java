@@ -18,7 +18,7 @@ import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /**
  * Runner 연동 API(/internal/runner/**)의 인증을 확인한다. Runner 토큰으로만 호출할 수 있고, Runner 토큰과 사용자의 액세스 토큰은 서로를 대신할 수 없다.
- * API별 응답 내용은 여기서 확인하지 않는다. 해당 동작의 테스트는 9단계를 구현할 때 함께 추가한다.
+ * API별 응답 내용은 여기서 확인하지 않는다. API별 테스트는 Runner 연동 API를 구현할 때 추가한다.
  */
 class RunnerApiIntegrationTest extends IntegrationTestSupport {
 
@@ -54,7 +54,7 @@ class RunnerApiIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
 
-		// Runner 토큰으로 사용자 API는 호출할 수 없고, 그 밖의 내부 경로는 이전처럼 차단되어 있다
+		// Runner 토큰으로 사용자 API는 호출할 수 없고, /internal/runner 밖의 내부 경로는 차단되어 있다
 		mockMvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, bearer(RUNNER_TOKEN)))
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(get("/internal/access/resolve").header(HttpHeaders.AUTHORIZATION, bearer(RUNNER_TOKEN)))

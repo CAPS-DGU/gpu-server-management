@@ -21,7 +21,6 @@ import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 
-/** 삭제 쿼리는 영속성 컨텍스트를 거치지 않고 DB에서 바로 실행된다. 호출하는 쪽(Service)의 트랜잭션 안에서 실행된다. */
 @RequiredArgsConstructor
 public class GpuRepositoryImpl implements GpuRepositoryCustom {
 
@@ -39,7 +38,7 @@ public class GpuRepositoryImpl implements GpuRepositoryCustom {
 
 	/**
 	 * 카드가 몇 장이든 쿼리는 두 개다. 먼저 카드 행만 id순으로 잠그고, 그다음에 장비와 모델을 한 번에 조회해 채운다.
-	 * 한 쿼리로 묶지 않는 것은 잠금을 카드 행에만 걸기 위해서다. 잠근 뒤에 조회하므로 카드의 값은 잠근 시점의 값이다.
+	 * 한 쿼리로 묶지 않는 것은 잠금을 카드 행에만 걸기 위해서다. 두 번째 쿼리는 장비와 모델만 채우므로, 카드의 값은 첫 쿼리가 잠그면서 읽은 값이다.
 	 */
 	@Override
 	public List<Gpu> findAllWithLockByIds(Collection<Long> gpuIds) {
@@ -83,6 +82,7 @@ public class GpuRepositoryImpl implements GpuRepositoryCustom {
 				.fetchOne());
 	}
 
+	/** 삭제 쿼리는 영속성 컨텍스트를 거치지 않고 DB에서 바로 실행된다. 호출하는 쪽(Service)의 트랜잭션 안에서 실행된다. */
 	@Override
 	public long deleteByNodeId(Long nodeId) {
 		return queryFactory.delete(gpu)
@@ -91,8 +91,8 @@ public class GpuRepositoryImpl implements GpuRepositoryCustom {
 	}
 
 	/**
-	 * 읽기 전용 집계라 instance를 여기서 직접 조회한다.
-	 * 인스턴스 하나가 차지하는 몫은 카드에 적용한 설정값(instance.vram_limit_mib) + 카드 모델의 여유분이다.
+	 * instance는 다른 도메인의 테이블이지만 읽기 전용 집계라 직접 조회한다.
+	 * 인스턴스 하나가 사용 중인 양은 메모리 제한값(instance.vram_limit_mib) + 카드 모델의 여유분이다.
 	 */
 	@Override
 	public Map<Long, Long> sumAllocatedMibByGpu() {

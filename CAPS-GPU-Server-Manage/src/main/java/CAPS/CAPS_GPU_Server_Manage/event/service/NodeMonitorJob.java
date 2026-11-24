@@ -40,7 +40,7 @@ public class NodeMonitorJob {
 			boolean online = node.isOnline(now, offlineSeconds);
 			boolean knownOffline = latest.get(node.getId()) == EventType.NODE_OFFLINE;
 			if (online != knownOffline) {
-				// 보고가 오고 있고 끊김으로 남겨 둔 것도 없거나, 끊겼고 이미 끊김으로 남겨 두었다
+				// 지금 상태가 마지막으로 남긴 이벤트와 같으면 건너뛴다(보고가 오고 있는데 마지막 이벤트가 끊김이 아니거나, 끊겼는데 이미 끊김을 남겼다)
 				continue;
 			}
 			try {

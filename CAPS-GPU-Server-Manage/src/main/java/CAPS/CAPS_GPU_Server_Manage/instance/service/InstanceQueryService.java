@@ -51,7 +51,7 @@ public class InstanceQueryService {
 				.orElseThrow(InstanceQueryService::notFound);
 	}
 
-	/** 관리자의 인스턴스 목록. 최신순이고, 상태를 지정하지 않으면 종료된 인스턴스까지 모두 포함한다. */
+	/** 관리자의 인스턴스 목록. 최신순이고, 상태를 지정하지 않으면 끝난 인스턴스까지 모두 포함한다. */
 	@Transactional(readOnly = true)
 	public PageResponse<AdminInstanceRow> search(InstanceSearchCondition condition, Pageable pageable) {
 		return PageResponse.from(instanceRepository.search(condition, pageable).map(AdminInstanceRow::from));

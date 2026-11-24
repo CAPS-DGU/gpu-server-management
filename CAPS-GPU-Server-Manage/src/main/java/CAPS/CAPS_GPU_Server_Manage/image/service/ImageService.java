@@ -69,7 +69,7 @@ public class ImageService {
 		boolean enabled = request.enabled() == null || request.enabled();
 		if (makeDefault && !enabled) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED,
-					Boolean.TRUE.equals(request.isDefault()) ? "기본 이미지는 비활성화할 수 없습니다."
+					Boolean.TRUE.equals(request.isDefault()) ? "비활성화된 이미지는 기본으로 지정할 수 없습니다."
 							: "첫 이미지는 기본 이미지가 되므로 비활성화된 상태로 만들 수 없습니다.");
 		}
 		if (makeDefault) {

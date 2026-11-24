@@ -4,6 +4,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 
-/** 장비와 모델을 함께 조회하는 목록, 잠금, 일괄 삭제는 GpuRepositoryCustom이 담당한다. */
+/** QueryDSL로 작성한 쿼리는 GpuRepositoryCustom에 있다. */
 public interface GpuRepository extends JpaRepository<Gpu, Long>, GpuRepositoryCustom {
 }

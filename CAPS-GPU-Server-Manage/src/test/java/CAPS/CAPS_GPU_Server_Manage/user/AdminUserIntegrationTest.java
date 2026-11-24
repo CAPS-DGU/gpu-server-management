@@ -35,7 +35,7 @@ import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
 
-/** 3단계(연구실, 사용자 관리) 중 사용자 관리의 완료 기준을 실제 PostgreSQL에서 확인한다. */
+/** 관리자의 사용자 관리(목록, 수정, 가입 신청 거절, 삭제, 비밀번호 초기화)를 실제 PostgreSQL에서 확인한다. */
 class AdminUserIntegrationTest extends IntegrationTestSupport {
 
 	private static final String USERS = "/api/v1/admin/users";

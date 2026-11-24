@@ -26,7 +26,7 @@ public class RefreshCookie {
 		return build(rawToken, maxAge);
 	}
 
-	/** 쿠키를 삭제한다. */
+	/** 브라우저가 쿠키를 삭제하도록 값이 비어 있고 유효 시간이 0인 쿠키를 만든다. */
 	public ResponseCookie clear() {
 		return build("", Duration.ZERO);
 	}

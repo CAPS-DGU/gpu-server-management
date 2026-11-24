@@ -27,7 +27,7 @@ import tools.jackson.databind.ObjectMapper;
  * 이벤트: 기록과 관리자의 이벤트 피드.
  * 기록은 호출한 쪽의 트랜잭션 안에서 한다. 상태 변경이 롤백되면 이벤트도 남지 않는다.
  * 호출하는 쪽은 종류와 대상만 전달하고, 심각도는 종류가, 문장은 EventMessages가 정한다.
- * 다른 도메인이 호출하는 곳이라 user 도메인의 Service에 의존하지 않는다(알림 읽음 처리는 NotificationService에 있다).
+ * auth와 instance 도메인의 Service가 이 클래스를 호출한다. 의존이 순환하지 않게 여기서는 다른 도메인의 Service를 호출하지 않고, UserService가 필요한 알림 읽음 처리는 NotificationService에 둔다.
  * 로그에는 종류와 id만 남기고 문장과 상세 정보는 남기지 않는다.
  */
 @Slf4j
@@ -40,8 +40,8 @@ public class EventService {
 	private final Clock clock;
 
 	/**
-	 * 인스턴스 종료 이벤트(거절, 시작 실패, 비정상 종료, 상실)를 남기고 소유자에게 알린다. 인스턴스가 끝나는 상태 전이와 같은 트랜잭션에서 호출된다.
-	 * 소유자에게는 종료 사유마다 정해 둔 문장을 전달한다. Runner가 보낸 메시지(end_message)는 관리자가 보는 상세 정보에만 담는다.
+	 * 인스턴스가 끝날 때의 이벤트(거절, 시작 실패, 비정상 종료, 상실)를 남기고 소유자에게 알린다. 인스턴스가 끝나는 상태 전이와 같은 트랜잭션에서 호출된다.
+	 * 소유자에게는 종료 사유마다 정해 둔 문장을 전달한다. Runner가 보낸 메시지(end_message)는 알림 문장에 넣지 않고 이벤트의 상세 정보(payload)에 담는다.
 	 */
 	@Transactional
 	public void recordInstanceEnded(EventType type, Instance instance) {

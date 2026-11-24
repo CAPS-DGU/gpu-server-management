@@ -22,18 +22,18 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 로그인 세션을 Redis에 저장한다. 리프레시 토큰의 발급, 교체, 폐기와 액세스 토큰이 속한 세션의 확인을 담당한다.
- * 세션을 삭제하면 리프레시 토큰뿐 아니라 그 로그인에서 발급한 액세스 토큰도 만료 전에 바로 무효가 된다.
- * 키는 세 종류이고, 모두 리프레시 토큰의 유효 시간이 지나면 Redis가 삭제한다.
+ * 로그인 세션을 Redis에 저장한다. 리프레시 토큰의 발급과 교체, 세션 삭제, 액세스 토큰이 속한 세션의 확인을 담당한다.
+ * 세션을 삭제하면 리프레시 토큰뿐 아니라 그 세션에서 발급한 액세스 토큰도 만료 전에 바로 무효가 된다.
+ * 키는 세 종류이고, 마지막 로그인이나 재발급 뒤로 리프레시 토큰의 유효 시간(app.jwt.refresh-ttl)이 지나면 Redis가 삭제한다.
  * - auth:session:{세션 id}: 사용자 id와 현재 리프레시 토큰의 해시
  * - auth:refresh:{토큰 해시}: 세션 id. 리프레시 토큰의 원문은 저장하지 않고 SHA-256 해시만 저장한다
- * - auth:user-sessions:{사용자 id}: 사용자의 세션 id 목록. 계정의 로그인을 한꺼번에 끊을 때 사용한다
+ * - auth:user-sessions:{사용자 id}: 사용자의 세션 id 목록. 계정의 로그인 세션을 한꺼번에 삭제할 때 사용한다
  */
 @Service
 @RequiredArgsConstructor
 public class LoginSessionService {
 
-	/** 무작위 256비트 */
+	/** 리프레시 토큰의 길이(바이트). 무작위 256비트다 */
 	private static final int TOKEN_BYTES = 32;
 	/** 세션 id는 비밀 값이 아니다. JSON 숫자로 정확히 표현되는 53비트 범위에서 만든다 */
 	private static final long SESSION_ID_MASK = (1L << 53) - 1;
@@ -89,14 +89,15 @@ public class LoginSessionService {
 		String hash = sha256(nextToken);
 		Duration ttl = ttl();
 		redis.opsForValue().set(REFRESH + hash, sessionId, ttl);
-		// 그사이 세션이 폐기됐다면 여기서 만들어지는 키에는 사용자 id가 없어 유효한 세션으로 인정되지 않는다
+		// 위에서 세션을 확인한 뒤에 세션이 삭제됐다면 아래 put이 세션 키를 다시 만든다.
+		// 다시 만들어진 키에는 사용자 id가 없으므로 유효한 세션으로 인정되지 않는다
 		redis.opsForHash().put(SESSION + sessionId, FIELD_REFRESH, hash);
 		redis.expire(SESSION + sessionId, ttl);
 		redis.expire(USER_SESSIONS + session.userId(), ttl);
 		return new IssuedRefreshToken(session.id(), nextToken);
 	}
 
-	/** 리프레시 토큰이 속한 세션을 삭제한다(로그아웃). 없거나 이미 폐기된 토큰이면 아무것도 하지 않는다. */
+	/** 리프레시 토큰이 속한 세션을 삭제한다(로그아웃). 토큰이 없거나 유효하지 않으면 아무것도 하지 않는다. */
 	public void revoke(String rawToken) {
 		if (rawToken == null || rawToken.isBlank()) {
 			return;
@@ -107,7 +108,7 @@ public class LoginSessionService {
 		}
 	}
 
-	/** keepSessionId를 뺀 사용자의 세션을 모두 삭제한다. keepSessionId가 null이면 전부 삭제한다. */
+	/** userId의 세션 중 keepSessionId를 제외하고 모두 삭제한다. keepSessionId가 null이면 전부 삭제한다. */
 	public void revokeOthers(Long userId, Long keepSessionId) {
 		Set<String> sessionIds = redis.opsForSet().members(USER_SESSIONS + userId);
 		if (sessionIds == null) {
@@ -121,7 +122,7 @@ public class LoginSessionService {
 		}
 	}
 
-	/** 액세스 토큰이 속한 세션이 살아 있는지 확인한다. 로그아웃했거나 폐기된 세션이면 false다. */
+	/** 액세스 토큰이 속한 세션이 유효한지 확인한다. 삭제됐거나(로그아웃, 비밀번호 변경, 관리자 조치) 만료된 세션이면 false를 반환한다. */
 	public boolean isActive(Long sessionId, Long userId) {
 		if (sessionId == null || userId == null) {
 			return false;

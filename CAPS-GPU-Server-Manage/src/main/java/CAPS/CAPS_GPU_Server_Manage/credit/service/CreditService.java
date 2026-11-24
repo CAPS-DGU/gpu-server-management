@@ -70,7 +70,7 @@ public class CreditService {
 				creditTransactionRepository.findByUserId(userId, pageable).map(CreditTransactionRow::from));
 	}
 
-	/** 관리자의 크레딧 내역(부여, 조정, 사용). 최신순이다. */
+	/** 관리자의 크레딧 내역(부여, 조정, 사용분). 최신순이다. */
 	@Transactional(readOnly = true)
 	public PageResponse<AdminCreditTransactionRow> search(CreditSearchCondition condition, Pageable pageable) {
 		return PageResponse.from(
@@ -105,7 +105,7 @@ public class CreditService {
 		List<User> users = userService.lockAll(request.userIds());
 		for (User user : users) {
 			if (user.isPending()) {
-				// 승인 대기 계정은 크레딧 내역이 없어야 가입 신청을 항상 거절(삭제)할 수 있다(API 명세서 7.6)
+				// 승인 대기 계정은 크레딧 내역이 없어야 가입 신청을 항상 거절(삭제)할 수 있다
 				throw new ApiException(ErrorCode.VALIDATION_FAILED, "승인 대기 계정에는 크레딧을 부여하거나 조정할 수 없습니다. 먼저 승인해 주세요.");
 			}
 			BigDecimal after = user.getCreditBalance().add(amount);
@@ -130,10 +130,10 @@ public class CreditService {
 	}
 
 	/**
-	 * 종료된 인스턴스의 사용분을 정산한다. 인스턴스가 끝나는 상태 전이(InstanceService.transit)와 같은 트랜잭션에서 호출된다.
-	 * 사용분은 요율 × (끝난 시각 − 실행을 시작한 시각)이고, 사용(USAGE) 항목을 기록하고 잔액을 그만큼 줄인다.
-	 * 실행된 적이 없는 인스턴스(거절, 시작 실패, 배치 전의 종료)는 과금이 없어 아무것도 하지 않는다.
-	 * 크레딧 강제가 꺼져 있으면 잔액이 0 아래로 내려갈 수 있다. 원장의 합과 잔액이 같아야 하므로 사용분을 깎지 않는다.
+	 * 끝난 인스턴스의 사용분을 정산한다. 인스턴스가 끝나는 상태 전이(InstanceService.transit)와 같은 트랜잭션에서 호출된다.
+	 * 사용분은 요율 × (끝난 시각 − 실행을 시작한 시각)이고, 사용분(USAGE) 항목을 기록하고 잔액을 그만큼 줄인다.
+	 * 실행된 적이 없는 인스턴스(거절, 시작 실패, 실행 전의 종료)는 과금이 없어 아무것도 하지 않는다.
+	 * 크레딧 강제 여부와 관계없이 잔액이 0 아래로 내려갈 수 있다(강제는 생성할 때만 확인한다). 원장의 합과 잔액이 같아야 하므로 사용분을 깎지 않는다.
 	 */
 	@Transactional
 	public void settle(Instance instance) {
@@ -149,7 +149,7 @@ public class CreditService {
 	}
 
 	/**
-	 * 새 인스턴스를 만들어도 되는 잔액인지 확인한다. 크레딧 강제가 켜져 있을 때만 확인하고, 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT을 반환한다.
+	 * 새 인스턴스를 만들어도 되는 잔액인지 확인한다. 크레딧 강제가 켜져 있을 때만 확인하고, 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다.
 	 * 인스턴스 생성에서 사용자 행을 잠근 뒤에 호출한다.
 	 */
 	@Transactional(readOnly = true)

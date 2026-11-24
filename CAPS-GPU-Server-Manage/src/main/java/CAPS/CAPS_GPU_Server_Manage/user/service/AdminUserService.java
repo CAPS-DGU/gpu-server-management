@@ -35,8 +35,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 관리자의 사용자 관리: 목록, 가입 승인, 변경(역할, 소속, 이름, 상태), 삭제(가입 신청 거절), 비밀번호 초기화.
- * 로그에는 사용자 id만 남기고 이름과 임시 비밀번호는 남기지 않는다.
+ * 관리자의 사용자 목록, 가입 승인, 변경(역할, 소속, 이름, 상태), 삭제(가입 신청 거절 포함), 비밀번호 초기화.
+ * 로그에는 이름과 임시 비밀번호를 남기지 않는다.
  */
 @Slf4j
 @Service
@@ -76,7 +76,8 @@ public class AdminUserService {
 
 	/**
 	 * 보낸 필드만 바꾼다. 상태는 ACTIVE와 DISABLED 사이에서만 바꾸고, 승인 대기 계정의 상태는 여기서 바꾸지 않는다.
-	 * 관리자는 자기 계정의 역할과 상태를 바꿀 수 없다. 실수로 관리자가 한 명도 남지 않는 상황을 막기 위해서다.
+	 * 관리자가 자기 계정의 역할이나 상태를 현재와 다른 값으로 바꾸려 하면 거절한다. 실수로 관리자가 한 명도 남지 않는 상황을 막기 위해서다.
+	 * 현재와 같은 값을 보낸 요청은 거절하지 않는다. 자기 계정의 비밀번호 초기화(resetPassword)도 막지 않는다.
 	 */
 	@Transactional
 	public AdminUserResponse update(Long adminId, Long userId, UpdateUserRequest request) {
@@ -94,7 +95,7 @@ public class AdminUserService {
 		if (adminId.equals(userId) && (changesRole || changesStatus)) {
 			throw new ApiException(ErrorCode.FORBIDDEN, "자기 계정의 역할과 상태는 바꿀 수 없습니다.");
 		}
-		// 없는 연구실이면 아무것도 바꾸지 않고 404를 반환한다
+		// 없는 연구실이면 아무것도 바꾸지 않고 404 예외를 던진다
 		Lab lab = request.changesLab() && request.getLabId() != null ? labService.getById(request.getLabId()) : null;
 
 		// 실제로 달라진 필드만 수정하고, 무엇이 바뀌었는지 로그에 남긴다
@@ -117,7 +118,7 @@ public class AdminUserService {
 			changed.add("status");
 		}
 		if (status == UserStatus.DISABLED) {
-			// 비활성화한 계정의 로그인이 남지 않게 한다. 실행 중인 인스턴스는 그대로 둔다
+			// 비활성화한 계정의 로그인 세션을 모두 삭제한다. 실행 중인 인스턴스는 그대로 둔다
 			loginSessionService.revokeOthers(userId, null);
 		}
 		if (!changed.isEmpty()) {
@@ -134,7 +135,7 @@ public class AdminUserService {
 
 	/**
 	 * 가입 신청을 거절하거나 잘못 만든 계정을 삭제한다. SSH 키는 DB가 함께 삭제하고(ON DELETE CASCADE), 로그인 세션은 Redis에서 삭제한다.
-	 * 인스턴스나 크레딧 원장이 이 계정을 참조하고 있으면 외래 키 제약 때문에 삭제가 실패하고, 그때는 409를 반환한다.
+	 * 인스턴스나 크레딧 원장이 이 계정을 참조하고 있으면 외래 키 제약 때문에 삭제가 실패하고, 그때는 409 USER_IN_USE 예외를 던진다.
 	 */
 	@Transactional
 	public void delete(Long adminId, Long userId) {
@@ -157,7 +158,10 @@ public class AdminUserService {
 		log.info("{} userId={} adminId={}", pending ? "가입 신청 거절" : "계정 삭제", userId, adminId);
 	}
 
-	/** 임시 비밀번호로 바꾸고 계정의 로그인을 모두 끊는다. 임시 비밀번호는 응답으로만 전달하고 어디에도 남기지 않는다. */
+	/**
+	 * 임시 비밀번호로 바꾸고 계정의 로그인 세션을 모두 삭제한다.
+	 * 임시 비밀번호의 원문은 응답으로만 전달하고 로그와 DB에 남기지 않는다(DB에는 해시만 저장한다).
+	 */
 	@Transactional
 	public ResetPasswordResponse resetPassword(Long adminId, Long userId) {
 		User user = lockForChange(adminId, userId);

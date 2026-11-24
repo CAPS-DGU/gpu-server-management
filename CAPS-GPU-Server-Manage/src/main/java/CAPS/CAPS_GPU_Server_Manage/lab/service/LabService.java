@@ -16,7 +16,7 @@ import CAPS.CAPS_GPU_Server_Manage.lab.repository.LabRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-/** 연구실: 조회, 목록, 추가, 이름 수정. 삭제는 없다(이름을 바꿔 계속 사용한다). */
+/** 연구실 조회, 목록, 추가, 이름 수정. 삭제는 없다(이름을 바꿔 계속 사용한다). */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,7 +30,7 @@ public class LabService {
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
 	}
 
-	/** 연구실 목록. 구성원 수, 장비 수, 구성원 잔액의 합을 포함한다. */
+	/** 연구실 목록. 구성원 수, 장비 수, 구성원의 정산된 잔액 합을 포함한다. */
 	@Transactional(readOnly = true)
 	public List<LabResponse> list() {
 		return labRepository.findAllWithStats();
@@ -64,7 +64,10 @@ public class LabService {
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
 	}
 
-	/** 바로 DB에 저장해, 먼저 확인할 때는 없던 이름이 그사이 생긴 경우(유니크 제약)에는 여기서 중복 오류로 응답한다. */
+	/**
+	 * 커밋을 기다리지 않고 바로 저장한다(flush). 중복 확인과 저장 사이에 다른 요청이 같은 이름을 먼저 저장했다면
+	 * 유니크 제약 위반이 여기서 발생하고, 이를 LAB_NAME_DUPLICATED로 바꿔 던진다.
+	 */
 	private Lab saveUniqueName(Lab lab) {
 		try {
 			return labRepository.saveAndFlush(lab);

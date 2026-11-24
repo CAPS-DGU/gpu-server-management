@@ -80,7 +80,7 @@ public class InstanceRepositoryImpl implements InstanceRepositoryCustom {
 	}
 
 	/**
-	 * 접속 이름마다 가장 최근에 종료된 인스턴스 하나(종료된 인스턴스 중 id가 가장 큰 것).
+	 * 접속 이름마다 가장 최근에 끝난 인스턴스 하나(끝난 인스턴스 중 id가 가장 큰 것).
 	 * 같은 접속 이름의 활성 인스턴스가 있으면 뺀다. 그 이름으로는 활성 인스턴스가 이미 목록에 나오기 때문이다.
 	 */
 	private BooleanExpression latestEnded(Long userId) {
@@ -142,7 +142,7 @@ public class InstanceRepositoryImpl implements InstanceRepositoryCustom {
 		return tierId == null ? null : instance.tier.id.eq(tierId);
 	}
 
-	/** 지정한 장비의 카드에 배치된 인스턴스. 아직 배치되지 않은 인스턴스는 어느 장비로 조회해도 나오지 않는다 */
+	/** nodeId 장비의 카드에 배치된 인스턴스. 아직 배치되지 않은 인스턴스는 어느 장비로 조회해도 나오지 않는다 */
 	private BooleanExpression onNode(Long nodeId) {
 		return nodeId == null ? null : gpu.node.id.eq(nodeId);
 	}
