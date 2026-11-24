@@ -29,7 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 가입 신청, 로그인, 토큰 재발급, 로그아웃.
- * 로그에는 사용자 id만 남기고 비밀번호와 토큰은 남기지 않는다.
+ * 로그에는 비밀번호, 토큰, 입력한 학번을 남기지 않는다.
  */
 @Slf4j
 @Service
@@ -44,7 +44,7 @@ public class AuthService {
 	private final EventService eventService;
 	private final JwtProvider jwtProvider;
 	private final PasswordEncoder passwordEncoder;
-	/** 없는 학번으로 로그인할 때 대신 비교하는 해시. 서버가 시작될 때 임의의 값으로 하나 만들어 두며, 어느 계정의 해시도 아니다 */
+	/** 없는 학번으로 로그인할 때 대신 비교하는 해시. 백엔드가 시작될 때 임의의 값으로 하나 만들어 두며, 어느 계정의 해시도 아니다 */
 	private final String unusedPasswordHash;
 
 	public AuthService(UserService userService, LoginSessionService loginSessionService,
@@ -65,7 +65,7 @@ public class AuthService {
 	public SignupResponse signup(SignupRequest request, String clientIp) {
 		if (!signupRateLimiter.tryAcquire(clientIp)) {
 			log.warn("가입 신청 횟수 초과 ip={}", clientIp);
-			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS);
+			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, "가입 신청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요.");
 		}
 		User user = userService.registerPending(request.studentNo(), request.name(), request.password());
 		eventService.recordSignupRequested(user.getStudentNo(), user.getName());
@@ -124,7 +124,7 @@ public class AuthService {
 		return new RefreshResult(new TokenResponse(accessToken, jwtProvider.accessTtlSeconds()), next.rawToken());
 	}
 
-	/** 쿠키의 토큰이 속한 로그인 세션을 삭제한다. 없거나 이미 폐기된 토큰이어도 오류 없이 끝낸다. */
+	/** 쿠키의 토큰이 속한 로그인 세션을 삭제한다. 토큰이 없거나 유효하지 않아도 오류 없이 끝낸다. */
 	@Transactional
 	public void logout(String rawRefreshToken) {
 		loginSessionService.revoke(rawRefreshToken);

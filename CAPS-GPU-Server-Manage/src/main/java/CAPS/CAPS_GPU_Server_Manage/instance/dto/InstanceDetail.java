@@ -9,11 +9,12 @@ import CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSummary.TierRef;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * 인스턴스 상세 응답(API 명세서 5.6). 요약 응답에 종료 사유의 상세, 이미지, 디스크, 지금까지 사용한 크레딧, 웹 도구, 접속 방법을 추가한 것이다.
- * accruedCredit은 실행 중이면 지금까지, 끝났으면 끝난 시각까지 사용한 크레딧이다. connection은 실행 중일 때만 있다.
- */
+@Schema(description = """
+		인스턴스 상세. 요약 응답에 종료 사유의 상세(`endMessage`), 이미지, 디스크 할당량, 사용한 크레딧, 웹 도구, 접속 방법을 추가한 것이다.
+		`accruedCredit`은 실행을 시작했고 아직 끝나지 않았으면 지금까지, 끝났으면 끝난 시각까지 사용한 크레딧이다.
+		`sshCommand`와 `connection`은 실행 중인 인스턴스를 소유자가 조회할 때만 있고 그 밖에는 `null`이다.""")
 public record InstanceDetail(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		String endMessage, TierRef tier, ImageRef image, int usableMib, int diskQuotaGb, BigDecimal creditPerHour,
 		BigDecimal accruedCredit, Tools tools, String sshCommand, InstanceConnection connection, Instant createdAt,
@@ -27,7 +28,8 @@ public record InstanceDetail(Long id, String name, String sshUsername, InstanceS
 		}
 	}
 
-	/** 웹 도구 스위치 */
+	@Schema(description = """
+			웹 도구가 켜져 있는지를 나타낸다.""")
 	public record Tools(boolean jupyter, boolean tensorboard) {
 	}
 

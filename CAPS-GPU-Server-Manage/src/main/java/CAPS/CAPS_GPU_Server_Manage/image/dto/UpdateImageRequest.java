@@ -4,6 +4,7 @@ import java.time.Instant;
 
 import CAPS.CAPS_GPU_Server_Manage.global.request.TextRules;
 import CAPS.CAPS_GPU_Server_Manage.image.domain.ImageKind;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
@@ -12,10 +13,12 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * PATCH /admin/images/{imageId} 요청. 보낸 필드만 바꾼다.
  * libraries와 builtAt은 null로 보내면 비우라는 뜻이라, 보내지 않은 경우와 구분해야 한다.
  * 그래서 record가 아닌 클래스로 정의하고, 두 필드가 요청에 있었는지를 따로 기록해 둔다.
  */
+@Schema(description = """
+		이미지 수정 요청. 본문에 넣은 필드만 변경한다.
+		`libraries`와 `builtAt`을 `null`로 보내면 값이 삭제된다. `isDefault`를 `true`로 보내면 이 이미지가 기본 이미지가 된다.""")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -37,7 +40,7 @@ public class UpdateImageRequest {
 	@Size(max = 2000, message = "라이브러리 목록은 2,000자까지 입력할 수 있습니다.")
 	private String libraries;
 
-	/** 마지막으로 만든 시각. null이면 비운다 */
+	/** 마지막으로 빌드한 시각. null이면 비운다 */
 	private Instant builtAt;
 
 	/** true면 이 이미지를 기본으로 지정한다. 기본 이미지에 false는 허용하지 않는다 */
@@ -71,7 +74,7 @@ public class UpdateImageRequest {
 		return librariesGiven;
 	}
 
-	/** 이미지를 만든 시각을 바꾸려는 요청인지(builtAt 필드를 보냈는지) */
+	/** 빌드 시각을 바꾸려는 요청인지(builtAt 필드를 보냈는지) */
 	public boolean changesBuiltAt() {
 		return builtAtGiven;
 	}

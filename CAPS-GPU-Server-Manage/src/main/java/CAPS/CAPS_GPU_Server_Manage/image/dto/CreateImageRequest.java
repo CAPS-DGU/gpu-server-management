@@ -6,14 +6,15 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import CAPS.CAPS_GPU_Server_Manage.global.request.TextRules;
 import CAPS.CAPS_GPU_Server_Manage.image.domain.ImageKind;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/**
- * POST /admin/images 요청. 이름 앞뒤 공백은 제거하고 저장한다.
- * libraries와 builtAt은 비워 둘 수 있고, isDefault를 보내지 않으면 false, enabled를 보내지 않으면 true로 본다.
- */
+@Schema(description = """
+		이미지 추가 요청. `reference`는 이미지 주소(레지스트리 경로 포함)다.
+		`libraries`(설치된 라이브러리 설명)와 `builtAt`(이미지를 빌드한 시각)은 생략할 수 있다.
+		`isDefault`는 생략하면 `false`, `enabled`는 생략하면 `true`로 처리한다.""")
 public record CreateImageRequest(
 		@NotNull(message = "이름을 입력해 주세요.")
 		@Size(max = 50, message = "이름은 50자까지 입력할 수 있습니다.")

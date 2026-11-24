@@ -7,8 +7,11 @@ import CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/** 관리자 API의 사용자 응답(API 명세서 7.6) */
+@Schema(description = """
+		관리자 API의 사용자 응답. `creditBalance`는 정산된 크레딧 잔액, `activeInstances`는 활성 인스턴스 수다.
+		`lab`은 소속이 없으면, `lastLoginAt`은 로그인한 적이 없으면 `null`이다.""")
 public record AdminUserResponse(Long id, String studentNo, String name, Role role, LabRef lab, UserStatus status,
 		BigDecimal creditBalance, int activeInstances, Instant lastLoginAt, Instant createdAt) {
 

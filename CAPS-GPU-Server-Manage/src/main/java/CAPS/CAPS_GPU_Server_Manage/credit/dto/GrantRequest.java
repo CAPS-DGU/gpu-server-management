@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -11,12 +12,11 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/**
- * POST /admin/credits/grants 요청. amount는 사용자 한 명에게 적용할 금액이다.
- * type은 GRANT(부여, 양수만)나 ADJUST(조정, 음수 가능)이고, ADJUST에는 memo(사유)가 있어야 한다.
- * 같은 사용자를 여러 번 지정해도 한 번만 적용한다. 서로 다른 사용자는 한 번에 200명까지 지정할 수 있다.
- * 금액이 0이거나 부호가 종류에 맞지 않으면 Service가 400 INVALID_AMOUNT를 반환한다.
- */
+/** 금액이 0이거나 부호가 종류에 맞지 않는지는 CreditService가 검사한다(400 INVALID_AMOUNT). */
+@Schema(description = """
+		크레딧 부여, 조정 요청. `amount`는 사용자 한 명에게 적용할 금액이다(소수 둘째 자리까지, 절댓값 1,000,000 이하).
+		`type`은 `GRANT`(부여, 양수만) 또는 `ADJUST`(조정, 음수 가능)이고, `ADJUST`에는 사유(`memo`)가 필요하다.
+		`userIds`에는 한 번에 200명까지 지정할 수 있고, 같은 사용자를 여러 번 지정해도 한 번만 적용한다.""")
 public record GrantRequest(
 		@NotEmpty(message = "대상을 한 명 이상 선택해 주세요.")
 		@Size(max = GrantRequest.MAX_USERS, message = "한 번에 200명까지 선택할 수 있습니다.")

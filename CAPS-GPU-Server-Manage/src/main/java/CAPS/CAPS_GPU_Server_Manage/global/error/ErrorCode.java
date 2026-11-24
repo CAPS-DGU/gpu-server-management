@@ -5,7 +5,10 @@ import org.springframework.http.HttpStatus;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-/** API 명세서 11장의 오류 코드. 개발 단계가 진행되면 해당 단계의 코드를 추가한다. */
+/**
+ * API가 반환하는 오류 코드. 상수 이름이 응답의 code 값이고, 상태 코드와 기본 메시지를 함께 정의한다.
+ * 메시지는 예외를 던지는 곳에서 바꿔 지정할 수 있다.
+ */
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
@@ -30,6 +33,7 @@ public enum ErrorCode {
 
 	STUDENT_NO_DUPLICATED(HttpStatus.CONFLICT, "이미 가입된 학번입니다."),
 	USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 중인 계정이 아닙니다."),
+	/** 크레딧을 부여하거나 조정한 적이 있는 관리자 계정을 삭제하려 할 때도 이 코드를 반환한다(credit_transaction.created_by 외래 키) */
 	USER_IN_USE(HttpStatus.CONFLICT, "인스턴스 이력이나 크레딧 내역이 있어 삭제할 수 없습니다. 대신 계정을 비활성화해 주세요."),
 	SSH_KEY_DUPLICATED(HttpStatus.CONFLICT, "이미 등록한 키입니다."),
 	SSH_KEY_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "SSH 키는 10개까지 등록할 수 있습니다."),
@@ -37,7 +41,7 @@ public enum ErrorCode {
 	NODE_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 장비가 이미 있습니다."),
 	INVALID_NODE_STATE(HttpStatus.CONFLICT, "현재 장비 상태에서는 처리할 수 없는 요청입니다."),
 	NODE_NOT_READY(HttpStatus.CONFLICT, "운영을 시작할 수 없는 장비입니다."),
-	NODE_NOT_EMPTY(HttpStatus.CONFLICT, "활성 인스턴스가 있어 다시 측정할 수 없습니다. 먼저 장비를 비워 주세요."),
+	NODE_NOT_EMPTY(HttpStatus.CONFLICT, "활성 인스턴스가 있어 다시 측정할 수 없습니다. 인스턴스가 모두 끝난 뒤에 다시 시도해 주세요."),
 	NODE_IN_USE(HttpStatus.CONFLICT, "인스턴스 이력이 있어 삭제할 수 없습니다."),
 	TIER_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 티어가 이미 있습니다."),
 	GPU_PLAN_TOO_LARGE(HttpStatus.CONFLICT, "지정한 자리가 그래픽카드에 들어가지 않습니다."),
@@ -48,10 +52,10 @@ public enum ErrorCode {
 	INSUFFICIENT_CREDIT(HttpStatus.CONFLICT, "크레딧이 부족합니다."),
 	INVALID_INSTANCE_STATE(HttpStatus.CONFLICT, "현재 인스턴스 상태에서는 처리할 수 없는 요청입니다."),
 
-	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "가입 신청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
+	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
-	/** 경로와 인증만 열어 둔 API에 사용한다. API를 구현하면 더는 사용하지 않는다 */
+	/** 경로와 인증 설정만 있고 아직 구현하지 않은 API가 반환한다(현재는 Runner 연동 API) */
 	NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "아직 구현하지 않은 API입니다.");
 
 	private final HttpStatus status;

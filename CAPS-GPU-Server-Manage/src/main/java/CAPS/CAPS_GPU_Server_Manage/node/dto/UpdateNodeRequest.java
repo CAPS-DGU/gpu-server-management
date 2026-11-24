@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.node.dto;
 
 import CAPS.CAPS_GPU_Server_Manage.global.request.TextRules;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -10,10 +11,13 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * PATCH /admin/nodes/{nodeId} 요청. 보낸 필드만 바꾼다. 주소(host) 필드는 없다(수정할 수 없는 값이다).
+ * 주소(host)는 수정할 수 없는 값이라 필드가 없다.
  * labId는 null로 보내면 "소유 없음"으로 바꾸라는 뜻이라, 보내지 않은 경우와 구분해야 한다.
  * 그래서 record가 아닌 클래스로 정의하고, labId 필드가 요청에 있었는지를 따로 기록해 둔다.
  */
+@Schema(description = """
+		장비 수정 요청. 본문에 넣은 필드만 변경한다.
+		`labId`를 `null`로 보내면 소유 연구실이 해제된다. `maxInstances`는 장비의 동시 인스턴스 상한이다.""")
 @Getter
 @Setter
 @NoArgsConstructor

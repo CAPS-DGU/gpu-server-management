@@ -4,7 +4,11 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-/** 오류 응답(API 명세서 1.4). fieldErrors는 VALIDATION_FAILED일 때만 포함한다. */
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(description = """
+		오류 응답. `code`는 오류 코드, `message`는 사용자에게 보여 줄 수 있는 문장이다.
+		`fieldErrors`는 요청 본문의 필드 검증에 실패했을 때만 포함한다. 본문을 읽을 수 없거나 경로 변수, 쿼리 파라미터의 형식이 잘못된 `VALIDATION_FAILED`에는 없다.""")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ApiErrorResponse(String code, String message, List<FieldErrorDetail> fieldErrors) {
 

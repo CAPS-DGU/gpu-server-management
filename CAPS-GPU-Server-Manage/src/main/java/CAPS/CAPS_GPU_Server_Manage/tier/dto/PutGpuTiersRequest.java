@@ -2,14 +2,13 @@ package CAPS.CAPS_GPU_Server_Manage.tier.dto;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
-/**
- * PUT /admin/gpus/{gpuId}/tiers 요청. 본문 내용으로 카드의 자리 구성 전체를 덮어쓴다.
- * 목록에 없는 티어는 카드에서 빠지고, 빈 배열이면 자리가 없는 카드가 된다.
- */
+@Schema(description = """
+		카드 나누기 요청. 목록에 없는 티어는 카드에서 빠지고, 빈 배열을 보내면 자리가 없는 카드가 된다.""")
 public record PutGpuTiersRequest(
 		@NotNull(message = "티어 목록을 보내 주세요.")
 		List<@NotNull(message = "빈 항목은 보낼 수 없습니다.") @Valid TierSlots> tiers) {

@@ -26,7 +26,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Authorization 헤더의 액세스 토큰으로 사용자를 인증한다. 서명과 만료를 확인한 뒤 로그인 세션이 살아 있는지 확인한다.
+ * Authorization 헤더의 액세스 토큰으로 사용자를 인증한다.
+ * 서명과 만료, 계정 상태, 로그인 세션, 임시 비밀번호 상태를 이 순서로 확인하고 먼저 걸린 오류를 반환한다.
  * 토큰이 없으면 그대로 통과시키고(보호된 경로면 뒤에서 401), 토큰이 잘못됐으면 여기서 오류를 반환한다.
  */
 @RequiredArgsConstructor
@@ -43,7 +44,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	private final UserService userService;
 	private final HandlerExceptionResolver exceptionResolver;
 
-	/** 인증 API는 만료된 액세스 토큰이 함께 들어와도 거절하지 않도록 건너뛴다. */
+	/**
+	 * /api/v1/ 밖의 경로와 인증 API(/api/v1/auth/**)에는 이 필터를 적용하지 않는다.
+	 * 인증 API는 만료된 액세스 토큰이 함께 들어와도 거절하지 않아야 한다.
+	 */
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
 		String path = request.getRequestURI();
@@ -80,11 +84,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		if (user.status() == UserStatus.DISABLED) {
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
 		}
-		// 로그아웃했거나 폐기된 로그인에서 발급한 토큰은 만료 전이어도 거절한다
+		// 로그인 세션이 삭제됐으면 토큰이 만료 전이어도 거절한다
 		if (!loginSessionService.isActive(claims.sessionId(), claims.userId())) {
 			throw new ApiException(ErrorCode.TOKEN_INVALID);
 		}
-		if (user.mustChangePassword() && !allowedBeforePasswordChange(request)) {
+		if (user.mustChangePassword()
+				&& !allowedBeforePasswordChange(request.getMethod(), request.getRequestURI())) {
 			throw new ApiException(ErrorCode.PASSWORD_CHANGE_REQUIRED);
 		}
 		AuthUser principal = new AuthUser(user.id(), user.studentNo(), user.role(), claims.sessionId());
@@ -95,10 +100,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		SecurityContextHolder.setContext(context);
 	}
 
-	/** 임시 비밀번호 계정이 비밀번호를 변경하기 전에 사용할 수 있는 API는 내 정보 조회와 비밀번호 변경뿐이다. */
-	private boolean allowedBeforePasswordChange(HttpServletRequest request) {
-		String path = request.getRequestURI();
-		String method = request.getMethod();
+	/**
+	 * 임시 비밀번호 계정이 비밀번호를 변경하기 전에 사용할 수 있는 API는 내 정보 조회와 비밀번호 변경뿐이다.
+	 * API 문서(OpenApiConfig)도 이 메서드로 PASSWORD_CHANGE_REQUIRED를 표시할 API를 정한다.
+	 */
+	public static boolean allowedBeforePasswordChange(String method, String path) {
 		return (HttpMethod.GET.matches(method) && ME_PATH.equals(path))
 				|| (HttpMethod.PATCH.matches(method) && PASSWORD_PATH.equals(path));
 	}

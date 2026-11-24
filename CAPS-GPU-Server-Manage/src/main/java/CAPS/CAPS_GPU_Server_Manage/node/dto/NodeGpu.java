@@ -5,15 +5,16 @@ import java.util.List;
 
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardPlan;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierColor;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * 장비 응답에 포함되는 그래픽카드(API 명세서 7.2). lossMib와 marginMib는 카드 모델의 측정 상수다.
- * plannedMib는 지정한 자리 전체의 필요량 합계, allocatedMib는 그중 현재 사용 중인 몫의 합계다.
- */
+@Schema(description = """
+		장비 응답에 포함되는 그래픽카드. `poolMib`는 나눠 줄 수 있는 총량이고, `lossMib`(손실)와 `marginMib`(여유분)는 카드 모델마다 측정으로 정한 값이다.
+		`plannedMib`는 지정한 자리 전체의 필요량 합계, `allocatedMib`는 카드에 배치된 활성 인스턴스가 사용 중인 양의 합계다.""")
 public record NodeGpu(Long id, int deviceIndex, GpuModelRef model, int poolMib, int lossMib, int marginMib,
 		long plannedMib, BigDecimal plannedPct, long allocatedMib, BigDecimal allocatedPct, List<PlannedTier> tiers) {
 
-	/** 카드에 둔 한 티어의 자리. computeBonusSlots개의 자리는 computeLimitPct보다 1%를 더 받는다 */
+	@Schema(description = """
+			카드에 지정한 한 티어의 자리. `computeLimitPct`는 자리에 적용되는 연산 상한(%)이고, `computeBonusSlots`개의 자리는 그보다 1%를 더 받는다.""")
 	public record PlannedTier(Long id, String name, TierColor color, int slots, int used, int computeLimitPct,
 			int computeBonusSlots) {
 

@@ -8,11 +8,12 @@ import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSummary.TierRef;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * 관리자 API의 인스턴스 응답(API 명세서 7.5). 소유자, 그리고 인스턴스가 배치된 장비와 카드를 포함한다.
- * node, gpu, vramLimitMib는 배치 전에는 null이고, computeLimitPct는 배치 전이거나 연산 제한을 끈 티어면 null이다.
- */
+@Schema(description = """
+		관리자 API의 인스턴스 응답. 소유자(`user`)와 인스턴스가 배치된 장비(`node`), 카드(`gpu`)를 포함한다.
+		`node`, `gpu`, `vramLimitMib`(GPU 메모리 제한값)는 배치 전에는 `null`이다. `computeLimitPct`(연산 상한)는 배치 전이거나 연산 제한을 끈 티어면 `null`이다.
+		`endMessage`는 종료 사유의 상세다.""")
 public record AdminInstanceRow(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		String endMessage, Owner user, TierRef tier, PlacedNode node, PlacedGpu gpu, Integer vramLimitMib,
 		Integer computeLimitPct, Instant createdAt, Instant startedAt, Instant endedAt) {

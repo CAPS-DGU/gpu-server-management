@@ -3,6 +3,7 @@ package CAPS.CAPS_GPU_Server_Manage.user.dto;
 import CAPS.CAPS_GPU_Server_Manage.global.request.TextRules;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
@@ -11,10 +12,12 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * PATCH /admin/users/{userId} 요청. 보낸 필드만 바꾼다.
  * labId는 null로 보내면 "소속 없음"으로 바꾸라는 뜻이라, 보내지 않은 경우와 구분해야 한다.
  * 그래서 record가 아닌 클래스로 정의하고, labId 필드가 요청에 있었는지를 따로 기록해 둔다.
  */
+@Schema(description = """
+		사용자 수정 요청. 본문에 넣은 필드만 변경한다.
+		`labId`를 `null`로 보내면 소속이 해제된다. `status`는 `ACTIVE` 또는 `DISABLED`만 지정할 수 있다.""")
 @Getter
 @Setter
 @NoArgsConstructor

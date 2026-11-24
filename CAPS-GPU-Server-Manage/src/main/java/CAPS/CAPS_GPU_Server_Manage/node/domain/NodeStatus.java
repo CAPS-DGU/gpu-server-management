@@ -5,12 +5,22 @@ import java.util.Set;
 
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 장비의 상태. DISCOVERED → PENDING → READY → ACTIVE ⇄ DRAINING이 기본 흐름이다.
  * 사용자에게 자리가 표시되고 인스턴스가 배치되는 상태는 ACTIVE뿐이다.
- * 어느 상태에서 무엇을 할 수 있는지는 여기 한 곳에서 판정한다(API 명세서 7.2의 표).
+ * 관리자가 장비에 하는 작업을 어느 상태에서 할 수 있는지는 Action에 모아 둔다. 카드의 자리 수정(측정 중에는 불가)만 NodeService.requireCardEditable이 따로 확인하고, 삭제는 상태를 따지지 않는다.
  */
+@Schema(enumAsRef = true, description = """
+		장비의 상태. 사용자에게 자리가 표시되고 인스턴스가 배치되는 상태는 `ACTIVE`뿐이다.
+
+		- `DISCOVERED`: 등록 대기. 서버가 연결됐고 관리자의 등록을 기다린다
+		- `PENDING`: 측정 중. 등록했거나 재측정을 요청했다
+		- `READY`: 운영 전. 측정이 끝났고 카드를 나눌 수 있다
+		- `ACTIVE`: 운영 중
+		- `DRAINING`: 비우는 중. 새 인스턴스를 배치하지 않는다
+		- `CALIBRATION_FAILED`: 측정 실패""")
 public enum NodeStatus {
 
 	/** 등록 대기. 서버가 연결됐고 관리자의 등록을 기다린다 */
@@ -19,7 +29,7 @@ public enum NodeStatus {
 	PENDING,
 	/** 운영 전. 측정이 끝났고 카드를 나누는 단계다 */
 	READY,
-	/** 정상. 운영 중이다 */
+	/** 운영 중. 사용자에게 자리가 열린다(장비가 온라인일 때) */
 	ACTIVE,
 	/** 비우는 중. 이 장비에는 새 인스턴스가 배치되지 않는다 */
 	DRAINING,

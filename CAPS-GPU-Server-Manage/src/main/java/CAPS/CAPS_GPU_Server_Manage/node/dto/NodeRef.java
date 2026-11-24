@@ -4,8 +4,10 @@ import java.time.Instant;
 
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/** 그래픽카드 응답에 포함되는 장비 요약 정보. 카드에 "운영 전", "비우는 중", "보고 중단"을 표시하는 데 사용한다. */
+@Schema(description = """
+		다른 응답에 포함되는 장비 요약 정보. `online`은 최근에 보고가 있었는지를 나타낸다.""")
 public record NodeRef(Long id, String name, NodeStatus status, boolean online, Instant lastHeartbeatAt) {
 
 	public static NodeRef of(Node node, boolean online) {

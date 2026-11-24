@@ -1,0 +1,62 @@
+package CAPS.CAPS_GPU_Server_Manage.global.openapi;
+
+import java.util.List;
+
+import io.swagger.v3.oas.models.tags.Tag;
+
+/**
+ * API 문서의 그룹 이름. 컨트롤러의 @Tag(name = ...)에 지정한다.
+ * 문서에는 ordered()의 순서대로 표시된다. 그룹을 추가하면 ordered()에도 추가한다.
+ */
+public final class ApiTags {
+
+	public static final String AUTH = "인증";
+	public static final String ME = "내 계정";
+	public static final String SSH_KEY = "SSH 키";
+	public static final String INSTANCE = "인스턴스";
+	public static final String TIER = "티어";
+	public static final String IMAGE = "이미지";
+	public static final String CREDIT = "크레딧";
+	public static final String NOTIFICATION = "알림";
+	public static final String CONFIG = "화면 설정";
+	public static final String ADMIN_USER = "관리자: 사용자";
+	public static final String ADMIN_LAB = "관리자: 연구실";
+	public static final String ADMIN_NODE = "관리자: 장비";
+	public static final String ADMIN_GPU = "관리자: 그래픽카드";
+	public static final String ADMIN_TIER = "관리자: 티어";
+	public static final String ADMIN_IMAGE = "관리자: 이미지";
+	public static final String ADMIN_INSTANCE = "관리자: 인스턴스";
+	public static final String ADMIN_CREDIT = "관리자: 크레딧";
+	public static final String ADMIN_EVENT = "관리자: 이벤트";
+	public static final String RUNNER = "Runner 연동";
+
+	private ApiTags() {
+	}
+
+	static List<Tag> ordered() {
+		return List.of(
+				tag(AUTH, "가입 신청, 로그인, 액세스 토큰 재발급, 로그아웃. 액세스 토큰 없이 호출한다."),
+				tag(ME, "내 정보 조회와 비밀번호 변경."),
+				tag(SSH_KEY, "인스턴스에 접속할 때 사용할 공개 키의 등록과 삭제."),
+				tag(INSTANCE, "내 인스턴스의 생성, 조회, 종료."),
+				tag(TIER, "인스턴스를 생성할 때 선택할 수 있는 티어와 남은 자리."),
+				tag(IMAGE, "인스턴스를 생성할 때 선택할 수 있는 이미지."),
+				tag(CREDIT, "내 크레딧 잔액과 내역."),
+				tag(NOTIFICATION, "내 알림 목록과 읽음 처리."),
+				tag(CONFIG, "화면에서 사용하는 서버 설정값."),
+				tag(ADMIN_USER, "가입 승인, 역할과 소속 변경, 비활성화, 삭제, 비밀번호 초기화."),
+				tag(ADMIN_LAB, "연구실 목록, 추가, 이름 수정."),
+				tag(ADMIN_NODE, "장비(GPU 서버)의 등록, 재측정, 운영 시작, 비우기, 삭제."),
+				tag(ADMIN_GPU, "그래픽카드 목록과 카드 나누기(카드에 티어별 자리 수 지정)."),
+				tag(ADMIN_TIER, "티어 목록, 추가, 수정."),
+				tag(ADMIN_IMAGE, "이미지 목록, 추가, 수정."),
+				tag(ADMIN_INSTANCE, "전체 인스턴스 목록과 강제 종료."),
+				tag(ADMIN_CREDIT, "크레딧 부여와 조정, 전체 크레딧 내역."),
+				tag(ADMIN_EVENT, "이벤트 피드."),
+				tag(RUNNER, "Runner가 호출하는 API. Runner 토큰으로 인증한다. 아직 구현하지 않아 모두 `501`을 반환한다."));
+	}
+
+	private static Tag tag(String name, String description) {
+		return new Tag().name(name).description(description);
+	}
+}

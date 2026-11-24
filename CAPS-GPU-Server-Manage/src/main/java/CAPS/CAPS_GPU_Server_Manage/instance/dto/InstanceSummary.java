@@ -8,12 +8,14 @@ import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierColor;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * 인스턴스 요약 응답(API 명세서 5.3). 목록 조회와 종료 접수에서 반환한다.
- * usableMib와 creditPerHour는 만들 때 복사해 둔 값이다. 어느 그래픽카드에 배치됐는지는 사용자 응답에 넣지 않는다.
- * sshCommand는 실행 중(RUNNING)일 때만 있다.
- */
+/** 어느 그래픽카드에 배치됐는지는 사용자 응답에 넣지 않는다. */
+@Schema(description = """
+		인스턴스 요약. `name`은 인스턴스 이름이며 기본 인스턴스면 `null`이다. `sshUsername`은 접속 이름이다.
+		`usableMib`와 `creditPerHour`는 생성 시점에 고정된 값이다.
+		`endReason`은 종료를 요청하기 전에는 `null`이다. `sshCommand`는 실행 중(`RUNNING`)일 때만 있다.
+		`startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.""")
 public record InstanceSummary(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		TierRef tier, int usableMib, BigDecimal creditPerHour, String sshCommand, Instant createdAt, Instant startedAt,
 		Instant endedAt) {

@@ -7,11 +7,12 @@ import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditTransaction;
 import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditType;
 import CAPS.CAPS_GPU_Server_Manage.credit.dto.CreditTransactionRow.InstanceRef;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * 관리자 API의 크레딧 내역 항목 하나(API 명세서 7.7). 잔액이 바뀐 사용자(user)와 처리한 관리자(createdBy)를 포함한다.
- * instance는 사용분(USAGE)에만 있고, createdBy는 관리자의 부여와 조정에만 있다(시스템이 정산한 항목은 null).
- */
+@Schema(description = """
+		관리자 API의 크레딧 내역 항목. `amount`는 부호가 있는 금액이고 `balanceAfter`는 이 항목을 반영한 뒤의 정산된 잔액이다.
+		`user`는 잔액이 바뀐 사용자, `createdBy`는 부여하거나 조정한 관리자다.
+		`instance`는 사용분(`USAGE`)에만 있고, `createdBy`는 사용분에서는 `null`이다.""")
 public record AdminCreditTransactionRow(Long id, CreditType type, BigDecimal amount, BigDecimal balanceAfter,
 		UserRef user, InstanceRef instance, String memo, UserRef createdBy, Instant createdAt) {
 

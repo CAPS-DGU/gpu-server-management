@@ -1,13 +1,13 @@
 package CAPS.CAPS_GPU_Server_Manage.instance.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
-/**
- * POST /instances 요청. imageId를 비우면 기본 이미지를 사용한다.
- * name을 비우면 기본 인스턴스(접속 이름이 학번)이고, 입력하면 접속 이름이 학번-이름이 된다.
- * 종료된 인스턴스의 이름을 다시 사용하면 홈 디렉터리도 이어받는다.
- */
+@Schema(description = """
+		인스턴스 생성 요청. `imageId`를 생략하면 기본 이미지를 사용한다.
+		`name`(영문 소문자와 숫자 1~12자)을 생략하면 접속 이름이 학번인 기본 인스턴스가 되고, 입력하면 접속 이름이 `학번-이름`이 된다. 빈 문자열은 허용하지 않는다.
+		끝난 인스턴스의 이름을 다시 사용하면 홈 디렉터리를 이어받는다.""")
 public record CreateInstanceRequest(
 		@NotNull(message = "티어를 선택해 주세요.") Long tierId,
 		Long imageId,

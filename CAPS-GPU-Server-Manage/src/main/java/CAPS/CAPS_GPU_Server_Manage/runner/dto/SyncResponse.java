@@ -3,19 +3,22 @@ package CAPS.CAPS_GPU_Server_Manage.runner.dto;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * GET /internal/runner/sync 응답(API 명세서 8.2). Runner가 실제 상태와 비교해 맞출 기대 상태 전체다.
- * nodes는 등록된 장비 전부(등록 대기 제외), instances는 활성 인스턴스 전부다.
- * smallerToleranceMib는 자리의 합을 검사할 때 자리마다 적용하는 허용치(app.tier.smaller-tolerance-mib)다.
- */
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(description = """
+		Runner가 실제 상태와 비교해 맞출 기대 상태 전체. `nodes`는 등록 대기 장비를 제외한 모든 장비, `instances`는 모든 활성 인스턴스다.
+		`smallerToleranceMib`는 자리의 필요량 합계가 풀에 들어가는지 검사할 때 자리마다 허용하는 오차(MiB)다.
+		`images`는 활성화된 이미지이며 Runner가 장비마다 미리 내려받아 둔다.""")
 public record SyncResponse(Instant serverTime, List<SyncNode> nodes, List<SyncInstance> instances,
 		int smallerToleranceMib, List<GpuModelConstants> gpuModels, List<ImageRef> images) {
 
-	/** 모델별 측정 상수. 설정값은 가용 크기 + lossMib이고, 풀에서 차감하는 양은 거기에 marginMib를 더한 값이다 */
+	@Schema(description = """
+			카드 모델의 측정값. 인스턴스의 GPU 메모리 제한값은 `가용 크기 + lossMib`이고, 자리 하나의 필요량은 거기에 `marginMib`를 더한 값이다.""")
 	public record GpuModelConstants(String name, int lossMib, int marginMib) {
 	}
 
 	/** 활성화된 이미지의 참조. Runner가 장비마다 미리 내려받아 둔다 */
+	@Schema(name = "SyncImageRef")
 	public record ImageRef(Long imageId, String reference) {
 	}
 }

@@ -6,11 +6,13 @@ import java.util.List;
 import CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * 관리자 API의 장비 응답(API 명세서 7.2). connectedAt은 서버가 처음 연결된 시각이다.
- * 등록 대기 장비는 lab, registeredAt, calibratedAt, maxInstances가 null이고 gpus와 capacity가 빈 배열이다.
- */
+@Schema(description = """
+		관리자 API의 장비 응답. `online`은 마지막 보고(`lastHeartbeatAt`)가 최근(기본 설정 30초 이내)에 있었는지를 나타낸다.
+		`connectedAt`은 서버가 처음 연결된 시각, `reportedGpus`는 서버가 알려 준 카드 요약이다.
+		`maxInstances`는 장비의 동시 인스턴스 상한, `activeInstances`는 이 장비의 카드에 배치된 활성 인스턴스 수다.
+		등록 대기 장비는 `lab`, `registeredAt`, `calibratedAt`, `maxInstances`가 `null`이고 `gpus`와 `capacity`가 빈 배열이다.""")
 public record NodeResponse(Long id, String name, String host, LabRef lab, NodeStatus status, boolean online,
 		Instant lastHeartbeatAt, Instant connectedAt, Instant registeredAt, Instant calibratedAt, String reportedGpus,
 		Integer cpuCores, Integer ramMib, Integer diskGb, Integer maxInstances, String driverVersion,
