@@ -15,7 +15,7 @@ info:
     - API마다 응답 목록에 그 API가 반환할 수 있는 오류 코드를 표시했다. 서버 오류(`500 INTERNAL_ERROR`)는 모든 API가 반환할 수 있어 따로 표시하지 않았다.
     - 페이지 단위로 조회하는 목록에서 `page`는 0부터 시작하고, `size`의 기본값은 20, 최댓값은 100이다. 범위를 벗어난 값은 가장 가까운 값으로 바꿔 적용한다.
     - 시각은 UTC 기준이며 `2026-11-20T01:23:45Z` 형식이다.
-    - 요청 본문(JSON)은 1MB까지 허용한다.
+    - 요청 본문은 JSON으로 보내며 1MB까지 허용한다. JSON이 아니면 `415 UNSUPPORTED_MEDIA_TYPE`을 반환한다.
   version: v1
 servers:
 - url: /
@@ -2835,7 +2835,6 @@ components:
           type: string
           maxLength: 50
           minLength: 0
-          pattern: "[^\\p{Cc}]*"
         publicKey:
           type: string
           minLength: 1
@@ -3038,6 +3037,7 @@ components:
           - TIER_NOT_ALLOWED
           - NOT_FOUND
           - METHOD_NOT_ALLOWED
+          - NOT_ACCEPTABLE
           - STUDENT_NO_DUPLICATED
           - USER_NOT_PENDING
           - USER_IN_USE
@@ -3057,6 +3057,7 @@ components:
           - INSTANCE_NAME_DUPLICATED
           - INSUFFICIENT_CREDIT
           - INVALID_INSTANCE_STATE
+          - UNSUPPORTED_MEDIA_TYPE
           - TOO_MANY_REQUESTS
           - INTERNAL_ERROR
           - NOT_IMPLEMENTED
@@ -3276,7 +3277,7 @@ components:
       type: object
       description: |-
         인스턴스 생성 요청. `imageId`를 생략하면 기본 이미지를 사용한다.
-        `name`(영문 소문자와 숫자 1~12자)을 생략하면 접속 이름이 학번인 기본 인스턴스가 되고, 입력하면 접속 이름이 `학번-이름`이 된다. 빈 문자열은 허용하지 않는다.
+        `name`(영문 소문자와 숫자 1~12자)을 생략하면 접속 이름이 학번인 기본 인스턴스가 되고, 입력하면 접속 이름이 `학번-이름`이 된다. 빈 문자열은 생략한 것으로 처리한다.
         끝난 인스턴스의 이름을 다시 사용하면 홈 디렉터리를 이어받는다.
       properties:
         tierId:
@@ -3747,6 +3748,7 @@ components:
         인스턴스 상세. 요약 응답에 종료 사유의 상세(`endMessage`), 이미지, 디스크 할당량, 사용한 크레딧, 웹 도구, 접속 방법을 추가한 것이다.
         `accruedCredit`은 실행을 시작했고 아직 끝나지 않았으면 지금까지, 끝났으면 끝난 시각까지 사용한 크레딧이다.
         `sshCommand`와 `connection`은 실행 중인 인스턴스를 소유자가 조회할 때만 있고 그 밖에는 `null`이다.
+        `endMessage`는 관리자에게는 항상 반환한다. 소유자에게는 관리자가 입력한 강제 종료 사유(`ADMIN_STOP`)와 시간 초과 안내(`RUNNER_TIMEOUT`)만 반환하고 그 밖의 사유에서는 `null`이다.
       properties:
         id:
           type: integer
@@ -4407,7 +4409,6 @@ components:
           type: string
           maxLength: 50
           minLength: 0
-          pattern: "(?U)\\s*(?:[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} .,'·()\\-]*)?\\s*"
         password:
           type: string
           pattern: "^(?=.*[A-Za-z])(?=.*\\d)[\\x21-\\x7E]{8,72}$"

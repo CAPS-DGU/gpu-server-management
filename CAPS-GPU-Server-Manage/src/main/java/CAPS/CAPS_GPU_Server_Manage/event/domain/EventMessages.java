@@ -5,7 +5,7 @@ import CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason;
 /**
  * 이벤트의 문구. 화면에 그대로 표시되는 문장은 여기 한 곳에만 둔다.
  * 인스턴스가 끝날 때의 알림 문장은 종료 사유마다 정해 둔 것이고, Runner가 보낸 메시지를 넣지 않는다.
- * Runner의 메시지는 이벤트의 payload(관리자만 조회)와 인스턴스의 end_message(인스턴스 상세 응답의 endMessage)에 남는다.
+ * Runner의 메시지는 이벤트의 payload(관리자만 조회)와 인스턴스의 end_message에 남고, 둘 다 관리자만 조회할 수 있다.
  * 장비 이벤트의 문장은 "{장비 이름} {일어난 일}: {추가 정보}" 형식으로 작성한다(추가 정보가 없으면 쌍점부터 생략한다).
  */
 public final class EventMessages {

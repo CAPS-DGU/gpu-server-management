@@ -42,12 +42,13 @@ public class InstanceQueryService {
 	/**
 	 * 상세. 다른 사용자의 인스턴스를 요청하면 인스턴스가 없을 때와 똑같이 404를 반환한다. 관리자는 모든 인스턴스를 조회할 수 있다.
 	 * 접속 방법(connection)은 소유자에게만 반환한다. 웹 도구 접속 토큰이 들어 있어, 관리자가 다른 사용자의 인스턴스를 조회할 때는 뺀다.
+	 * 사유의 상세(endMessage)는 관리자에게는 항상, 소유자에게는 EndReason.messageVisibleToOwner인 사유일 때만 반환한다.
 	 */
 	@Transactional(readOnly = true)
 	public InstanceDetail get(Long userId, boolean admin, Long instanceId) {
 		return instanceRepository.findDetailById(instanceId)
 				.filter(instance -> admin || instance.isOwnedBy(userId))
-				.map(instance -> toDetail(instance, instance.isOwnedBy(userId)))
+				.map(instance -> toDetail(instance, instance.isOwnedBy(userId), admin))
 				.orElseThrow(InstanceQueryService::notFound);
 	}
 
@@ -65,14 +66,16 @@ public class InstanceQueryService {
 
 	/** 소유자에게 반환하는 상세. 실행 중이면 접속 방법도 포함한다. */
 	public InstanceDetail toDetail(Instance instance) {
-		return toDetail(instance, true);
+		return toDetail(instance, true, false);
 	}
 
-	private InstanceDetail toDetail(Instance instance, boolean withConnection) {
+	private InstanceDetail toDetail(Instance instance, boolean withConnection, boolean admin) {
+		String endMessage = admin || (instance.getEndReason() != null && instance.getEndReason().messageVisibleToOwner())
+				? instance.getEndMessage() : null;
 		InstanceConnection connection = !withConnection || !isRunning(instance) ? null
 				: InstanceConnection.of(sshCommand(instance), properties.access().host(), instance.getSshUsername(),
 						instance.getJupyterToken());
-		return InstanceDetail.of(instance, instance.accruedCredit(clock.instant()), connection);
+		return InstanceDetail.of(instance, endMessage, instance.accruedCredit(clock.instant()), connection);
 	}
 
 	static ApiException notFound() {

@@ -2,7 +2,6 @@ package CAPS.CAPS_GPU_Server_Manage.global.error;
 
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -78,8 +77,8 @@ public class GlobalExceptionHandler {
 	}
 
 	/**
-	 * 위에서 처리하지 않은 예외. 스프링이 4xx 상태 코드를 정해 둔 예외(415 등)는 그 상태 코드로 응답하고,
-	 * 오류 코드는 404면 NOT_FOUND, 그 밖에는 VALIDATION_FAILED를 사용한다.
+	 * 위에서 처리하지 않은 예외. 스프링이 4xx 상태 코드를 정해 둔 예외는 그 상태 코드로 응답한다.
+	 * 오류 코드는 404, 406, 415면 그 상태에 해당하는 코드를, 그 밖에는 VALIDATION_FAILED를 사용한다.
 	 * 나머지 예외는 500 INTERNAL_ERROR로 응답하고 ERROR 로그를 남긴다.
 	 */
 	@ExceptionHandler(Exception.class)
@@ -87,8 +86,12 @@ public class GlobalExceptionHandler {
 		if (e instanceof ErrorResponse springError) {
 			HttpStatusCode status = springError.getStatusCode();
 			if (status.is4xxClientError()) {
-				ErrorCode code = status.value() == HttpStatus.NOT_FOUND.value() ? ErrorCode.NOT_FOUND
-						: ErrorCode.VALIDATION_FAILED;
+				ErrorCode code = switch (status.value()) {
+					case 404 -> ErrorCode.NOT_FOUND;
+					case 406 -> ErrorCode.NOT_ACCEPTABLE;
+					case 415 -> ErrorCode.UNSUPPORTED_MEDIA_TYPE;
+					default -> ErrorCode.VALIDATION_FAILED;
+				};
 				log.debug("{} {} → {} {}", request.getMethod(), request.getRequestURI(), status.value(), code);
 				return ResponseEntity.status(status).body(ApiErrorResponse.of(code, code.getMessage()));
 			}

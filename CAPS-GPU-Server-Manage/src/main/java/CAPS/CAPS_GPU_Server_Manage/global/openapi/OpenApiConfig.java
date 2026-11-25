@@ -94,7 +94,7 @@ public class OpenApiConfig {
 				- 페이지 단위로 조회하는 목록에서 `page`는 0부터 시작하고, `size`의 기본값은 20, 최댓값은 100이다. \
 				범위를 벗어난 값은 가장 가까운 값으로 바꿔 적용한다.
 				- 시각은 UTC 기준이며 `2026-11-20T01:23:45Z` 형식이다.
-				- 요청 본문(JSON)은 1MB까지 허용한다.
+				- 요청 본문은 JSON으로 보내며 1MB까지 허용한다. JSON이 아니면 `415 UNSUPPORTED_MEDIA_TYPE`을 반환한다.
 				""".formatted(appProperties.jwt().accessTtl().toMinutes());
 	}
 

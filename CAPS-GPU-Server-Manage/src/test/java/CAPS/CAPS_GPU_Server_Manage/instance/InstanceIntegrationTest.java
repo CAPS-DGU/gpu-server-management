@@ -198,7 +198,10 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		String other = accessToken(login("instother", PASSWORD));
 		Stage stage = openNode("timeout", 8);
 		int tier = createTier(admin, "inst-timeout.micro", 1664, false, stage.gpuId(), 4);
-		int waiting = idOf(create(researcher, tier, stage.imageId(), null).andExpect(status().isCreated()));
+		// 이름을 빈 문자열로 보내면 생략한 것과 같이 기본 인스턴스가 된다
+		int waiting = idOf(create(researcher, tier, stage.imageId(), "")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.name").value((Object) null)));
 		int stopped = idOf(create(researcher, tier, stage.imageId(), "old").andExpect(status().isCreated()));
 		int forced = idOf(create(researcher, tier, stage.imageId(), "idle").andExpect(status().isCreated()));
 
@@ -256,6 +259,12 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.status").value("STOPPED"))
 				.andExpect(jsonPath("$.endReason").value("ADMIN_STOP"))
 				.andExpect(jsonPath("$.endMessage").value("장시간 유휴 상태"));
+
+		// Runner가 보낸 메시지는 소유자에게 반환하지 않고 관리자에게만 반환한다. 관리자의 강제 종료 사유와 시간 초과 안내는 위에서처럼 소유자도 본다
+		jdbcTemplate.update("UPDATE instance SET end_message = 'container exited (retry 3)' WHERE id = ?", stopped);
+		call(researcher, get(INSTANCES + "/{id}", stopped)).andExpect(jsonPath("$.endMessage").value((Object) null));
+		call(admin, get(INSTANCES + "/{id}", stopped))
+				.andExpect(jsonPath("$.endMessage").value("container exited (retry 3)"));
 
 		// 끝난 인스턴스는 종료 요청도 강제 종료 요청도 거절한다
 		call(researcher, delete(INSTANCES + "/{id}", waiting))

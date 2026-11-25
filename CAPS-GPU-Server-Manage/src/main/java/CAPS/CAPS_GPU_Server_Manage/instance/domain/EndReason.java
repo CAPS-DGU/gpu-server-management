@@ -51,4 +51,12 @@ public enum EndReason {
 	public boolean isStopRequest() {
 		return this == USER_STOP || this == ADMIN_STOP;
 	}
+
+	/**
+	 * 사유의 상세(end_message)를 소유자에게 보여 줄 수 있는 사유인지. 관리자가 입력한 강제 종료 사유와 백엔드가 기록한 시간 초과 안내만 보여 준다.
+	 * 그 밖의 사유에서는 Runner가 보낸 메시지가 기록되는데, 내부 사정이 들어 있을 수 있어 관리자에게만 보여 준다.
+	 */
+	public boolean messageVisibleToOwner() {
+		return this == ADMIN_STOP || this == RUNNER_TIMEOUT;
+	}
 }

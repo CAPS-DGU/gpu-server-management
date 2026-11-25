@@ -42,6 +42,10 @@ class SshKeyIntegrationTest extends IntegrationTestSupport {
 		register(token, "노트북", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk=\n-----END OPENSSH PRIVATE KEY-----")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("SSH_KEY_INVALID"));
+		// 줄바꿈 없는 공백(U+00A0)만 있는 이름은 빈 이름과 같다
+		register(token, "\u00A0", "ssh-ed25519 AAAA")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
 		mockMvc.perform(get(KEYS).header(HttpHeaders.AUTHORIZATION, bearer(token)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.length()").value(0));

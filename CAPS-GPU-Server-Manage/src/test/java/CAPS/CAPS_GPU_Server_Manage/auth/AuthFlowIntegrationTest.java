@@ -224,6 +224,15 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				Map.of("studentNo", "tagname01", "name", "<img src=x onerror=alert(1)>", "password", PASSWORD)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
+		// 줄바꿈 없는 공백(U+00A0)만 있는 이름은 빈 이름과 같다. 앞뒤 공백을 제거해도 남으므로 형식 검사에서 거절한다
+		mockMvc.perform(json(post("/api/v1/auth/signup"),
+				Map.of("studentNo", "nbspname01", "name", "\u00A0\u00A0", "password", PASSWORD)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
+		// JSON이 아닌 본문에는 415와 그에 맞는 오류 코드를 반환한다
+		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.TEXT_PLAIN).content("studentNo=nosuch0000"))
+				.andExpect(status().isUnsupportedMediaType())
+				.andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
 		// 본문이 1MB를 넘으면 끝까지 읽지 않고 거절한다. 알 수 없는 필드에 담아 보내도 마찬가지다
 		mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"studentNo\": \"nosuch0000\", \"password\": \"wrong-Pass9999\", \"filler\": \""
