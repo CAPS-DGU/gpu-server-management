@@ -189,12 +189,16 @@ public class Instance {
 				endMessage = transition.endMessage();
 			}
 			default -> {
-				// 끝나는 전이. 종료를 요청해 둔 인스턴스가 종료됨(STOPPED)으로 끝난 것이면 요청할 때 기록한 사유를 그대로 둔다
-				if (!(status == InstanceStatus.STOPPING && transition.to() == InstanceStatus.STOPPED)) {
+				// 끝나는 전이
+				if (status == InstanceStatus.STOPPING && transition.to() == InstanceStatus.STOPPED) {
+					// 요청해 둔 종료가 끝났다. 요청할 때 기록한 사유와 내용(관리자의 강제 종료 사유)을 그대로 둔다.
+					// 전이의 endMessage는 기록해 둔 내용이 없을 때만 기록한다
+					if (endMessage == null) {
+						endMessage = transition.endMessage();
+					}
+				} else {
+					// 사유가 바뀌면 내용도 함께 바꾼다. 종료 중에 상실된 인스턴스에 강제 종료 사유가 남지 않게 한다
 					endReason = transition.endReason();
-				}
-				// 전이에 endMessage가 있으면 end_message를 바꾼다. 종료를 요청할 때 기록한 내용(관리자의 강제 종료 사유)도 덮어쓴다
-				if (transition.endMessage() != null) {
 					endMessage = transition.endMessage();
 				}
 				endedAt = transition.occurredAt();

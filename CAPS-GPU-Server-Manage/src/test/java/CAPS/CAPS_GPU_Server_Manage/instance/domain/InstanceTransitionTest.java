@@ -80,7 +80,7 @@ class InstanceTransitionTest {
 	}
 
 	@Test
-	@DisplayName("전이마다 함께 기록하는 값: 배치 결과, 시작 시각, 종료 사유와 끝난 시각. 요청해 둔 종료의 사유는 끝날 때 바뀌지 않는다")
+	@DisplayName("전이마다 함께 기록하는 값: 배치 결과, 시작 시각, 종료 사유와 끝난 시각. 요청해 둔 종료의 사유와 내용은 끝날 때 바뀌지 않는다")
 	void writesWhatGoesWithEachTransition() {
 		Instance instance = instanceIn(REQUESTED);
 		assertThat(instance.getSshUsername()).isEqualTo("2020112028-llm");
@@ -115,6 +115,23 @@ class InstanceTransitionTest {
 		assertThat(instance.getEndMessage()).isEqualTo("장시간 유휴");
 		assertThat(instance.getEndedAt()).isEqualTo(endedAt);
 		assertThat(instance.accruedCredit(endedAt.plusSeconds(999))).isEqualTo(new BigDecimal("167.60"));
+
+		// 요청해 둔 종료가 끝날 때 Runner가 메시지를 보내도 관리자가 입력한 사유는 바뀌지 않는다
+		Instance forced = instanceIn(RUNNING);
+		forced.apply(InstanceTransition.stopping(EndReason.ADMIN_STOP, "장시간 유휴"));
+		forced.apply(InstanceTransition.stopped(EndReason.KILLED, "exit code 137", T0));
+		assertThat(forced.getEndMessage()).isEqualTo("장시간 유휴");
+		// 요청할 때 기록한 내용이 없으면 Runner의 메시지를 기록한다
+		Instance byUser = instanceIn(STOPPING);
+		byUser.apply(InstanceTransition.stopped(EndReason.KILLED, "exit code 0", T0));
+		assertThat(byUser.getEndReason()).isEqualTo(EndReason.USER_STOP);
+		assertThat(byUser.getEndMessage()).isEqualTo("exit code 0");
+		// 종료 중에 상실되면 사유가 NODE_LOST로 바뀌고, 강제 종료 사유는 남지 않는다
+		Instance lost = instanceIn(RUNNING);
+		lost.apply(InstanceTransition.stopping(EndReason.ADMIN_STOP, "장시간 유휴"));
+		lost.apply(InstanceTransition.lost(null, T0));
+		assertThat(lost.getEndReason()).isEqualTo(EndReason.NODE_LOST);
+		assertThat(lost.getEndMessage()).isNull();
 
 		// 실행된 적 없이 끝난 인스턴스는 사용한 크레딧이 없다
 		Instance failed = instanceIn(FAILED);
