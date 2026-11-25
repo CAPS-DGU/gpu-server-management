@@ -231,12 +231,13 @@ public class NodeService {
 
 	/**
 	 * 카드의 자리를 바꿀 수 있는지 확인한다. 없는 카드면 404, 측정 중(PENDING)인 장비의 카드면 409 예외를 던진다.
-	 * 카드를 잠그기 전에 호출한다. 카드 엔티티를 영속성 컨텍스트에 올리지 않도록 장비의 상태만 조회한다(findNodeStatusByGpuId).
+	 * 장비 행을 잠그고 확인한다. 재측정 접수(calibrate)도 장비 행을 잠그므로, 이 확인과 자리 저장 사이에 장비가 측정 중으로 바뀌지 않는다.
+	 * 카드를 잠그기 전에 호출한다(잠그는 순서는 장비, 카드다).
 	 */
-	@Transactional(readOnly = true)
+	@Transactional
 	public void requireCardEditable(Long gpuId) {
-		NodeStatus status = gpuRepository.findNodeStatusByGpuId(gpuId).orElseThrow(NodeService::noCard);
-		if (status == NodeStatus.PENDING) {
+		Long nodeId = gpuRepository.findNodeIdByGpuId(gpuId).orElseThrow(NodeService::noCard);
+		if (lock(nodeId).getStatus() == NodeStatus.PENDING) {
 			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "측정 중인 장비의 그래픽카드는 자리를 바꿀 수 없습니다.");
 		}
 	}

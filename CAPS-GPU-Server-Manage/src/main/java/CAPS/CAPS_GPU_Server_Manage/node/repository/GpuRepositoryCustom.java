@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
-import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
 
 /** QueryDSL로 작성하는 그래픽카드 쿼리 */
 public interface GpuRepositoryCustom {
@@ -24,8 +23,8 @@ public interface GpuRepositoryCustom {
 	 */
 	List<Gpu> findAllWithLockByIds(Collection<Long> gpuIds);
 
-	/** 카드가 속한 장비의 상태. 카드가 없으면 비어 있다. 카드 엔티티를 영속성 컨텍스트에 올리지 않고 상태만 확인할 때 사용한다. */
-	Optional<NodeStatus> findNodeStatusByGpuId(Long gpuId);
+	/** 카드가 속한 장비의 id. 카드가 없으면 비어 있다. 카드 엔티티를 영속성 컨텍스트에 올리지 않고 장비만 확인할 때 사용한다. */
+	Optional<Long> findNodeIdByGpuId(Long gpuId);
 
 	/** nodeId 장비의 카드를 모두 삭제하고 삭제한 행 수를 반환한다. 카드에 지정한 자리(gpu_tier)는 DB가 함께 삭제한다. */
 	long deleteByNodeId(Long nodeId);

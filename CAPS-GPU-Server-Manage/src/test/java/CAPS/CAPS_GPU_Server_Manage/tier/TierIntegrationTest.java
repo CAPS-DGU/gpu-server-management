@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.tier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
@@ -17,14 +18,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -43,6 +53,9 @@ class TierIntegrationTest extends IntegrationTestSupport {
 	private static final String ADMIN_TIERS = "/api/v1/admin/tiers";
 	private static final String ADMIN_GPUS = "/api/v1/admin/gpus";
 	private static final String NODES = "/api/v1/admin/nodes";
+
+	@Autowired
+	private PlatformTransactionManager transactionManager;
 
 	@Test
 	@DisplayName("카드 나누기: 풀에 들어가면 공간이 남아도 저장되고 연산 상한이 함께 반환된다. 풀을 초과하면 아무것도 바꾸지 않고 거절한다")
@@ -285,6 +298,44 @@ class TierIntegrationTest extends IntegrationTestSupport {
 		call(admin, post(NODES + "/{id}/drain", nodeId)).andExpect(status().isOk());
 		expectSeats(researcher, micro, 0, 0);
 		expectSeats(researcher, small, 0, 0);
+	}
+
+	@Test
+	@DisplayName("카드 나누기는 장비 행을 잠근다. 장비를 잠근 다른 트랜잭션(재측정 접수 등)이 끝날 때까지 기다린다")
+	void assignWaitsForNodeLock() throws Exception {
+		insertUser("planadmin9", "ADMIN", "ACTIVE", false);
+		String admin = accessToken(login("planadmin9", PASSWORD));
+		int nodeId = insertNode("lock-node", "READY", null, 5);
+		int gpuId = insertGpu(nodeId, insertGpuModel("시험 2060 SUPER (lock)", 8191, 160, 64), 0, 7784);
+		int micro = createTier(admin, "lock.micro", 1664);
+
+		CountDownLatch locked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		try {
+			// 다른 트랜잭션이 장비 행을 잠그고 있다
+			Future<?> holder = pool.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+				jdbcTemplate.queryForObject("SELECT id FROM node WHERE id = ? FOR UPDATE", Integer.class, nodeId);
+				locked.countDown();
+				try {
+					release.await(10, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}));
+			assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+			Future<Integer> assigning = pool.submit(
+					() -> assign(admin, gpuId, entry(micro, 1)).andReturn().getResponse().getStatus());
+
+			// 잠금이 풀리기 전에는 끝나지 않고, 풀리면 저장된다
+			assertThatThrownBy(() -> assigning.get(700, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+			release.countDown();
+			assertThat(assigning.get(5, TimeUnit.SECONDS)).isEqualTo(200);
+			holder.get(5, TimeUnit.SECONDS);
+		} finally {
+			release.countDown();
+			pool.shutdownNow();
+		}
 	}
 
 	private void expectSeats(String token, int tierId, int total, int available) throws Exception {

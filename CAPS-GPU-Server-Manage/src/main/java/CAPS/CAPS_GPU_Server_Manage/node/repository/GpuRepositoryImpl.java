@@ -17,7 +17,6 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
-import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 
@@ -73,11 +72,10 @@ public class GpuRepositoryImpl implements GpuRepositoryCustom {
 	}
 
 	@Override
-	public Optional<NodeStatus> findNodeStatusByGpuId(Long gpuId) {
+	public Optional<Long> findNodeIdByGpuId(Long gpuId) {
 		return Optional.ofNullable(queryFactory
-				.select(node.status)
+				.select(gpu.node.id)
 				.from(gpu)
-				.join(gpu.node, node)
 				.where(gpu.id.eq(gpuId))
 				.fetchOne());
 	}
