@@ -1,6 +1,8 @@
-# runner ↔ 중앙 서버 API (제안)
+# runner ↔ 중앙 서버 임시 프로토콜
 
-개발팀과 맞추기 위한 초안입니다. 형식은 `internal/api/api.go`가 기준이고, 개발용 구현은 `cmd/tfx-fakecentral`에 있습니다.
+> 이 문서는 현재 runner 구현과 개발용 `cmd/tfx-fakecentral`이 쓰는 임시 프로토콜입니다. 팀의 Runner 연동 API는 백엔드(`/internal/runner/**`)에 정의되어 있고, runner를 그 API에 맞추는 방법과 백엔드에 필요한 변경은 [backend-integration.md](backend-integration.md)에 있습니다.
+
+형식은 `internal/api/api.go`가 기준입니다.
 
 ## 원칙
 

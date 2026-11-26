@@ -27,6 +27,8 @@ EC2 (중앙)  ◀── HTTPS 폴링 ──  runner ──▶ docker (세션 컨
 
 중앙이 어느 장치에 넣을지 고르고, runner가 자기 원장을 기준으로 마지막 판단을 합니다.
 
+> 백엔드의 Runner 연동 API에서는 백엔드가 카드별 티어 자리를 관리하고, 장비마다 도는 runner가 자기 장비 카드의 빈 자리를 골라 선점합니다. runner가 마지막 판단을 한다는 점은 같습니다. 지금 구현은 중앙이 장치를 지정하는 임시 프로토콜(`docs/central-api.md`)을 쓰며, 백엔드 API로 바꾸는 계획은 `docs/backend-integration.md`에 있습니다.
+
 | 구분 | 중앙 (EC2) | runner (각 노드) |
 | --- | --- | --- |
 | 담당 | 사용자, 요청, 노드·장치 선택, 과금 | 장치별 원장, 컨테이너 수명, 감시, 강제 |
@@ -151,8 +153,7 @@ ssh node 'sudo systemctl enable --now tfx-runner'
 
 ## 개발팀과 맞출 것
 
-- 중앙 ↔ runner API: `docs/central-api.md`.
-- 사용자 쪽 컨테이너 호스트 키 검증 방식.
+- 백엔드 Runner 연동 API에 맞추기: `docs/backend-integration.md`(runner가 API를 쓰는 방법, 백엔드에 필요한 변경, 연산 상한·홈 디렉터리·접속 경로처럼 함께 정할 것).
 - NAS 쓰기 권한과 SMB 마운트 옵션(uid 대응).
 - `kill_on_overage` 기본값: 각 노드 카드에서 감시→종료 지연을 측정한 뒤 결정.
 - 노드에서 EC2로 TCP 443이 되는지(실제 EC2 주소로 확인). 막혀 있으면 `central.control_forward`로 요청 경로를 SSH 터널 안에 넣을 수 있습니다.
