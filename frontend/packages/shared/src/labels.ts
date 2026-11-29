@@ -1,0 +1,194 @@
+// Display labels for API enums and error codes. All text goes through t() so a locale can replace it.
+import { ApiError, NetworkError } from './api/client';
+import type { EndReason, EventType, InstanceStatus, NodeStatus, Role, UserStatus } from './api/types';
+import { translate as t } from './i18n';
+
+export type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'neutral' | 'accent';
+
+export function instanceStatus(s: InstanceStatus | undefined): { label: string; tone: Tone; busy?: boolean } {
+  switch (s) {
+    case 'REQUESTED':
+      return { label: t('Pending'), tone: 'info', busy: true };
+    case 'PROVISIONING':
+      return { label: t('Starting'), tone: 'info', busy: true };
+    case 'RUNNING':
+      return { label: t('Running'), tone: 'ok' };
+    case 'STOPPING':
+      return { label: t('Stopping'), tone: 'warn', busy: true };
+    case 'STOPPED':
+      return { label: t('Stopped'), tone: 'neutral' };
+    case 'REJECTED':
+      return { label: t('Not started'), tone: 'danger' };
+    case 'FAILED':
+      return { label: t('Failed'), tone: 'danger' };
+    case 'LOST':
+      return { label: t('Lost'), tone: 'danger' };
+    default:
+      return { label: '—', tone: 'neutral' };
+  }
+}
+
+export const ACTIVE_STATUSES: InstanceStatus[] = ['REQUESTED', 'PROVISIONING', 'RUNNING', 'STOPPING'];
+export const isActive = (s: InstanceStatus | undefined) => !!s && ACTIVE_STATUSES.includes(s);
+
+export function endReason(r: EndReason | undefined | null): string {
+  switch (r) {
+    case 'USER_STOP':
+      return t('Stopped by you');
+    case 'ADMIN_STOP':
+      return t('Stopped by an administrator');
+    case 'HOST_OOM':
+      return t('Ran out of system memory (RAM)');
+    case 'KILLED':
+      return t('The instance exited on its own');
+    case 'VRAM_OVERUSE':
+      return t('GPU memory went over the limit');
+    case 'NO_CAPACITY':
+      return t('No free capacity for the size');
+    case 'INIT_FAILED':
+      return t('The instance could not start');
+    case 'RUNNER_TIMEOUT':
+      return t('No GPU server picked up the request in time');
+    case 'NODE_LOST':
+      return t('The GPU server restarted or went offline');
+    default:
+      return '';
+  }
+}
+
+/** End reason as an administrator reads it (subject is the user, not "you"). */
+export function endReasonAdmin(r: EndReason | undefined | null): string {
+  if (r === 'USER_STOP') return t('Stopped by the user');
+  return endReason(r);
+}
+
+export function nodeStatus(s: NodeStatus | undefined, online?: boolean): { label: string; tone: Tone } {
+  if ((s === 'ACTIVE' || s === 'DRAINING' || s === 'READY') && online === false) return { label: t('Offline'), tone: 'danger' };
+  switch (s) {
+    case 'DISCOVERED':
+      return { label: t('Waiting for registration'), tone: 'accent' };
+    case 'PENDING':
+      return { label: t('Calibrating'), tone: 'info' };
+    case 'READY':
+      return { label: t('Ready'), tone: 'warn' };
+    case 'ACTIVE':
+      return { label: t('In service'), tone: 'ok' };
+    case 'DRAINING':
+      return { label: t('Draining'), tone: 'warn' };
+    case 'CALIBRATION_FAILED':
+      return { label: t('Calibration failed'), tone: 'danger' };
+    default:
+      return { label: '—', tone: 'neutral' };
+  }
+}
+
+export function role(r: Role | undefined): string {
+  switch (r) {
+    case 'STUDENT':
+      return t('Student');
+    case 'RESEARCHER':
+      return t('Researcher');
+    case 'ADMIN':
+      return t('Administrator');
+    default:
+      return '—';
+  }
+}
+
+export function userStatus(s: UserStatus | undefined): { label: string; tone: Tone } {
+  switch (s) {
+    case 'PENDING':
+      return { label: t('Awaiting approval'), tone: 'accent' };
+    case 'ACTIVE':
+      return { label: t('Active'), tone: 'ok' };
+    case 'DISABLED':
+      return { label: t('Disabled'), tone: 'neutral' };
+    default:
+      return { label: '—', tone: 'neutral' };
+  }
+}
+
+export function eventType(e: EventType | undefined): string {
+  switch (e) {
+    case 'INSTANCE_REJECTED':
+      return t('Instance not started');
+    case 'INSTANCE_START_FAILED':
+      return t('Instance failed to start');
+    case 'INSTANCE_TERMINATED':
+      return t('Instance ended unexpectedly');
+    case 'INSTANCE_FORCE_STOPPED':
+      return t('Instance stopped by an administrator');
+    case 'INSTANCE_LOST':
+      return t('Instance lost');
+    case 'NODE_OFFLINE':
+      return t('Server offline');
+    case 'NODE_ONLINE':
+      return t('Server back online');
+    case 'NODE_CALIBRATED':
+      return t('Server calibrated');
+    case 'NODE_CALIBRATION_FAILED':
+      return t('Calibration failed');
+    case 'NODE_CONNECTED':
+      return t('New server connected');
+    case 'CREDIT_LOW':
+      return t('Credits running low');
+    case 'USER_SIGNUP_REQUESTED':
+      return t('Sign-up request');
+    default:
+      return '—';
+  }
+}
+
+const ERRORS: Record<string, string> = {
+  VALIDATION_FAILED: 'Some fields need attention.',
+  PASSWORD_MISMATCH: 'Your current password is not correct.',
+  SSH_KEY_INVALID: 'This is not a public key. Paste the whole contents of your .pub file.',
+  INVALID_AMOUNT: 'Check the amount.',
+  INVALID_CREDENTIALS: 'Incorrect student ID or password.',
+  TOKEN_EXPIRED: 'Your session has expired. Sign in again.',
+  TOKEN_INVALID: 'Your session has ended. Sign in again.',
+  ACCOUNT_PENDING: 'Your account is waiting for an administrator to approve it.',
+  ACCOUNT_DISABLED: 'This account has been disabled. Contact an administrator.',
+  PASSWORD_CHANGE_REQUIRED: 'Change your password to continue.',
+  FORBIDDEN: 'You do not have permission to do that.',
+  TIER_NOT_ALLOWED: 'You cannot use this size.',
+  NOT_FOUND: 'Not found. It may have been removed.',
+  STUDENT_NO_DUPLICATED: 'An account with this student ID already exists.',
+  USER_NOT_PENDING: 'This account is not waiting for approval.',
+  USER_IN_USE: 'This account has instances or credit history and cannot be deleted. Disable it instead.',
+  SSH_KEY_DUPLICATED: 'You have already added this key.',
+  SSH_KEY_LIMIT_EXCEEDED: 'You can add up to 10 SSH keys.',
+  LAB_NAME_DUPLICATED: 'A lab with this name already exists.',
+  NODE_NAME_DUPLICATED: 'A server with this name already exists.',
+  INVALID_NODE_STATE: 'The server is not in a state that allows this.',
+  NODE_NOT_READY: 'The server cannot go into service yet.',
+  NODE_NOT_EMPTY: 'Stop the instances on this server first.',
+  NODE_IN_USE: 'This server has instance history and cannot be deleted.',
+  TIER_NAME_DUPLICATED: 'A size with this name already exists.',
+  GPU_PLAN_TOO_LARGE: 'These seats do not fit on the GPU.',
+  GPU_TIER_IN_USE: 'You cannot remove seats that are in use.',
+  NO_CAPACITY: 'No free capacity for this size right now. Try a smaller size or try again later.',
+  INSTANCE_LIMIT_EXCEEDED: 'You have reached the number of instances you can run at once. Stop one first.',
+  INSTANCE_NAME_DUPLICATED: 'You already have an active instance with this name.',
+  INSUFFICIENT_CREDIT: 'You do not have enough credits.',
+  INVALID_INSTANCE_STATE: 'The instance is not in a state that allows this.',
+  HOME_IN_USE: 'An instance is using this home. Stop it first.',
+  TOO_MANY_REQUESTS: 'Too many attempts. Wait a moment and try again.',
+  INTERNAL_ERROR: 'Something went wrong on our side. Try again.',
+};
+
+/** A user-facing message for an error from the API (or the network). */
+export function errorMessage(e: unknown): string {
+  if (e instanceof NetworkError) return t('Cannot reach the server. Check your connection and try again.');
+  if (e instanceof ApiError) {
+    const text = ERRORS[e.code];
+    if (text) return t(text);
+    if (e.status >= 500) return t(ERRORS.INTERNAL_ERROR);
+    return t('The request failed ({status}).', { status: e.status });
+  }
+  return t(ERRORS.INTERNAL_ERROR);
+}
+
+export function errorCode(e: unknown): string | undefined {
+  return e instanceof ApiError ? e.code : undefined;
+}
