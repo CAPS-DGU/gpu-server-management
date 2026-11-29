@@ -193,14 +193,14 @@ export function InstancesPage() {
                       <td data-label={t('Size')}>
                         <TierName name={i.tier?.name} color={i.tier?.color} />
                       </td>
-                      <td className="num" data-label={t('GPU memory')}>
+                      <td className="num hide-sm" data-label={t('GPU memory')}>
                         {fmt.mib(i.usableMib)}
                       </td>
                       <td className="num" data-label={t('Run time')}>
                         {i.startedAt ? fmt.duration(i.startedAt, i.endedAt) : '—'}
                         {i.endedAt && <div className="small subtle">{t('ended {when}', { when: fmt.relative(i.endedAt) })}</div>}
                       </td>
-                      <td className="block-cell" data-label={t('Connect')} style={{ minWidth: 220 }}>
+                      <td className={i.status === 'RUNNING' && i.sshCommand ? 'block-cell' : undefined} data-label={t('Connect')} style={{ minWidth: 220 }}>
                         {i.status === 'RUNNING' && i.sshCommand ? (
                           <CopyBox text={i.sshCommand} label={t('SSH command')} />
                         ) : i.status === 'STOPPED' || i.status === 'FAILED' || i.status === 'LOST' ? (

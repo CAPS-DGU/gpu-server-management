@@ -140,7 +140,7 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
   /* Label in a left gutter, value on the right: half the height of stacked label/value pairs.
      Absolute positioning keeps multi-line values (e.g. "19m" + "ended 3 min ago") together. */
   .table.responsive td[data-label] { position: relative; padding-left: 116px; min-height: 26px; }
-  .table.responsive td[data-label]::before { content: attr(data-label); position: absolute; left: 14px; top: 6px; width: 94px; font-size: 12px; line-height: 1.3; color: var(--text-subtle); }
+  .table.responsive td[data-label]::before { content: attr(data-label); position: absolute; left: 14px; top: 6px; width: 94px; font-size: 12px; line-height: 1.3; color: var(--text-subtle); text-align: left; }
   .table.responsive td.primary-cell, .table.responsive td.actions, .table.responsive td.block-cell { padding-left: 14px; }
   .table.responsive td.primary-cell::before, .table.responsive td.actions::before { display: none; }
   .table.responsive td.block-cell::before { position: static; display: block; width: auto; margin-bottom: 2px; }
