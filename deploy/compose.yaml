@@ -68,6 +68,8 @@ services:
       ACCESS_HOST: ${ACCESS_HOST:?ACCESS_HOST}
       # 브라우저에서 여는 JupyterLab의 호스트. 비우면 노트북 기능이 꺼진다
       NOTEBOOK_HOST: ${NOTEBOOK_HOST:-}
+      # true면 관리자는 2단계 로그인(인증 앱)을 설정해야 관리자 기능을 쓸 수 있다
+      REQUIRE_2FA_FOR_ADMINS: ${REQUIRE_2FA_FOR_ADMINS:-false}
     ports:
       - "127.0.0.1:8080:8080"
     networks: [internal, edge]
