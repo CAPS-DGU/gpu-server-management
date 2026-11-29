@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
 import { Shell, UserMenu, fmt, role, useAuth, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
+import { HelpButton } from './help';
 
 export function ConsoleLayout() {
   const t = useT();
@@ -43,6 +44,7 @@ export function ConsoleLayout() {
             </span>
             <span className="muted hide-sm">{t('credits')}</span>
           </Link>
+          <HelpButton />
           <Link to="/notifications" className="btn btn-ghost btn-icon" aria-label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')} style={{ position: 'relative' }}>
             <Bell size={17} aria-hidden="true" />
             {unread > 0 && (

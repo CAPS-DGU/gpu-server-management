@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { KeyRound, Plus } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, ConfirmDialog, CopyBox, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, api, checkSshKey, errorMessage, fmt, type SshKey, useAuth, useT, useToast } from '@caps/shared';
+import { Alert, ConfirmDialog, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, api, checkSshKey, errorMessage, fmt, type SshKey, useAuth, useT, useToast } from '@caps/shared';
 import { useSshKeys } from '../queries';
+import { KeyGuide } from '../guides';
 
 export function SshKeysPage() {
   const t = useT();
@@ -179,38 +180,16 @@ export function AddKeyDialog({ onClose, onAdded }: { onClose: () => void; onAdde
 
 function HowToGenerate() {
   const t = useT();
-  const [os, setOs] = useState<'unix' | 'win'>(() => (navigator.userAgent.includes('Windows') ? 'win' : 'unix'));
   return (
     <section className="card" style={{ marginTop: 16 }}>
       <div className="card-header">
         <h2>{t('Don’t have a key?')}</h2>
-        <div className="tabs" role="tablist" style={{ margin: 0, border: 0 }}>
-          <button type="button" role="tab" aria-selected={os === 'unix'} onClick={() => setOs('unix')}>
-            macOS / Linux
-          </button>
-          <button type="button" role="tab" aria-selected={os === 'win'} onClick={() => setOs('win')}>
-            Windows
-          </button>
-        </div>
       </div>
       <div className="card-body">
-        <ol className="steps">
-          <li>
-            <div className="stack-sm">
-              <span>{os === 'win' ? t('Open PowerShell and create a key (press Enter to accept the defaults):') : t('Open a terminal and create a key (press Enter to accept the defaults):')}</span>
-              <CopyBox text="ssh-keygen -t ed25519" />
-            </div>
-          </li>
-          <li>
-            <div className="stack-sm">
-              <span>{t('Print the public key and copy the whole line:')}</span>
-              <CopyBox text={os === 'win' ? 'type $env:USERPROFILE\\.ssh\\id_ed25519.pub' : 'cat ~/.ssh/id_ed25519.pub'} />
-            </div>
-          </li>
-          <li>
-            <span>{t('Paste it into “Add SSH key”. Never share the file without .pub: that is your private key.')}</span>
-          </li>
-        </ol>
+        <KeyGuide />
+        <p className="small muted" style={{ marginTop: 12 }}>
+          {t('Only need notebooks? JupyterLab opens in the browser from the instance page without any key.')}
+        </p>
       </div>
     </section>
   );
