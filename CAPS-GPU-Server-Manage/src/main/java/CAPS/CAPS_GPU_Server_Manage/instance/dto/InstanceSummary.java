@@ -15,10 +15,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		인스턴스 요약. `name`은 인스턴스 이름이며 기본 인스턴스면 `null`이다. `sshUsername`은 접속 이름이다.
 		`usableMib`와 `creditPerHour`는 생성 시점에 고정된 값이다.
 		`endReason`은 종료를 요청하기 전에는 `null`이다. `sshCommand`는 실행 중(`RUNNING`)일 때만 있다.
-		`startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.""")
+		`startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
+		`serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.""")
 public record InstanceSummary(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
-		TierRef tier, int usableMib, BigDecimal creditPerHour, String sshCommand, Instant createdAt, Instant startedAt,
-		Instant endedAt) {
+		TierRef tier, int usableMib, BigDecimal creditPerHour, String sshCommand, Boolean serverResponding, Instant createdAt,
+		Instant startedAt, Instant endedAt) {
 
 	/** 인스턴스 응답에 포함되는 티어 요약 정보. 화면은 배지에 이름과 색을 표시한다 */
 	public record TierRef(Long id, String name, TierColor color) {
@@ -28,10 +29,10 @@ public record InstanceSummary(Long id, String name, String sshUsername, Instance
 		}
 	}
 
-	public static InstanceSummary of(Instance instance, String sshCommand) {
+	public static InstanceSummary of(Instance instance, String sshCommand, Boolean serverResponding) {
 		return new InstanceSummary(instance.getId(), instance.getName(), instance.getSshUsername(), instance.getStatus(),
 				instance.getEndReason(), TierRef.from(instance.getTier()), instance.getUsableMib(),
-				instance.getCreditPerHour(), sshCommand, instance.getCreatedAt(), instance.getStartedAt(),
+				instance.getCreditPerHour(), sshCommand, serverResponding, instance.getCreatedAt(), instance.getStartedAt(),
 				instance.getEndedAt());
 	}
 }

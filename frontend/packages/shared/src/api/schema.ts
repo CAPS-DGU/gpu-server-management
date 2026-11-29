@@ -1811,6 +1811,8 @@ export interface components {
          *     `sshCommand`와 `connection`은 실행 중인 인스턴스를 소유자가 조회할 때만 있고 그 밖에는 `null`이다.
          *     `gpuMemory`는 실행 중인 인스턴스의 GPU 메모리 사용량(호스트 NVML 기준)이며, 끝났거나 보고된 적이 없으면 `null`이다.
          *     `endMessage`는 관리자에게는 항상 반환한다. 소유자에게는 관리자가 입력한 강제 종료 사유(`ADMIN_STOP`)와 시간 초과 안내(`RUNNER_TIMEOUT`)만 반환하고 그 밖의 사유에서는 `null`이다.
+         *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지다(장비 화면의 online과 같은 기준). 배치 전이거나 끝난 인스턴스는 `null`이다.
+         *     `false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
          */
         InstanceDetail: {
             /** Format: int64 */
@@ -1832,6 +1834,9 @@ export interface components {
             sshCommand?: string;
             connection?: components["schemas"]["InstanceConnection"];
             gpuMemory?: components["schemas"]["GpuMemoryUsage"];
+            serverResponding?: boolean;
+            /** Format: date-time */
+            serverLastSeenAt?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -1863,6 +1868,7 @@ export interface components {
          *     `usableMib`와 `creditPerHour`는 생성 시점에 고정된 값이다.
          *     `endReason`은 종료를 요청하기 전에는 `null`이다. `sshCommand`는 실행 중(`RUNNING`)일 때만 있다.
          *     `startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
+         *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
          */
         InstanceSummary: {
             /** Format: int64 */
@@ -1876,6 +1882,7 @@ export interface components {
             usableMib?: number;
             creditPerHour?: number;
             sshCommand?: string;
+            serverResponding?: boolean;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */

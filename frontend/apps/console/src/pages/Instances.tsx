@@ -189,6 +189,9 @@ export function InstancesPage() {
                       </td>
                       <td data-label={t('Status')}>
                         <InstanceStatusBadge status={i.status} />
+                        {i.serverResponding === false && (
+                          <div className="small" style={{ color: 'var(--warn)', marginTop: 4 }}>{t('Server not responding')}</div>
+                        )}
                       </td>
                       <td data-label={t('Size')}>
                         <TierName name={i.tier?.name} color={i.tier?.color} />
