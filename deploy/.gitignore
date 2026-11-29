@@ -4,3 +4,4 @@ secrets/
 tunnel/keys/
 # 콘솔 빌드 결과(배포할 때 복사한다)
 www/
+backups/

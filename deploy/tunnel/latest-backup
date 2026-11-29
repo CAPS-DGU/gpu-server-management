@@ -1,0 +1,10 @@
+#!/bin/sh
+# backup-pull 계정의 ForceCommand. 가장 최근 백업의 이름(name) 또는 내용(get)만 내보낸다.
+set -eu
+LATEST=$(ls -1t /srv/backups/caps-*.dump 2>/dev/null | head -n 1)
+[ -n "$LATEST" ] || { echo "no backup yet" >&2; exit 1; }
+case "${SSH_ORIGINAL_COMMAND:-}" in
+name) basename "$LATEST" ;;
+get) cat "$LATEST" ;;
+*) echo "usage: name | get" >&2; exit 2 ;;
+esac

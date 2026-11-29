@@ -10,7 +10,7 @@ KbdInteractiveAuthentication no
 AuthenticationMethods publickey
 AuthorizedKeysFile /etc/tfx-tunnel/authorized/%u
 StrictModes no
-AllowGroups tfx-node
+AllowGroups tfx-node tfx-backup
 MaxAuthTries 3
 LoginGraceTime 20
 
@@ -32,3 +32,9 @@ ClientAliveInterval 15
 ClientAliveCountMax 3
 TCPKeepAlive yes
 LogLevel INFO
+
+# GPU 서버가 데이터베이스 백업을 NAS로 가져갈 때 쓰는 계정. 가장 최근 백업을 내보내는 것만 할 수 있다(deploy/backup.sh)
+Match User backup-pull
+    ForceCommand /usr/local/bin/latest-backup
+    AllowTcpForwarding no
+    PermitListen none

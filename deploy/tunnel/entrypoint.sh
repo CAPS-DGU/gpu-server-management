@@ -26,5 +26,14 @@ for pub in "$KEYS"/tfx-node-*.pub; do
 	echo "node account $user"
 done
 
+# 백업을 가져가는 계정(keys/backup-pull.pub가 있을 때만)
+if [ -f "$KEYS/backup-pull.pub" ]; then
+	addgroup -S tfx-backup 2>/dev/null || true
+	id backup-pull >/dev/null 2>&1 || adduser -S -D -H -h /nonexistent -s /bin/sh -G tfx-backup backup-pull
+	sed -i "s/^backup-pull:!/backup-pull:*/" /etc/shadow
+	install -m 0644 "$KEYS/backup-pull.pub" "$AUTH/backup-pull"
+	echo "backup account backup-pull"
+fi
+
 echo "host key: $(ssh-keygen -l -f "$HOSTKEYS/ssh_host_ed25519_key.pub")"
 exec /usr/sbin/sshd -D -e
