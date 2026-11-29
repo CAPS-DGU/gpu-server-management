@@ -98,6 +98,8 @@ services:
       # 장비마다 tfx-node-<이름>.pub 파일 하나(그 장비 터널 키의 공개 키)
       - ./tunnel/keys:/etc/tfx-tunnel/keys:ro
       - tunnel-hostkeys:/etc/tfx-tunnel/hostkeys
+      # 백업을 GPU 서버가 가져갈 수 있게 읽기 전용으로 붙인다(backup-pull 계정)
+      - ./backups:/srv/backups:ro
     mem_limit: 64m
 
   gateway:

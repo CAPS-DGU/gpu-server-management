@@ -4,6 +4,7 @@ FROM alpine:3.22
 RUN apk add --no-cache openssh-server
 COPY sshd_config /etc/ssh/sshd_config
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod 0755 /entrypoint.sh
+COPY latest-backup /usr/local/bin/latest-backup
+RUN chmod 0755 /entrypoint.sh /usr/local/bin/latest-backup
 EXPOSE 2223
 ENTRYPOINT ["/entrypoint.sh"]
