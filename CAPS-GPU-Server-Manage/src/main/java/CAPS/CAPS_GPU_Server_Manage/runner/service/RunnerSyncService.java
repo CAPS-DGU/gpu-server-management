@@ -92,8 +92,11 @@ public class RunnerSyncService {
 				.stream()
 				.collect(Collectors.groupingBy(SshKey::getUserId, Collectors.mapping(SshKey::getPublicKey, Collectors.toList())));
 
+		// SSH 게이트웨이가 인스턴스에 접속할 때 쓰는 키를 사용자의 키와 함께 허용한다(사용자는 게이트웨이에서 자기 키로 확인받는다)
+		String gatewayKey = properties.access().gatewayPublicKey();
 		List<SyncInstance> syncInstances = instances.stream()
-				.map(instance -> toSync(instance, keys.getOrDefault(instance.getUser().getId(), List.of())))
+				.map(instance -> toSync(instance, withGatewayKey(keys.getOrDefault(instance.getUser().getId(), List.of()),
+						gatewayKey)))
 				.toList();
 
 		List<SyncResponse.GpuModelConstants> models = gpus.stream()
@@ -107,6 +110,15 @@ public class RunnerSyncService {
 				.toList();
 		return new SyncResponse(now, List.of(syncNode), syncInstances, properties.tier().smallerToleranceMib(), models,
 				images);
+	}
+
+	private static List<String> withGatewayKey(List<String> userKeys, String gatewayKey) {
+		if (gatewayKey == null) {
+			return userKeys;
+		}
+		List<String> all = new java.util.ArrayList<>(userKeys);
+		all.add(gatewayKey);
+		return all;
 	}
 
 	private static SyncInstance toSync(Instance instance, List<String> sshPublicKeys) {

@@ -193,6 +193,16 @@ public class InstanceRepositoryImpl implements InstanceRepositoryCustom {
 	}
 
 	@Override
+	public List<Instance> findRunningWithTunnel() {
+		return queryFactory
+				.selectFrom(instance)
+				.join(instance.user, user).fetchJoin()
+				.where(instance.status.eq(InstanceStatus.RUNNING), instance.tunnelPort.isNotNull())
+				.orderBy(instance.id.asc())
+				.fetch();
+	}
+
+	@Override
 	public boolean existsActiveByTunnelPort(int tunnelPort) {
 		return queryFactory
 				.select(instance.id)

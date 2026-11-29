@@ -59,7 +59,9 @@ tags:
 - name: "관리자: 이벤트"
   description: 이벤트 피드.
 - name: Runner 연동
-  description: Runner가 호출하는 API. Runner 토큰으로 인증한다. 아직 구현하지 않아 모두 `501`을 반환한다.
+  description: "GPU 서버마다 도는 Runner가 호출하는 API. 연결 보고는 공용 토큰으로, 나머지는 장비별 토큰으로 인증한다."
+- name: SSH 게이트웨이
+  description: EC2의 SSH 게이트웨이가 호출하는 API. 게이트웨이 토큰으로 인증한다.
 paths:
   /api/v1/admin/credits/grants:
     post:
@@ -2654,6 +2656,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /internal/gateway/routes:
+    get:
+      tags:
+      - SSH 게이트웨이
+      summary: SSH 접속 경로 조회
+      description: "실행 중인 인스턴스의 접속 이름, 터널 포트, 소유자의 SSH 공개 키를 모두 반환한다. 게이트웨이는 이 목록으\
+        로 설정 전체를 다시 만든다."
+      operationId: gatewayRoutes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayRoutes"
+        "401":
+          description: "`TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+      security:
+      - gateway-token: []
   /internal/runner/heartbeat:
     post:
       tags:
@@ -3550,6 +3575,29 @@ components:
           pattern: (?U)(?s).*\S.*
       required:
       - reason
+    GatewayRoute:
+      type: object
+      description: 접속 이름 하나의 경로. `authorizedKeys`는 인스턴스 소유자가 등록한 SSH 공개 키다.
+      properties:
+        sshUsername:
+          type: string
+        tunnelPort:
+          type: integer
+          format: int32
+        authorizedKeys:
+          type: array
+          items:
+            type: string
+    GatewayRoutes:
+      type: object
+      description: |-
+        SSH 게이트웨이의 접속 경로 전체. 실행 중이고 터널 포트가 정해진 인스턴스마다 하나다.
+        게이트웨이는 사용자가 `ssh {sshUsername}@{접속 주소}`로 들어오면 `authorizedKeys`로 사용자를 확인하고, EC2 루프백의 `tunnelPort`로 보낸다.
+      properties:
+        routes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GatewayRoute"
     GpuCard:
       type: object
       description: |-
@@ -5109,4 +5157,8 @@ components:
     runner-token:
       type: http
       description: "연결 보고는 공용 토큰(RUNNER_API_TOKEN), 나머지는 연결 보고로 받은 장비별 토큰"
+      scheme: bearer
+    gateway-token:
+      type: http
+      description: SSH 게이트웨이 토큰(GATEWAY_API_TOKEN)
       scheme: bearer

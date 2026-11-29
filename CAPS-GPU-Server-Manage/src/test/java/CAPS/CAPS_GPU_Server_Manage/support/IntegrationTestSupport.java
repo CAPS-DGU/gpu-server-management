@@ -72,6 +72,18 @@ public abstract class IntegrationTestSupport {
 		registry.add("app.runner.api-token", () -> RUNNER_TOKEN);
 	}
 
+	/** SSH 게이트웨이 토큰. Runner 토큰처럼 실행할 때마다 새로 만든다 */
+	protected static final String GATEWAY_TOKEN = randomSecret();
+
+	/** 게이트웨이가 인스턴스에 접속할 때 쓰는 공개 키(시험용 값) */
+	protected static final String GATEWAY_PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGatewayTestKeyOnly gateway@test";
+
+	@DynamicPropertySource
+	static void gateway(DynamicPropertyRegistry registry) {
+		registry.add("app.gateway.api-token", () -> GATEWAY_TOKEN);
+		registry.add("app.access.gateway-public-key", () -> GATEWAY_PUBLIC_KEY);
+	}
+
 	private static String randomSecret() {
 		byte[] random = new byte[48];
 		new SecureRandom().nextBytes(random);

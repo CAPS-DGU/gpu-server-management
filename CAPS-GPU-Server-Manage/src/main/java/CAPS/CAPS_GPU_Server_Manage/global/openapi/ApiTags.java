@@ -29,6 +29,7 @@ public final class ApiTags {
 	public static final String ADMIN_CREDIT = "관리자: 크레딧";
 	public static final String ADMIN_EVENT = "관리자: 이벤트";
 	public static final String RUNNER = "Runner 연동";
+	public static final String GATEWAY = "SSH 게이트웨이";
 
 	private ApiTags() {
 	}
@@ -53,7 +54,8 @@ public final class ApiTags {
 				tag(ADMIN_INSTANCE, "전체 인스턴스 목록과 강제 종료."),
 				tag(ADMIN_CREDIT, "크레딧 부여와 조정, 전체 크레딧 내역."),
 				tag(ADMIN_EVENT, "이벤트 피드."),
-				tag(RUNNER, "Runner가 호출하는 API. Runner 토큰으로 인증한다. 아직 구현하지 않아 모두 `501`을 반환한다."));
+				tag(RUNNER, "GPU 서버마다 도는 Runner가 호출하는 API. 연결 보고는 공용 토큰으로, 나머지는 장비별 토큰으로 인증한다."),
+				tag(GATEWAY, "EC2의 SSH 게이트웨이가 호출하는 API. 게이트웨이 토큰으로 인증한다."));
 	}
 
 	private static Tag tag(String name, String description) {

@@ -70,6 +70,8 @@ app:
     # 접속 명령 템플릿. 백엔드가 {username}과 {host}를 채워 인스턴스 응답의 sshCommand를 만든다. 화면에도 GET /config로 템플릿을 그대로 전달한다
     # 접속 주소(app.access.host)는 환경마다 달라 여기에 기본값을 두지 않고 프로필별 파일에서 설정한다
     ssh-command-template: "ssh {username}@{host}"
+    # SSH 게이트웨이가 인스턴스에 접속할 때 쓰는 공개 키(ssh-ed25519 …). 설정하면 Runner에 보내는 허용 키 목록에 더한다
+    gateway-public-key: ${GATEWAY_PUBLIC_KEY:}
   instance:
     max-active:
       # 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생 / 그 밖의 역할
@@ -94,4 +96,7 @@ app:
     # 크레딧 강제. 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 끄면 잔액과 관계없이 만들 수 있다.
     # 사용분은 어느 쪽이든 잔액에서 차감하고, 실행 중에는 잔액이 0 아래로 내려갈 수 있다
     enforce: false
+  gateway:
+    # SSH 게이트웨이가 접속 경로 조회 API(/internal/gateway/**)를 호출할 때 보내는 토큰. 32자 이상. 설정하지 않으면 이 API는 모두 401이다
+    api-token: ${GATEWAY_API_TOKEN:}
   # 웹 푸시의 서버 공개 키(app.push.public-key)는 푸시를 사용할 때만 설정한다. 없으면 화면이 푸시 스위치를 숨긴다

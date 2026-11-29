@@ -20,7 +20,7 @@ import jakarta.validation.constraints.NotNull;
 public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup signup, @NotNull @Valid Auth auth,
 		@NotNull @Valid Access access, @NotNull @Valid Instance instance, @NotNull @Valid Tier tier,
 		@NotNull @Valid Node node, @NotNull @Valid Runner runner, @NotNull @Valid Credit credit,
-		@DefaultValue Push push) {
+		@DefaultValue Push push, @DefaultValue Gateway gateway) {
 
 	/**
 	 * 액세스 토큰의 서명 키와 토큰 유효 시간.
@@ -49,10 +49,20 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 		}
 	}
 
-	/** 인스턴스 접속 안내. 화면에는 GET /config로 전달한다. 접속 주소는 환경마다 달라 기본값이 없다. */
+	/**
+	 * 인스턴스 접속 안내. 화면에는 GET /config로 전달한다. 접속 주소는 환경마다 달라 기본값이 없다.
+	 * gatewayPublicKey는 SSH 게이트웨이가 인스턴스에 접속할 때 쓰는 공개 키다. 설정하면 Runner에 보내는 인스턴스의 허용 키 목록에 더한다.
+	 * 사용자는 게이트웨이에서 자기 키로 확인받고, 게이트웨이가 이 키로 인스턴스에 접속한다.
+	 */
 	public record Access(
 			@NotBlank(message = "접속 주소(ACCESS_HOST)가 비어 있습니다") String host,
-			@NotBlank String sshCommandTemplate) {
+			@NotBlank String sshCommandTemplate,
+			String gatewayPublicKey) {
+
+		/** 빈 값도 설정하지 않은 것으로 본다. */
+		public Access {
+			gatewayPublicKey = gatewayPublicKey == null || gatewayPublicKey.isBlank() ? null : gatewayPublicKey.strip();
+		}
 	}
 
 	/** 인스턴스 제한 */
@@ -92,6 +102,17 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 
 		/** 빈 값도 설정하지 않은 것으로 본다. */
 		public Runner {
+			apiToken = apiToken == null || apiToken.isBlank() ? null : apiToken.strip();
+		}
+	}
+
+	/**
+	 * SSH 게이트웨이. apiToken은 게이트웨이가 접속 경로 조회 API(/internal/gateway/**)를 호출할 때 보내는 토큰이다.
+	 * 비밀 값이라 기본값이 없고, 설정하지 않은 백엔드는 이 API 요청을 모두 거절한다. 길이(32자 이상)는 SecurityConfig가 검사한다.
+	 */
+	public record Gateway(String apiToken) {
+
+		public Gateway {
 			apiToken = apiToken == null || apiToken.isBlank() ? null : apiToken.strip();
 		}
 	}
