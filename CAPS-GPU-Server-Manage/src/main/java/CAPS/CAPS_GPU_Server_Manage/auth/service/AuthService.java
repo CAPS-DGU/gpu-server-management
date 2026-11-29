@@ -4,8 +4,10 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.Optional;
 import java.time.Clock;
+import java.time.Duration;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,8 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.roster.service.RosterService;
+import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
+import CAPS.CAPS_GPU_Server_Manage.captcha.CaptchaService;
 import CAPS.CAPS_GPU_Server_Manage.twofactor.service.TwoFactorService;
 import CAPS.CAPS_GPU_Server_Manage.roster.domain.Roster;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
@@ -49,6 +53,9 @@ public class AuthService {
 	private final EventService eventService;
 	private final RosterService rosterService;
 	private final TwoFactorService twoFactorService;
+	private final CaptchaService captchaService;
+	private final StringRedisTemplate redis;
+	private final AppProperties appProperties;
 	private final Clock clock;
 	private final JwtProvider jwtProvider;
 	private final PasswordEncoder passwordEncoder;
@@ -57,7 +64,7 @@ public class AuthService {
 
 	public AuthService(UserService userService, LoginSessionService loginSessionService,
 			SignupRateLimiter signupRateLimiter, PasswordAttemptLimiter passwordAttemptLimiter,
-			EventService eventService, RosterService rosterService, TwoFactorService twoFactorService, Clock clock, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
+			EventService eventService, RosterService rosterService, TwoFactorService twoFactorService, CaptchaService captchaService, StringRedisTemplate redis, AppProperties appProperties, Clock clock, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
 		this.userService = userService;
 		this.loginSessionService = loginSessionService;
 		this.signupRateLimiter = signupRateLimiter;
@@ -65,6 +72,9 @@ public class AuthService {
 		this.eventService = eventService;
 		this.rosterService = rosterService;
 		this.twoFactorService = twoFactorService;
+		this.captchaService = captchaService;
+		this.redis = redis;
+		this.appProperties = appProperties;
 		this.clock = clock;
 		this.jwtProvider = jwtProvider;
 		this.passwordEncoder = passwordEncoder;
@@ -82,6 +92,9 @@ public class AuthService {
 			log.warn("가입 신청 횟수 초과 ip={}", clientIp);
 			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, "가입 신청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요.");
 		}
+		if (captchaService.requiredForSignup()) {
+			captchaService.verify(request.captcha());
+		}
 		User user = userService.registerPending(request.studentNo(), request.name(), request.password());
 		user.recordConsent(Consent.VERSION, clock.instant());
 		eventService.recordSignupRequested(user.getStudentNo(), user.getName());
@@ -96,8 +109,13 @@ public class AuthService {
 	 */
 	@Transactional
 	public LoginResult login(LoginRequest request, String clientIp) {
+		// 같은 학번이나 IP의 최근 실패가 몇 번 이상이면 사람 확인을 요구한다(처음 몇 번 틀린 사람은 보지 않는다)
+		if (passwordAttemptLimiter.recentFailures(request.studentNo(), clientIp) >= captchaService.failuresBeforeLogin()) {
+			captchaService.verify(request.captcha());
+		}
 		if (!passwordAttemptLimiter.tryAcquire(request.studentNo(), clientIp)) {
 			log.warn("로그인 시도 제한 ip={}", clientIp);
+			notifySigninPaused(request.studentNo());
 			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, TOO_MANY_LOGIN_FAILURES);
 		}
 		User user = userService.findByStudentNo(request.studentNo()).orElse(null);
@@ -139,6 +157,23 @@ public class AuthService {
 			throw new ApiException(user.getStatus() == UserStatus.PENDING ? ErrorCode.ACCOUNT_PENDING : ErrorCode.ACCOUNT_DISABLED);
 		}
 		return issue(user);
+	}
+
+	/**
+	 * 비밀번호를 여러 번 틀려 로그인을 멈춘 계정의 주인에게 알린다(창 하나에 한 번). 없는 학번이면 아무것도 하지 않는다.
+	 * 알림 기록이 실패해도 로그인 거절은 그대로 한다.
+	 */
+	private void notifySigninPaused(String studentNo) {
+		try {
+			Duration window = appProperties.auth().passwordAttempts().window();
+			userService.findByStudentNo(studentNo).ifPresent(user -> {
+				if (Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("signin-paused:" + user.getId(), "1", window))) {
+					eventService.recordSigninPaused(user, window.toMinutes());
+				}
+			});
+		} catch (RuntimeException e) {
+			log.warn("로그인 중지 알림을 남기지 못함", e);
+		}
 	}
 
 	private LoginResult issue(User user) {

@@ -40,6 +40,18 @@ final class AttemptWindow {
 		return added[0];
 	}
 
+	/** 최근(기간 안) 횟수 */
+	int count(String key, Instant now) {
+		Deque<Instant> times = timesByKey.get(key);
+		if (times == null) {
+			return 0;
+		}
+		Instant cutoff = now.minus(window);
+		synchronized (times) {
+			return (int) times.stream().filter(t -> t.isAfter(cutoff)).count();
+		}
+	}
+
 	/** 가장 나중에 센 시도 하나를 되돌린다. */
 	void removeLast(String key) {
 		timesByKey.computeIfPresent(key, (unused, times) -> {

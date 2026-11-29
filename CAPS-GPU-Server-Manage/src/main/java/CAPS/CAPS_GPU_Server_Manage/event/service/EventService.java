@@ -132,6 +132,14 @@ public class EventService {
 				payload);
 	}
 
+	/** 비밀번호를 여러 번 틀려 계정의 로그인을 멈췄다. 관리자 피드와 계정 주인의 알림에 남는다 */
+	@Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+	public void recordSigninPaused(User user, long minutes) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("minutes", minutes);
+		save(EventType.SIGNIN_PAUSED, null, null, user, EventMessages.signinPaused(user.getStudentNo(), minutes), payload);
+	}
+
 	/** 관리자의 이벤트 피드. 최신순이다. */
 	@Transactional(readOnly = true)
 	public PageResponse<AdminEventRow> search(EventSearchCondition condition, Pageable pageable) {

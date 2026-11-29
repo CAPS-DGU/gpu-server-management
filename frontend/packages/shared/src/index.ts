@@ -1,6 +1,7 @@
 export * from './api/client';
 export * from './api/types';
 export * from './auth';
+export * from './captcha';
 export * from './i18n';
 export * as fmt from './format';
 export * from './labels';

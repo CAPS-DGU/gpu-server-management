@@ -134,6 +134,8 @@ export function eventType(e: EventType | undefined): string {
       return t('Credits running low');
     case 'USER_SIGNUP_REQUESTED':
       return t('Sign-up request');
+    case 'SIGNIN_PAUSED':
+      return t('Sign-in paused (wrong passwords)');
     default:
       return '—';
   }
@@ -173,6 +175,8 @@ const ERRORS: Record<string, string> = {
   INSUFFICIENT_CREDIT: 'You do not have enough credits.',
   INVALID_INSTANCE_STATE: 'The instance is not in a state that allows this.',
   HOME_IN_USE: 'An instance is using this home. Stop it first.',
+  CAPTCHA_REQUIRED: 'Please wait a moment and try again; the page checks that you are a person.',
+  CAPTCHA_INVALID: 'The check that you are a person expired. Please try again.',
   TWO_FACTOR_CODE_INVALID: 'That code is not right. Use the current 6-digit code from your authenticator app, or a recovery code.',
   TWO_FACTOR_CHALLENGE_EXPIRED: 'Sign-in took too long or had too many wrong codes. Start again with your password.',
   TWO_FACTOR_SETUP_REQUIRED: 'Administrators must set up two-step sign-in first.',

@@ -55,6 +55,9 @@ public enum ErrorCode {
 	HOME_IN_USE(HttpStatus.CONFLICT, "이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요."),
 	/** 노트북을 열 수 없는 인스턴스(실행 중이 아니거나 노트북이 없음) */
 	NOTEBOOK_UNAVAILABLE(HttpStatus.CONFLICT, "이 인스턴스에서는 지금 노트북을 열 수 없습니다."),
+	/** 사람 확인(작업 증명) */
+	CAPTCHA_REQUIRED(HttpStatus.BAD_REQUEST, "사람인지 확인이 필요합니다."),
+	CAPTCHA_INVALID(HttpStatus.BAD_REQUEST, "사람 확인이 맞지 않거나 시간이 지났습니다. 다시 시도해 주세요."),
 	/** 2단계 로그인 */
 	TWO_FACTOR_CODE_INVALID(HttpStatus.BAD_REQUEST, "코드가 맞지 않습니다."),
 	TWO_FACTOR_CHALLENGE_EXPIRED(HttpStatus.BAD_REQUEST, "로그인 시간이 지났습니다. 처음부터 다시 로그인해 주세요."),
