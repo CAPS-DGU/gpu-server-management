@@ -14,10 +14,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`lab`은 소속이 없으면, `lastLoginAt`은 로그인한 적이 없으면 `null`이다.
 		`approval`은 승인 기록이다(이 기능 전에 승인된 계정은 `null`). 명단으로 자동 승인했으면 `via`에 명단의 이름이 있고 `by`는 없다.
 		`rosterHint`는 승인 대기 계정에만 있으며, 이 학번이 가입 명단에 있는데 자동 승인되지 않은 이유를 알려 준다
-		(`MATCH`: 지금 승인할 수 있음, `NAME_MISMATCH`: 이름이 다름, `EXPIRED`: 명단 기간이 지남, `USED`: 그 항목을 이미 다른 계정이 씀).""")
+		(`MATCH`: 지금 승인할 수 있음, `NAME_MISMATCH`: 이름이 다름, `EXPIRED`: 명단 기간이 지남, `USED`: 그 항목을 이미 다른 계정이 씀).
+		`twoFactorEnabled`는 2단계 로그인을 켰는지다.""")
 public record AdminUserResponse(Long id, String studentNo, String name, Role role, LabRef lab, UserStatus status,
 		BigDecimal creditBalance, int activeInstances, Instant lastLoginAt, Instant createdAt, Approval approval,
-		RosterHint rosterHint) {
+		RosterHint rosterHint, boolean twoFactorEnabled) {
 
 	/** 승인 기록 */
 	public record Approval(Instant at, String by, String via) {
@@ -42,6 +43,6 @@ public record AdminUserResponse(Long id, String studentNo, String name, Role rol
 	public static AdminUserResponse of(User user, int activeInstances, RosterHint rosterHint) {
 		return new AdminUserResponse(user.getId(), user.getStudentNo(), user.getName(), user.getRole(),
 				LabRef.from(user.getLab()), user.getStatus(), user.getCreditBalance(), activeInstances,
-				user.getLastLoginAt(), user.getCreatedAt(), Approval.of(user), rosterHint);
+				user.getLastLoginAt(), user.getCreatedAt(), Approval.of(user), rosterHint, user.isTwoFactorEnabled());
 	}
 }

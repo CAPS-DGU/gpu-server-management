@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Brand, Field, checkStudentNo, errorCode, errorMessage, useAuth, useT } from '@caps/shared';
+import { Alert, Brand, Field, SecondStepForm, checkStudentNo, errorCode, errorMessage, useAuth, useT } from '@caps/shared';
 
 export function LoginPage() {
   const t = useT();
@@ -13,6 +13,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
   const [touched, setTouched] = useState(false);
+  const [challenge, setChallenge] = useState<string | null>(null);
 
   const idError = touched ? checkStudentNo(studentNo.trim()) : undefined;
 
@@ -23,7 +24,12 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(studentNo.trim(), password);
+      const result = await signIn(studentNo.trim(), password);
+      if (result.kind === 'twoFactor') {
+        setChallenge(result.challenge);
+        setPassword('');
+        return;
+      }
       navigate(from, { replace: true });
     } catch (err) {
       setError({ text: errorMessage(err), code: errorCode(err) });
@@ -37,6 +43,9 @@ export function LoginPage() {
       <div className="auth-card">
         <Brand />
         <div className="card">
+          {challenge ? (
+            <SecondStepForm challenge={challenge} onDone={() => navigate(from, { replace: true })} onRestart={() => setChallenge(null)} />
+          ) : (
           <form className="card-body stack" onSubmit={submit} noValidate>
             <div>
               <h1 style={{ fontSize: 20 }}>{t('Sign in')}</h1>
@@ -78,6 +87,7 @@ export function LoginPage() {
             </button>
             <p className="small muted">{t('Forgot your password? Ask an administrator to reset it.')}</p>
           </form>
+          )}
         </div>
         <p className="auth-foot">
           {t('No account yet?')} <Link to="/signup">{t('Request an account')}</Link>

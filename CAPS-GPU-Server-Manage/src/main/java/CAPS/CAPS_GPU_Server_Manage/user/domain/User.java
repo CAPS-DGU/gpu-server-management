@@ -97,6 +97,13 @@ public class User {
 	@Column(name = "consent_at")
 	private Instant consentAt;
 
+	/** 2단계 로그인(TOTP) 비밀 값(암호화)과 켠 시각. 꺼져 있으면 둘 다 null */
+	@Column(name = "totp_secret")
+	private String totpSecret;
+
+	@Column(name = "totp_enabled_at")
+	private Instant totpEnabledAt;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -130,6 +137,20 @@ public class User {
 		this.approvedBy = admin;
 		this.approvedVia = via;
 		this.approvedAt = now;
+	}
+
+	public boolean isTwoFactorEnabled() {
+		return totpEnabledAt != null;
+	}
+
+	public void enableTwoFactor(String sealedSecret, Instant now) {
+		this.totpSecret = sealedSecret;
+		this.totpEnabledAt = now;
+	}
+
+	public void disableTwoFactor() {
+		this.totpSecret = null;
+		this.totpEnabledAt = null;
 	}
 
 	public void recordConsent(String version, Instant now) {

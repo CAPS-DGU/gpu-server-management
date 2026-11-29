@@ -6,11 +6,15 @@ import { api, onUnauthorized, refreshAccessToken, request, setAccessToken } from
 import type { LoginResponse, Me } from './api/types';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
+export type SignInResult = { kind: 'done'; me: Me } | { kind: 'twoFactor'; challenge: string };
 
 type AuthCtx = {
   status: Status;
   me: Me | null;
-  signIn: (studentNo: string, password: string) => Promise<Me>;
+  /** Password step. Returns the signed-in user, or a challenge when the account has two-step sign-in. */
+  signIn: (studentNo: string, password: string) => Promise<SignInResult>;
+  /** Second step with the authenticator code or a recovery code. */
+  completeSignIn: (challenge: string, code: string) => Promise<Me>;
   signOut: () => Promise<void>;
   reloadMe: () => Promise<Me | null>;
 };
@@ -64,6 +68,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (studentNo: string, password: string) => {
       const res = await request<LoginResponse>('POST', '/api/v1/auth/login', { body: { studentNo, password }, noRefresh: true });
+      if (res.twoFactorChallenge) return { kind: 'twoFactor', challenge: res.twoFactorChallenge } as SignInResult;
+      setAccessToken(res.accessToken ?? null);
+      return { kind: 'done', me: await loadMe() } as SignInResult;
+    },
+    [loadMe],
+  );
+
+  const completeSignIn = useCallback(
+    async (challenge: string, code: string) => {
+      const res = await request<LoginResponse>('POST', '/api/v1/auth/login/2fa', { body: { challenge, code }, noRefresh: true });
       setAccessToken(res.accessToken ?? null);
       return loadMe();
     },
@@ -90,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [loadMe]);
 
-  const value = useMemo(() => ({ status, me, signIn, signOut, reloadMe }), [status, me, signIn, signOut, reloadMe]);
+  const value = useMemo(() => ({ status, me, signIn, completeSignIn, signOut, reloadMe }), [status, me, signIn, completeSignIn, signOut, reloadMe]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

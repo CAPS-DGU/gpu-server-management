@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Card, Field, PageHeader, api, checkPassword, errorMessage, fmt, role, useAuth, useT, useToast } from '@caps/shared';
+import { Alert, Card, Field, PageHeader, TwoFactorPanel, api, checkPassword, errorMessage, fmt, role, useAuth, useT, useToast } from '@caps/shared';
 
 export function AccountPage() {
   const t = useT();
@@ -24,6 +24,9 @@ export function AccountPage() {
           <p className="small muted" style={{ marginTop: 12 }}>{t('An administrator changes the name, role and lab.')}</p>
         </Card>
         <PasswordCard />
+        <Card title={t('Two-step sign-in')}>
+          <TwoFactorPanel />
+        </Card>
       </div>
     </>
   );

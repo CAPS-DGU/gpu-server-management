@@ -24,6 +24,7 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.roster.service.RosterService;
+import CAPS.CAPS_GPU_Server_Manage.twofactor.service.TwoFactorService;
 import CAPS.CAPS_GPU_Server_Manage.roster.domain.Roster;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
@@ -47,6 +48,7 @@ public class AuthService {
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final EventService eventService;
 	private final RosterService rosterService;
+	private final TwoFactorService twoFactorService;
 	private final Clock clock;
 	private final JwtProvider jwtProvider;
 	private final PasswordEncoder passwordEncoder;
@@ -55,13 +57,14 @@ public class AuthService {
 
 	public AuthService(UserService userService, LoginSessionService loginSessionService,
 			SignupRateLimiter signupRateLimiter, PasswordAttemptLimiter passwordAttemptLimiter,
-			EventService eventService, RosterService rosterService, Clock clock, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
+			EventService eventService, RosterService rosterService, TwoFactorService twoFactorService, Clock clock, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
 		this.userService = userService;
 		this.loginSessionService = loginSessionService;
 		this.signupRateLimiter = signupRateLimiter;
 		this.passwordAttemptLimiter = passwordAttemptLimiter;
 		this.eventService = eventService;
 		this.rosterService = rosterService;
+		this.twoFactorService = twoFactorService;
 		this.clock = clock;
 		this.jwtProvider = jwtProvider;
 		this.passwordEncoder = passwordEncoder;
@@ -116,10 +119,35 @@ public class AuthService {
 			log.info("로그인 거절(비활성 계정) userId={}", user.getId());
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
 		}
+		if (user.isTwoFactorEnabled()) {
+			log.info("로그인 2단계 요청 userId={}", user.getId());
+			return new LoginResult(LoginResponse.challenge(twoFactorService.createChallenge(user.getId()),
+					TwoFactorService.CHALLENGE_TTL.toSeconds()), null);
+		}
+		return issue(user);
+	}
+
+	/**
+	 * 로그인 2단계. 비밀번호 단계에서 받은 challenge와 인증 앱의 코드(또는 복구 코드)를 확인하고 로그인을 끝낸다.
+	 * challenge 하나에 코드는 5번까지만 받는다.
+	 */
+	@Transactional
+	public LoginResult loginSecondStep(String challenge, String code) {
+		Long userId = twoFactorService.completeChallenge(challenge, code);
+		User user = userService.findById(userId);
+		if (user.getStatus() != UserStatus.ACTIVE) {
+			throw new ApiException(user.getStatus() == UserStatus.PENDING ? ErrorCode.ACCOUNT_PENDING : ErrorCode.ACCOUNT_DISABLED);
+		}
+		return issue(user);
+	}
+
+	private LoginResult issue(User user) {
 		user.recordLogin(Instant.now());
 		IssuedRefreshToken refreshToken = loginSessionService.issue(user.getId());
 		String accessToken = jwtProvider.createAccessToken(user.getId(), refreshToken.id());
-		LoginResponse body = new LoginResponse(accessToken, jwtProvider.accessTtlSeconds(), UserSummary.from(user));
+		boolean setupRequired = twoFactorService.isRequired(user.getRole()) && !user.isTwoFactorEnabled();
+		LoginResponse body = new LoginResponse(accessToken, jwtProvider.accessTtlSeconds(), UserSummary.from(user), null,
+				setupRequired ? Boolean.TRUE : null);
 		log.info("로그인 userId={} sessionId={}", user.getId(), refreshToken.id());
 		return new LoginResult(body, refreshToken.rawToken());
 	}

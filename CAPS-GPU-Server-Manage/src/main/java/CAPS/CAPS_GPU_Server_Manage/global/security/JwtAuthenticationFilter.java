@@ -16,6 +16,7 @@ import CAPS.CAPS_GPU_Server_Manage.auth.service.LoginSessionService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider.AccessTokenClaims;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
 import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
@@ -43,6 +44,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	private final LoginSessionService loginSessionService;
 	private final UserService userService;
 	private final HandlerExceptionResolver exceptionResolver;
+	/** 켜면 2단계 로그인을 설정하지 않은 관리자는 설정 전까지 allowedBeforeTwoFactor의 API만 쓸 수 있다 */
+	private final boolean requireTwoFactorForAdmins;
 
 	/**
 	 * /api/v1/ 밖의 경로와 인증 API(/api/v1/auth/**)에는 이 필터를 적용하지 않는다.
@@ -92,6 +95,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 				&& !allowedBeforePasswordChange(request.getMethod(), request.getRequestURI())) {
 			throw new ApiException(ErrorCode.PASSWORD_CHANGE_REQUIRED);
 		}
+		if (requireTwoFactorForAdmins && user.role() == Role.ADMIN && !user.twoFactorEnabled()
+				&& !allowedBeforeTwoFactor(request.getMethod(), request.getRequestURI())) {
+			throw new ApiException(ErrorCode.TWO_FACTOR_SETUP_REQUIRED);
+		}
 		AuthUser principal = new AuthUser(user.id(), user.studentNo(), user.role(), claims.sessionId());
 		UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
 				principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + user.role().name())));
@@ -104,6 +111,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	 * 임시 비밀번호 계정이 비밀번호를 변경하기 전에 사용할 수 있는 API는 내 정보 조회와 비밀번호 변경뿐이다.
 	 * API 문서(OpenApiConfig)도 이 메서드로 PASSWORD_CHANGE_REQUIRED를 표시할 API를 정한다.
 	 */
+	public static boolean allowedBeforeTwoFactor(String method, String path) {
+		return (HttpMethod.GET.matches(method) && ME_PATH.equals(path)) || path.startsWith(ME_PATH + "/2fa");
+	}
+
 	public static boolean allowedBeforePasswordChange(String method, String path) {
 		return (HttpMethod.GET.matches(method) && ME_PATH.equals(path))
 				|| (HttpMethod.PATCH.matches(method) && PASSWORD_PATH.equals(path));
