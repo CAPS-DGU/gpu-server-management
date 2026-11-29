@@ -1,7 +1,8 @@
 #!/bin/sh
 # Entry point of the tfx work image.
 #   job:         arguments given  -> exec them
-#   interactive: no arguments     -> non-root sshd on $TFX_SSH_PORT
+#   interactive: no arguments     -> non-root sshd on $TFX_SSH_PORT, and JupyterLab on
+#                                    $TFX_NB_PORT when the runner sets it
 #
 # sshd does not pass the container environment to login sessions, but the
 # HAMi limit variables must reach every process the user starts. They are
@@ -51,5 +52,20 @@ PrintMotd no
 Subsystem sftp internal-sftp
 SetEnv$setenv
 EOF
+
+# JupyterLab next to sshd, as the same (non-root) user, in the home. JUPYTER_TOKEN comes from the
+# backend (per instance); the platform's proxy adds it as an Authorization header, so the browser
+# never sees it, and Jupyter reads it from the environment, so it is not in `ps`.
+# base_url is the instance's path on the notebook host. If Jupyter fails, SSH still works.
+if [ -n "${TFX_NB_PORT:-}" ] && [ -n "${JUPYTER_TOKEN:-}" ]; then
+	JUPYTER_RUNTIME_DIR=/tmp/jupyter-runtime \
+		jupyter lab --no-browser --ip=0.0.0.0 --port="$TFX_NB_PORT" \
+		--ServerApp.base_url="${TFX_NB_BASE:-/}" \
+		--ServerApp.root_dir="${HOME:-/tmp}" \
+		--ServerApp.allow_remote_access=True \
+		--ServerApp.trust_xheaders=True \
+		--ServerApp.quit_button=False \
+		>/tmp/jupyter.log 2>&1 &
+fi
 
 exec /usr/sbin/sshd -D -e -f "$d/sshd_config"
