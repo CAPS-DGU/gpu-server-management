@@ -75,4 +75,8 @@ public final class EventMessages {
 	public static String signinPaused(String studentNo, long minutes) {
 		return "%s 계정의 비밀번호가 여러 번 틀려 로그인을 %d분 동안 멈췄습니다".formatted(studentNo, minutes);
 	}
+
+	public static String accessEnding(java.time.LocalDate accessUntil, long daysLeft) {
+		return "계정의 이용 기간이 %s에 끝납니다(%d일 남음)".formatted(accessUntil, daysLeft);
+	}
 }

@@ -18,7 +18,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`twoFactorEnabled`는 2단계 로그인을 켰는지다.""")
 public record AdminUserResponse(Long id, String studentNo, String name, Role role, LabRef lab, UserStatus status,
 		BigDecimal creditBalance, int activeInstances, Instant lastLoginAt, Instant createdAt, Approval approval,
-		RosterHint rosterHint, boolean twoFactorEnabled) {
+		RosterHint rosterHint, boolean twoFactorEnabled,
+		@Schema(description = "이용 기간이 끝나는 날(서울 날짜, 그날까지). null이면 끝이 없다") java.time.LocalDate accessUntil) {
 
 	/** 승인 기록 */
 	public record Approval(Instant at, String by, String via) {
@@ -43,6 +44,7 @@ public record AdminUserResponse(Long id, String studentNo, String name, Role rol
 	public static AdminUserResponse of(User user, int activeInstances, RosterHint rosterHint) {
 		return new AdminUserResponse(user.getId(), user.getStudentNo(), user.getName(), user.getRole(),
 				LabRef.from(user.getLab()), user.getStatus(), user.getCreditBalance(), activeInstances,
-				user.getLastLoginAt(), user.getCreatedAt(), Approval.of(user), rosterHint, user.isTwoFactorEnabled());
+				user.getLastLoginAt(), user.getCreatedAt(), Approval.of(user), rosterHint, user.isTwoFactorEnabled(),
+				user.getAccessUntil());
 	}
 }

@@ -16,6 +16,11 @@ export function GettingStartedPage() {
           <p>
             {t('Instances accept key logins only.')} <Link to="/ssh-keys">{t('Add the public key of your computer')}</Link>.
           </p>
+          {config.data?.notebooksEnabled && (
+            <p className="small muted" style={{ marginBottom: 0 }}>
+              {t('Only using JupyterLab in the browser? You can skip this step and add a key later for a terminal or VS Code.')}
+            </p>
+          )}
         </Card>
         <Card title={t('2. Create an instance')}>
           <p>
@@ -41,6 +46,9 @@ export function GettingStartedPage() {
         <Card title={t('5. Stop when you are done')}>
           <p>{t('Stopping ends charging and frees the GPU for others. Your home keeps your files for next time.')}</p>
         </Card>
+        <p className="small muted" style={{ margin: 0 }}>
+          {t('Teaching a course with it?')} <Link to="/instructors">{t('For instructors')}</Link>
+        </p>
       </div>
     </>
   );

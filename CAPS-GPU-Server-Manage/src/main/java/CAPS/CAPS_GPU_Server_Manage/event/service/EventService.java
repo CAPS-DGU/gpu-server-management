@@ -140,6 +140,15 @@ public class EventService {
 		save(EventType.SIGNIN_PAUSED, null, null, user, EventMessages.signinPaused(user.getStudentNo(), minutes), payload);
 	}
 
+	/** 계정의 이용 기간이 곧 끝난다. 관리자 피드와 계정 주인의 알림에 남는다 */
+	@Transactional
+	public void recordAccessEnding(User user, java.time.LocalDate accessUntil, long daysLeft) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("accessUntil", accessUntil.toString());
+		payload.put("daysLeft", daysLeft);
+		save(EventType.ACCESS_ENDING, null, null, user, EventMessages.accessEnding(accessUntil, daysLeft), payload);
+	}
+
 	/** 관리자의 이벤트 피드. 최신순이다. */
 	@Transactional(readOnly = true)
 	public PageResponse<AdminEventRow> search(EventSearchCondition condition, Pageable pageable) {

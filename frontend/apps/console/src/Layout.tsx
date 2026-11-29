@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
-import { NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
+import { Activity, BarChart3, Bell, BookOpen, Coins, GraduationCap, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
+import { Alert, NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
 import { HelpButton } from './help';
 
@@ -21,6 +21,7 @@ export function ConsoleLayout() {
         { to: '/homes', label: t('Storage'), icon: <HardDrive size={17} aria-hidden="true" /> },
         { to: '/ssh-keys', label: t('SSH keys'), icon: <KeyRound size={17} aria-hidden="true" /> },
         { to: '/credits', label: t('Credits'), icon: <Coins size={17} aria-hidden="true" /> },
+        { to: '/usage', label: t('Usage statement'), icon: <BarChart3 size={17} aria-hidden="true" /> },
       ],
     },
     {
@@ -28,6 +29,7 @@ export function ConsoleLayout() {
       items: [
         { to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> },
         { to: '/status', label: t('Service status'), icon: <Activity size={17} aria-hidden="true" /> },
+        { to: '/instructors', label: t('For instructors'), icon: <GraduationCap size={17} aria-hidden="true" /> },
       ],
     },
   ];
@@ -76,6 +78,16 @@ export function ConsoleLayout() {
     >
       {/* The status page lists the same things itself */}
       {location.pathname !== '/status' && <NoticeBanners status={status.data} />}
+      {me?.accessUntil && fmt.daysUntil(me.accessUntil) <= 14 && (
+        <div className="notices">
+          <Alert tone="warn" title={t('Your access ends on {date}', { date: fmt.date(me.accessUntil) })}>
+            {fmt.daysUntil(me.accessUntil) === 0
+              ? t('Today is the last day. ')
+              : fmt.plural(fmt.daysUntil(me.accessUntil), '{n} day left. ', '{n} days left. ')}
+            {t('Ask your instructor or an administrator if you need longer, and copy what you need from your home before then.')}
+          </Alert>
+        </div>
+      )}
       <Outlet />
     </Shell>
   );

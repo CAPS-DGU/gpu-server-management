@@ -1,5 +1,8 @@
 package CAPS.CAPS_GPU_Server_Manage.user.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
@@ -40,6 +43,10 @@ public class UserService {
 	private final LoginSessionService loginSessionService;
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final PasswordEncoder passwordEncoder;
+	private final Clock clock;
+
+	/** 이용 기간은 서울 날짜로 센다 */
+	public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
 	/** 가입 신청을 승인 대기 계정으로 저장한다. 이름은 앞뒤 공백을 제거하고 저장한다. */
 	@Transactional
@@ -74,8 +81,10 @@ public class UserService {
 	/** 인증 필터와 토큰 재발급에서 사용하는 계정의 현재 상태 */
 	@Transactional(readOnly = true)
 	public Optional<AuthInfo> findAuthInfo(Long userId) {
+		LocalDate today = LocalDate.now(clock.withZone(SEOUL));
 		return userRepository.findById(userId).map(user -> new AuthInfo(user.getId(), user.getStudentNo(),
-				user.getRole(), user.getStatus(), user.isMustChangePassword(), user.isTwoFactorEnabled()));
+				user.getRole(), user.getStatus(), user.isMustChangePassword(), user.isTwoFactorEnabled(),
+				user.accessEndedOn(today)));
 	}
 
 	/**

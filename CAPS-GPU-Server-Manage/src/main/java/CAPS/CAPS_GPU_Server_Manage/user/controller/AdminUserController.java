@@ -50,9 +50,13 @@ public class AdminUserController {
 			@RequestParam(required = false) Role role,
 			@Parameter(description = "소속 연구실 id") @RequestParam(required = false) Long labId,
 			@RequestParam(required = false) UserStatus status,
+			@Parameter(description = "이용 기한이 이날 이전(포함)인 계정만. 예: 오늘부터 14일 뒤를 주면 곧 끝나거나 이미 끝난 계정")
+			@RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate accessEndsBy,
+			@Parameter(description = "이용 기한이 이날 이후(포함)인 계정만. accessEndsBy와 함께 주면 그 사이에 끝나는 계정")
+			@RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate accessEndsFrom,
 			@RequestParam(defaultValue = PageQuery.DEFAULT_PAGE) int page,
 			@RequestParam(defaultValue = PageQuery.DEFAULT_SIZE) int size) {
-		return adminUserService.list(new UserSearchCondition(q, role, labId, status), PageQuery.of(page, size));
+		return adminUserService.list(new UserSearchCondition(q, role, labId, status, accessEndsBy, accessEndsFrom), PageQuery.of(page, size));
 	}
 
 	@Operation(operationId = "adminApproveUser", summary = "가입 승인", description = """

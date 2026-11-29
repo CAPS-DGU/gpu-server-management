@@ -25,6 +25,7 @@ public class ClientConfigController {
 	@GetMapping
 	public ClientConfigResponse config(@AuthenticationPrincipal AuthUser me) {
 		return new ClientConfigResponse(properties.access().host(), properties.access().sshCommandTemplate(),
-				properties.instance().maxActive().forRole(me.role()), properties.push().publicKey());
+				properties.instance().maxActive().forRole(me.role()), properties.push().publicKey(),
+				properties.access().supportContact(), properties.notebook().enabled());
 	}
 }

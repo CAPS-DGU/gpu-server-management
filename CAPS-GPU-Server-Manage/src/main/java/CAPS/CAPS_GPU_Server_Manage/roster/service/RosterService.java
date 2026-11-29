@@ -82,7 +82,7 @@ public class RosterService {
 		BigDecimal credits = request.startingCredits() == null ? BigDecimal.ZERO : request.startingCredits().setScale(2);
 		Roster roster = rosterRepository.save(Roster.create(request.name().strip(),
 				request.note() == null || request.note().isBlank() ? null : request.note().strip(), request.role(), lab, credits,
-				request.validUntil(), userRepository.getReferenceById(adminId)));
+				request.validUntil(), request.accessUntil(), userRepository.getReferenceById(adminId)));
 		entryRepository.saveAll(rows.entrySet().stream()
 				.map(row -> RosterEntry.of(roster, row.getKey(), row.getValue()))
 				.toList());
@@ -271,6 +271,9 @@ public class RosterService {
 		Roster roster = entry.getRoster();
 		user.approve(roster.getRole(), roster.getLab());
 		user.recordApproval(null, roster.getName(), now);
+		if (roster.getAccessUntil() != null) {
+			user.changeAccessUntil(roster.getAccessUntil());
+		}
 		entry.use(user, now);
 		if (roster.getStartingCredits().signum() > 0 && roster.getCreatedBy() != null) {
 			creditService.grant(roster.getCreatedBy().getId(),

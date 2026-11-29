@@ -123,13 +123,17 @@ public class AdminUserService {
 			user.changeStatus(status);
 			changed.add("status");
 		}
+		if (request.changesAccessUntil() && !Objects.equals(request.getAccessUntil(), user.getAccessUntil())) {
+			user.changeAccessUntil(request.getAccessUntil());
+			changed.add("accessUntil");
+		}
 		if (status == UserStatus.DISABLED) {
 			// 비활성화한 계정의 로그인 세션을 모두 삭제한다. 실행 중인 인스턴스는 그대로 둔다
 			loginSessionService.revokeOthers(userId, null);
 		}
 		if (!changed.isEmpty()) {
-			log.info("사용자 정보 변경 userId={} changed={} role={} labId={} status={} adminId={}", userId, changed,
-					user.getRole(), idOf(user.getLab()), user.getStatus(), adminId);
+			log.info("사용자 정보 변경 userId={} changed={} role={} labId={} status={} accessUntil={} adminId={}", userId, changed,
+					user.getRole(), idOf(user.getLab()), user.getStatus(), user.getAccessUntil(), adminId);
 		}
 		return AdminUserResponse.of(user,
 				userRepository.countActiveInstancesByUser(List.of(userId)).getOrDefault(userId, 0L).intValue());

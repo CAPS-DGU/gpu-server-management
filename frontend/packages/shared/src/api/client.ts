@@ -30,8 +30,30 @@ let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 const unauthorizedListeners = new Set<() => void>();
 
+/**
+ * Whether this browser is signed in, remembered across page loads so a signed-out visitor does not probe the refresh
+ * cookie (two 401s on every visit). '1' signed in, '0' signed out; missing (first visit or storage blocked) = unknown.
+ */
+const SESSION_HINT = 'caps.session';
+export function sessionHint(): 'in' | 'out' | 'unknown' {
+  try {
+    const v = localStorage.getItem(SESSION_HINT);
+    return v === '1' ? 'in' : v === '0' ? 'out' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+function setSessionHint(signedIn: boolean) {
+  try {
+    localStorage.setItem(SESSION_HINT, signedIn ? '1' : '0');
+  } catch {
+    // storage blocked: every load probes once, as before
+  }
+}
+
 export function setAccessToken(token: string | null) {
   accessToken = token;
+  setSessionHint(token !== null);
 }
 
 export function hasAccessToken() {
@@ -105,18 +127,19 @@ export function refreshAccessToken(): Promise<boolean> {
     refreshing = (async () => {
       try {
         let res = await send('POST', '/api/v1/auth/refresh', { noRefresh: true });
-        if (res.status === 401) {
+        if (res.status === 401 && sessionHint() === 'in') {
           // Refresh tokens are single-use. Another tab of the same browser may have just used the
           // cookie we sent; its response has put the new cookie in the shared jar, so try once more.
           await new Promise((r) => setTimeout(r, 400));
           res = await send('POST', '/api/v1/auth/refresh', { noRefresh: true });
         }
         if (!res.ok) {
-          accessToken = null;
+          if (res.status === 401) setAccessToken(null);
+          else accessToken = null;
           return false;
         }
         const body = await res.json();
-        accessToken = body.accessToken;
+        setAccessToken(body.accessToken);
         return true;
       } catch {
         return false;

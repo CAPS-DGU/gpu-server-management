@@ -1389,6 +1389,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 사용 내역
+         * @description 기간(서울 시간, 양 끝 포함, 최대 400일)과 실행 시간이 겹치는 내 인스턴스마다 기간 안의 실행 시간과 크레딧을 돌려준다.
+         *     연구실 보고나 연구비 정산에 쓰는 사용 내역서의 원자료다. `gpus`와 `notStarted`는 비어 있다.
+         *     기간이 잘못되었으면 `400 VALIDATION_FAILED`.
+         */
+        get: operations["getMyUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/gateway/notebook-auth": {
         parameters: {
             query?: never;
@@ -1694,6 +1716,11 @@ export interface components {
             approval?: components["schemas"]["Approval"];
             rosterHint?: components["schemas"]["RosterHint"];
             twoFactorEnabled?: boolean;
+            /**
+             * Format: date
+             * @description 이용 기간이 끝나는 날(서울 날짜, 그날까지). null이면 끝이 없다
+             */
+            accessUntil?: string;
         };
         /**
          * @description 오류 응답. `code`는 오류 코드, `message`는 사용자에게 보여 줄 수 있는 문장이다.
@@ -1701,7 +1728,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCESS_ENDED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -1779,6 +1806,8 @@ export interface components {
         /**
          * @description 화면에서 사용하는 서버 설정값. `accessHost`는 접속 주소, `sshCommandTemplate`은 `{username}`과 `{host}`를 채우기 전의 접속 명령 템플릿이다.
          *     `maxActiveInstances`는 요청한 사용자의 역할에 적용되는 동시 인스턴스 상한이다. `pushPublicKey`는 푸시를 설정하지 않은 서버에서 `null`이다.
+         *     `supportContact`는 운영진 문의처이며 설정하지 않았으면 `null`이다.
+         *     `notebooksEnabled`는 브라우저에서 JupyterLab을 열 수 있는지다(그러면 SSH 키 없이도 인스턴스를 쓸 수 있다).
          */
         ClientConfigResponse: {
             accessHost?: string;
@@ -1786,6 +1815,8 @@ export interface components {
             /** Format: int32 */
             maxActiveInstances?: number;
             pushPublicKey?: string;
+            supportContact?: string;
+            notebooksEnabled?: boolean;
         };
         /**
          * @description 티어의 연산 제한. `SHARE`이면 인스턴스가 배치된 자리의 연산 상한을 적용하고, `UNLIMITED`이면 적용하지 않는다.
@@ -1957,9 +1988,10 @@ export interface components {
          *     - `CREDIT_LOW`: 크레딧이 곧 소진됨
          *     - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
          *     - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
+         *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(14일, 3일 전. 대상 사용자의 알림으로도 표시)
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -2396,6 +2428,7 @@ export interface components {
          * @description 내 정보. `lab`은 소속 연구실이며 없으면 `null`이다.
          *     `mustChangePassword`가 `true`이면 비밀번호를 변경하기 전에는 내 정보 조회와 비밀번호 변경만 호출할 수 있다.
          *     `sshKeyCount`는 등록한 SSH 키 수, `unreadNotifications`는 읽지 않은 알림 수다.
+         *     `accessUntil`은 이용 기간이 끝나는 날(서울 날짜, 그날까지)이며 없으면 `null`이다.
          */
         MeResponse: {
             /** Format: int64 */
@@ -2411,6 +2444,8 @@ export interface components {
             unreadNotifications?: number;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: date */
+            accessUntil?: string;
         };
         NodeBeat: {
             /** Format: int64 */
@@ -2793,6 +2828,7 @@ export interface components {
          *     `studentNo`는 영문 소문자와 숫자 4~20자이며 대문자는 소문자로 바꿔 저장한다. 같은 학번이 여러 번 있으면 처음 것만 쓴다.
          *     `name`이 있으면 가입할 때 이름도 맞아야 한다(공백과 대소문자 무시). `role`은 `STUDENT` 또는 `RESEARCHER`다.
          *     `validUntil`은 그날까지(서울 시간) 자동 승인에 쓰며, 없으면 기한이 없다. `startingCredits`는 승인할 때 주는 크레딧이다.
+         *     `accessUntil`이 있으면 이 명단으로 승인한 계정의 이용 기간이 그날(서울 시간)까지가 된다(예: 수업 계정은 학기 끝).
          */
         RosterRequest: {
             name: string;
@@ -2803,6 +2839,8 @@ export interface components {
             startingCredits?: number;
             /** Format: date */
             validUntil?: string;
+            /** Format: date */
+            accessUntil?: string;
             entries: components["schemas"]["Entry"][];
         };
         /**
@@ -2820,6 +2858,8 @@ export interface components {
             startingCredits?: number;
             /** Format: date */
             validUntil?: string;
+            /** Format: date */
+            accessUntil?: string;
             active?: boolean;
             /** Format: int64 */
             entries?: number;
@@ -3249,6 +3289,7 @@ export interface components {
         /**
          * @description 사용자 수정 요청. 본문에 넣은 필드만 변경한다.
          *     `labId`를 `null`로 보내면 소속이 해제된다. `status`는 `ACTIVE` 또는 `DISABLED`만 지정할 수 있다.
+         *     `accessUntil`은 이용 기간이 끝나는 날(서울 날짜, 그날까지)이며 `null`로 보내면 기간을 없앤다.
          */
         UpdateUserRequest: {
             status?: components["schemas"]["UserStatus"];
@@ -3256,6 +3297,8 @@ export interface components {
             name?: string;
             /** Format: int64 */
             labId?: number;
+            /** Format: date */
+            accessUntil?: string;
         };
         Usage: {
             /** Format: int32 */
@@ -5928,6 +5971,10 @@ export interface operations {
                 /** @description 소속 연구실 id */
                 labId?: number;
                 status?: components["schemas"]["UserStatus"];
+                /** @description 이용 기한이 이날 이전(포함)인 계정만. 예: 오늘부터 14일 뒤를 주면 곧 끝나거나 이미 끝난 계정 */
+                accessEndsBy?: string;
+                /** @description 이용 기한이 이날 이후(포함)인 계정만. accessEndsBy와 함께 주면 그 사이에 끝나는 계정 */
+                accessEndsFrom?: string;
                 /** @description 페이지 번호. 0부터 시작한다 */
                 page?: number;
                 /** @description 한 페이지의 항목 수. 1~100 */
@@ -7983,6 +8030,70 @@ export interface operations {
             };
             /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getMyUsage: {
+        parameters: {
+            query: {
+                /**
+                 * @description 시작일(포함)
+                 * @example 2026-11-01
+                 */
+                from: string;
+                /**
+                 * @description 종료일(포함)
+                 * @example 2026-11-30
+                 */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

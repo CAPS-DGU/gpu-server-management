@@ -136,6 +136,8 @@ export function eventType(e: EventType | undefined): string {
       return t('Sign-up request');
     case 'SIGNIN_PAUSED':
       return t('Sign-in paused (wrong passwords)');
+    case 'ACCESS_ENDING':
+      return t('Access period ending');
     default:
       return '—';
   }
@@ -151,6 +153,7 @@ const ERRORS: Record<string, string> = {
   TOKEN_INVALID: 'Your session has ended. Sign in again.',
   ACCOUNT_PENDING: 'Your account is waiting for an administrator to approve it.',
   ACCOUNT_DISABLED: 'This account has been disabled. Contact an administrator.',
+  ACCESS_ENDED: 'The access period of this account has ended. Ask your instructor or an administrator to extend it; your home is kept for 90 days.',
   PASSWORD_CHANGE_REQUIRED: 'Change your password to continue.',
   FORBIDDEN: 'You do not have permission to do that.',
   TIER_NOT_ALLOWED: 'You cannot use this size.',

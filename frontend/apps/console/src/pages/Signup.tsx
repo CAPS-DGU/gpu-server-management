@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
-import { Alert, Brand, Field, api, checkPassword, checkPersonName, checkStudentNo, errorMessage, solveCaptcha, type SignupResponse, LanguageSwitch, useT } from '@caps/shared';
+import { Alert, Brand, Field, NoticeBanners, api, checkPassword, checkPersonName, checkStudentNo, errorMessage, solveCaptcha, type SignupResponse, LanguageSwitch, useServiceStatus, useT } from '@caps/shared';
 
 export function SignupPage() {
   const t = useT();
+  const status = useServiceStatus();
   const [form, setForm] = useState({ studentNo: '', name: '', password: '', confirm: '' });
   const [consent, setConsent] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -77,6 +78,9 @@ export function SignupPage() {
               <p className="muted">
                 {t('An administrator will review your request for {id}. You can sign in once it is approved.', { id: done.studentNo })}
               </p>
+              <p className="small muted" style={{ margin: 0 }}>
+                {t('Approval is done by hand, so it can take a while. There is no e-mail: try signing in again later.')}
+              </p>
               <Link to="/login" className="btn btn-primary btn-block">
                 {t('Back to sign in')}
               </Link>
@@ -91,6 +95,7 @@ export function SignupPage() {
     <div className="auth">
       <div className="auth-card">
         <Brand />
+        <NoticeBanners status={status.data} />
         <div className="card">
           <form className="card-body stack" onSubmit={submit} noValidate>
             <div>

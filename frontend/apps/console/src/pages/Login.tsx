@@ -56,6 +56,11 @@ export function LoginPage() {
             {error && (
               <Alert tone={error.code === 'ACCOUNT_PENDING' ? 'info' : 'danger'} title={error.code === 'ACCOUNT_PENDING' ? t('Not approved yet') : undefined}>
                 {error.text}
+                {error.code === 'ACCOUNT_PENDING' && (
+                  <div className="small" style={{ marginTop: 4 }}>
+                    {t('Approval is done by hand, so it can take a while. There is no e-mail: try signing in again later. If your class sent a roster, your student ID and name must match it exactly.')}
+                  </div>
+                )}
               </Alert>
             )}
             <Field label={t('Student ID')} htmlFor="studentNo" error={idError}>
