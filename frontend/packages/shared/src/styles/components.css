@@ -72,8 +72,10 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .scrim { display: none; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 272px; transform: translateX(-100%); transition: transform .18s ease; box-shadow: var(--shadow-lg); }
-  .shell.nav-open .sidebar { transform: none; }
+  /* Closed: off-screen and also hidden, so its links leave the tab order and the accessibility tree.
+     visibility switches after the slide-out, and at once when opening. */
+  .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 272px; transform: translateX(-100%); visibility: hidden; transition: transform .18s ease, visibility 0s linear .18s; box-shadow: var(--shadow-lg); }
+  .shell.nav-open .sidebar { transform: none; visibility: visible; transition: transform .18s ease, visibility 0s; }
   .shell.nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.35); }
   .btn.menu-btn { display: inline-flex; }
   .topbar { padding: 0 12px; }
@@ -137,8 +139,16 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
   .table.responsive, .table.responsive tbody, .table.responsive tr, .table.responsive td { display: block; width: 100%; }
   .table.responsive tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
   .table.responsive td { border: 0; padding: 4px 14px; }
-  .table.responsive td[data-label]::before { content: attr(data-label); display: block; font-size: 11.5px; color: var(--text-subtle); }
-  .table.responsive td.actions { text-align: left; }
+  /* Label in a left gutter, value on the right: half the height of stacked label/value pairs.
+     Absolute positioning keeps multi-line values (e.g. "19m" + "ended 3 min ago") together. */
+  .table.responsive td[data-label] { position: relative; padding-left: 116px; min-height: 26px; text-align: left !important; }
+  .table.responsive td[data-label]::before { content: attr(data-label); position: absolute; left: 14px; top: 6px; width: 94px; font-size: 12px; line-height: 1.3; color: var(--text-subtle); text-align: left; }
+  .table.responsive td.primary-cell, .table.responsive td.actions, .table.responsive td.block-cell { padding-left: 14px; }
+  .table.responsive td.primary-cell::before, .table.responsive td.actions::before { display: none; }
+  .table.responsive td.block-cell::before { position: static; display: block; width: auto; margin-bottom: 2px; }
+  .table.responsive td.primary-cell { padding-bottom: 6px; }
+  .table.responsive td.actions { text-align: left; padding-top: 6px; }
+  .table.responsive td.actions:empty { display: none; }
 }
 
 /* ── Badges ── */
@@ -236,7 +246,9 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
 
 /* ── Toasts ── */
-.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+/* Bottom left of the content area: primary actions sit on the right (page header, form footers). */
+.toasts { position: fixed; left: calc(var(--sidebar-w) + 16px); bottom: 16px; z-index: 80; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - var(--sidebar-w) - 32px)); }
+@media (max-width: 860px) { .toasts { left: 12px; right: 12px; bottom: 12px; max-width: none; } }
 .toast { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); background: var(--text); color: var(--surface); box-shadow: var(--shadow-lg); font-size: 13.5px; }
 .toast.danger { background: var(--danger); color: #fff; }
 .toast button { margin-left: auto; background: none; border: 0; color: inherit; cursor: pointer; opacity: .8; }

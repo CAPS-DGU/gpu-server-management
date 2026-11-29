@@ -7,4 +7,5 @@ export * from './labels';
 export * from './ui/core';
 export * from './ui/shell';
 export * from './ui/toast';
+export * from './ui/usage';
 export * from './validation';

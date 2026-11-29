@@ -95,9 +95,21 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
   const [st, setSt] = useState<UserStatus>(user.status ?? 'ACTIVE');
   const [temp, setTemp] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const keys = ['users', 'labs'];
+  const [start, setStart] = useState('');
+  const startN = start.trim() === '' ? 0 : Number(start);
+  const startValid = Number.isFinite(startN) && startN >= 0;
+  const keys = ['users', 'labs', 'credits'];
 
-  const approve = () => run(() => api.post(`/api/v1/admin/users/${user.id}/approve`, { role: r, labId: labId ? Number(labId) : null }), t('Approved {id}.', { id: user.studentNo }), keys).then((ok) => ok !== undefined && onClose());
+  const approve = () =>
+    run(
+      async () => {
+        await api.post(`/api/v1/admin/users/${user.id}/approve`, { role: r, labId: labId ? Number(labId) : null });
+        if (startN > 0) await api.post('/api/v1/admin/credits/grants', { userIds: [user.id], type: 'GRANT', amount: startN, memo: 'Starting credits' });
+        return true;
+      },
+      startN > 0 ? t('Approved {id} with {n} starting credits.', { id: user.studentNo ?? '', n: fmt.credits(startN) }) : t('Approved {id}.', { id: user.studentNo }),
+      keys,
+    ).then((ok) => ok !== undefined && onClose());
   const save = () => run(() => api.patch(`/api/v1/admin/users/${user.id}`, { role: r, labId: labId ? Number(labId) : null, status: st }), t('Saved.'), keys).then((ok) => ok !== undefined && onClose());
   const reset = async () => {
     const res = await run(() => api.post<{ temporaryPassword?: string }>(`/api/v1/admin/users/${user.id}/reset-password`), t('Password reset.'), keys);
@@ -114,7 +126,7 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
         pending ? (
           <>
             <button type="button" className="btn btn-danger-outline" onClick={remove} disabled={busy}>{t('Decline')}</button>
-            <button type="button" className="btn btn-primary" onClick={approve} disabled={busy}>{t('Approve')}</button>
+            <button type="button" className="btn btn-primary" onClick={approve} disabled={busy || !startValid}>{t('Approve')}</button>
           </>
         ) : (
           <>
@@ -140,6 +152,16 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
               {(labs.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </Field>
+          {pending && (
+            <Field
+              label={t('Starting credits (optional)')}
+              htmlFor="u-start"
+              error={startValid ? undefined : t('Enter zero or a positive number.')}
+              help={t('Granted right after approval; the user sees it as “Starting credits” in their history. Without credits the balance goes below zero as they use instances.')}
+            >
+              <input id="u-start" type="number" min={0} step={1} inputMode="decimal" className="input" placeholder="0" value={start} onChange={(e) => setStart(e.target.value)} />
+            </Field>
+          )}
           {!pending && (
             <Field label={t('Status')} htmlFor="u-status" help={st === 'DISABLED' ? t('A disabled user cannot sign in. Running instances are not stopped automatically.') : undefined}>
               <select id="u-status" className="select" value={st} onChange={(e) => setSt(e.target.value as UserStatus)}>

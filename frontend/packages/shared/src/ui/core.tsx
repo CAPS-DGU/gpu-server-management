@@ -124,9 +124,10 @@ export function CopyBox({ text, label, multiline }: { text: string; label?: stri
   );
 }
 
-export function Meter({ value, max, tone, label }: { value: number; max: number; tone?: 'ok' | 'warn' | 'danger'; label?: string }) {
+/** Bar meter. Without a tone it turns amber/red near full; tone "accent" keeps it neutral (no warning meaning). */
+export function Meter({ value, max, tone, label }: { value: number; max: number; tone?: 'ok' | 'warn' | 'danger' | 'accent'; label?: string }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
-  const auto = tone ?? (pct >= 97 ? 'danger' : pct >= 90 ? 'warn' : undefined);
+  const auto = tone === 'accent' ? undefined : tone ?? (pct >= 97 ? 'danger' : pct >= 90 ? 'warn' : undefined);
   return (
     <div className={`meter${auto ? ` ${auto}` : ''}`} role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
       <span style={{ width: `${pct}%` }} />

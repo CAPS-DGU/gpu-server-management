@@ -52,7 +52,7 @@ export function TiersPage() {
                     <td data-label={t('Price')}>{fmt.creditsPerHour(x.creditPerHour, true)}</td>
                     <td className="num" data-label={t('Seats')}>{x.activeInstances ?? 0} / {x.match?.slots ?? (x.gpus ?? []).reduce((s, g) => s + (g.slots ?? 0), 0)}</td>
                     <td data-label={t('Offered on')}>
-                      {(x.gpus ?? []).length === 0 ? <span className="subtle">{t('No GPU yet')}</span> : (x.gpus ?? []).map((g) => <div key={g.gpuModel} className="small">{g.gpuModel} × {g.gpuCount} · {t('{n} seats', { n: g.slots ?? 0 })}</div>)}
+                      {(x.gpus ?? []).length === 0 ? <span className="subtle">{t('No GPU yet')}</span> : (x.gpus ?? []).map((g) => <div key={g.gpuModel} className="small">{g.gpuModel} × {g.gpuCount} · {fmt.plural(g.slots ?? 0, '{n} seat', '{n} seats')}</div>)}
                     </td>
                     <td data-label={t('State')}>{x.enabled ? <Badge tone="ok">{t('Offered')}</Badge> : <Badge>{t('Hidden')}</Badge>}</td>
                     <td className="actions"><button type="button" className="btn btn-sm" onClick={() => setEditing(x)}>{t('Edit')}</button></td>

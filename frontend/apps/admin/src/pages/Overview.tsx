@@ -20,7 +20,7 @@ export function OverviewPage() {
     ...list.filter((n) => n.status === 'CALIBRATION_FAILED').map((n) => ({ key: `c${n.id}`, text: t('Calibration of {name} failed', { name: n.name }), to: `/servers/${n.id}`, tone: 'danger' as const })),
     ...list.filter((n) => n.status === 'READY').map((n) => ({ key: `r${n.id}`, text: t('{name} is calibrated but not in service', { name: n.name }), to: `/servers/${n.id}`, tone: 'warn' as const })),
     ...list.flatMap((n) => (n.gpus ?? []).filter((g) => g.unavailableReason).map((g) => ({ key: `g${g.id}`, text: t('{name} GPU {index} is unavailable: {reason}', { name: n.name, index: g.deviceIndex ?? 0, reason: g.unavailableReason ?? '' }), to: `/servers/${n.id}`, tone: 'warn' as const }))),
-    ...((pending.data?.totalElements ?? 0) > 0 ? [{ key: 'u', text: t('{n} sign-up requests are waiting for approval', { n: pending.data?.totalElements ?? 0 }), to: '/users?status=PENDING', tone: 'accent' as const }] : []),
+    ...((pending.data?.totalElements ?? 0) > 0 ? [{ key: 'u', text: fmt.plural(pending.data?.totalElements ?? 0, '{n} sign-up request is waiting for approval', '{n} sign-up requests are waiting for approval'), to: '/users?status=PENDING', tone: 'accent' as const }] : []),
   ];
 
   return (

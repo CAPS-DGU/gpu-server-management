@@ -32,9 +32,15 @@ export function ConsoleLayout() {
       footer={t('Dongguk University · CSE GPU sharing')}
       topbar={
         <>
-          <Link to="/credits" className="btn btn-ghost" title={t('Credit balance')}>
+          <Link
+            to="/credits"
+            className="btn btn-ghost"
+            title={(credits.data?.balance ?? 0) < 0 ? t('Credit balance: below zero. See Credits for what this means.') : t('Credit balance')}
+          >
             <Coins size={16} aria-hidden="true" />
-            <span className="num">{credits.data ? fmt.credits(credits.data.balance) : '—'}</span>
+            <span className="num" style={(credits.data?.balance ?? 0) < 0 ? { color: 'var(--warn)' } : undefined}>
+              {credits.data ? fmt.credits(credits.data.balance) : '—'}
+            </span>
             <span className="muted hide-sm">{t('credits')}</span>
           </Link>
           <Link to="/notifications" className="btn btn-ghost btn-icon" aria-label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')} style={{ position: 'relative' }}>

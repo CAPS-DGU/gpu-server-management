@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Server } from 'lucide-react';
-import { Badge, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, TierName, api, endReasonAdmin, fmt, instanceStatus, type AdminInstance, type InstanceStatus, useT } from '@caps/shared';
+import { Badge, EmptyState, GpuMemoryUse, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, TierName, api, endReasonAdmin, fmt, instanceStatus, type AdminInstance, type InstanceStatus, useT } from '@caps/shared';
 import { useAction } from '../action';
 import { useInstances, useNodes } from '../queries';
 
@@ -36,7 +36,7 @@ export function InstancesPage() {
               ))}
             </select>
           </div>
-          <span className="small muted">{t('{n} instances', { n: list.data?.totalElements ?? 0 })}</span>
+          <span className="small muted">{fmt.plural(list.data?.totalElements ?? 0, '{n} instance', '{n} instances')}</span>
         </div>
         {list.isLoading ? (
           <Loading />
@@ -77,7 +77,13 @@ export function InstancesPage() {
                       <td data-label={t('Placed on')}>
                         {i.node ? <Link to={`/servers/${i.node.id}`}>{i.node.name}</Link> : <span className="subtle">—</span>}
                         {i.gpu && <span className="muted small"> · GPU {i.gpu.deviceIndex}</span>}
-                        {i.vramLimitMib && <div className="small muted">{t('limit {mem}', { mem: fmt.mib(i.vramLimitMib) })}</div>}
+                        {i.status === 'RUNNING' && i.gpuMemory ? (
+                          <div style={{ marginTop: 4 }} title={t('In use against the enforced limit (tier memory + this GPU’s loss). Measured every few seconds; short spikes can be missed.')}>
+                            <GpuMemoryUse usage={i.gpuMemory} limitMib={i.vramLimitMib} compact />
+                          </div>
+                        ) : (
+                          i.vramLimitMib && <div className="small muted">{t('limit {mem}', { mem: fmt.mib(i.vramLimitMib) })}</div>
+                        )}
                       </td>
                       <td data-label={t('Started')} title={fmt.dateTime(i.startedAt)}>
                         {i.startedAt ? fmt.relative(i.startedAt) : '—'}
