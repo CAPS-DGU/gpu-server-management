@@ -16,6 +16,11 @@ export function GettingStartedPage() {
           <p>
             {t('Instances accept key logins only.')} <Link to="/ssh-keys">{t('Add the public key of your computer')}</Link>.
           </p>
+          {config.data?.notebooksEnabled && (
+            <p className="small muted" style={{ marginBottom: 0 }}>
+              {t('Only using JupyterLab in the browser? You can skip this step and add a key later for a terminal or VS Code.')}
+            </p>
+          )}
         </Card>
         <Card title={t('2. Create an instance')}>
           <p>

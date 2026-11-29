@@ -26,6 +26,16 @@ class NotebookIntegrationTest extends IntegrationTestSupport {
 	private static final String AUTH = "/internal/gateway/notebook-auth";
 
 	@Test
+	@DisplayName("노트북을 켠 서버는 화면 설정에 notebooksEnabled를 알린다(SSH 키 없이도 인스턴스를 쓸 수 있다)")
+	void configTellsTheConsoleNotebooksAreOn() throws Exception {
+		insertUser("nbcfg", "STUDENT", "ACTIVE", false);
+		String token = accessToken(login("nbcfg", PASSWORD));
+		mockMvc.perform(get("/api/v1/config").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.notebooksEnabled").value(true));
+	}
+
+	@Test
 	@DisplayName("입장권은 소유자만 받고 한 번만 쓰며, 쿠키는 그 인스턴스 경로에서만 통하고 실행이 끝나면 거절된다")
 	void ticketCookieAndAuthorization() throws Exception {
 		insertUser("nbuser1", "RESEARCHER", "ACTIVE", false);
