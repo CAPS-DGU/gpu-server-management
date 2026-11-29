@@ -210,4 +210,13 @@ public class InstanceRepositoryImpl implements InstanceRepositoryCustom {
 				.where(instance.tunnelPort.eq(tunnelPort), instance.status.in(InstanceStatus.ACTIVE))
 				.fetchFirst() != null;
 	}
+
+	@Override
+	public boolean existsActiveByNotebookTunnelPort(int notebookTunnelPort) {
+		return queryFactory
+				.select(instance.id)
+				.from(instance)
+				.where(instance.notebookTunnelPort.eq(notebookTunnelPort), instance.status.in(InstanceStatus.ACTIVE))
+				.fetchFirst() != null;
+	}
 }

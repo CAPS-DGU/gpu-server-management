@@ -69,12 +69,19 @@ public class InstanceQueryService {
 		return toDetail(instance, true, false);
 	}
 
+	/** 노트북 프록시에서 인스턴스의 JupyterLab 주소. 노트북 터널이 없으면 null */
+	private String notebookUrl(Instance instance) {
+		AppProperties.Notebook notebook = properties.notebook();
+		return notebook.enabled() && instance.getNotebookTunnelPort() != null
+				? "https://" + notebook.host() + AppProperties.Notebook.basePath(instance.getId()) : null;
+	}
+
 	private InstanceDetail toDetail(Instance instance, boolean withConnection, boolean admin) {
 		String endMessage = admin || (instance.getEndReason() != null && instance.getEndReason().messageVisibleToOwner())
 				? instance.getEndMessage() : null;
 		InstanceConnection connection = !withConnection || !isRunning(instance) ? null
 				: InstanceConnection.of(sshCommand(instance), properties.access().host(), instance.getSshUsername(),
-						instance.getJupyterToken());
+						notebookUrl(instance));
 		return InstanceDetail.of(instance, endMessage, instance.accruedCredit(clock.instant()), connection);
 	}
 

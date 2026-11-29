@@ -20,7 +20,8 @@ import jakarta.validation.constraints.NotNull;
 public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup signup, @NotNull @Valid Auth auth,
 		@NotNull @Valid Access access, @NotNull @Valid Instance instance, @NotNull @Valid Tier tier,
 		@NotNull @Valid Node node, @NotNull @Valid Runner runner, @NotNull @Valid Credit credit,
-		@DefaultValue Push push, @DefaultValue Gateway gateway, @DefaultValue @Valid Storage storage) {
+		@DefaultValue Push push, @DefaultValue Gateway gateway, @DefaultValue @Valid Storage storage,
+		@DefaultValue @Valid Notebook notebook) {
 
 	/**
 	 * 액세스 토큰의 서명 키와 토큰 유효 시간.
@@ -118,6 +119,31 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 
 		public Gateway {
 			apiToken = apiToken == null || apiToken.isBlank() ? null : apiToken.strip();
+		}
+	}
+
+	/**
+	 * 브라우저에서 여는 JupyterLab. host는 노트북 프록시의 호스트 이름(예: nb.example.com)이며, 설정하지 않으면 기능을 끄고
+	 * 인스턴스는 SSH만 연다. 노트북 터널 포트 범위는 SSH 터널 포트 범위(app.runner)와 겹치면 안 된다.
+	 * ticketTtl은 콘솔에서 받은 일회용 입장권의 유효 시간, sessionTtl은 노트북 호스트의 쿠키 세션 유효 시간이다.
+	 */
+	public record Notebook(String host,
+			@DefaultValue("30000") @Min(1024) @Max(65535) int tunnelPortStart,
+			@DefaultValue("39999") @Min(1024) @Max(65535) int tunnelPortEnd,
+			@DefaultValue("60s") Duration ticketTtl,
+			@DefaultValue("12h") Duration sessionTtl) {
+
+		public Notebook {
+			host = host == null || host.isBlank() ? null : host.strip();
+		}
+
+		public boolean enabled() {
+			return host != null;
+		}
+
+		/** 노트북 호스트에서 인스턴스의 경로. JupyterLab의 base_url이다 */
+		public static String basePath(Long instanceId) {
+			return "/i/" + instanceId + "/";
 		}
 	}
 

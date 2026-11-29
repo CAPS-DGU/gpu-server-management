@@ -94,7 +94,11 @@ public abstract class IntegrationTestSupport {
 	@DynamicPropertySource
 	static void accessHost(DynamicPropertyRegistry registry) {
 		registry.add("app.access.host", () -> "gpu.test.example");
+		registry.add("app.notebook.host", () -> NOTEBOOK_HOST);
 	}
+
+	/** 노트북 프록시의 호스트. 설정되어 있으므로 노트북을 켠 인스턴스는 배치될 때 노트북 터널 포트를 받는다 */
+	protected static final String NOTEBOOK_HOST = "nb.test.example";
 
 	@Autowired
 	protected MockMvc mockMvc;
