@@ -3849,6 +3849,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/users/me/usage:
+    get:
+      tags:
+      - 내 계정
+      summary: 내 사용 내역
+      description: |-
+        기간(서울 시간, 양 끝 포함, 최대 400일)과 실행 시간이 겹치는 내 인스턴스마다 기간 안의 실행 시간과 크레딧을 돌려준다.
+        연구실 보고나 연구비 정산에 쓰는 사용 내역서의 원자료다. `gpus`와 `notStarted`는 비어 있다.
+        기간이 잘못되었으면 `400 VALIDATION_FAILED`.
+      operationId: getMyUsage
+      parameters:
+      - name: from
+        in: query
+        description: 시작일(포함)
+        required: true
+        schema:
+          type: string
+          format: date
+        example: 2026-11-01
+      - name: to
+        in: query
+        description: 종료일(포함)
+        required: true
+        schema:
+          type: string
+          format: date
+        example: 2026-11-30
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageReport"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
   /internal/gateway/notebook-auth:
     get:
       tags:

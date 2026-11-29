@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
+import { Activity, BarChart3, Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
 import { Alert, NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
 import { HelpButton } from './help';
@@ -21,6 +21,7 @@ export function ConsoleLayout() {
         { to: '/homes', label: t('Storage'), icon: <HardDrive size={17} aria-hidden="true" /> },
         { to: '/ssh-keys', label: t('SSH keys'), icon: <KeyRound size={17} aria-hidden="true" /> },
         { to: '/credits', label: t('Credits'), icon: <Coins size={17} aria-hidden="true" /> },
+        { to: '/usage', label: t('Usage statement'), icon: <BarChart3 size={17} aria-hidden="true" /> },
       ],
     },
     {

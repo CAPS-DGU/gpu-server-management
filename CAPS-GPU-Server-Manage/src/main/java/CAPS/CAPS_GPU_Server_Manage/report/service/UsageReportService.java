@@ -58,6 +58,15 @@ public class UsageReportService {
 	private final Clock clock;
 
 	public UsageReport usage(LocalDate from, LocalDate to) {
+		return build(from, to, null);
+	}
+
+	/** 내 사용 내역: 내 인스턴스만, 카드 용량과 거절 수는 비운다 */
+	public UsageReport usageOf(Long userId, LocalDate from, LocalDate to) {
+		return build(from, to, userId);
+	}
+
+	private UsageReport build(LocalDate from, LocalDate to, Long userId) {
 		if (from == null || to == null || to.isBefore(from)) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "기간의 시작일과 종료일을 확인해 주세요. 종료일은 시작일과 같거나 뒤여야 합니다.");
 		}
@@ -71,7 +80,7 @@ public class UsageReportService {
 			return new UsageReport(from, to, start, start, now, List.of(), List.of(), List.of()); // 아직 오지 않은 기간
 		}
 
-		List<Instance> instances = query.instancesOverlapping(start, end);
+		List<Instance> instances = query.instancesOverlapping(start, end, userId);
 		Map<Long, Ref> rosterOf = new HashMap<>();
 		for (RosterEntry entry : query.rosterEntriesOf(instances.stream().map(i -> i.getUser().getId()).distinct().toList())) {
 			rosterOf.put(entry.getUsedBy().getId(), new Ref(entry.getRoster().getId(), entry.getRoster().getName()));
@@ -79,6 +88,10 @@ public class UsageReportService {
 		List<InstanceUsage> usages = new ArrayList<>();
 		for (Instance i : instances) {
 			usages.add(toUsage(i, rosterOf.get(i.getUser().getId()), start, end));
+		}
+
+		if (userId != null) {
+			return new UsageReport(from, to, start, end, now, usages, List.of(), List.of());
 		}
 
 		List<Gpu> gpus = query.offeringGpus();

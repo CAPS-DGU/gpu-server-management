@@ -147,6 +147,35 @@ class UsageReportIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.instances").isEmpty());
 	}
 
+	@Test
+	@DisplayName("내 사용 내역에는 내 인스턴스만 나오고, 카드 용량과 거절 수는 없다")
+	void myUsageShowsOnlyMine() throws Exception {
+		insertUser("repadmin4", "ADMIN", "ACTIVE", false);
+		insertUser("repmine", "RESEARCHER", "ACTIVE", false);
+		insertUser("repother", "RESEARCHER", "ACTIVE", false);
+		String admin = accessToken(login("repadmin4", PASSWORD));
+		String mine = accessToken(login("repmine", PASSWORD));
+		int nodeId = insertNode("rep-m", "ACTIVE", null, 8);
+		int gpuId = insertGpu(nodeId, insertGpuModel("시험 카드 (rep-m)", 8191, 160, 64), 0, 7784);
+		int imageId = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) "
+				+ "VALUES ('보고 시험 m', 'RUNTIME', 'registry.test.example/rep:1') RETURNING id", Integer.class);
+		int tier = JsonPath.read(call(admin, post("/api/v1/admin/tiers"),
+				"{\"name\": \"rep.m\", \"usableMib\": 1664, \"diskQuotaGb\": 100, \"creditPerHour\": 4, \"gpuId\": %d, \"slots\": 4}"
+						.formatted(gpuId)).andReturn().getResponse().getContentAsString(), "$.id");
+		int my = insertRun("repmine", tier, imageId, gpuId, "a", "'2026-10-05T01:00:00Z'", "'2026-10-05T02:00:00Z'", "STOPPED");
+		int theirs = insertRun("repother", tier, imageId, gpuId, "b", "'2026-10-05T01:00:00Z'", "'2026-10-05T02:00:00Z'", "STOPPED");
+
+		String body = call(mine, get("/api/v1/users/me/usage").param("from", "2026-10-01").param("to", "2026-10-31"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.gpus").isEmpty())
+				.andExpect(jsonPath("$.notStarted").isEmpty())
+				.andReturn().getResponse().getContentAsString();
+		assertThat(ids(body, "$.instances[*].id")).containsExactly(my).doesNotContain(theirs);
+		assertThat(first(body, "$.instances[?(@.id == " + my + ")].seconds")).isEqualTo(3600);
+		call(mine, get("/api/v1/users/me/usage").param("from", "2026-10-31").param("to", "2026-10-01"))
+				.andExpect(status().isBadRequest());
+	}
+
 	private int insertRun(String studentNo, int tierId, int imageId, int gpuId, String name, String startedAt,
 			String endedAt, String status) {
 		return jdbcTemplate.queryForObject(
