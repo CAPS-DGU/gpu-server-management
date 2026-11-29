@@ -1,0 +1,183 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Users as UsersIcon } from 'lucide-react';
+import { Alert, Badge, CopyBox, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, api, fmt, role, userStatus, type AdminUser, type Role, type UserStatus, useT } from '@caps/shared';
+import { useAction } from '../action';
+import { useLabs, useUsers } from '../queries';
+
+export function UsersPage() {
+  const t = useT();
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') ?? '';
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(0);
+  const users = useUsers({ q: q || undefined, status: status || undefined, page });
+  const [editing, setEditing] = useState<AdminUser | null>(null);
+  const rows = users.data?.content ?? [];
+  return (
+    <>
+      <PageHeader title={t('Users')} description={t('Approve sign-up requests and manage roles, labs and access.')} />
+      <section className="card">
+        <div className="card-header">
+          <div className="tabs" role="tablist" style={{ margin: 0, border: 0 }}>
+            {[
+              ['', t('All')],
+              ['PENDING', t('Awaiting approval')],
+              ['ACTIVE', t('Active')],
+              ['DISABLED', t('Disabled')],
+            ].map(([v, label]) => (
+              <button key={v} type="button" role="tab" aria-selected={status === v} onClick={() => { setParams(v ? { status: v } : {}); setPage(0); }}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <input className="input" style={{ width: 220 }} placeholder={t('Search ID or name')} value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} aria-label={t('Search')} />
+        </div>
+        {users.isLoading ? (
+          <Loading />
+        ) : users.error ? (
+          <div className="card-body"><ErrorAlert error={users.error} /></div>
+        ) : rows.length === 0 ? (
+          <EmptyState icon={<UsersIcon size={24} />} title={status === 'PENDING' ? t('No requests waiting') : t('No users match')} />
+        ) : (
+          <div className="table-wrap">
+            <table className="table responsive">
+              <thead>
+                <tr>
+                  <th>{t('User')}</th>
+                  <th>{t('Status')}</th>
+                  <th>{t('Role')}</th>
+                  <th>{t('Lab')}</th>
+                  <th>{t('Credits')}</th>
+                  <th>{t('Instances')}</th>
+                  <th>{t('Last sign-in')}</th>
+                  <th className="actions"><span className="sr-only">{t('Actions')}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((u) => {
+                  const s = userStatus(u.status);
+                  return (
+                    <tr key={u.id}>
+                      <td data-label={t('User')}><b>{u.name}</b><div className="small muted mono">{u.studentNo}</div></td>
+                      <td data-label={t('Status')}><Badge tone={s.tone}>{s.label}</Badge></td>
+                      <td data-label={t('Role')}>{role(u.role)}</td>
+                      <td data-label={t('Lab')}>{u.lab?.name ?? <span className="subtle">—</span>}</td>
+                      <td className="num" data-label={t('Credits')}>{fmt.credits(u.creditBalance)}</td>
+                      <td className="num" data-label={t('Instances')}>{u.activeInstances ?? 0}</td>
+                      <td data-label={t('Last sign-in')}>{u.lastLoginAt ? fmt.relative(u.lastLoginAt) : t('Never')}</td>
+                      <td className="actions">
+                        <button type="button" className={`btn btn-sm${u.status === 'PENDING' ? ' btn-primary' : ''}`} onClick={() => setEditing(u)}>
+                          {u.status === 'PENDING' ? t('Review') : t('Manage')}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <Pagination page={page} totalPages={users.data?.totalPages ?? 0} total={users.data?.totalElements ?? 0} onPage={setPage} />
+          </div>
+        )}
+      </section>
+      {editing && <UserDialog user={editing} onClose={() => setEditing(null)} />}
+    </>
+  );
+}
+
+function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
+  const t = useT();
+  const labs = useLabs();
+  const { run, busy } = useAction();
+  const pending = user.status === 'PENDING';
+  const [r, setR] = useState<Role>(user.role ?? 'STUDENT');
+  const [labId, setLabId] = useState(user.lab?.id ? String(user.lab.id) : '');
+  const [st, setSt] = useState<UserStatus>(user.status ?? 'ACTIVE');
+  const [temp, setTemp] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const keys = ['users', 'labs'];
+
+  const approve = () => run(() => api.post(`/api/v1/admin/users/${user.id}/approve`, { role: r, labId: labId ? Number(labId) : null }), t('Approved {id}.', { id: user.studentNo }), keys).then((ok) => ok !== undefined && onClose());
+  const save = () => run(() => api.patch(`/api/v1/admin/users/${user.id}`, { role: r, labId: labId ? Number(labId) : null, status: st }), t('Saved.'), keys).then((ok) => ok !== undefined && onClose());
+  const reset = async () => {
+    const res = await run(() => api.post<{ temporaryPassword?: string }>(`/api/v1/admin/users/${user.id}/reset-password`), t('Password reset.'), keys);
+    if (res?.temporaryPassword) setTemp(res.temporaryPassword);
+  };
+  const remove = () => run(() => api.del(`/api/v1/admin/users/${user.id}`), pending ? t('Request declined.') : t('Account deleted.'), keys).then((ok) => ok !== undefined && onClose());
+
+  return (
+    <Modal
+      title={pending ? t('Sign-up request from {name}', { name: user.name }) : t('{name} ({id})', { name: user.name, id: user.studentNo })}
+      wide
+      onClose={onClose}
+      footer={
+        pending ? (
+          <>
+            <button type="button" className="btn btn-danger-outline" onClick={remove} disabled={busy}>{t('Decline')}</button>
+            <button type="button" className="btn btn-primary" onClick={approve} disabled={busy}>{t('Approve')}</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button>
+            <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>{t('Save')}</button>
+          </>
+        )
+      }
+    >
+      <div className="stack">
+        {pending && <p className="muted">{t('Student ID {id}, requested {when}. Declining deletes the request.', { id: user.studentNo, when: fmt.relative(user.createdAt) })}</p>}
+        <div className="grid-2">
+          <Field label={t('Role')} htmlFor="u-role" help={r === 'STUDENT' ? t('Students see course tiers only and run one instance at a time.') : undefined}>
+            <select id="u-role" className="select" value={r} onChange={(e) => setR(e.target.value as Role)}>
+              <option value="STUDENT">{t('Student')}</option>
+              <option value="RESEARCHER">{t('Researcher')}</option>
+              <option value="ADMIN">{t('Administrator')}</option>
+            </select>
+          </Field>
+          <Field label={t('Lab')} htmlFor="u-lab">
+            <select id="u-lab" className="select" value={labId} onChange={(e) => setLabId(e.target.value)}>
+              <option value="">{t('None')}</option>
+              {(labs.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </Field>
+          {!pending && (
+            <Field label={t('Status')} htmlFor="u-status" help={st === 'DISABLED' ? t('A disabled user cannot sign in. Running instances are not stopped automatically.') : undefined}>
+              <select id="u-status" className="select" value={st} onChange={(e) => setSt(e.target.value as UserStatus)}>
+                <option value="ACTIVE">{t('Active')}</option>
+                <option value="DISABLED">{t('Disabled')}</option>
+              </select>
+            </Field>
+          )}
+        </div>
+        {!pending && (
+          <>
+            <div className="divider" />
+            <div className="row-between">
+              <div>
+                <b>{t('Reset password')}</b>
+                <p className="small muted">{t('Gives a temporary password; the user must change it at the next sign-in.')}</p>
+              </div>
+              <button type="button" className="btn" onClick={reset} disabled={busy}>{t('Reset password')}</button>
+            </div>
+            {temp && (
+              <Alert tone="warn" title={t('Temporary password (shown once)')}>
+                <CopyBox text={temp} />
+              </Alert>
+            )}
+            <div className="row-between">
+              <div>
+                <b>{t('Delete account')}</b>
+                <p className="small muted">{t('Only accounts without instance or credit history can be deleted. Disable the others.')}</p>
+              </div>
+              {confirmDelete ? (
+                <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>{t('Confirm delete')}</button>
+              ) : (
+                <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmDelete(true)}>{t('Delete')}</button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}

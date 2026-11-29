@@ -1,0 +1,88 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Alert, Brand, Field, checkStudentNo, errorCode, errorMessage, useAuth, useT } from '@caps/shared';
+
+export function LoginPage() {
+  const t = useT();
+  const { signIn } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from ?? '/instances';
+  const [studentNo, setStudentNo] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ text: string; code?: string } | null>(null);
+  const [touched, setTouched] = useState(false);
+
+  const idError = touched ? checkStudentNo(studentNo.trim()) : undefined;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    if (checkStudentNo(studentNo.trim()) || !password) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await signIn(studentNo.trim(), password);
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError({ text: errorMessage(err), code: errorCode(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="auth">
+      <div className="auth-card">
+        <Brand />
+        <div className="card">
+          <form className="card-body stack" onSubmit={submit} noValidate>
+            <div>
+              <h1 style={{ fontSize: 20 }}>{t('Sign in')}</h1>
+              <p className="muted">{t('Use your student ID and the password you chose when you requested your account.')}</p>
+            </div>
+            {error && (
+              <Alert tone={error.code === 'ACCOUNT_PENDING' ? 'info' : 'danger'} title={error.code === 'ACCOUNT_PENDING' ? t('Not approved yet') : undefined}>
+                {error.text}
+              </Alert>
+            )}
+            <Field label={t('Student ID')} htmlFor="studentNo" error={idError}>
+              <input
+                id="studentNo"
+                className="input"
+                autoComplete="username"
+                inputMode="text"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={studentNo}
+                onChange={(e) => setStudentNo(e.target.value.toLowerCase())}
+                aria-invalid={!!idError}
+                autoFocus
+              />
+            </Field>
+            <Field label={t('Password')} htmlFor="password" error={touched && !password ? t('Enter your password.') : undefined}>
+              <input
+                id="password"
+                type="password"
+                className="input"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={touched && !password}
+              />
+            </Field>
+            <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
+              {busy && <span className="spinner" style={{ width: 16, height: 16 }} aria-hidden="true" />}
+              {t('Sign in')}
+            </button>
+            <p className="small muted">{t('Forgot your password? Ask an administrator to reset it.')}</p>
+          </form>
+        </div>
+        <p className="auth-foot">
+          {t('No account yet?')} <Link to="/signup">{t('Request an account')}</Link>
+        </p>
+      </div>
+    </div>
+  );
+}
