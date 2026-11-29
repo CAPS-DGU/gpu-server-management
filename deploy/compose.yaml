@@ -1,0 +1,156 @@
+# EC2 한 대에 올리는 중앙 서버. 실행: docker compose up -d (같은 폴더의 .env를 읽는다)
+# 비밀 값은 같은 폴더의 .env와 secrets/에 둔다(.env.example 참고, 둘 다 저장소에 올리지 않는다).
+#
+#   db            PostgreSQL 16. 데이터는 db-data 볼륨. 포트를 열지 않는다
+#   redis         Redis 7. 로그인 세션과 리프레시 토큰. 포트를 열지 않는다
+#   backend       Spring Boot 백엔드. 호스트의 127.0.0.1:8080에만 연다(게이트웨이 경로 동기화용)
+#   web           Caddy. 사용자 콘솔, 관리자 콘솔, /api를 HTTPS로 낸다(인증서는 Let's Encrypt에서 자동으로 받는다)
+#   tunnel        GPU 서버의 역방향 터널을 받는 sshd(2223). 장비 계정은 포트 전달만 할 수 있다
+#   gateway       사용자의 ssh {접속 이름}@{주소}를 받아 그 인스턴스의 터널로 보내는 sshpiper(22)
+#   gateway-sync  백엔드에서 접속 경로를 받아 gateway의 설정 폴더를 다시 만든다
+#
+# tunnel과 gateway는 호스트 네트워크를 쓴다. 터널은 호스트의 127.0.0.1:<터널 포트>에 열리고, gateway가 그 포트로 접속한다.
+# EC2 관리자 sshd는 22022로 옮겨 두었다(22는 gateway가 쓴다).
+name: caps-gpu
+
+services:
+  db:
+    image: postgres:16.15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-gpu_platform}
+      POSTGRES_USER: ${DB_USERNAME:-gpu}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+    mem_limit: 384m
+
+  redis:
+    image: redis:7.4.12-alpine
+    restart: unless-stopped
+    # 비밀번호를 명령줄에 두지 않으려고 설정 파일을 만들어 실행한다
+    entrypoint: ["sh", "-c", "umask 077; printf 'requirepass %s\\nappendonly yes\\ndir /data\\n' \"$$REDIS_PASSWORD\" > /tmp/redis.conf && exec redis-server /tmp/redis.conf"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+    mem_limit: 128m
+
+  backend:
+    image: ${BACKEND_IMAGE:-gputf/caps-backend:dev}
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-gpu_platform}
+      DB_USERNAME: ${DB_USERNAME:-gpu}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET}
+      RUNNER_API_TOKEN: ${RUNNER_API_TOKEN:?RUNNER_API_TOKEN}
+      GATEWAY_API_TOKEN: ${GATEWAY_API_TOKEN:?GATEWAY_API_TOKEN}
+      GATEWAY_PUBLIC_KEY: ${GATEWAY_PUBLIC_KEY:-}
+      ACCESS_HOST: ${ACCESS_HOST:?ACCESS_HOST}
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [internal, edge]
+    mem_limit: 768m
+
+  web:
+    image: caddy:2.11.8-alpine
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: ${SITE_HOST:?SITE_HOST}
+      ADMIN_HOST: ${ADMIN_HOST:?ADMIN_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./www:/srv:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    mem_limit: 128m
+
+  tunnel:
+    build: ./tunnel
+    image: gputf/caps-tunnel:dev
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      # 장비마다 tfx-node-<이름>.pub 파일 하나(그 장비 터널 키의 공개 키)
+      - ./tunnel/keys:/etc/tfx-tunnel/keys:ro
+      - tunnel-hostkeys:/etc/tfx-tunnel/hostkeys
+    mem_limit: 64m
+
+  gateway:
+    image: farmer1992/sshpiperd:full-v1.6.1
+    restart: unless-stopped
+    network_mode: host
+    # 22번 포트를 열어야 해서 root로 실행한다. 사용자 키 확인은 workingdir 플러그인이, 반복 실패 차단은 failtoban 플러그인이 한다
+    user: "0:0"
+    command:
+      - --address=0.0.0.0
+      - --port=22
+      - --server-key=/keys/ssh_host_ed25519_key
+      - --server-key-generate-mode=notexist
+      - --drop-hostkeys-message
+      - /sshpiperd/plugins/workingdir
+      - --root=/var/sshpiper
+      - --allow-baduser-name
+      - --no-password-auth
+      - --
+      - /sshpiperd/plugins/failtoban
+    volumes:
+      - gateway-hostkey:/keys
+      - gateway-routes:/var/sshpiper
+    mem_limit: 128m
+
+  gateway-sync:
+    image: python:3.13.17-alpine
+    restart: unless-stopped
+    network_mode: host
+    depends_on: [backend]
+    command: ["python3", "-u", "/app/sync.py"]
+    environment:
+      BACKEND_URL: http://127.0.0.1:8080
+      GATEWAY_API_TOKEN: ${GATEWAY_API_TOKEN}
+      ROUTES_DIR: /var/sshpiper
+      UPSTREAM_USER: tfx
+      GATEWAY_KEY: /secrets/gateway_ed25519
+    volumes:
+      - ./gateway/sync.py:/app/sync.py:ro
+      - ./secrets/gateway_ed25519:/secrets/gateway_ed25519:ro
+      - gateway-routes:/var/sshpiper
+    mem_limit: 64m
+
+networks:
+  internal:
+    internal: true
+  edge: {}
+
+volumes:
+  db-data:
+  redis-data:
+  caddy-data:
+  caddy-config:
+  tunnel-hostkeys:
+  gateway-hostkey:
+  gateway-routes:
