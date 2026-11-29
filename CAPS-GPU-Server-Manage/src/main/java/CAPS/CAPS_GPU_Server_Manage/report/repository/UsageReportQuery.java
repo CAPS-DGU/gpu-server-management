@@ -36,8 +36,11 @@ public class UsageReportQuery {
 
 	private final JPAQueryFactory queryFactory;
 
-	/** 시작했고, 기간 끝 전에 시작해 기간 시작 뒤에 끝났거나 아직 끝나지 않은 인스턴스. 주인, 소속, 티어, 카드, 장비, 장비의 연구실을 함께 읽는다. */
-	public List<Instance> instancesOverlapping(Instant start, Instant end) {
+	/**
+	 * 시작했고, 기간 끝 전에 시작해 기간 시작 뒤에 끝났거나 아직 끝나지 않은 인스턴스. 주인, 소속, 티어, 카드, 장비, 장비의 연구실을 함께 읽는다.
+	 * userId가 있으면 그 사용자의 것만.
+	 */
+	public List<Instance> instancesOverlapping(Instant start, Instant end, Long userId) {
 		QLab userLab = new QLab("userLab");
 		QLab nodeLab = new QLab("nodeLab");
 		return queryFactory
@@ -50,7 +53,8 @@ public class UsageReportQuery {
 				.leftJoin(gpu.node, node).fetchJoin()
 				.leftJoin(node.lab, nodeLab).fetchJoin()
 				.where(instance.startedAt.isNotNull(), instance.startedAt.lt(end),
-						instance.endedAt.isNull().or(instance.endedAt.gt(start)))
+						instance.endedAt.isNull().or(instance.endedAt.gt(start)),
+						userId == null ? null : instance.user.id.eq(userId))
 				.orderBy(instance.id.asc())
 				.fetch();
 	}

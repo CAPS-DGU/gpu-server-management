@@ -1389,6 +1389,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 사용 내역
+         * @description 기간(서울 시간, 양 끝 포함, 최대 400일)과 실행 시간이 겹치는 내 인스턴스마다 기간 안의 실행 시간과 크레딧을 돌려준다.
+         *     연구실 보고나 연구비 정산에 쓰는 사용 내역서의 원자료다. `gpus`와 `notStarted`는 비어 있다.
+         *     기간이 잘못되었으면 `400 VALIDATION_FAILED`.
+         */
+        get: operations["getMyUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/gateway/notebook-auth": {
         parameters: {
             query?: never;
@@ -8000,6 +8022,70 @@ export interface operations {
             };
             /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getMyUsage: {
+        parameters: {
+            query: {
+                /**
+                 * @description 시작일(포함)
+                 * @example 2026-11-01
+                 */
+                from: string;
+                /**
+                 * @description 종료일(포함)
+                 * @example 2026-11-30
+                 */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -354,6 +354,9 @@ main.content:focus { outline: none; }
 .notice-item.ok { border-left-color: var(--ok); }
 .notice-item .title { font-weight: 600; }
 
+/* Usage statement header (printed with the statement) */
+.statement-head { padding: 14px 18px; margin: 12px 0 16px; }
+
 /* Usage report */
 .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 14px; }
 .filter-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }

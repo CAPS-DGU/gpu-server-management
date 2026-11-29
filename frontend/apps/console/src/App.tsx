@@ -14,6 +14,7 @@ import { NotificationsPage } from './pages/Notifications';
 import { AccountPage } from './pages/Account';
 import { GettingStartedPage } from './pages/GettingStarted';
 import { StatusPage } from './pages/Status';
+import { UsagePage } from './pages/Usage';
 import { NotFoundPage } from './pages/NotFound';
 
 function RequireAuth() {
@@ -49,6 +50,7 @@ export function App() {
           <Route path="/homes" element={<HomesPage />} />
           <Route path="/ssh-keys" element={<SshKeysPage />} />
           <Route path="/credits" element={<CreditsPage />} />
+          <Route path="/usage" element={<UsagePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/getting-started" element={<GettingStartedPage />} />
