@@ -12,14 +12,18 @@ const colorOf = (g: Group, n: number) => (g.key === 'others' ? 'var(--series-oth
 const H = 220;
 const M = { top: 8, right: 8, bottom: 26, left: 44 };
 
-function niceMax(v: number) {
-  if (v <= 0) return 1;
-  const p = 10 ** Math.floor(Math.log10(v));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
-  return 10 * p;
+/** Clean axis: a step of 1, 2 or 5 × 10ⁿ and a maximum that is a whole number of steps (about four). */
+function niceAxis(v: number): { max: number; step: number } {
+  if (v <= 0) return { max: 1, step: 0.25 };
+  const raw = v / 4;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw) ?? 10 * p;
+  return { max: Math.ceil(v / step - 1e-9) * step, step };
 }
 
 const hours = (v: number) => (v >= 100 ? fmt.number(v) : fmt.number(v, v >= 10 ? 1 : 2));
+/** Tick labels without trailing zeros: 0, 0.5, 1, 1.5 */
+const tick = (v: number) => String(Math.round(v * 1000) / 1000);
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -52,11 +56,11 @@ export function UsageChart({ buckets, series, unit }: { buckets: Bucket[]; serie
   const plotW = width - M.left - M.right;
   const plotH = H - M.top - M.bottom;
   const stackTotals = series.values.map((row) => row.reduce((a, b) => a + b, 0));
-  const max = niceMax(Math.max(0, ...stackTotals));
+  const { max, step } = niceAxis(Math.max(0, ...stackTotals));
   const band = buckets.length ? plotW / buckets.length : plotW;
   const barW = Math.max(2, Math.min(24, band * 0.7));
   const y = (v: number) => M.top + plotH - (v / max) * plotH;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
+  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
   const labelEvery = Math.max(1, Math.ceil(44 / band));
 
   if (!buckets.length) return null;
@@ -76,7 +80,7 @@ export function UsageChart({ buckets, series, unit }: { buckets: Bucket[]; serie
             <g key={v}>
               <line x1={M.left} x2={width - M.right} y1={y(v)} y2={y(v)} className="chart-grid" />
               <text x={M.left - 6} y={y(v)} dy="0.32em" textAnchor="end" className="chart-tick">
-                {hours(v)}
+                {tick(v)}
               </text>
             </g>
           ))}

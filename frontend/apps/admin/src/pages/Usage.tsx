@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react';
-import { Alert, Card, ErrorAlert, Loading, PageHeader, Stat, api, fmt, type UsageReport, useT } from '@caps/shared';
+import { Alert, Card, ErrorAlert, Loading, PageHeader, Stat, api, fmt, instanceStatus, type UsageReport, useT } from '@caps/shared';
 import {
   aggregate,
   buckets,
@@ -13,6 +13,7 @@ import {
   gpuHours,
   isValidPeriod,
   kstDate,
+  kstDateTime,
   labBalance,
   presetPeriod,
   previousPeriod,
@@ -96,8 +97,8 @@ export function UsagePage() {
     saveCsv(
       `${fileBase}-by-${by}.csv`,
       toCsv([
-        [groupLabel[by], ...(by === 'user' ? [t('Student ID')] : []), t('GPU-hours'), t('Instance-hours'), t('Credits'), t('Instances'), t('Users')],
-        ...rows.map((r) => [r.label, ...(by === 'user' ? [r.sub ?? ''] : []), r.gpuHours, r.instanceHours, r.credits, r.instances, r.users]),
+        [groupLabel[by], ...(by === 'user' ? [t('Student ID')] : []), t('GPU-hours'), t('Instance-hours'), t('Credits'), t('Instances'), ...(by === 'user' ? [] : [t('Users')])],
+        ...rows.map((r) => [r.label, ...(by === 'user' ? [r.sub ?? ''] : []), r.gpuHours, r.instanceHours, r.credits, r.instances, ...(by === 'user' ? [] : [r.users])]),
       ]),
     );
   const downloadRecords = () =>
@@ -114,12 +115,12 @@ export function UsagePage() {
           i.tier?.name,
           i.server?.name ?? '',
           i.serverLab?.name ?? '',
-          fmt.dateTime(i.startedAt),
-          i.endedAt ? fmt.dateTime(i.endedAt) : '',
+          kstDateTime(i.startedAt),
+          kstDateTime(i.endedAt),
           (i.seconds ?? 0) / 3600,
           gpuHours(i),
           Number(i.credits ?? 0),
-          i.status,
+          instanceStatus(i.status).label,
         ]),
       ]),
     );
@@ -142,13 +143,13 @@ export function UsagePage() {
       />
 
       <div className="card filter-row no-print">
-        <label className="sr-only" htmlFor="us-preset">{t('Period')}</label>
-        <select id="us-preset" className="select" style={{ width: 'auto' }} value={preset} onChange={(e) => choosePreset(e.target.value as PresetId)}>
-          {PRESETS.map((p) => (
-            <option key={p} value={p}>{presetLabel[p]}</option>
-          ))}
-        </select>
-        <div className="btn-group">
+        <div className="filter-group">
+          <label className="sr-only" htmlFor="us-preset">{t('Period')}</label>
+          <select id="us-preset" className="select" style={{ width: 'auto' }} value={preset} onChange={(e) => choosePreset(e.target.value as PresetId)}>
+            {PRESETS.map((p) => (
+              <option key={p} value={p}>{presetLabel[p]}</option>
+            ))}
+          </select>
           <button type="button" className="btn btn-icon" aria-label={t('Previous period')} onClick={() => set(shiftPeriod(period, preset, -1))}>
             <ChevronLeft size={16} aria-hidden="true" />
           </button>
@@ -156,15 +157,19 @@ export function UsagePage() {
             <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
-        <input type="date" className="input" style={{ width: 'auto' }} aria-label={t('From')} value={period.from} max={period.to} onChange={(e) => e.target.value && set({ preset: 'custom', from: e.target.value })} />
-        <span className="muted" aria-hidden="true">–</span>
-        <input type="date" className="input" style={{ width: 'auto' }} aria-label={t('To')} value={period.to} min={period.from} onChange={(e) => e.target.value && set({ preset: 'custom', to: e.target.value })} />
-        <label className="small muted" htmlFor="us-by" style={{ marginLeft: 'auto' }}>{t('Group by')}</label>
-        <select id="us-by" className="select" style={{ width: 'auto' }} value={by} onChange={(e) => set({ by: e.target.value as GroupBy })}>
-          {GROUPS.map((g) => (
-            <option key={g} value={g}>{groupLabel[g]}</option>
-          ))}
-        </select>
+        <div className="filter-group">
+          <input type="date" className="input" style={{ width: 'auto' }} aria-label={t('From')} value={period.from} max={period.to} onChange={(e) => e.target.value && set({ preset: 'custom', from: e.target.value })} />
+          <span className="muted" aria-hidden="true">–</span>
+          <input type="date" className="input" style={{ width: 'auto' }} aria-label={t('To')} value={period.to} min={period.from} onChange={(e) => e.target.value && set({ preset: 'custom', to: e.target.value })} />
+        </div>
+        <div className="filter-group filter-end">
+          <label className="small muted" htmlFor="us-by">{t('Group by')}</label>
+          <select id="us-by" className="select" style={{ width: 'auto' }} value={by} onChange={(e) => set({ by: e.target.value as GroupBy })}>
+            {GROUPS.map((g) => (
+              <option key={g} value={g}>{groupLabel[g]}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <p className="small muted" style={{ margin: '8px 0 16px' }}>
@@ -180,7 +185,7 @@ export function UsagePage() {
         <ErrorAlert error={report.error} />
       ) : (
         <div style={{ opacity: report.isFetching ? 0.6 : 1, transition: 'opacity .15s' }}>
-          <div className="grid-4">
+          <div className="grid-4 kpi-2">
             <Stat label={t('GPU-hours')} value={h(sum.gpuHours)} hint={delta(sum.gpuHours, sumBefore.gpuHours)} />
             <Stat label={t('Instance-hours')} value={h(sum.instanceHours)} hint={delta(sum.instanceHours, sumBefore.instanceHours)} />
             <Stat label={t('Credits used')} value={fmt.number(sum.credits, 2)} hint={delta(sum.credits, sumBefore.credits)} />
@@ -224,7 +229,7 @@ export function UsagePage() {
                           <th className="num">{t('Instance-hours')}</th>
                           <th className="num">{t('Credits')}</th>
                           <th className="num">{t('Instances')}</th>
-                          <th className="num">{t('Users')}</th>
+                          {by !== 'user' && <th className="num">{t('Users')}</th>}
                         </tr>
                       </thead>
                       <tbody>
@@ -238,7 +243,7 @@ export function UsagePage() {
                             <td className="num" data-label={t('Instance-hours')}>{h(r.instanceHours)}</td>
                             <td className="num" data-label={t('Credits')}>{fmt.number(r.credits, 2)}</td>
                             <td className="num" data-label={t('Instances')}>{r.instances}</td>
-                            <td className="num" data-label={t('Users')}>{r.users}</td>
+                            {by !== 'user' && <td className="num" data-label={t('Users')}>{r.users}</td>}
                           </tr>
                         ))}
                       </tbody>
@@ -340,8 +345,8 @@ export function UsagePage() {
             </Card>
           </div>
 
-          <details className="card usage-notes" style={{ marginTop: 16 }}>
-            <summary>{t('How the numbers are counted')}</summary>
+          <section className="card usage-notes" style={{ marginTop: 16 }}>
+            <h2 className="small" style={{ fontWeight: 600 }}>{t('How the numbers are counted')}</h2>
             <ul className="small">
               <li>{t('GPU-hours: an instance counts as its share of the card (the GPU memory it takes from the card, including the card’s margin, divided by what the card can hand out) times its hours. A whole card for one hour is one GPU-hour, so different cards add up.')}</li>
               <li>{t('Instance-hours: how long instances ran inside the period, whatever their size.')}</li>
@@ -349,7 +354,7 @@ export function UsagePage() {
               <li>{t('Class: the sign-up roster that approved the account. Lab: the account’s lab now.')}</li>
               <li>{t('Offline time starts at the server’s last report. Only servers open for instances now are counted as capacity; earlier status changes are not recorded.')}</li>
             </ul>
-          </details>
+          </section>
         </div>
       )}
     </>

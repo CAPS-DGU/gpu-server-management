@@ -5,6 +5,7 @@ import {
   buckets,
   gpuHours,
   isValidPeriod,
+  kstDateTime,
   labBalance,
   presetPeriod,
   previousPeriod,
@@ -148,14 +149,18 @@ describe('lab balance and servers', () => {
 });
 
 describe('CSV', () => {
+  it('writes Seoul times in a sortable form', () => {
+    expect(kstDateTime('2026-11-29T09:25:00Z')).toBe('2026-11-29 18:25');
+    expect(kstDateTime(undefined)).toBe('');
+  });
   it('adds a BOM, quotes where needed and defuses formulas in text but not negative numbers', () => {
     const text = toCsv([
       ['name', 'hours'],
-      ['=HYPERLINK("x")', -1.234],
+      ['=HYPERLINK("x")', -1.23456],
       ['Kim, A', 2],
     ]);
     expect(text.startsWith('﻿')).toBe(true);
-    expect(text).toContain(`"'=HYPERLINK(""x"")",-1.23`);
+    expect(text).toContain(`"'=HYPERLINK(""x"")",-1.235`);
     expect(text).toContain('"Kim, A",2');
     expect(text.endsWith('\r\n')).toBe(true);
   });

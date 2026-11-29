@@ -26,6 +26,12 @@ export function kstStart(date: string): number {
   return Date.parse(`${date}T00:00:00+09:00`);
 }
 
+/** Seoul date and time for spreadsheets, sortable: "2026-11-29 18:25". */
+export function kstDateTime(iso: string | null | undefined): string {
+  if (!iso) return '';
+  return new Date(Date.parse(iso) + KST_MS).toISOString().slice(0, 16).replace('T', ' ');
+}
+
 export function addDays(date: string, n: number): string {
   return kstDate(kstStart(date) + n * DAY_MS);
 }
@@ -302,7 +308,7 @@ type Cell = string | number | null | undefined;
 export function toCsv(rows: Cell[][]): string {
   const cell = (v: Cell) => {
     if (v === null || v === undefined) return '';
-    if (typeof v === 'number') return Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '';
+    if (typeof v === 'number') return Number.isFinite(v) ? String(Math.round(v * 1000) / 1000) : '';
     let s = v;
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
