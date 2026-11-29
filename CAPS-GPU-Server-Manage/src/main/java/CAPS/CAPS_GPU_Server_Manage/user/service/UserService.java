@@ -65,11 +65,17 @@ public class UserService {
 		return userRepository.findByStudentNo(studentNo);
 	}
 
+	/** 계정. 없으면 404 */
+	@Transactional(readOnly = true)
+	public User findById(Long userId) {
+		return userRepository.findWithLabById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+	}
+
 	/** 인증 필터와 토큰 재발급에서 사용하는 계정의 현재 상태 */
 	@Transactional(readOnly = true)
 	public Optional<AuthInfo> findAuthInfo(Long userId) {
 		return userRepository.findById(userId).map(user -> new AuthInfo(user.getId(), user.getStudentNo(),
-				user.getRole(), user.getStatus(), user.isMustChangePassword()));
+				user.getRole(), user.getStatus(), user.isMustChangePassword(), user.isTwoFactorEnabled()));
 	}
 
 	/**

@@ -108,10 +108,10 @@ public class SecurityConfig {
 	@Bean
 	@Order(3)
 	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProvider jwtProvider,
-			LoginSessionService loginSessionService, UserService userService,
+			LoginSessionService loginSessionService, UserService userService, AppProperties properties,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
 		JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtProvider, loginSessionService, userService,
-				exceptionResolver);
+				exceptionResolver, properties.auth().requireTwoFactorForAdmins());
 
 		stateless(http, exceptionResolver)
 				.authorizeHttpRequests(auth -> auth

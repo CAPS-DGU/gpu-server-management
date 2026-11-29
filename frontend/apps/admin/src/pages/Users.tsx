@@ -201,6 +201,17 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
                 <CopyBox text={temp} />
               </Alert>
             )}
+            {user.twoFactorEnabled && (
+              <div className="row-between">
+                <div>
+                  <b>{t('Reset two-step sign-in')}</b>
+                  <p className="small muted">{t('For someone who lost both the phone and the recovery codes. Check who you are talking to first; they can set it up again after signing in with the password.')}</p>
+                </div>
+                <button type="button" className="btn" onClick={() => run(() => api.post(`/api/v1/admin/users/${user.id}/2fa/reset`), t('Two-step sign-in turned off for {id}.', { id: user.studentNo ?? '' }), keys)} disabled={busy}>
+                  {t('Reset')}
+                </button>
+              </div>
+            )}
             <div className="row-between">
               <div>
                 <b>{t('Delete account')}</b>

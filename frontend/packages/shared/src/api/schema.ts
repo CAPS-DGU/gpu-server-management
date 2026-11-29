@@ -626,6 +626,26 @@ export interface paths {
         patch: operations["adminUpdateUser"];
         trace?: never;
     };
+    "/api/v1/admin/users/{userId}/2fa/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 사용자의 2단계 로그인 초기화(관리자)
+         * @description 인증 앱과 복구 코드를 모두 잃은 사용자를 위해 2단계 로그인을 끈다. 본인 확인은 관리자가 따로 한다.
+         */
+        post: operations["resetUserTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{userId}/approve": {
         parameters: {
             query?: never;
@@ -686,6 +706,28 @@ export interface paths {
          *     - 같은 계정으로 15분 안에 비밀번호를 10번 틀리면 최대 15분 동안 `429`를 반환한다. 그동안에는 올바른 비밀번호도 거절한다.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 로그인 2단계
+         * @description 2단계 로그인을 켠 계정의 로그인을 끝낸다. 로그인 응답의 `twoFactorChallenge`와 인증 앱의 6자리 코드(또는 복구 코드)를 보낸다.
+         *     응답은 로그인과 같다. 코드가 틀리면 `400 TWO_FACTOR_CODE_INVALID`, challenge가 없거나 만료됐거나 5번 틀렸으면
+         *     `400 TWO_FACTOR_CHALLENGE_EXPIRED`(처음부터 다시 로그인).
+         */
+        post: operations["loginSecondStep"];
         delete?: never;
         options?: never;
         head?: never;
@@ -951,6 +993,103 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 2단계 로그인 상태 */
+        get: operations["getTwoFactor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 2단계 로그인 끄기
+         * @description 현재 비밀번호로 확인한다. 2단계 로그인이 필수인 계정(설정이 켜진 서버의 관리자)은 끌 수 없다(`409 TWO_FACTOR_REQUIRED`).
+         */
+        post: operations["disableTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 2단계 로그인 켜기
+         * @description 설정 시작에서 받은 비밀 값으로 인증 앱이 만든 6자리 코드를 확인하고 켠다. 복구 코드 10개를 이번 한 번만 반환한다.
+         */
+        post: operations["enableTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 복구 코드 다시 만들기
+         * @description 현재 비밀번호로 확인하고, 쓰지 않은 복구 코드를 모두 지운 뒤 새 복구 코드 10개를 반환한다.
+         */
+        post: operations["regenerateRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 2단계 로그인 설정 시작
+         * @description 인증 앱에 넣을 비밀 값과 QR 코드용 주소를 반환한다. 10분 안에 인증 앱의 코드로 `enable`을 호출하면 켜진다.
+         */
+        post: operations["setupTwoFactor"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1387,6 +1526,7 @@ export interface components {
          *     `approval`은 승인 기록이다(이 기능 전에 승인된 계정은 `null`). 명단으로 자동 승인했으면 `via`에 명단의 이름이 있고 `by`는 없다.
          *     `rosterHint`는 승인 대기 계정에만 있으며, 이 학번이 가입 명단에 있는데 자동 승인되지 않은 이유를 알려 준다
          *     (`MATCH`: 지금 승인할 수 있음, `NAME_MISMATCH`: 이름이 다름, `EXPIRED`: 명단 기간이 지남, `USED`: 그 항목을 이미 다른 계정이 씀).
+         *     `twoFactorEnabled`는 2단계 로그인을 켰는지다.
          */
         AdminUserResponse: {
             /** Format: int64 */
@@ -1405,6 +1545,7 @@ export interface components {
             createdAt?: string;
             approval?: components["schemas"]["Approval"];
             rosterHint?: components["schemas"]["RosterHint"];
+            twoFactorEnabled?: boolean;
         };
         /**
          * @description 오류 응답. `code`는 오류 코드, `message`는 사용자에게 보여 줄 수 있는 문장이다.
@@ -1412,7 +1553,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -2015,12 +2156,24 @@ export interface components {
             studentNo: string;
             password: string;
         };
-        /** @description 로그인 응답. `expiresIn`은 액세스 토큰의 유효 시간(초)이다. */
+        /**
+         * @description 로그인 응답. `expiresIn`은 액세스 토큰의 유효 시간(초)이다.
+         *     2단계 로그인을 켠 계정은 비밀번호가 맞아도 토큰 대신 `twoFactorChallenge`(일회용, 5분)만 받는다. 이 값과 인증 앱의 코드로
+         *     `POST /api/v1/auth/login/2fa`를 호출하면 로그인이 끝난다. 그때 `accessToken`과 `user`는 없고 `expiresIn`은 challenge의 유효 시간이다.
+         *     `twoFactorSetupRequired`가 `true`이면 2단계 로그인이 필수인데 아직 설정하지 않은 관리자이며, 설정하기 전에는 관리자 API를 쓸 수 없다.
+         */
         LoginResponse: {
             accessToken?: string;
             /** Format: int64 */
             expiresIn?: number;
             user?: components["schemas"]["UserSummary"];
+            twoFactorChallenge?: string;
+            twoFactorSetupRequired?: boolean;
+        };
+        /** @description 로그인 2단계. `challenge`는 로그인 응답의 `twoFactorChallenge`, `code`는 인증 앱의 6자리 코드나 복구 코드(`xxxx-xxxx`)다. */
+        LoginSecondStep: {
+            challenge: string;
+            code: string;
         };
         /**
          * @description 내 정보. `lab`은 소속 연구실이며 없으면 `null`이다.
@@ -2320,6 +2473,10 @@ export interface components {
         /** @description 카드 나누기 요청. 목록에 없는 티어는 카드에서 빠지고, 빈 배열을 보내면 자리가 없는 카드가 된다. */
         PutGpuTiersRequest: {
             tiers: components["schemas"]["TierSlots"][];
+        };
+        /** @description 복구 코드. 이번 한 번만 보여 주며 서버에는 해시만 남는다. 각각 한 번씩 쓸 수 있다. */
+        RecoveryCodes: {
+            codes?: string[];
         };
         /** @description 장비 등록 요청. 이름은 50자 이하이며 앞뒤 공백은 제거하고 저장한다. `labId`는 소유 연구실이며 생략할 수 있다. */
         RegisterNodeRequest: {
@@ -2705,6 +2862,34 @@ export interface components {
         Tools: {
             jupyter?: boolean;
             tensorboard?: boolean;
+        };
+        /** @description 인증 앱의 6자리 코드 */
+        TwoFactorCode: {
+            code: string;
+        };
+        /** @description 본인 확인용 현재 비밀번호 */
+        TwoFactorPassword: {
+            password: string;
+        };
+        /**
+         * @description 설정 시작. 인증 앱에 `otpauthUri`(QR 코드로 보여 준다)나 `secret`(직접 입력)을 넣고, 앱이 보여 주는 6자리 코드로 `enable`을 호출한다.
+         *     `secret`은 10분 동안만 유효하며 아직 저장되지 않는다.
+         */
+        TwoFactorSetup: {
+            secret?: string;
+            otpauthUri?: string;
+        };
+        /**
+         * @description 내 2단계 로그인 상태. `required`는 이 계정에 2단계 로그인이 필수인지(관리자이고 서버 설정이 켜져 있을 때),
+         *     `recoveryCodesLeft`는 쓰지 않은 복구 코드 수다.
+         */
+        TwoFactorStatus: {
+            enabled?: boolean;
+            /** Format: date-time */
+            enabledAt?: string;
+            required?: boolean;
+            /** Format: int64 */
+            recoveryCodesLeft?: number;
         };
         /**
          * @description 이미지 수정 요청. 본문에 넣은 필드만 변경한다.
@@ -5154,6 +5339,69 @@ export interface operations {
             };
         };
     };
+    resetUserTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     adminApproveUser: {
         parameters: {
             query?: never;
@@ -5351,6 +5599,52 @@ export interface operations {
             };
             /** @description `TOO_MANY_REQUESTS`: 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    loginSecondStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginSecondStep"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /**
+             * @description - `VALIDATION_FAILED`: 입력값을 확인해 주세요.
+             *     - `TWO_FACTOR_CODE_INVALID`: 코드가 맞지 않습니다.
+             *     - `TWO_FACTOR_CHALLENGE_EXPIRED`: 로그인 시간이 지났습니다. 처음부터 다시 로그인해 주세요.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `ACCOUNT_DISABLED`: 비활성화된 계정입니다. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6073,6 +6367,311 @@ export interface operations {
             };
             /** @description `ACCOUNT_DISABLED`: 비활성화된 계정입니다. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorStatus"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    disableTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorPassword"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description - `VALIDATION_FAILED`: 입력값을 확인해 주세요.
+             *     - `PASSWORD_MISMATCH`: 현재 비밀번호가 다릅니다.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TWO_FACTOR_REQUIRED`: 관리자는 2단계 로그인을 끌 수 없습니다.
+             *     - `TWO_FACTOR_STATE`: 2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    enableTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /**
+             * @description - `VALIDATION_FAILED`: 입력값을 확인해 주세요.
+             *     - `TWO_FACTOR_CODE_INVALID`: 코드가 맞지 않습니다.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `TWO_FACTOR_STATE`: 2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorPassword"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /**
+             * @description - `VALIDATION_FAILED`: 입력값을 확인해 주세요.
+             *     - `PASSWORD_MISMATCH`: 현재 비밀번호가 다릅니다.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `TWO_FACTOR_STATE`: 2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    setupTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorSetup"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `TWO_FACTOR_STATE`: 2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
