@@ -1,8 +1,12 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useT } from '../i18n';
 
-/** Side panel (help). Focus moves in on open and back on close; Escape and the backdrop close it. */
+/**
+ * Side panel (help). Focus moves in on open and back on close; Escape and the backdrop close it.
+ * Rendered into <body>: opened from the top bar, whose backdrop-filter would otherwise clip fixed children.
+ */
 export function Drawer({ title, children, onClose }: { title: ReactNode; children: ReactNode; onClose: () => void }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
@@ -17,7 +21,7 @@ export function Drawer({ title, children, onClose }: { title: ReactNode; childre
       prev?.focus?.();
     };
   }, [onClose]);
-  return (
+  return createPortal(
     <>
       <div className="drawer-backdrop" onMouseDown={onClose} aria-hidden="true" />
       <div className="drawer" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
@@ -29,6 +33,7 @@ export function Drawer({ title, children, onClose }: { title: ReactNode; childre
         </header>
         <div className="body">{children}</div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
