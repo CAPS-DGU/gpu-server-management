@@ -130,6 +130,33 @@ API 밖에서 runner 동작에 영향을 주는 결정입니다.
 - 장비가 없으므로 인스턴스 생성은 `409 NO_CAPACITY`입니다.
 - 실행 중인 백엔드의 OpenAPI와 `docs/openapi.yaml`의 경로가 같습니다.
 
+## 연결 방식 (구현)
+
+runner 본체는 그대로 두고, 중앙 서버와 통신하는 자리(`central.Syncer`)에 백엔드 어댑터(`internal/backend`)를 넣었습니다. runner는 지금처럼 2초마다 스냅샷과 결과를 넘기고 명령을 받습니다. 어댑터가 그 사이에서 백엔드 API를 호출합니다. 설정의 `central.protocol`이 `backend`(기본값)이면 어댑터를, `legacy`이면 예전 임시 프로토콜(`tfx-fakecentral`)을 씁니다.
+
+한 번의 동기화에서 어댑터가 하는 일은 이 순서입니다.
+
+1. 장비별 토큰이 없으면 공용 토큰(`central.token_file`)으로 `connect`를 보내고, 응답의 장비별 토큰을 `<state_dir>/node_token`(600)에 저장합니다. 백엔드가 401을 주면 토큰을 지우고 다시 연결합니다. 토큰을 잃으면 관리자 화면에서 장비 토큰을 초기화해야 새 토큰을 받습니다.
+2. runner가 쌓아 둔 결과를 상태 보고로 보냅니다. `ready` → `RUNNING`(터널 포트를 `accessInfo`로), `failed`·`rejected` → `FAILED INIT_FAILED`, `ended` → 아래 표. 백엔드가 받았거나 다시 보내도 안 되는 4xx면 `ack`하고, 그 밖의 오류면 거기서 멈추고 다음 동기화에 다시 보냅니다.
+3. 하트비트 주기(`monitor.heartbeat`, 5초)가 되면 카드 상태(drain이 있으면 `available: false`와 사유)와 인스턴스별 GPU 메모리 사용량을 보냅니다.
+4. `sync`를 받습니다. 자기 장비가 `PENDING`이면 `tfx-runner calibrate`로 저장해 둔 프로필로 측정 결과를 보냅니다. 지금 드라이버의 프로필이 없는 카드가 있으면 무엇을 실행해야 하는지 담아 실패로 보냅니다(데몬이 스스로 다시 재지는 않습니다).
+5. 기대 상태를 명령으로 바꿉니다.
+   - 배치를 기다리는 인스턴스는 요청 순서대로, 그 티어의 빈 자리가 있고 runner 원장에서 drain되지 않았고 여유량이 있고 그 이미지의 프로필이 있는 카드에 `PROVISIONING`으로 선점합니다. 백엔드가 받아들인 경우에만 `create_session`을 만듭니다. 메모리 제한값, 터널 포트, 연산 상한은 선점 응답의 값을 씁니다.
+   - `desired`가 `STOPPED`이고 세션이 살아 있으면 `stop_session`을 한 번 보냅니다. 장비에 세션이 없으면 종료를 바로 보고합니다.
+   - 선점은 됐는데 runner가 받은 적이 없는 인스턴스(선점 직후 재시작 등)는 기록된 값으로 다시 만듭니다. `RUNNING`인데 세션도 기록도 없으면 `LOST`로 보고합니다.
+
+세션 ID는 `inst-<인스턴스 id>`라서 재시작 뒤에도 docker 라벨만으로 인스턴스를 다시 찾습니다.
+
+| runner의 `ended` 사유 | 보고 |
+| --- | --- |
+| `cancelled` | `STOPPED`(백엔드가 종료 요청 때 기록한 사유를 유지) |
+| `host_oom` | `STOPPED HOST_OOM` |
+| `gpu_overage` | `STOPPED VRAM_OVERUSE` |
+| `node_reboot`, `lost` | `LOST NODE_LOST` |
+| 그 밖(`completed`, `gpu_oom`, `killed_external`, `failed`, `timeout`) | `STOPPED KILLED` |
+
+`RUNNING`이 되기 전에 끝난 세션은 `STOPPED`가 허용되지 않으므로(409) `FAILED INIT_FAILED`로 다시 보냅니다.
+
 ## runner 쪽 할 일
 
 백엔드와 위 변경을 맞춘 뒤 진행합니다.

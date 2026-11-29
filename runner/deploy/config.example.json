@@ -4,6 +4,7 @@
 
   "central": {
     "url": "https://central.example.org",
+    "protocol": "backend",
     "token_file": "/etc/tfx-runner/token",
     "poll_interval": "2s",
     "timeout": "10s",

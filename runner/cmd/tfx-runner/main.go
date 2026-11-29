@@ -18,6 +18,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/CAPS-DGU/gpu-server-management/runner/internal/backend"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/calib"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/central"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/config"
@@ -148,14 +149,27 @@ func cmdRun(args []string) error {
 	if err != nil {
 		return err
 	}
-	cc, err := central.New(cfg.Central, cfg.NodeID)
-	if err != nil {
-		return err
-	}
 	dk := dockerapi.New(cfg.Docker.Socket)
 	tm := tunnel.New(cfg.Tunnel)
 	tm.OnDown = func(id, msg string) { log.Warn("tunnel down", "session", id, "err", msg) }
 	host := node.Default()
+	// The team backend's Runner API by default; the legacy command protocol
+	// only for tfx-fakecentral.
+	var cc central.Syncer
+	if cfg.Central.UsesBackend() {
+		bc, err := backend.NewClient(cfg.Central, cfg.StateDir, version)
+		if err != nil {
+			return err
+		}
+		cc = backend.NewAdapter(backend.Deps{Config: cfg, Backend: bc, GPU: nv, Profiles: profiles, State: st,
+			Host: backend.LocalHost(host.DefaultRouteInterface, cfg.StateDir), Log: log})
+	} else {
+		lc, err := central.New(cfg.Central, cfg.NodeID)
+		if err != nil {
+			return err
+		}
+		cc = lc
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
