@@ -2,6 +2,8 @@ package CAPS.CAPS_GPU_Server_Manage.auth.service;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Optional;
+import java.time.Clock;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,8 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import CAPS.CAPS_GPU_Server_Manage.roster.service.RosterService;
+import CAPS.CAPS_GPU_Server_Manage.roster.domain.Roster;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSummary;
@@ -42,6 +46,8 @@ public class AuthService {
 	private final SignupRateLimiter signupRateLimiter;
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final EventService eventService;
+	private final RosterService rosterService;
+	private final Clock clock;
 	private final JwtProvider jwtProvider;
 	private final PasswordEncoder passwordEncoder;
 	/** 없는 학번으로 로그인할 때 대신 비교하는 해시. 백엔드가 시작될 때 임의의 값으로 하나 만들어 두며, 어느 계정의 해시도 아니다 */
@@ -49,18 +55,24 @@ public class AuthService {
 
 	public AuthService(UserService userService, LoginSessionService loginSessionService,
 			SignupRateLimiter signupRateLimiter, PasswordAttemptLimiter passwordAttemptLimiter,
-			EventService eventService, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
+			EventService eventService, RosterService rosterService, Clock clock, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
 		this.userService = userService;
 		this.loginSessionService = loginSessionService;
 		this.signupRateLimiter = signupRateLimiter;
 		this.passwordAttemptLimiter = passwordAttemptLimiter;
 		this.eventService = eventService;
+		this.rosterService = rosterService;
+		this.clock = clock;
 		this.jwtProvider = jwtProvider;
 		this.passwordEncoder = passwordEncoder;
 		this.unusedPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
-	/** 가입 신청. 승인 대기 계정만 만들고 로그인 처리는 하지 않는다. 관리자가 볼 수 있게 같은 트랜잭션에서 이벤트를 기록한다. */
+	/**
+	 * 가입 신청. 계정을 만들고 로그인 처리는 하지 않는다. 관리자가 볼 수 있게 같은 트랜잭션에서 이벤트를 기록한다.
+	 * 개인정보 수집·이용 안내에 동의한 판(Consent.VERSION)을 남긴다. 학번(과 이름)이 유효한 가입 명단에 있으면 바로 승인하고,
+	 * 없으면 관리자의 승인을 기다린다(PENDING).
+	 */
 	@Transactional
 	public SignupResponse signup(SignupRequest request, String clientIp) {
 		if (!signupRateLimiter.tryAcquire(clientIp)) {
@@ -68,9 +80,11 @@ public class AuthService {
 			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, "가입 신청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요.");
 		}
 		User user = userService.registerPending(request.studentNo(), request.name(), request.password());
+		user.recordConsent(Consent.VERSION, clock.instant());
 		eventService.recordSignupRequested(user.getStudentNo(), user.getName());
-		log.info("가입 신청 접수 userId={}", user.getId());
-		return SignupResponse.from(user);
+		Optional<Roster> roster = rosterService.approveOnSignup(user);
+		log.info("가입 신청 접수 userId={} roster={}", user.getId(), roster.map(Roster::getId).orElse(null));
+		return SignupResponse.from(user, roster.map(Roster::getName).orElse(null));
 	}
 
 	/**

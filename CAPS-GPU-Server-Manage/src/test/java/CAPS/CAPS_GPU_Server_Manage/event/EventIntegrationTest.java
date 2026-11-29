@@ -155,7 +155,7 @@ class EventIntegrationTest extends IntegrationTestSupport {
 
 		// 가입 신청: 대상 사용자는 비워 두고 신청자의 학번과 이름을 문장과 상세 정보에 넣는다
 		mockMvc.perform(json(post("/api/v1/auth/signup"),
-				Map.of("studentNo", "evtsignup", "name", "신청 확인", "password", PASSWORD)).with(request -> {
+				Map.of("studentNo", "evtsignup", "name", "신청 확인", "password", PASSWORD, "consent", true)).with(request -> {
 					request.setRemoteAddr("203.0.113.41");
 					return request;
 				})).andExpect(status().isCreated());

@@ -443,6 +443,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/rosters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 가입 명단 목록
+         * @description 최근에 만든 명단부터 반환한다.
+         */
+        get: operations["listRosters"];
+        put?: never;
+        /**
+         * 가입 명단 만들기
+         * @description 명단에 있는 학번(과 이름)으로 가입하면 관리자를 기다리지 않고 명단의 역할, 소속, 시작 크레딧으로 승인한다.
+         *     학번 형식이 아닌 행이 있으면 `400 VALIDATION_FAILED`(처음 몇 개를 메시지에 보여 준다).
+         */
+        post: operations["createRoster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rosters/{rosterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 가입 명단 삭제
+         * @description 이미 승인된 계정은 그대로 두고, 승인 경로(명단 이름)도 남는다.
+         */
+        delete: operations["deleteRoster"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rosters/{rosterId}/approve-waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 명단에 있는 대기 계정 승인
+         * @description 명단을 올리기 전에 가입해 승인을 기다리는 계정 중 이 명단과 맞는(학번, 이름) 계정을 모두 명단의 조건으로 승인한다.
+         *     기한이 지난 명단이면 `400`.
+         */
+        post: operations["approveWaitingOnRoster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rosters/{rosterId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 가입 명단의 사람들
+         * @description 학번순. 가입해 승인된 사람은 그 계정이 함께 나온다.
+         */
+        get: operations["listRosterEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tiers": {
         parameters: {
             query?: never;
@@ -1298,6 +1384,9 @@ export interface components {
         /**
          * @description 관리자 API의 사용자 응답. `creditBalance`는 정산된 크레딧 잔액, `activeInstances`는 활성 인스턴스 수다.
          *     `lab`은 소속이 없으면, `lastLoginAt`은 로그인한 적이 없으면 `null`이다.
+         *     `approval`은 승인 기록이다(이 기능 전에 승인된 계정은 `null`). 명단으로 자동 승인했으면 `via`에 명단의 이름이 있고 `by`는 없다.
+         *     `rosterHint`는 승인 대기 계정에만 있으며, 이 학번이 가입 명단에 있는데 자동 승인되지 않은 이유를 알려 준다
+         *     (`MATCH`: 지금 승인할 수 있음, `NAME_MISMATCH`: 이름이 다름, `EXPIRED`: 명단 기간이 지남, `USED`: 그 항목을 이미 다른 계정이 씀).
          */
         AdminUserResponse: {
             /** Format: int64 */
@@ -1314,6 +1403,8 @@ export interface components {
             lastLoginAt?: string;
             /** Format: date-time */
             createdAt?: string;
+            approval?: components["schemas"]["Approval"];
+            rosterHint?: components["schemas"]["RosterHint"];
         };
         /**
          * @description 오류 응답. `code`는 오류 코드, `message`는 사용자에게 보여 줄 수 있는 문장이다.
@@ -1324,6 +1415,12 @@ export interface components {
             code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
+        };
+        Approval: {
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            via?: string;
         };
         /** @description 가입 승인 요청. 두 필드 모두 생략할 수 있다. 생략한 필드는 계정의 현재 값(가입 직후에는 수강생, 소속 없음)을 유지한다. */
         ApproveUserRequest: {
@@ -1530,6 +1627,10 @@ export interface components {
          * @enum {string}
          */
         EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST";
+        Entry: {
+            studentNo: string;
+            name?: string;
+        };
         EventInstanceRef: {
             /** Format: int64 */
             id?: number;
@@ -2177,6 +2278,18 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        /** @description 페이지 단위로 조회하는 목록의 응답. `page`(0부터 시작)와 `size`는 실제로 적용한 값이다. */
+        PageResponseRosterEntryRow: {
+            content?: components["schemas"]["RosterEntryRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         PlacedGpu: {
             /** Format: int64 */
             id?: number;
@@ -2223,25 +2336,90 @@ export interface components {
          * @enum {string}
          */
         Role: "STUDENT" | "RESEARCHER" | "ADMIN";
+        /** @description 가입 명단의 한 사람. 가입해 승인되었으면 `usedBy`(그 계정의 학번과 이름)와 `usedAt`이 있다. */
+        RosterEntryRow: {
+            /** Format: int64 */
+            id?: number;
+            studentNo?: string;
+            name?: string;
+            usedBy?: components["schemas"]["UsedBy"];
+            /** Format: date-time */
+            usedAt?: string;
+        };
+        RosterHint: {
+            status?: string;
+            /** Format: int64 */
+            rosterId?: number;
+            rosterName?: string;
+        };
+        /**
+         * @description 가입 명단 만들기. 화면이 엑셀이나 CSV에서 읽은 행을 `entries`로 보낸다(파일은 보내지 않는다).
+         *     `studentNo`는 영문 소문자와 숫자 4~20자이며 대문자는 소문자로 바꿔 저장한다. 같은 학번이 여러 번 있으면 처음 것만 쓴다.
+         *     `name`이 있으면 가입할 때 이름도 맞아야 한다(공백과 대소문자 무시). `role`은 `STUDENT` 또는 `RESEARCHER`다.
+         *     `validUntil`은 그날까지(서울 시간) 자동 승인에 쓰며, 없으면 기한이 없다. `startingCredits`는 승인할 때 주는 크레딧이다.
+         */
+        RosterRequest: {
+            name: string;
+            note?: string;
+            role: components["schemas"]["Role"];
+            /** Format: int64 */
+            labId?: number;
+            startingCredits?: number;
+            /** Format: date */
+            validUntil?: string;
+            entries: components["schemas"]["Entry"][];
+        };
+        /**
+         * @description 가입 명단. `entries`는 명단의 사람 수, `used`는 그중 가입해 승인된 수, `waiting`은 지금 승인 대기 중이면서 이 명단과 맞는 계정 수다
+         *     (명단을 올리기 전에 가입한 사람들 — `POST /api/v1/admin/rosters/{id}/approve-waiting`으로 한 번에 승인한다).
+         *     `active`는 오늘 자동 승인에 쓰이는지(기한 안인지)다.
+         */
+        RosterResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            note?: string;
+            role?: components["schemas"]["Role"];
+            lab?: components["schemas"]["LabRef"];
+            startingCredits?: number;
+            /** Format: date */
+            validUntil?: string;
+            active?: boolean;
+            /** Format: int64 */
+            entries?: number;
+            /** Format: int64 */
+            used?: number;
+            /** Format: int64 */
+            waiting?: number;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
         /**
          * @description 가입 신청 요청.
          *
          *     - `studentNo`: 영문 소문자와 숫자 4~20자
          *     - `name`: 50자 이하. 글자나 숫자로 시작해야 하고, 그 밖에는 공백과 기호 `. , ' · ( ) -`만 사용할 수 있다. 앞뒤 공백은 제거하고 저장한다
          *     - `password`: 8~72자. 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수 없다
+         *     - `consent`: 개인정보 수집·이용 안내에 동의했는지. `true`여야 가입할 수 있다(동의한 안내의 판을 계정에 남긴다)
          */
         SignupRequest: {
             studentNo: string;
             name: string;
             password: string;
+            consent: boolean;
         };
-        /** @description 가입 신청 응답. `status`는 항상 `PENDING`(승인 대기)이다. 토큰은 발급하지 않는다. */
+        /**
+         * @description 가입 신청 응답. `status`는 보통 `PENDING`(승인 대기)이고, 학번(과 이름)이 유효한 가입 명단에 있으면 바로 승인되어 `ACTIVE`다.
+         *     그때 `approvedVia`에 명단의 이름이 있다. 토큰은 발급하지 않으므로 화면은 로그인으로 안내한다.
+         */
         SignupResponse: {
             /** Format: int64 */
             id?: number;
             studentNo?: string;
             name?: string;
             status?: components["schemas"]["UserStatus"];
+            approvedVia?: string;
         };
         SliceOwner: {
             /** Format: int64 */
@@ -2580,6 +2758,12 @@ export interface components {
             name?: string;
             /** Format: int64 */
             labId?: number;
+        };
+        UsedBy: {
+            /** Format: int64 */
+            id?: number;
+            studentNo?: string;
+            name?: string;
         };
         UserRef: {
             /** Format: int64 */
@@ -4178,6 +4362,318 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NodeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    listRosters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterResponse"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    createRoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RosterRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteRoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rosterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    approveWaitingOnRoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rosterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    listRosterEntries: {
+        parameters: {
+            query?: {
+                /** @description 페이지 번호. 0부터 시작한다 */
+                page?: number;
+                /** @description 한 페이지의 항목 수. 1~100 */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                rosterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseRosterEntryRow"];
                 };
             };
             /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
