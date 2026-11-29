@@ -254,7 +254,7 @@ function GpuPanel({ gpu, card, node }: { gpu: NodeGpu; card?: GpuCard; node: Nod
             <div className="slice-bar" aria-label={t('Seat plan')}>
               {tiers.flatMap((tr) =>
                 Array.from({ length: tr.slots ?? 0 }, (_, i) => (
-                  <span key={`${tr.id}-${i}`} className={tr.color} style={{ width: `${((tr.needMib ?? 0) / pool) * 100}%`, opacity: i < (tr.used ?? 0) ? 1 : 0.45 }} title={`${tr.name}${i < (tr.used ?? 0) ? ' · ' + t('in use') : ''}`}>
+                  <span key={`${tr.id}-${i}`} className={`${tr.color}${i < (tr.used ?? 0) ? '' : ' vacant'}`} style={{ width: `${((tr.needMib ?? 0) / pool) * 100}%` }} title={`${tr.name}${i < (tr.used ?? 0) ? ' · ' + t('in use') : ''}`}>
                     {tr.name}
                   </span>
                 )),
@@ -273,7 +273,7 @@ function GpuPanel({ gpu, card, node }: { gpu: NodeGpu; card?: GpuCard; node: Nod
         )}
         {(card?.slices ?? []).length > 0 && (
           <div className="table-wrap">
-            <table className="table">
+            <table className="table responsive">
               <thead>
                 <tr>
                   <th>{t('Instance')}</th>
@@ -286,11 +286,11 @@ function GpuPanel({ gpu, card, node }: { gpu: NodeGpu; card?: GpuCard; node: Nod
               <tbody>
                 {card!.slices!.map((sl) => (
                   <tr key={sl.instanceId}>
-                    <td className="mono">{sl.sshUsername}</td>
-                    <td>{sl.user?.name} <span className="muted small">{sl.user?.studentNo}</span></td>
-                    <td><TierName name={sl.tierName} color={sl.color} /></td>
-                    <td className="num">{fmt.mib(sl.vramLimitMib)}</td>
-                    <td>
+                    <td className="mono" data-label={t('Instance')}>{sl.sshUsername}</td>
+                    <td data-label={t('User')}>{sl.user?.name} <span className="muted small">{sl.user?.studentNo}</span></td>
+                    <td data-label={t('Tier')}><TierName name={sl.tierName} color={sl.color} /></td>
+                    <td className="num" data-label={t('Memory limit')}>{fmt.mib(sl.vramLimitMib)}</td>
+                    <td data-label={t('Status')}>
                       <Badge tone={instanceStatus(sl.status).tone} pulse={instanceStatus(sl.status).busy}>{instanceStatus(sl.status).label}</Badge>
                     </td>
                   </tr>
