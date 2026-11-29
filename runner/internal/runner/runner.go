@@ -66,6 +66,13 @@ type Host interface {
 // Smoker runs the short post-kernel-change check on one device.
 type Smoker func(ctx context.Context, uuid string) error
 
+// Homes keeps persistent homes on the NAS (internal/homes).
+type Homes interface {
+	Attach(ctx context.Context, name string, sizeGB, uid, gid int, mountpoint string) error
+	Detach(ctx context.Context, mountpoint string) error
+	Mounted(mountpoint string) (loop string, ok bool)
+}
+
 type Deps struct {
 	Config      *config.Config
 	Docker      Docker
@@ -89,6 +96,9 @@ type Deps struct {
 	Chown        func(path string, uid, gid int) error
 	Smoke        Smoker
 	VerifyHAMi   func(*config.Config) error
+	// Homes is nil on nodes without a NAS; sessions then get scratch homes.
+	Homes     Homes
+	HomeUsage func(mountpoint string) (usedMiB, totalMiB int64, err error)
 }
 
 type session struct {

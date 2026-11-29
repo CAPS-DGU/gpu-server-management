@@ -19,6 +19,7 @@ public final class ApiTags {
 	public static final String CREDIT = "크레딧";
 	public static final String NOTIFICATION = "알림";
 	public static final String CONFIG = "화면 설정";
+	public static final String STORAGE = "홈";
 	public static final String ADMIN_USER = "관리자: 사용자";
 	public static final String ADMIN_LAB = "관리자: 연구실";
 	public static final String ADMIN_NODE = "관리자: 장비";
@@ -28,6 +29,7 @@ public final class ApiTags {
 	public static final String ADMIN_INSTANCE = "관리자: 인스턴스";
 	public static final String ADMIN_CREDIT = "관리자: 크레딧";
 	public static final String ADMIN_EVENT = "관리자: 이벤트";
+	public static final String ADMIN_STORAGE = "관리자: 홈";
 	public static final String RUNNER = "Runner 연동";
 	public static final String GATEWAY = "SSH 게이트웨이";
 
@@ -39,6 +41,7 @@ public final class ApiTags {
 				tag(AUTH, "가입 신청, 로그인, 액세스 토큰 재발급, 로그아웃. 액세스 토큰 없이 호출한다."),
 				tag(ME, "내 정보 조회와 비밀번호 변경."),
 				tag(SSH_KEY, "인스턴스에 접속할 때 사용할 공개 키의 등록과 삭제."),
+				tag(STORAGE, "인스턴스의 홈. 접속 이름마다 NAS에 하나씩 있고, 같은 이름으로 다시 만들면 이어받는다."),
 				tag(INSTANCE, "내 인스턴스의 생성, 조회, 종료."),
 				tag(TIER, "인스턴스를 생성할 때 선택할 수 있는 티어와 남은 자리."),
 				tag(IMAGE, "인스턴스를 생성할 때 선택할 수 있는 이미지."),
@@ -54,6 +57,7 @@ public final class ApiTags {
 				tag(ADMIN_INSTANCE, "전체 인스턴스 목록과 강제 종료."),
 				tag(ADMIN_CREDIT, "크레딧 부여와 조정, 전체 크레딧 내역."),
 				tag(ADMIN_EVENT, "이벤트 피드."),
+				tag(ADMIN_STORAGE, "모든 사용자의 홈과 삭제."),
 				tag(RUNNER, "GPU 서버마다 도는 Runner가 호출하는 API. 연결 보고는 공용 토큰으로, 나머지는 장비별 토큰으로 인증한다."),
 				tag(GATEWAY, "EC2의 SSH 게이트웨이가 호출하는 API. 게이트웨이 토큰으로 인증한다."));
 	}

@@ -1,7 +1,16 @@
 #!/bin/sh
 # Install tfx-runner on a GPU node.
 #
-#   sudo ./install.sh --binary ./tfx-runner --libvgpu ./libvgpu.so --config ./config.json
+#   sudo ./install.sh --binary ./tfx-runner --libvgpu ./libvgpu.so --config ./config.json \
+#        [--nas //server/share/folder --nas-credentials ./nas.cred [--datasets datasets]]
+#
+# With --nas it also mounts the NAS folder for homes at storage.root
+# (default /mnt/tfx-nas; root only: users never see the raw share, only the
+# home image mounted for their session), and with --datasets the folder's
+# <datasets> subfolder read-only at storage.datasets_root (default
+# /mnt/tfx-datasets). Both are systemd mount units, so they come back after
+# a reboot. The credentials file (username=… / password=…) is installed as
+# /etc/tfx-runner/nas.cred, mode 600, and never passed on a command line.
 #
 # What it changes (and uninstall.sh reverts):
 #   /usr/local/bin/tfx-runner
@@ -9,6 +18,7 @@
 #   /etc/tfx-runner/            (config, token, tunnel key, known_hosts)
 #   /etc/systemd/system/tfx-runner.service
 #   /var/lib/tfx-runner/        (state, profiles, session homes)
+#   /etc/systemd/system/*.mount (NAS mounts, only with --nas)
 #   docker network tfx-net      (created by the runner on first start)
 #
 # It does not touch sshd, users, groups, packages or the firewall. Before
@@ -17,19 +27,26 @@
 # so an owner lab can compare after removal.
 set -eu
 
-BIN= LIB= CONF= START=0
+BIN= LIB= CONF= START=0 NAS= NASCRED= DATASETS=
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--binary) BIN=$2; shift 2 ;;
 	--libvgpu) LIB=$2; shift 2 ;;
 	--config) CONF=$2; shift 2 ;;
 	--start) START=1; shift ;;
+	--nas) NAS=$2; shift 2 ;;
+	--nas-credentials) NASCRED=$2; shift 2 ;;
+	--datasets) DATASETS=$2; shift 2 ;;
 	*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 done
 [ -n "$BIN" ] && [ -n "$LIB" ] && [ -n "$CONF" ] || {
 	echo "usage: $0 --binary FILE --libvgpu FILE --config FILE [--start]" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
+if [ -n "$NAS" ]; then
+	[ -n "$NASCRED" ] || { echo "--nas needs --nas-credentials" >&2; exit 2; }
+	command -v mount.cifs >/dev/null || { echo "mount.cifs missing (package cifs-utils)" >&2; exit 1; }
+fi
 
 PINNED=d75afe70
 SUM=$(sha256sum "$LIB" | cut -d' ' -f1)
@@ -82,6 +99,52 @@ for f in token tunnel_ed25519 known_hosts; do
 done
 mkdir -p /var/lib/tfx-runner
 echo /var/lib/tfx-runner >>"$MAN.new"
+
+# NAS: one mount for homes (root only) and, optionally, one read-only mount
+# for shared datasets. Paths come from the config so they match the runner.
+confval() { # confval KEY DEFAULT: storage.<KEY> from the config (no jq on the nodes)
+	v=$(sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$CONF" | head -n1)
+	echo "${v:-$2}"
+}
+mountunit() { # mountunit WHAT WHERE OPTIONS
+	unit=$(systemd-escape -p --suffix=mount "$2")
+	tmp=$(mktemp)
+	cat >"$tmp" <<UNIT
+[Unit]
+Description=TFX NAS mount $2
+After=network-online.target
+Wants=network-online.target
+
+[Mount]
+What=$1
+Where=$2
+Type=cifs
+Options=$3
+TimeoutSec=30
+
+[Install]
+WantedBy=remote-fs.target
+UNIT
+	put "$tmp" "/etc/systemd/system/$unit" 0644
+	rm -f "$tmp"
+	mkdir -p "$2"
+	echo "$unit"
+}
+if [ -n "$NAS" ]; then
+	put "$NASCRED" /etc/tfx-runner/nas.cred 0600
+	ROOT=$(confval root /mnt/tfx-nas)
+	COMMON="credentials=/etc/tfx-runner/nas.cred,uid=0,gid=0,iocharset=utf8,vers=3.0,nosuid,nodev,noexec,_netdev"
+	UNITS=$(mountunit "$NAS" "$ROOT" "$COMMON,file_mode=0600,dir_mode=0700")
+	if [ -n "$DATASETS" ]; then
+		DROOT=$(confval datasets_root /mnt/tfx-datasets)
+		UNITS="$UNITS $(mountunit "$NAS/$DATASETS" "$DROOT" "ro,$COMMON,file_mode=0444,dir_mode=0555")"
+	fi
+	systemctl daemon-reload
+	for u in $UNITS; do
+		systemctl enable --now "$u"
+	done
+	echo "NAS mounted: $UNITS"
+fi
 # SELinux hosts (not the Ubuntu nodes): containers may only read bind
 # sources labelled for containers. New files inherit the directory label.
 if command -v selinuxenabled >/dev/null && selinuxenabled; then

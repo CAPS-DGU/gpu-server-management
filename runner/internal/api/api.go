@@ -94,6 +94,13 @@ type Session struct {
 	Devices   []SessionGPU  `json:"devices"`
 	Tunnel    *TunnelStatus `json:"tunnel,omitempty"`
 	Warnings  []string      `json:"warnings,omitempty"`
+	// Home is the space used on a NAS home mounted for the session.
+	Home *HomeUsage `json:"home,omitempty"`
+}
+
+type HomeUsage struct {
+	UsedMiB  int64 `json:"used_mib"`
+	TotalMiB int64 `json:"total_mib"`
 }
 
 type SessionGPU struct {
@@ -169,6 +176,17 @@ type CreateSpec struct {
 	StorageSubdir string `json:"storage_subdir,omitempty"`
 
 	MaxDurationSec int `json:"max_duration_sec,omitempty"`
+
+	// Home, if set, is the user's persistent home on the NAS: an ext4 image
+	// named after the home, at least SizeGB large, mounted as the session's
+	// home directory (internal/homes). Without it the home is a scratch
+	// directory on the node that is removed with the session.
+	Home *HomeSpec `json:"home,omitempty"`
+}
+
+type HomeSpec struct {
+	Name   string `json:"name"`
+	SizeGB int    `json:"size_gb"`
 }
 
 type User struct {

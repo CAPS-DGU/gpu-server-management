@@ -36,6 +36,7 @@ import (
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/api"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/config"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/dockerapi"
+	"github.com/CAPS-DGU/gpu-server-management/runner/internal/homes"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/profile"
 )
 
@@ -118,6 +119,7 @@ type Input struct {
 	PasswdFile   string // passwd/group with the session user, mounted read-only
 	GroupFile    string
 	StorageDir   string // resolved NAS dir, "" if none
+	DatasetsDir  string // read-only datasets mount, "" if none
 	Now          time.Time
 }
 
@@ -201,6 +203,14 @@ func Validate(cfg *config.Config, c *api.CreateSpec) error {
 	}
 	if c.StorageSubdir != "" && cfg.Storage.Root == "" {
 		errs = append(errs, errors.New("storage requested but no NAS is configured on this node"))
+	}
+	if c.Home != nil {
+		if err := homes.Validate(c.Home.Name, c.Home.SizeGB); err != nil {
+			errs = append(errs, err)
+		}
+		if cfg.Storage.Root == "" {
+			errs = append(errs, errors.New("a NAS home was requested but no NAS is configured on this node"))
+		}
 	}
 	for k, v := range c.Env {
 		if !envKeyRe.MatchString(k) {
@@ -346,6 +356,10 @@ func Build(cfg *config.Config, in Input) (string, *dockerapi.CreateBody, error) 
 	if in.StorageDir != "" {
 		b.HostConfig.Mounts = append(b.HostConfig.Mounts,
 			dockerapi.Mount{Type: "bind", Source: in.StorageDir, Target: cfg.Storage.Target})
+	}
+	if in.DatasetsDir != "" && cfg.Storage.DatasetsTarget != "" {
+		b.HostConfig.Mounts = append(b.HostConfig.Mounts,
+			dockerapi.Mount{Type: "bind", Source: in.DatasetsDir, Target: cfg.Storage.DatasetsTarget, ReadOnly: true})
 	}
 	b.HostConfig.NetworkMode = cfg.Docker.Network
 

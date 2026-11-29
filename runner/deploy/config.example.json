@@ -54,7 +54,10 @@
 
   "storage": {
     "root": "/mnt/tfx-nas",
-    "target": "/data"
+    "target": "/data",
+    "homes_dir": "homes",
+    "datasets_root": "/mnt/tfx-datasets",
+    "datasets_target": "/datasets"
   },
 
   "monitor": {

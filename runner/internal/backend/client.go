@@ -174,6 +174,15 @@ func (c *Client) Calibration(ctx context.Context, nodeID int64, r CalibrationRep
 	return &out, nil
 }
 
+// HomeDeleted reports that a NAS home image was deleted.
+func (c *Client) HomeDeleted(ctx context.Context, name string) error {
+	tok, err := c.nodeToken()
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPost, "internal/runner/homes/"+url.PathEscape(name)+"/deleted", tok, nil, nil)
+}
+
 func (c *Client) Status(ctx context.Context, instanceID int64, r StatusReport) (*StatusReply, error) {
 	tok, err := c.nodeToken()
 	if err != nil {

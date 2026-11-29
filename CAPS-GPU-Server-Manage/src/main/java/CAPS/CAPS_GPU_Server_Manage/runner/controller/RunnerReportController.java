@@ -69,6 +69,15 @@ public class RunnerReportController {
 		return runnerReportService.reportCalibration(runner, nodeId, report);
 	}
 
+	@Operation(operationId = "runnerHomeDeleted", summary = "홈 삭제 보고", description = """
+			동기화의 `homesToDelete`에 있던 홈 이미지를 NAS에서 지웠다고 알린다.""")
+	@ApiResponse(responseCode = "204", description = "본문 없음")
+	@PostMapping("/homes/{name}/deleted")
+	public ResponseEntity<Void> homeDeleted(@AuthenticationPrincipal RunnerNode runner, @PathVariable String name) {
+		runnerReportService.homeDeleted(runner, name);
+		return ResponseEntity.noContent().build();
+	}
+
 	@Operation(operationId = "runnerConnectNode", summary = "GPU 서버 연결 보고", description = """
 			공용 토큰(설치할 때 넣는 등록용 토큰)으로 호출한다. 처음 연결한 서버는 등록 대기 장비로 장비 목록에 나타난다.
 			장비에 토큰이 없으면 장비별 토큰(`nodeToken`)을 발급해 한 번만 응답에 담는다. Runner는 그 토큰으로 나머지 API를 호출한다.""")

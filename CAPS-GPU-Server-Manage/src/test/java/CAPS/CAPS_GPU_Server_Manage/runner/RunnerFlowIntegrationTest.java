@@ -109,6 +109,9 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.instances[0].placement").doesNotExist())
 				.andExpect(jsonPath("$.instances[0].createdAt").exists())
 				.andExpect(jsonPath("$.instances[0].spec.image").value(IMAGE))
+				// 홈은 접속 이름마다 NAS에 하나이고 크기는 디스크 할당량이다
+				.andExpect(jsonPath("$.instances[0].spec.home.name").value("flowuser1"))
+				.andExpect(jsonPath("$.instances[0].spec.home.sizeGb").value(50))
 				.andExpect(jsonPath("$.instances[0].spec.user.uid").value(10000 + userId("flowuser1")))
 				// 사용자가 키를 등록하지 않았으므로 게이트웨이의 키만 있다
 				.andExpect(jsonPath("$.instances[0].sshPublicKeys[0]").value(GATEWAY_PUBLIC_KEY))
@@ -116,6 +119,13 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].slots").value(2))
 				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].used").value(0));
 		runner(other, get(SYNC)).andExpect(jsonPath("$.instances", hasSize(0)));
+		call(user, get("/api/v1/users/me/homes"))
+				.andExpect(jsonPath("$[0].name").value("flowuser1"))
+				.andExpect(jsonPath("$[0].sizeGb").value(50))
+				.andExpect(jsonPath("$[0].inUse").value(true));
+		call(user, delete("/api/v1/users/me/homes/flowuser1"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("HOME_IN_USE"));
 
 		// 카드가 없는 장비는 선점할 수 없다
 		report(other, instanceId, provisioning(0, null))
@@ -164,8 +174,9 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 		call(user, get(INSTANCES + "/{id}", instanceId))
 				.andExpect(jsonPath("$.status").value("RUNNING"))
 				.andExpect(jsonPath("$.sshCommand").value("ssh flowuser1@gpu.test.example"));
-		heartbeat(token, nodeId, ", \"instances\": [{\"instanceId\": %d, \"usedMib\": 1500, \"peakMib\": 1700}]"
+		heartbeat(token, nodeId, ", \"instances\": [{\"instanceId\": %d, \"usedMib\": 1500, \"peakMib\": 1700, \"homeUsedMib\": 120, \"homeTotalMib\": 50000}]"
 				.formatted(instanceId)).andExpect(status().isNoContent());
+		call(user, get("/api/v1/users/me/homes")).andExpect(jsonPath("$[0].usedMib").value(120));
 		assertThat(jdbcTemplate.queryForObject("SELECT vram_used_mib FROM instance WHERE id = ?", Integer.class,
 				instanceId)).isEqualTo(1500);
 

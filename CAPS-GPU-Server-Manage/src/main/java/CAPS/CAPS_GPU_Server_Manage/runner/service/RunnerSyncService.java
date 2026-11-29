@@ -31,6 +31,7 @@ import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncInstance;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncNode;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncResponse;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncSpec;
+import CAPS.CAPS_GPU_Server_Manage.storage.service.HomeService;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardSeat;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.SshKey;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
@@ -53,6 +54,7 @@ public class RunnerSyncService {
 	private final InstanceRepository instanceRepository;
 	private final SshKeyRepository sshKeyRepository;
 	private final ImageRepository imageRepository;
+	private final HomeService homeService;
 	private final AppProperties properties;
 	private final Clock clock;
 
@@ -109,7 +111,7 @@ public class RunnerSyncService {
 				.map(image -> new SyncResponse.ImageRef(image.getId(), image.getReference()))
 				.toList();
 		return new SyncResponse(now, List.of(syncNode), syncInstances, properties.tier().smallerToleranceMib(), models,
-				images);
+				images, homeService.namesToDelete());
 	}
 
 	private static List<String> withGatewayKey(List<String> userKeys, String gatewayKey) {
@@ -131,7 +133,8 @@ public class RunnerSyncService {
 						instance.uid()),
 				instance.getImageReference(), instance.getTier().getId(), instance.getUsableMib(),
 				instance.getVramLimitMib(), instance.getComputeLimitPct(), instance.getDiskQuotaGb(),
-				instance.getJupyterToken() == null ? Map.of() : Map.of("JUPYTER_TOKEN", instance.getJupyterToken()));
+				instance.getJupyterToken() == null ? Map.of() : Map.of("JUPYTER_TOKEN", instance.getJupyterToken()),
+				new SyncSpec.Home(instance.getSshUsername(), instance.getDiskQuotaGb()));
 		boolean stopping = instance.getStatus() == InstanceStatus.STOPPING;
 		return new SyncInstance(instance.getId(), instance.getStatus(), RunnerReportService.desiredOf(instance.getStatus()),
 				instance.getCreatedAt(), placement, instance.getTunnelPort(), spec,

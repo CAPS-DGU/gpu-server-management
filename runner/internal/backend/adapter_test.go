@@ -35,6 +35,21 @@ type fakeBackend struct {
 	beats      []HeartbeatReport
 	calibs     []CalibrationReport
 	heartbeatE error
+	deleted    []string
+}
+
+func (f *fakeBackend) HomeDeleted(ctx context.Context, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.deleted = append(f.deleted, name)
+	return nil
+}
+
+type fakeHomes struct{ deleted []string }
+
+func (h *fakeHomes) Delete(ctx context.Context, name string) error {
+	h.deleted = append(h.deleted, name)
+	return nil
 }
 
 type statusCall struct {
@@ -120,7 +135,9 @@ func newFixture(t *testing.T) *fixture {
 		GPUModels: []ModelConstant{{Name: model3060, LossMiB: 192, MarginMiB: 96}}}
 	f.a = NewAdapter(Deps{Config: &cfg, Backend: f.be, GPU: gpu.NewFake(driver, gpu.Device{Index: 0, UUID: uuid0, Name: model3060, TotalMiB: 12288}),
 		Profiles: ps, State: st, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Now: func() time.Time { return f.now },
-		Host: func() HostInfo { return HostInfo{MachineID: "m1", Hostname: "gpu1", Address: "10.0.0.1", CPUCores: 8, RAMMiB: 15872, DiskGB: 98} }})
+		Host: func() HostInfo {
+			return HostInfo{MachineID: "m1", Hostname: "gpu1", Address: "10.0.0.1", CPUCores: 8, RAMMiB: 15872, DiskGB: 98}
+		}})
 	return f
 }
 
@@ -363,5 +380,47 @@ func TestUnauthorizedForgetsTheToken(t *testing.T) {
 	}
 	if f.be.HasNodeToken() || f.a.NodeID() != 0 {
 		t.Fatal("token not forgotten")
+	}
+}
+
+func TestPassesTheNASHomeAndDeletesListedHomesOnTheSecondRound(t *testing.T) {
+	f := newFixture(t)
+	hs := &fakeHomes{}
+	f.a.d.Homes = hs
+	in := waitingInstance(41)
+	in.Spec.Home = &HomeRef{Name: "2023111111", SizeGB: 20}
+	f.be.sync.Instances = []SyncInstance{in}
+	f.be.sync.HomesToDelete = []string{"old-home"}
+	out := f.round(f.snapshot())
+	if len(out.Commands) != 1 || out.Commands[0].Create.Home == nil || out.Commands[0].Create.Home.Name != "2023111111" ||
+		out.Commands[0].Create.Home.SizeGB != 20 {
+		t.Fatalf("create = %+v", out.Commands)
+	}
+	if len(hs.deleted) != 0 {
+		t.Fatalf("deleted on the first listing: %v", hs.deleted)
+	}
+	f.be.sync.Instances = nil
+	f.round(f.snapshot())
+	if len(hs.deleted) != 1 || hs.deleted[0] != "old-home" || len(f.be.deleted) != 1 {
+		t.Fatalf("deleted %v reported %v", hs.deleted, f.be.deleted)
+	}
+	// A home dropped from the list resets its count.
+	f.be.sync.HomesToDelete = []string{"other"}
+	f.round(f.snapshot())
+	f.be.sync.HomesToDelete = nil
+	f.round(f.snapshot())
+	f.be.sync.HomesToDelete = []string{"other"}
+	f.round(f.snapshot())
+	if len(hs.deleted) != 1 {
+		t.Fatalf("deleted %v", hs.deleted)
+	}
+}
+
+func TestHeartbeatCarriesHomeUsage(t *testing.T) {
+	f := newFixture(t)
+	f.round(f.snapshot(api.Session{SessionID: "inst-41", Home: &api.HomeUsage{UsedMiB: 120, TotalMiB: 20480}}))
+	ib := f.be.beats[0].Nodes[0].Instances[0]
+	if ib.HomeUsedMiB == nil || *ib.HomeUsedMiB != 120 || *ib.HomeTotalMiB != 20480 {
+		t.Fatalf("beat = %+v", ib)
 	}
 }

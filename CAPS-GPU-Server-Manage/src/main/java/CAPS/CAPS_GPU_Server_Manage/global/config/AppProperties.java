@@ -20,7 +20,7 @@ import jakarta.validation.constraints.NotNull;
 public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup signup, @NotNull @Valid Auth auth,
 		@NotNull @Valid Access access, @NotNull @Valid Instance instance, @NotNull @Valid Tier tier,
 		@NotNull @Valid Node node, @NotNull @Valid Runner runner, @NotNull @Valid Credit credit,
-		@DefaultValue Push push, @DefaultValue Gateway gateway) {
+		@DefaultValue Push push, @DefaultValue Gateway gateway, @DefaultValue @Valid Storage storage) {
 
 	/**
 	 * 액세스 토큰의 서명 키와 토큰 유효 시간.
@@ -104,6 +104,10 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 		public Runner {
 			apiToken = apiToken == null || apiToken.isBlank() ? null : apiToken.strip();
 		}
+	}
+
+	/** 사용자 홈. 마지막으로 쓴 뒤 homeRetentionDays일이 지나고 쓰는 인스턴스가 없는 홈은 삭제를 요청한다. */
+	public record Storage(@DefaultValue("90") @Min(1) int homeRetentionDays) {
 	}
 
 	/**

@@ -28,6 +28,8 @@ tags:
   description: 내 정보 조회와 비밀번호 변경.
 - name: SSH 키
   description: 인스턴스에 접속할 때 사용할 공개 키의 등록과 삭제.
+- name: 홈
+  description: "인스턴스의 홈. 접속 이름마다 NAS에 하나씩 있고, 같은 이름으로 다시 만들면 이어받는다."
 - name: 인스턴스
   description: "내 인스턴스의 생성, 조회, 종료."
 - name: 티어
@@ -58,6 +60,8 @@ tags:
   description: "크레딧 부여와 조정, 전체 크레딧 내역."
 - name: "관리자: 이벤트"
   description: 이벤트 피드.
+- name: "관리자: 홈"
+  description: 모든 사용자의 홈과 삭제.
 - name: Runner 연동
   description: "GPU 서버마다 도는 Runner가 호출하는 API. 연결 보고는 공용 토큰으로, 나머지는 장비별 토큰으로 인증한다."
 - name: SSH 게이트웨이
@@ -401,6 +405,94 @@ paths:
             - `INVALID_NODE_STATE`: 현재 장비 상태에서는 처리할 수 없는 요청입니다.
             - `GPU_PLAN_TOO_LARGE`: 지정한 자리가 그래픽카드에 들어가지 않습니다.
             - `GPU_TIER_IN_USE`: 사용 중인 자리 수보다 적게 줄일 수 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/homes:
+    get:
+      tags:
+      - "관리자: 홈"
+      summary: 홈 목록
+      description: 모든 사용자의 홈과 소유자. 최근에 쓴 것부터 정렬한다.
+      operationId: adminListHomes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HomeResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/homes/{name}:
+    delete:
+      tags:
+      - "관리자: 홈"
+      summary: 홈 삭제
+      description: 홈의 파일을 모두 지우도록 요청한다. 이 홈을 쓰는 인스턴스가 실행 중이면 `409 HOME_IN_USE`다.
+      operationId: adminDeleteHome
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "202":
+          description: 접수됨
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeResponse"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "409":
+          description: "`HOME_IN_USE`: 이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요."
           content:
             application/json:
               schema:
@@ -2480,6 +2572,93 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/users/me/homes:
+    get:
+      tags:
+      - 홈
+      summary: 내 홈 목록
+      description: 접속 이름마다 하나씩 있는 홈(NAS에 보관)의 목록이다. 최근에 쓴 것부터 정렬한다.
+      operationId: listMyHomes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HomeResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/users/me/homes/{name}:
+    delete:
+      tags:
+      - 홈
+      summary: 내 홈 삭제
+      description: 홈의 파일을 모두 지우도록 요청한다. 이 홈을 쓰는 인스턴스가 실행 중이면 `409 HOME_IN_USE`다. 실제
+        삭제는 몇 초 안에 GPU 서버가 한다.
+      operationId: deleteMyHome
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "202":
+          description: 접수됨
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeResponse"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "409":
+          description: "`HOME_IN_USE`: 이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
   /api/v1/users/me/password:
     patch:
       tags:
@@ -2693,6 +2872,36 @@ paths:
             schema:
               $ref: "#/components/schemas/HeartbeatReport"
         required: true
+      responses:
+        "204":
+          description: 본문 없음
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: "`TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+      security:
+      - runner-token: []
+  /internal/runner/homes/{name}/deleted:
+    post:
+      tags:
+      - Runner 연동
+      summary: 홈 삭제 보고
+      description: 동기화의 `homesToDelete`에 있던 홈 이미지를 NAS에서 지웠다고 알린다.
+      operationId: runnerHomeDeleted
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
       responses:
         "204":
           description: 본문 없음
@@ -3135,6 +3344,7 @@ components:
           - INSTANCE_NAME_DUPLICATED
           - INSUFFICIENT_CREDIT
           - INVALID_INSTANCE_STATE
+          - HOME_IN_USE
           - INVALID_TRANSITION
           - ALREADY_PLACED
           - PLACEMENT_REFUSED
@@ -3802,6 +4012,12 @@ components:
         peakMib:
           type: integer
           format: int32
+        homeUsedMib:
+          type: integer
+          format: int32
+        homeTotalMib:
+          type: integer
+          format: int32
       required:
       - instanceId
     HeartbeatReport:
@@ -3820,6 +4036,49 @@ components:
             $ref: "#/components/schemas/NodeBeat"
       required:
       - nodes
+    HomeOwner:
+      type: object
+      description: 홈의 소유자. 관리자 API에만 포함한다
+      properties:
+        id:
+          type: integer
+          format: int64
+        studentNo:
+          type: string
+        name:
+          type: string
+    HomeResponse:
+      type: object
+      description: |-
+        사용자 홈. `name`은 접속 이름이고, 같은 이름으로 인스턴스를 만들면 이 홈을 이어받는다.
+        `sizeGb`는 홈의 크기(디스크 할당량), `usedMib`와 `totalMib`는 인스턴스가 실행 중일 때 Runner가 잰 사용량이다(한 번도 재지 않았으면 `null`).
+        `inUse`는 이 홈을 쓰는 활성 인스턴스가 있는지, `deleteRequestedAt`은 삭제를 요청한 시각이며 요청이 없으면 `null`이다.
+        `expiresAt`은 보존 기간이 끝나 삭제 요청이 자동으로 되는 시각이다.
+      properties:
+        name:
+          type: string
+        sizeGb:
+          type: integer
+          format: int32
+        usedMib:
+          type: integer
+          format: int32
+        totalMib:
+          type: integer
+          format: int32
+        lastUsedAt:
+          type: string
+          format: date-time
+        inUse:
+          type: boolean
+        deleteRequestedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        owner:
+          $ref: "#/components/schemas/HomeOwner"
     ImageKind:
       type: string
       description: "이미지 종류. `RUNTIME`은 실행용, `DEV`는 개발용(CUDA 컴파일러 포함)이다."
@@ -4724,6 +4983,14 @@ components:
             $ref: "#/components/schemas/SyncTierSlots"
         unavailableReason:
           type: string
+    SyncHome:
+      type: object
+      properties:
+        name:
+          type: string
+        sizeGb:
+          type: integer
+          format: int32
     SyncImageRef:
       type: object
       properties:
@@ -4814,6 +5081,8 @@ components:
         Runner가 실제 상태와 비교해 맞출 기대 상태 전체. `nodes`는 등록 대기 장비를 제외한 모든 장비, `instances`는 모든 활성 인스턴스다.
         `smallerToleranceMib`는 자리의 필요량 합계가 풀에 들어가는지 검사할 때 자리마다 허용하는 오차(MiB)다.
         `images`는 활성화된 이미지이며 Runner가 장비마다 미리 내려받아 둔다.
+        `homesToDelete`는 지워야 할 홈(접속 이름)이다. 쓰는 활성 인스턴스가 없고 보존 기간이 지났거나 소유자, 관리자가 삭제를 요청한 홈이다.
+        NAS를 붙인 Runner 하나가 지우고 `/internal/runner/homes/{name}/deleted`로 알린다.
       properties:
         serverTime:
           type: string
@@ -4837,6 +5106,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SyncImageRef"
+        homesToDelete:
+          type: array
+          items:
+            type: string
     SyncSpec:
       type: object
       description: |-
@@ -4869,6 +5142,8 @@ components:
           type: object
           additionalProperties:
             type: string
+        home:
+          $ref: "#/components/schemas/SyncHome"
     SyncTierSlots:
       type: object
       properties:

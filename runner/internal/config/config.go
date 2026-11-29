@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -72,10 +73,10 @@ type Central struct {
 	TokenFile string `json:"token_file"`
 	// NodeTokenFile is where the per-node token issued by the backend's
 	// connect is kept (mode 600). Empty = <state_dir>/node_token.
-	NodeTokenFile string `json:"node_token_file,omitempty"`
-	CAFile       string   `json:"ca_file,omitempty"`
-	PollInterval Duration `json:"poll_interval"`
-	Timeout      Duration `json:"timeout"`
+	NodeTokenFile string   `json:"node_token_file,omitempty"`
+	CAFile        string   `json:"ca_file,omitempty"`
+	PollInterval  Duration `json:"poll_interval"`
+	Timeout       Duration `json:"timeout"`
 	// OfflineAfter is how long without a successful sync before the runner
 	// reports itself disconnected. Running sessions are never touched.
 	OfflineAfter Duration `json:"offline_after"`
@@ -138,6 +139,25 @@ type Storage struct {
 	// storage; requests that ask for storage are then rejected.
 	Root   string `json:"root,omitempty"`
 	Target string `json:"target"`
+	// HomesDir (relative to Root) holds one ext4 image per home
+	// (internal/homes). Sessions with a home get it mounted as their home.
+	HomesDir string `json:"homes_dir,omitempty"`
+	// DatasetsRoot is the host mount point of the read-only datasets share;
+	// it is bound read-only at DatasetsTarget in every session. Empty = none.
+	DatasetsRoot   string `json:"datasets_root,omitempty"`
+	DatasetsTarget string `json:"datasets_target,omitempty"`
+}
+
+// HomesPath is the directory of the home images, or "" without a NAS.
+func (s Storage) HomesPath() string {
+	if s.Root == "" {
+		return ""
+	}
+	d := s.HomesDir
+	if d == "" {
+		d = "homes"
+	}
+	return filepath.Join(s.Root, d)
 }
 
 type Monitor struct {
@@ -225,7 +245,7 @@ func Default() Config {
 			RateLimitMbps:    16,
 			MinUID:           10000,
 		},
-		Storage: Storage{Target: "/data"},
+		Storage: Storage{Target: "/data", HomesDir: "homes", DatasetsTarget: "/datasets"},
 		Monitor: Monitor{
 			Interval:       Duration{100 * time.Millisecond},
 			Heartbeat:      Duration{5 * time.Second},

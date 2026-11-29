@@ -44,6 +44,7 @@ import CAPS.CAPS_GPU_Server_Manage.runner.dto.HeartbeatReport;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.NodeReply;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.StatusReply;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.StatusReport;
+import CAPS.CAPS_GPU_Server_Manage.storage.service.HomeService;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardPlan;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.ComputeMode;
 import lombok.RequiredArgsConstructor;
@@ -75,6 +76,7 @@ public class RunnerReportService {
 	private final InstanceService instanceService;
 	private final NodeService nodeService;
 	private final EventService eventService;
+	private final HomeService homeService;
 	private final AppProperties properties;
 	private final ObjectMapper objectMapper;
 	private final Clock clock;
@@ -343,8 +345,20 @@ public class RunnerReportService {
 			if (instance.isActive() && instance.getGpu() != null && instance.getGpu().getNode().getId().equals(nodeId)) {
 				HeartbeatReport.InstanceBeat beat = byId.get(instance.getId());
 				instance.recordUsage(beat.usedMib(), beat.peakMib(), now);
+				if (beat.homeUsedMib() != null) {
+					homeService.recordUsage(instance.getSshUsername(), beat.homeUsedMib(), beat.homeTotalMib());
+				}
 			}
 		}
+	}
+
+	// ── 홈 ──
+
+	/** NAS를 붙인 Runner가 삭제 목록의 홈 이미지를 지웠다. 홈은 장비에 묶이지 않으므로 어느 장비의 Runner든 보낼 수 있다. */
+	@Transactional
+	public void homeDeleted(RunnerNode runner, String name) {
+		log.info("홈 삭제 보고 home={} nodeId={}", name, runner.nodeId());
+		homeService.markDeleted(name);
 	}
 
 	// ── 측정 ──
