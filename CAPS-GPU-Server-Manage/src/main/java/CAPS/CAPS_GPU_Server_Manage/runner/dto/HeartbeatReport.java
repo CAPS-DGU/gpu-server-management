@@ -41,11 +41,13 @@ public record HeartbeatReport(
 			@Size(max = 30, message = "reason은 30자까지 보낼 수 있습니다.") String reason) {
 	}
 
-	/** 인스턴스 하나의 GPU 메모리 사용량(MiB). 호스트 NVML로 잰 값이다 */
+	/** 인스턴스 하나의 GPU 메모리 사용량(MiB, 호스트 NVML 기준)과, NAS 홈을 마운트했으면 홈의 사용량과 크기(MiB) */
 	@Schema(name = "HeartbeatInstance")
 	public record InstanceBeat(
 			@NotNull(message = "instanceId를 보내 주세요.") Long instanceId,
 			Integer usedMib,
-			Integer peakMib) {
+			Integer peakMib,
+			Integer homeUsedMib,
+			Integer homeTotalMib) {
 	}
 }
