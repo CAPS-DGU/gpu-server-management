@@ -1,0 +1,48 @@
+# 사용자 콘솔({$SITE_HOST})과 관리자 콘솔({$ADMIN_HOST}). 두 콘솔 모두 /api는 백엔드로 보낸다.
+# 인증서는 Caddy가 Let's Encrypt에서 이름마다 받는다(HTTP-01, 80번 포트).
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		X-Frame-Options "DENY"
+		defer
+	}
+	# Runner는 /internal/runner를 쓴다. 그 밖의 내부 경로(게이트웨이 경로 조회 등)와 actuator는 인터넷에 열지 않는다
+	handle /internal/runner/* {
+		reverse_proxy backend:8080
+	}
+	handle /internal/* {
+		respond 404
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+}
+
+{$SITE_HOST} {
+	import common
+	handle {
+		root * /srv/console
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$ADMIN_HOST} {
+	import common
+	handle {
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.{$SITE_HOST} {
+	redir https://{$SITE_HOST}{uri} permanent
+}
