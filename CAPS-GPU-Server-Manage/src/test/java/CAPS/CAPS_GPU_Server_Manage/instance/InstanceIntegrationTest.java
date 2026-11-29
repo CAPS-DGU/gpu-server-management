@@ -332,7 +332,9 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		call(researcher, get(INSTANCES + "/{id}", first))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.sshCommand").value("ssh instcount@gpu.test.example"))
-				.andExpect(jsonPath("$.connection.jupyterUrl").isNotEmpty());
+				.andExpect(jsonPath("$.connection.sshConfig").isNotEmpty())
+				// 노트북 주소는 노트북 터널이 있는 인스턴스에만 있다(NotebookIntegrationTest). 이 인스턴스는 터널 없이 넣었다
+				.andExpect(jsonPath("$.connection.jupyterUrl").doesNotExist());
 		call(admin, get(INSTANCES + "/{id}", first))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("RUNNING"))

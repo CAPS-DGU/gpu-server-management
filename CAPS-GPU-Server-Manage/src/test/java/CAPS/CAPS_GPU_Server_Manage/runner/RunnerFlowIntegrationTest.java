@@ -142,6 +142,9 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andReturn().getResponse().getContentAsString();
 		int tunnelPort = JsonPath.read(placed, "$.tunnelPort");
 		assertThat(tunnelPort).isBetween(20000, 29999);
+		// 노트북이 켜진 인스턴스(기본값)는 노트북 터널 포트도 받는다
+		int notebookTunnelPort = JsonPath.read(placed, "$.notebookTunnelPort");
+		assertThat(notebookTunnelPort).isBetween(30000, 39999);
 		report(token, instanceId, provisioning(0, "GPU-flow-1-0"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.tunnelPort").value(tunnelPort));
@@ -159,6 +162,8 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.instances[0].placement.nodeId").value(nodeId))
 				.andExpect(jsonPath("$.instances[0].placement.gpuIndex").value(0))
 				.andExpect(jsonPath("$.instances[0].tunnelPort").value(tunnelPort))
+				.andExpect(jsonPath("$.instances[0].notebookTunnelPort").value(notebookTunnelPort))
+				.andExpect(jsonPath("$.instances[0].spec.notebook.basePath").value("/i/" + instanceId + "/"))
 				.andExpect(jsonPath("$.instances[0].spec.vramLimitMib").value(3792))
 				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].used").value(1));
 

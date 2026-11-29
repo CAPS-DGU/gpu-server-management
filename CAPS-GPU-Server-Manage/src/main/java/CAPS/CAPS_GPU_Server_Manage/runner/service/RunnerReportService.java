@@ -183,8 +183,10 @@ public class RunnerReportService {
 				? computeLimitOf(card.getId(), tierId, line)
 				: null;
 		int tunnelPort = tunnelPortOf(instance.getId());
+		Integer notebookTunnelPort = instance.isJupyterEnabled() && properties.notebook().enabled()
+				? notebookTunnelPortOf(instance.getId()) : null;
 		InstanceService.Transit result = instanceService.transit(instance.getId(), InstanceTransition
-				.provisioning(new InstanceTransition.Placement(card, vramLimitMib, computeLimitPct, tunnelPort)));
+				.provisioning(new InstanceTransition.Placement(card, vramLimitMib, computeLimitPct, tunnelPort, notebookTunnelPort)));
 		if (!result.applied()) {
 			throw invalidTransition(result.from(), InstanceStatus.PROVISIONING);
 		}
@@ -223,11 +225,25 @@ public class RunnerReportService {
 		throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "터널 포트가 모두 사용 중입니다.");
 	}
 
+	/** JupyterLab의 터널 포트. SSH 터널 포트와 같은 방식으로 노트북 포트 범위(app.notebook)에서 정한다 */
+	private int notebookTunnelPortOf(Long instanceId) {
+		int start = properties.notebook().tunnelPortStart();
+		int size = properties.notebook().tunnelPortEnd() - start + 1;
+		int first = (int) (instanceId % size);
+		for (int i = 0; i < size; i++) {
+			int port = start + (first + i) % size;
+			if (!instanceRepository.existsActiveByNotebookTunnelPort(port)) {
+				return port;
+			}
+		}
+		throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "노트북 터널 포트가 모두 사용 중입니다.");
+	}
+
 	private StatusReply reply(Instance instance) {
 		Desired desired = desiredOf(instance.getStatus());
 		if (instance.getStatus() == InstanceStatus.PROVISIONING) {
 			return new StatusReply(instance.getId(), instance.getStatus(), desired, instance.getComputeLimitPct(),
-					instance.getVramLimitMib(), instance.getTunnelPort());
+					instance.getVramLimitMib(), instance.getTunnelPort(), instance.getNotebookTunnelPort());
 		}
 		return new StatusReply(instance.getId(), instance.getStatus(), desired);
 	}

@@ -74,7 +74,7 @@ class PasswordAttemptLimiterTest {
 	private static AppProperties settings(int perAccount, int perIp) {
 		AppProperties.Auth auth = new AppProperties.Auth(false,
 				new AppProperties.Auth.PasswordAttempts(Duration.ofMinutes(15), perAccount, perIp));
-		return new AppProperties(null, null, auth, null, null, null, null, null, null, null, null, null);
+		return new AppProperties(null, null, auth, null, null, null, null, null, null, null, null, null, null);
 	}
 
 	/** 테스트에서 시간을 건너뛸 수 있는 Clock */

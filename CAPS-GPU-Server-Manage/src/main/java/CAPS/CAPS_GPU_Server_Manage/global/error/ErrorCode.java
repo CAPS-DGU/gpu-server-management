@@ -53,6 +53,8 @@ public enum ErrorCode {
 	INSUFFICIENT_CREDIT(HttpStatus.CONFLICT, "크레딧이 부족합니다."),
 	INVALID_INSTANCE_STATE(HttpStatus.CONFLICT, "현재 인스턴스 상태에서는 처리할 수 없는 요청입니다."),
 	HOME_IN_USE(HttpStatus.CONFLICT, "이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요."),
+	/** 노트북을 열 수 없는 인스턴스(실행 중이 아니거나 노트북이 없음) */
+	NOTEBOOK_UNAVAILABLE(HttpStatus.CONFLICT, "이 인스턴스에서는 지금 노트북을 열 수 없습니다."),
 	/** Runner의 상태 보고가 현재 상태에서 허용되지 않는 전이일 때 */
 	INVALID_TRANSITION(HttpStatus.CONFLICT, "현재 인스턴스 상태에서 허용되지 않는 보고입니다."),
 	/** 다른 그래픽카드가 이미 선점한 인스턴스를 선점하려 할 때(backend-integration.md 2번) */

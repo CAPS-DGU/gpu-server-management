@@ -50,4 +50,7 @@ public interface InstanceRepositoryCustom {
 
 	/** 활성 인스턴스가 이 터널 포트를 쓰고 있는지 */
 	boolean existsActiveByTunnelPort(int tunnelPort);
+
+	/** 노트북 터널 포트를 쓰는 활성 인스턴스가 있는지 */
+	boolean existsActiveByNotebookTunnelPort(int notebookTunnelPort);
 }

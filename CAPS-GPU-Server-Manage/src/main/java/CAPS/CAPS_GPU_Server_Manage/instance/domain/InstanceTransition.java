@@ -32,11 +32,19 @@ public record InstanceTransition(InstanceStatus to, EndReason endReason, String 
 			RUNNING, EnumSet.of(STOPPING, STOPPED, LOST),
 			STOPPING, EnumSet.of(STOPPED, LOST));
 
-	/** 배치 결과: 배치된 카드, 메모리 제한값(가용 크기 + 카드 모델의 손실), 배치된 자리의 연산 상한(제한을 끈 티어면 null), 역방향 터널 포트 */
-	public record Placement(Gpu gpu, int vramLimitMib, Integer computeLimitPct, Integer tunnelPort) {
+	/**
+	 * 배치 결과: 배치된 카드, 메모리 제한값(가용 크기 + 카드 모델의 손실), 배치된 자리의 연산 상한(제한을 끈 티어면 null),
+	 * 역방향 터널 포트, JupyterLab의 터널 포트(노트북이 없으면 null)
+	 */
+	public record Placement(Gpu gpu, int vramLimitMib, Integer computeLimitPct, Integer tunnelPort, Integer notebookTunnelPort) {
 
 		public Placement {
 			Objects.requireNonNull(gpu, "gpu");
+		}
+
+		/** 노트북이 없는 배치 */
+		public Placement(Gpu gpu, int vramLimitMib, Integer computeLimitPct, Integer tunnelPort) {
+			this(gpu, vramLimitMib, computeLimitPct, tunnelPort, null);
 		}
 
 		/** 터널 포트가 없는 배치(작업 실행처럼 접속이 없는 경우와 테스트) */
