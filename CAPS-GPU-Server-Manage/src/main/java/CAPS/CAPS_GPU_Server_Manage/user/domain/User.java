@@ -2,6 +2,7 @@ package CAPS.CAPS_GPU_Server_Manage.user.domain;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import org.hibernate.annotations.DynamicUpdate;
 
@@ -104,6 +105,10 @@ public class User {
 	@Column(name = "totp_enabled_at")
 	private Instant totpEnabledAt;
 
+	/** 이용 기간이 끝나는 날(서울 날짜, 그날까지 이용). null이면 끝이 없다 */
+	@Column(name = "access_until")
+	private LocalDate accessUntil;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -176,6 +181,16 @@ public class User {
 
 	public void rename(String name) {
 		this.name = name;
+	}
+
+	/** 이용 기간을 정하거나(연장 포함) 없앤다(null) */
+	public void changeAccessUntil(LocalDate accessUntil) {
+		this.accessUntil = accessUntil;
+	}
+
+	/** today(서울 날짜)에 이용 기간이 끝났는가. 끝나는 날 당일까지는 쓸 수 있다 */
+	public boolean accessEndedOn(LocalDate today) {
+		return accessUntil != null && today.isAfter(accessUntil);
 	}
 
 	/** 계정을 비활성화하거나(DISABLED) 다시 활성화한다(ACTIVE). 승인은 approve로 한다. */
