@@ -40,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 장비: 목록, 등록, 수정, 재측정 접수, 운영 시작, 비우기와 해제, 삭제. 그리고 카드 조회와 잠금.
- * 장비 행은 서버의 연결 보고가, 카드 행은 측정 보고가 만든다(RunnerReportService의 connect와 reportCalibration, 아직 구현하지 않았다). 여기서는 만들지 않는다.
+ * 장비 행은 서버의 연결 보고가, 카드 행은 측정 보고가 만든다(RunnerReportService의 connect와 reportCalibration). 여기서는 만들지 않는다.
  * 카드에 지정한 자리는 tier 도메인이 수정한다. 이 Service는 tier의 Service를 호출하지 않고,
  * 자리를 조회할 때는 자기 Repository를, 계산할 때는 tier 도메인의 상태 없는 함수를 사용한다.
  */
@@ -192,6 +192,18 @@ public class NodeService {
 	}
 
 	/**
+	 * 장비별 토큰을 무효로 한다. 이전 토큰으로 오는 Runner의 보고는 401이 되고, Runner가 다음에 연결 보고를 보내면 새 토큰을 받는다.
+	 * Runner가 토큰을 잃었거나(설치를 다시 했을 때) 토큰이 샜을 때 쓴다. 실행 중인 인스턴스는 건드리지 않는다.
+	 */
+	@Transactional
+	public NodeResponse revokeToken(Long adminId, Long nodeId) {
+		Node node = lock(nodeId);
+		node.revokeToken();
+		log.info("장비 토큰 초기화 nodeId={} adminId={}", nodeId, adminId);
+		return toResponse(node);
+	}
+
+	/**
 	 * 장비를 삭제한다. 카드를 먼저 삭제하고(카드에 지정한 자리는 DB가 함께 삭제한다) 장비를 삭제한다.
 	 * 이 장비의 카드에 배치된 적이 있는 인스턴스가 하나라도 있으면(끝난 인스턴스 포함) 외래 키 제약 때문에 삭제가 실패하고, 그때는 409 NODE_IN_USE를 반환한다.
 	 * 등록 대기 장비는 카드도 인스턴스도 없어 항상 삭제할 수 있다. 삭제된 장비의 이벤트는 남고 장비 컬럼만 비워진다.
@@ -263,7 +275,7 @@ public class NodeService {
 	}
 
 	/**
-	 * 사용자에게 열려 있는 자리. 온라인이고 운영 중(ACTIVE)인 장비마다 티어별 자리를 구한 것이다.
+	 * 사용자에게 열려 있는 자리. 온라인이고 운영 중(ACTIVE)인 장비마다, 쓸 수 있는 카드의 티어별 자리를 구한 것이다.
 	 * 한 티어의 자리가 여러 장비에 있으면 장비마다 하나씩 나온다. 합산은 호출하는 쪽에서 한다.
 	 */
 	@Transactional(readOnly = true)
@@ -272,6 +284,8 @@ public class NodeService {
 		Map<Long, List<CardSnapshot>> open = snapshots(gpuRepository.findAllWithNodeAndModel(null),
 				nodeRepository.findCardSeats(null), now).stream()
 				.filter(card -> card.node().status() == NodeStatus.ACTIVE && card.node().online())
+				// Runner가 배치에 쓸 수 없다고 알린 카드(Xid, 소유 연구실의 사용 등)의 자리는 열린 자리로 세지 않는다
+				.filter(card -> card.gpu().isAvailable())
 				.collect(Collectors.groupingBy(card -> card.node().id(), LinkedHashMap::new, Collectors.toList()));
 		Map<Long, Long> activeInstances = nodeRepository.countActiveInstancesByNode();
 		return open.entrySet().stream()

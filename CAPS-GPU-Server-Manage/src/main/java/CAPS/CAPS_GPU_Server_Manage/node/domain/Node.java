@@ -4,6 +4,8 @@ import java.time.Instant;
 
 import org.hibernate.annotations.DynamicUpdate;
 
+import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,7 +25,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 장비(GPU 서버). 행은 관리자가 만들지 않고 서버의 연결 보고가 만든다(RunnerReportService.connect, 아직 구현하지 않았다).
+ * 장비(GPU 서버). 행은 관리자가 만들지 않고 서버의 연결 보고가 만든다(RunnerReportService.connect).
  * 그 뒤 관리자가 등록하고, 측정이 끝나고, 운영을 시작해야 사용자에게 열린다.
  * 수정할 때는 바뀐 컬럼만 저장한다(@DynamicUpdate). 관리자의 수정이 그사이 들어온 보고 시각을 예전 값으로 되돌리지 않는다.
  */
@@ -68,7 +70,7 @@ public class Node {
 	@Column(name = "disk_gb")
 	private Integer diskGb;
 
-	/** 동시 인스턴스 상한. 관리자가 정하지 않았으면 측정 보고가 권고값을 넣는다(아직 구현하지 않았다). null이면 자리 계산에 상한을 적용하지 않는다 */
+	/** 동시 인스턴스 상한. 관리자가 정하지 않았으면 측정 보고가 권고값을 넣는다. null이면 자리 계산에 상한을 적용하지 않는다 */
 	@Column(name = "max_instances")
 	private Integer maxInstances;
 
@@ -89,12 +91,103 @@ public class Node {
 	@Column(name = "last_heartbeat_at")
 	private Instant lastHeartbeatAt;
 
+	/** 장비별 토큰의 SHA-256(16진수). 원문은 저장하지 않는다. 비어 있으면 다음 연결 보고가 새 토큰을 발급한다 */
+	@Column(name = "token_hash", unique = true, length = 64)
+	private String tokenHash;
+
+	@Column(name = "token_issued_at")
+	private Instant tokenIssuedAt;
+
 	/** 서버가 처음 연결된 시각 */
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
+
+	/** 서버가 처음 연결했다. 등록 대기(DISCOVERED) 장비를 만든다. 이름은 서버의 호스트 이름이고, 같은 이름의 장비가 있으면 호출하는 쪽이 뒤에 번호를 붙여 넘긴다. */
+	public static Node discovered(String machineId, String name, String host, Instant now) {
+		Node node = new Node();
+		node.machineId = machineId;
+		node.name = name;
+		node.host = host;
+		node.status = NodeStatus.DISCOVERED;
+		node.lastHeartbeatAt = now;
+		return node;
+	}
+
+	/** 연결 보고의 값으로 서버 정보를 바꾼다. 상태, 이름, 소유 연구실, 동시 인스턴스 상한은 그대로 둔다. */
+	public void recordConnect(String host, String driverVersion, Integer cpuCores, Integer ramMib, Integer diskGb,
+			String reportedGpus, Instant now) {
+		this.host = host;
+		if (driverVersion != null) {
+			this.driverVersion = driverVersion;
+		}
+		if (cpuCores != null) {
+			this.cpuCores = cpuCores;
+		}
+		if (ramMib != null) {
+			this.ramMib = ramMib;
+		}
+		if (diskGb != null) {
+			this.diskGb = diskGb;
+		}
+		this.reportedGpus = reportedGpus;
+		this.lastHeartbeatAt = now;
+	}
+
+	/** 장비별 토큰을 발급했다. 원문이 아니라 해시를 받는다 */
+	public void issueToken(String tokenHash, Instant now) {
+		this.tokenHash = tokenHash;
+		this.tokenIssuedAt = now;
+	}
+
+	/** 장비별 토큰을 무효로 한다. 이전 토큰으로 오는 보고는 401이 되고, 다음 연결 보고가 새 토큰을 받는다 */
+	public void revokeToken() {
+		this.tokenHash = null;
+		this.tokenIssuedAt = null;
+	}
+
+	public boolean hasToken() {
+		return tokenHash != null;
+	}
+
+	/**
+	 * 측정 결과를 반영한다. 측정 중(PENDING)인 장비만 받는다. 운영 전(READY)이 되고, 동시 인스턴스 상한은 관리자가 정한 값이 없을 때만 권고값으로 채운다.
+	 */
+	public void calibrated(String driverVersion, Integer cpuCores, Integer ramMib, Integer diskGb,
+			Integer recommendedMaxInstances, Instant now) {
+		requirePending();
+		this.status = NodeStatus.READY;
+		this.calibratedAt = now;
+		if (driverVersion != null) {
+			this.driverVersion = driverVersion;
+		}
+		if (cpuCores != null) {
+			this.cpuCores = cpuCores;
+		}
+		if (ramMib != null) {
+			this.ramMib = ramMib;
+		}
+		if (diskGb != null) {
+			this.diskGb = diskGb;
+		}
+		if (maxInstances == null && recommendedMaxInstances != null && recommendedMaxInstances > 0) {
+			this.maxInstances = recommendedMaxInstances;
+		}
+	}
+
+	/** 측정에 실패했다. 측정 중(PENDING)인 장비만 받는다 */
+	public void calibrationFailed() {
+		requirePending();
+		this.status = NodeStatus.CALIBRATION_FAILED;
+	}
+
+	private void requirePending() {
+		if (status != NodeStatus.PENDING) {
+			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "측정 중인 장비만 측정 결과를 보고할 수 있습니다.");
+		}
+	}
 
 	/** 등록 대기 장비를 등록한다. 이름과 소유 연구실을 정하고 측정을 기다린다. */
 	public void register(String name, Lab lab, Instant now) {

@@ -101,6 +101,15 @@ public class AdminNodeController {
 		return nodeService.resume(admin.userId(), nodeId);
 	}
 
+	@Operation(operationId = "adminRevokeNodeToken", summary = "장비 토큰 초기화", description = """
+			장비별 토큰을 무효로 한다. 이전 토큰으로 오는 Runner의 보고는 `401`이 되고, Runner가 다음 연결 보고에서 새 토큰을 받는다.
+			Runner를 다시 설치해 토큰을 잃었거나 토큰이 샜을 때 사용한다. 실행 중인 인스턴스는 그대로다.""")
+	@ApiErrors({ ErrorCode.NOT_FOUND })
+	@PostMapping("/{nodeId}/token/revoke")
+	public NodeResponse revokeToken(@AuthenticationPrincipal AuthUser admin, @PathVariable Long nodeId) {
+		return nodeService.revokeToken(admin.userId(), nodeId);
+	}
+
 	@Operation(operationId = "adminDeleteNode", summary = "장비 삭제", description = """
 			등록 대기 장비는 언제든, 그 밖의 장비는 인스턴스 이력이 없을 때만 삭제할 수 있다.""")
 	@ApiErrors({ ErrorCode.NOT_FOUND, ErrorCode.NODE_IN_USE })

@@ -1,29 +1,129 @@
 package CAPS.CAPS_GPU_Server_Manage.runner.service;
 
-import org.springframework.stereotype.Service;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.global.security.RunnerNode;
+import CAPS.CAPS_GPU_Server_Manage.image.repository.ImageRepository;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
+import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
+import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
+import CAPS.CAPS_GPU_Server_Manage.node.domain.GpuModel;
+import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
+import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
+import CAPS.CAPS_GPU_Server_Manage.node.repository.GpuRepository;
+import CAPS.CAPS_GPU_Server_Manage.node.repository.NodeRepository;
+import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncGpu;
+import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncInstance;
+import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncNode;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncResponse;
+import CAPS.CAPS_GPU_Server_Manage.runner.dto.SyncSpec;
+import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardSeat;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.SshKey;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import CAPS.CAPS_GPU_Server_Manage.user.repository.SshKeyRepository;
+import lombok.RequiredArgsConstructor;
 
 /**
- * Runner에 전달하는 기대 상태. Runner가 2초마다 가져가 실제 상태와 비교한다.
- * 지금은 뼈대만 있다. 경로와 인증, 응답 형식만 있고 내용은 아직 만들지 않는다.
+ * Runner에 전달하는 기대 상태. 장비마다 도는 Runner가 2초마다 가져가 실제 상태와 비교한다.
+ * 장비별 토큰으로 호출하므로 그 장비의 것만 돌려준다: 장비와 카드, 그 장비에 배치된 활성 인스턴스, 그리고 장비가 운영 중이고 온라인이면
+ * 아직 배치되지 않은 접수 상태 인스턴스 중 그 장비의 카드에 자리가 있는 티어의 것(backend-integration.md 1번).
+ * 배치 전 인스턴스는 여러 장비에 함께 보일 수 있고, 먼저 선점(PROVISIONING)한 장비가 가져간다.
+ * 쿼리 수가 장비나 인스턴스 수에 따라 늘지 않게 한다.
  */
 @Service
+@RequiredArgsConstructor
 public class RunnerSyncService {
 
-	/**
-	 * 장비 목록과 활성 인스턴스의 기대 상태 전체를 반환한다. 구현할 때 할 일:
-	 * - 등록된 장비(등록 대기 제외)와 카드, 카드를 나눈 결과(티어별 자리 수)를 쿼리 하나로 조회한다
-	 * - 활성 인스턴스를 사용자, 티어, 이미지와 조인해 한 번에 조회한다
-	 * - 활성 인스턴스 소유자의 SSH 공개 키를 사용자 id 목록으로 한 번에 조회한다
-	 * - 모델별 상수(손실, 여유분)와 활성화된 이미지의 참조를 각각 한 번 조회한다
-	 * - desired는 STOPPING이면 STOPPED, 그 밖의 활성 상태는 RUNNING으로 설정한다
-	 * - spec의 vramLimitMib와 computeLimitPct는 인스턴스에 기록해 둔 값을 그대로 반환한다(배치 전에는 null)
-	 * 쿼리 수가 장비나 인스턴스 수에 따라 늘지 않게 한다.
-	 */
-	public SyncResponse sync() {
-		throw new ApiException(ErrorCode.NOT_IMPLEMENTED);
+	private final NodeRepository nodeRepository;
+	private final GpuRepository gpuRepository;
+	private final InstanceRepository instanceRepository;
+	private final SshKeyRepository sshKeyRepository;
+	private final ImageRepository imageRepository;
+	private final AppProperties properties;
+	private final Clock clock;
+
+	@Transactional(readOnly = true)
+	public SyncResponse sync(RunnerNode runner) {
+		Instant now = clock.instant();
+		// 필터가 토큰으로 장비를 찾은 뒤 그사이 장비가 삭제됐으면 토큰도 함께 없어진 것이다
+		Node node = nodeRepository.findById(runner.nodeId()).orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
+		List<Gpu> gpus = gpuRepository.findAllWithNodeAndModel(node.getId()).stream()
+				.sorted(Comparator.comparingInt(Gpu::getDeviceIndex))
+				.toList();
+		Map<Long, List<CardSeat>> seatsByGpu = nodeRepository.findCardSeats(node.getId()).stream()
+				.collect(Collectors.groupingBy(CardSeat::gpuId));
+
+		List<SyncGpu> syncGpus = gpus.stream()
+				.map(gpu -> new SyncGpu(gpu.getDeviceIndex(), gpu.getUuid(),
+						seatsByGpu.getOrDefault(gpu.getId(), List.of()).stream()
+								.map(seat -> new SyncGpu.TierSlots(seat.tierId(), seat.slots(), seat.used()))
+								.toList(),
+						gpu.getUnavailableReason()))
+				.toList();
+		SyncNode syncNode = new SyncNode(node.getId(), node.getName(), node.getHost(), node.getStatus(),
+				node.getLab() == null ? null : node.getLab().getId(), node.getMaxInstances(), syncGpus);
+
+		// 배치 전 인스턴스는 운영 중이고 온라인인 장비에만, 그 장비의 쓸 수 있는 카드에 자리가 있는 티어의 것만 보낸다
+		boolean accepting = node.getStatus() == NodeStatus.ACTIVE
+				&& node.isOnline(now, properties.node().offlineSeconds());
+		Set<Long> tierIds = !accepting ? Set.of()
+				: gpus.stream()
+						.filter(Gpu::isAvailable)
+						.flatMap(gpu -> seatsByGpu.getOrDefault(gpu.getId(), List.of()).stream())
+						.map(CardSeat::tierId)
+						.collect(Collectors.toSet());
+		List<Instance> instances = instanceRepository.findForRunner(node.getId(), tierIds);
+		Map<Long, List<String>> keys = sshKeyRepository
+				.findByUserIdInOrderByUserIdAscIdAsc(instances.stream().map(i -> i.getUser().getId()).distinct().toList())
+				.stream()
+				.collect(Collectors.groupingBy(SshKey::getUserId, Collectors.mapping(SshKey::getPublicKey, Collectors.toList())));
+
+		List<SyncInstance> syncInstances = instances.stream()
+				.map(instance -> toSync(instance, keys.getOrDefault(instance.getUser().getId(), List.of())))
+				.toList();
+
+		List<SyncResponse.GpuModelConstants> models = gpus.stream()
+				.map(Gpu::getModel)
+				.collect(Collectors.toMap(GpuModel::getName, model -> model, (a, b) -> a, LinkedHashMap::new))
+				.values().stream()
+				.map(model -> new SyncResponse.GpuModelConstants(model.getName(), model.getLossMib(), model.getMarginMib()))
+				.toList();
+		List<SyncResponse.ImageRef> images = imageRepository.findAllInListOrder(true).stream()
+				.map(image -> new SyncResponse.ImageRef(image.getId(), image.getReference()))
+				.toList();
+		return new SyncResponse(now, List.of(syncNode), syncInstances, properties.tier().smallerToleranceMib(), models,
+				images);
+	}
+
+	private static SyncInstance toSync(Instance instance, List<String> sshPublicKeys) {
+		User user = instance.getUser();
+		Gpu gpu = instance.getGpu();
+		SyncInstance.Placement placement = gpu == null ? null
+				: new SyncInstance.Placement(gpu.getNode().getId(), gpu.getDeviceIndex(), gpu.getUuid());
+		SyncSpec spec = new SyncSpec(instance.getSshUsername(),
+				new SyncSpec.SpecUser(user.getId(), user.getStudentNo(), user.getLab() == null ? null : user.getLab().getId(),
+						instance.uid()),
+				instance.getImageReference(), instance.getTier().getId(), instance.getUsableMib(),
+				instance.getVramLimitMib(), instance.getComputeLimitPct(), instance.getDiskQuotaGb(),
+				instance.getJupyterToken() == null ? Map.of() : Map.of("JUPYTER_TOKEN", instance.getJupyterToken()));
+		boolean stopping = instance.getStatus() == InstanceStatus.STOPPING;
+		return new SyncInstance(instance.getId(), instance.getStatus(), RunnerReportService.desiredOf(instance.getStatus()),
+				instance.getCreatedAt(), placement, instance.getTunnelPort(), spec,
+				new SyncInstance.Tools(instance.isJupyterEnabled(), instance.isTensorboardEnabled()), sshPublicKeys,
+				stopping ? instance.getEndReason() : null);
 	}
 }

@@ -54,6 +54,19 @@ public final class EventMessages {
 		return "%s 보고 재개".formatted(nodeName);
 	}
 
+	public static String nodeConnected(String nodeName) {
+		return "%s 연결: 등록 대기".formatted(nodeName);
+	}
+
+	public static String nodeCalibrated(String nodeName, int gpus) {
+		return "%s 측정 완료: 그래픽카드 %d장".formatted(nodeName, gpus);
+	}
+
+	/** Runner가 보낸 오류 내용은 문장에 넣지 않고 상세 정보(payload)에 남긴다 */
+	public static String nodeCalibrationFailed(String nodeName) {
+		return "%s 측정 실패".formatted(nodeName);
+	}
+
 	/** 신청을 거절하면 계정이 삭제되므로, 누구의 신청이었는지를 문장에 남겨 둔다 */
 	public static String signupRequested(String studentNo, String name) {
 		return "가입 신청: %s %s".formatted(studentNo, name);

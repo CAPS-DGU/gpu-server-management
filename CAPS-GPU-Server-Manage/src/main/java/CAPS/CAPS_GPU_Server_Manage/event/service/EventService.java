@@ -18,6 +18,7 @@ import CAPS.CAPS_GPU_Server_Manage.event.repository.EventRepository;
 import CAPS.CAPS_GPU_Server_Manage.global.response.PageResponse;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
+import CAPS.CAPS_GPU_Server_Manage.runner.dto.CalibrationReport;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -76,6 +77,36 @@ public class EventService {
 	public void recordNodeOnline(Node node) {
 		save(EventType.NODE_ONLINE, node, null, null, EventMessages.nodeOnline(node.getName()),
 				Map.of("lastHeartbeatAt", node.getLastHeartbeatAt()));
+	}
+
+	/** 등록되지 않은 서버가 처음 연결했다. 관리자 피드에만 남는다. */
+	@Transactional
+	public void recordNodeConnected(Node node) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("host", node.getHost());
+		if (node.getReportedGpus() != null) {
+			payload.put("reportedGpus", node.getReportedGpus());
+		}
+		save(EventType.NODE_CONNECTED, node, null, null, EventMessages.nodeConnected(node.getName()), payload);
+	}
+
+	/** 측정이 끝났다. 측정 원본값(Runner의 보고)을 상세 정보에 남긴다. */
+	@Transactional
+	public void recordNodeCalibrated(Node node, CalibrationReport report) {
+		save(EventType.NODE_CALIBRATED, node, null, null,
+				EventMessages.nodeCalibrated(node.getName(), report.gpus() == null ? 0 : report.gpus().size()),
+				Map.of("report", report));
+	}
+
+	/** 측정에 실패했다. Runner가 보낸 오류 내용은 상세 정보에만 남긴다. */
+	@Transactional
+	public void recordNodeCalibrationFailed(Node node, String error) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		if (error != null) {
+			payload.put("error", error);
+		}
+		save(EventType.NODE_CALIBRATION_FAILED, node, null, null, EventMessages.nodeCalibrationFailed(node.getName()),
+				payload);
 	}
 
 	/** 크레딧이 1시간 안에 소진된다고 사용자에게 알린다. 판정에 사용한 값을 상세 정보에 남긴다. */

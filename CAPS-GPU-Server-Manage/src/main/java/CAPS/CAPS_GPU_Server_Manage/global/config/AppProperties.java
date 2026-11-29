@@ -9,6 +9,7 @@ import org.springframework.validation.annotation.Validated;
 
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -82,8 +83,12 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	 * apiToken은 Runner가 Runner 연동 API(/internal/runner/**)를 호출할 때 보내는 토큰이다.
 	 * 비밀 값이라 기본값이 없고, 설정하지 않은 백엔드는 Runner 연동 API 요청을 모두 거절한다.
 	 * 길이(32자 이상)는 서명 키와 같은 이유로 여기서 검사하지 않고, 토큰을 사용하는 SecurityConfig가 검사한다.
+	 * 이 토큰은 연결 보고에만 쓰고, 그 밖의 Runner 연동 API는 연결 보고로 발급한 장비별 토큰으로 호출한다.
+	 * tunnelPortStart ~ tunnelPortEnd는 인스턴스의 역방향 터널이 EC2 루프백에서 쓰는 포트 범위다.
 	 */
-	public record Runner(@Min(1) int requestTimeoutSeconds, String apiToken) {
+	public record Runner(@Min(1) int requestTimeoutSeconds, String apiToken,
+			@DefaultValue("20000") @Min(1024) @Max(65535) int tunnelPortStart,
+			@DefaultValue("29999") @Min(1024) @Max(65535) int tunnelPortEnd) {
 
 		/** 빈 값도 설정하지 않은 것으로 본다. */
 		public Runner {

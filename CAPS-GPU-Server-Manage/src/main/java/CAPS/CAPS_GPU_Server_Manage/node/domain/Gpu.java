@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 그래픽카드(장치). 나눠 줄 수 있는 양(풀)은 장비가 아니라 카드 단위로 관리한다.
- * 카드를 어떻게 나눴는지는 tier 도메인의 GpuTier에 있다. 행은 측정 보고가 만든다(RunnerReportService.reportCalibration, 아직 구현하지 않았다).
+ * 카드를 어떻게 나눴는지는 tier 도메인의 GpuTier에 있다. 행은 측정 보고가 만든다(RunnerReportService.reportCalibration).
  */
 @Entity
 @Table(name = "gpu")
@@ -50,8 +50,41 @@ public class Gpu {
 	@Column(name = "pool_mib", nullable = false)
 	private int poolMib;
 
+	/** 지금 배치에 쓸 수 없는 이유. Runner가 하트비트로 알린다. null이면 쓸 수 있다 */
+	@Column(name = "unavailable_reason", length = 30)
+	private String unavailableReason;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
+
+	/** 측정 보고가 처음 본 카드 */
+	public static Gpu of(Node node, GpuModel model, int deviceIndex, String uuid, int poolMib) {
+		Gpu gpu = new Gpu();
+		gpu.node = node;
+		gpu.model = model;
+		gpu.deviceIndex = deviceIndex;
+		gpu.uuid = uuid;
+		gpu.poolMib = poolMib;
+		return gpu;
+	}
+
+	/** 다시 측정한 값으로 바꾼다. 카드에 지정한 자리는 그대로다 */
+	public void recalibrate(GpuModel model, String uuid, int poolMib) {
+		this.model = model;
+		if (uuid != null) {
+			this.uuid = uuid;
+		}
+		this.poolMib = poolMib;
+	}
+
+	/** Runner가 알린 카드 상태. reason이 null이면 쓸 수 있는 카드다 */
+	public void markUnavailable(String reason) {
+		this.unavailableReason = reason;
+	}
+
+	public boolean isAvailable() {
+		return unavailableReason == null;
+	}
 
 	@PrePersist
 	void onCreate() {

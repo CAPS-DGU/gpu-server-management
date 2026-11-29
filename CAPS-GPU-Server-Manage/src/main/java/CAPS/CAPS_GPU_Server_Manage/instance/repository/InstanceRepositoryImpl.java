@@ -8,6 +8,7 @@ import static CAPS.CAPS_GPU_Server_Manage.tier.domain.QTier.tier;
 import static CAPS.CAPS_GPU_Server_Manage.user.domain.QUser.user;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -161,5 +162,42 @@ public class InstanceRepositoryImpl implements InstanceRepositoryCustom {
 						instance.createdAt.lt(createdBefore))
 				.orderBy(instance.id.asc())
 				.fetch();
+	}
+
+	@Override
+	public List<Instance> findForRunner(Long nodeId, Collection<Long> tierIds) {
+		// gpu는 아래의 leftJoin 별칭이다. 배치 전(gpu가 없는) 인스턴스도 결과에 남는다
+		BooleanExpression onNode = gpu.node.id.eq(nodeId);
+		BooleanExpression waiting = tierIds.isEmpty() ? null
+				: instance.gpu.isNull().and(instance.status.eq(InstanceStatus.REQUESTED)).and(instance.tier.id.in(tierIds));
+		return queryFactory
+				.selectFrom(instance)
+				.join(instance.user, user).fetchJoin()
+				.join(instance.tier, tier).fetchJoin()
+				.leftJoin(instance.gpu, gpu).fetchJoin()
+				.leftJoin(gpu.node, node).fetchJoin()
+				.where(instance.status.in(InstanceStatus.ACTIVE), waiting == null ? onNode : onNode.or(waiting))
+				.orderBy(instance.id.asc())
+				.fetch();
+	}
+
+	@Override
+	public long countActiveOnCardWithComputeLimit(Long gpuId, Long tierId, int computeLimitPct) {
+		Long count = queryFactory
+				.select(instance.count())
+				.from(instance)
+				.where(instance.gpu.id.eq(gpuId), instance.tier.id.eq(tierId),
+						instance.computeLimitPct.eq(computeLimitPct), instance.status.in(InstanceStatus.ACTIVE))
+				.fetchOne();
+		return count == null ? 0 : count;
+	}
+
+	@Override
+	public boolean existsActiveByTunnelPort(int tunnelPort) {
+		return queryFactory
+				.select(instance.id)
+				.from(instance)
+				.where(instance.tunnelPort.eq(tunnelPort), instance.status.in(InstanceStatus.ACTIVE))
+				.fetchFirst() != null;
 	}
 }

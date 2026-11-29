@@ -25,7 +25,8 @@ public record CalibrationReport(
 
 	@Schema(description = """
 			측정한 카드 하나. `index`는 장비 안의 카드 번호, `totalMib`는 카드의 전체 메모리, `poolMib`는 인스턴스에 나눠 줄 수 있는 양이다.
-			`lossMib`(손실)는 카드 모델의 손실이 되고, `overshootMib`(초과분)는 카드 모델의 여유분을 정하는 데 사용한다. `uuid`와 `contextMib`는 생략할 수 있다.""")
+			`lossMib`(손실)는 카드 모델의 손실이 되고, `overshootMib`(초과분)는 카드 모델의 여유분을 정하는 데 사용한다. `uuid`와 `contextMib`는 생략할 수 있다.
+			`marginMib`(여유분)를 보내면 그 값을 쓰고, 생략하면 백엔드가 Runner와 같은 식 `max(64, 32단위로 올린 (초과분 + 32))`로 계산한다.""")
 	public record CalibratedGpu(
 			@NotNull(message = "index를 보내 주세요.") Integer index,
 			String uuid,
@@ -35,6 +36,7 @@ public record CalibrationReport(
 			@NotNull(message = "poolMib를 보내 주세요.") Integer poolMib,
 			Integer contextMib,
 			@NotNull(message = "lossMib를 보내 주세요.") Integer lossMib,
-			@NotNull(message = "overshootMib를 보내 주세요.") Integer overshootMib) {
+			@NotNull(message = "overshootMib를 보내 주세요.") Integer overshootMib,
+			Integer marginMib) {
 	}
 }

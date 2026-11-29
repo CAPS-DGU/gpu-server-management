@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.instance.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,4 +35,16 @@ public interface InstanceRepositoryCustom {
 	 * 접수 상태(REQUESTED)인 인스턴스와 배치 전에 종료를 요청한 인스턴스(STOPPING)가 포함된다.
 	 */
 	List<Long> findUnansweredIds(Instant createdBefore);
+
+	/**
+	 * 한 장비의 Runner에 보낼 활성 인스턴스. 그 장비의 카드에 배치된 것과, 아직 배치되지 않은 접수 상태(REQUESTED) 중 tierIds의 티어인 것이다.
+	 * tierIds가 비어 있으면 배치 전 인스턴스는 포함하지 않는다. 소유자, 티어, 배치된 카드와 장비를 함께 조회한다. 요청 순서(id순)다.
+	 */
+	List<Instance> findForRunner(Long nodeId, Collection<Long> tierIds);
+
+	/** 카드에 배치된 이 티어의 활성 인스턴스 중 연산 상한을 받은 값별 개수. 1%를 더 받는 자리를 몇 개 줬는지 셀 때 사용한다 */
+	long countActiveOnCardWithComputeLimit(Long gpuId, Long tierId, int computeLimitPct);
+
+	/** 활성 인스턴스가 이 터널 포트를 쓰고 있는지 */
+	boolean existsActiveByTunnelPort(int tunnelPort);
 }

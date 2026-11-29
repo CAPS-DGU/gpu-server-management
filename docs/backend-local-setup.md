@@ -31,13 +31,13 @@ curl http://localhost:8080/actuator/health
 
 ### 1.2 지금 되는 것과 안 되는 것
 
-GPU 서버를 제어하는 프로그램(Runner)과 연동하는 API는 아직 구현하지 않았다. 경로와 요청, 응답 형식만 정해져 있다(5.9). 그래서 로컬에서 확인할 수 있는 범위는 다음과 같다.
+GPU 서버를 제어하는 프로그램(Runner)과 연동하는 API(5.9)는 구현되어 있다. 다만 로컬에는 GPU 서버가 없으므로, 장비와 그래픽카드는 Runner의 보고를 직접 보내 보거나(5.9) 실제 GPU 서버의 Runner를 이 백엔드에 연결해야 나타난다.
 
 | 기능 | 지금 상태 |
 |---|---|
 | 가입 신청, 로그인, 내 정보, SSH 키 | 사용할 수 있다 |
 | 사용자 승인과 관리, 연구실, 이미지, 티어, 크레딧 부여와 조정 | 사용할 수 있다 |
-| 장비, 그래픽카드 | 목록이 비어 있다. 장비는 GPU 서버의 연결 보고로만 추가되는데, 연결 보고를 아직 처리하지 않는다 |
+| 장비, 그래픽카드 | 장비는 GPU 서버의 연결 보고로만 추가된다. Runner가 연결하기 전에는 목록이 비어 있다 |
 | 인스턴스 생성 | 빈 자리가 없어 `409 NO_CAPACITY`로 거절된다(이미지를 등록하지 않았으면 그보다 먼저 `400`으로 거절된다) |
 | 크레딧 사용분 정산, 인스턴스 알림 | 인스턴스가 있어야 생기므로 확인할 수 없다 |
 
@@ -104,7 +104,7 @@ openssl rand -base64 48
 
 - 나머지 값(`DB_NAME`, `DB_USERNAME`, `DB_PORT`, `REDIS_PORT`, `SERVER_PORT`, `ACCESS_HOST`)은 그대로 둔다. 포트가 충돌할 때만 변경한다(8장).
 - `ACCESS_HOST`는 화면에 접속 주소로 표시되는 값이다. 로컬에는 접속할 GPU 서버가 없으므로 `localhost`로 둔다.
-- `RUNNER_API_TOKEN`은 Runner 연동 API(`/internal/runner/**`)를 호출해 볼 때만 입력한다. 값은 `JWT_SECRET`을 만들 때와 같은 명령으로 만들며 32자 이상이어야 한다. 비워 두어도 백엔드는 실행되며, 이때 Runner 연동 API는 모두 `401`을 반환한다.
+- `RUNNER_API_TOKEN`은 GPU 서버의 연결 보고(`/internal/runner/nodes/connect`)에 쓰는 공용 토큰이다. Runner를 연결해 볼 때만 입력한다. 값은 `JWT_SECRET`을 만들 때와 같은 명령으로 만들며 32자 이상이어야 한다. 비워 두어도 백엔드는 실행되며, 이때 연결 보고는 `401`을 반환한다.
 - `.env`는 `.gitignore`에 등록되어 있어 git에 올라가지 않는다. 값은 내 PC에서만 사용하고 메신저, 이슈, 커밋에 붙여 넣지 않는다.
 
 ### 3.3 DB와 Redis 실행
@@ -262,7 +262,7 @@ Swagger UI에서 자물쇠 아이콘이 있는 API는 로그인이 필요하다.
 2. 응답의 `accessToken` 값을 복사한다.
 3. 화면 위쪽의 **Authorize**를 누르고 `bearer-key` 입력란에 복사한 값을 붙여 넣는다. 앞에 `Bearer`는 붙이지 않는다.
 
-재발급과 로그아웃의 `refresh_token` 입력란은 비워 둔다. 로그인하면 브라우저가 쿠키를 자동으로 보낸다. Runner 연동 API(`/internal/runner/**`)는 **Authorize** 창의 `runner-token` 입력란에 Runner 토큰을 입력한 뒤 호출한다.
+재발급과 로그아웃의 `refresh_token` 입력란은 비워 둔다. 로그인하면 브라우저가 쿠키를 자동으로 보낸다. Runner 연동 API(`/internal/runner/**`)는 **Authorize** 창의 `runner-token` 입력란에 토큰을 입력한 뒤 호출한다. 연결 보고에는 공용 토큰을, 나머지에는 연결 보고로 받은 장비별 토큰을 넣는다.
 
 `docs/openapi.yaml`은 코드에서 만든 파일이다. API를 변경했다면 아래 명령으로 파일을 다시 만들어 함께 커밋한다. 파일이 코드와 다르면 `sh gradlew test`가 `OpenApiDocsTest`에서 실패한다.
 
@@ -482,19 +482,20 @@ API 목록과 호출하기 전에 알아 둘 규칙을 정리했다. 요청과 �
 
 ### 5.9 Runner 연동 API(미구현)
 
-Runner와 GPU 서버의 설치 프로그램이 호출하는 API다. 지금은 경로, 인증, 요청과 응답 형식만 정의되어 있으며, 호출해도 데이터는 변경되지 않는다.
+GPU 서버마다 도는 Runner가 호출하는 API다. Runner는 시작할 때 연결 보고를 보내고, 2초마다 동기화, 5초마다 하트비트를 보내며, 인스턴스의 상태가 바뀔 때마다 상태를 보고한다.
 
 | 메서드와 경로 | 설명 | 인증 |
 |---|---|---|
-| `GET /internal/runner/sync` | Runner가 맞춰야 할 기대 상태 조회(장비와 카드의 자리, 활성 인스턴스) | Runner 토큰 |
-| `POST /internal/runner/instances/{instanceId}/status` | 인스턴스 상태 보고 | Runner 토큰 |
-| `POST /internal/runner/heartbeat` | 하트비트 보고. 장비가 정상적으로 응답하는지 알린다 | Runner 토큰 |
-| `POST /internal/runner/nodes/{nodeId}/calibration` | 장비 측정 결과 보고 | Runner 토큰 |
-| `POST /internal/runner/nodes/connect` | GPU 서버 연결 보고 | Runner 토큰 |
+| `POST /internal/runner/nodes/connect` | GPU 서버 연결 보고. 처음이면 등록 대기 장비를 만들고 장비별 토큰을 한 번 발급한다 | 공용 토큰 |
+| `GET /internal/runner/sync` | 자기 장비가 맞춰야 할 기대 상태 조회(장비와 카드의 자리, 자기 장비의 활성 인스턴스, 배치를 기다리는 인스턴스) | 장비별 토큰 |
+| `POST /internal/runner/instances/{instanceId}/status` | 인스턴스 상태 보고. `PROVISIONING`은 선점이다 | 장비별 토큰 |
+| `POST /internal/runner/heartbeat` | 하트비트 보고. 카드 상태와 인스턴스의 GPU 메모리 사용량을 함께 보낼 수 있다 | 장비별 토큰 |
+| `POST /internal/runner/nodes/{nodeId}/calibration` | 장비 측정 결과 보고 | 장비별 토큰 |
 
-- 액세스 토큰 대신 Runner 토큰으로 인증한다. `.env`의 `RUNNER_API_TOKEN` 값을 `Authorization: Bearer <Runner 토큰>` 헤더에 넣어 보낸다(3.2). 토큰이 없거나 일치하지 않을 때, 또는 백엔드에 Runner 토큰을 설정하지 않았을 때는 `401 TOKEN_INVALID`를 반환한다. 관리자 계정의 액세스 토큰으로도 호출할 수 없다.
-- 토큰과 본문 형식이 모두 올바르면 `501 NOT_IMPLEMENTED`를 반환한다. 본문 형식이 잘못되면 다른 API와 마찬가지로 `400 VALIDATION_FAILED`를 반환한다.
-- 요청과 응답의 필드는 [openapi.yaml](openapi.yaml)의 `Runner 연동` 그룹에 있다. 보고를 처리할 때의 규칙(상태별로 필요한 필드, 반환할 오류)은 `runner/service/RunnerReportService.java`와 `RunnerSyncService.java`의 주석에 적어 두었다.
+- 연결 보고는 `.env`의 `RUNNER_API_TOKEN` 값(공용 토큰)을 `Authorization: Bearer <토큰>` 헤더에 넣어 보낸다(3.2). 응답의 `nodeToken`이 장비별 토큰이며, 장비에 토큰이 없을 때 한 번만 온다. 나머지 API는 장비별 토큰으로만 호출할 수 있다. 토큰이 없거나 일치하지 않으면 `401 TOKEN_INVALID`이고, 관리자 계정의 액세스 토큰으로도 호출할 수 없다.
+- 장비별 토큰으로는 자기 장비와 자기 장비에 배치된 인스턴스만 보고할 수 있다. 다른 장비의 인스턴스를 가리키면 `404`다. 관리자가 장비 토큰을 초기화하면(`POST /api/v1/admin/nodes/{nodeId}/token/revoke`) 이전 토큰은 `401`이 되고, 다음 연결 보고가 새 토큰을 준다.
+- 배치는 Runner가 선점한다. 배치를 기다리는 인스턴스는 그 티어의 자리가 있는 장비들의 동기화에 함께 보이고, 먼저 `PROVISIONING`을 보고한 장비가 가져간다. 늦은 쪽은 `409 ALREADY_PLACED`를 받는다.
+- 요청과 응답의 필드는 [openapi.yaml](openapi.yaml)의 `Runner 연동` 그룹에 있다. 처리 규칙은 `runner/service/RunnerReportService.java`와 `RunnerSyncService.java`의 주석에 있다.
 - 이 밖의 `/internal/**` 경로는 모두 차단되어 있다.
 
 ### 5.10 기타
@@ -566,7 +567,8 @@ DEBUG ... GlobalExceptionHandler : POST /api/v1/auth/login → 401 INVALID_CREDE
 |---|---|
 | 로그인하면 `500 INTERNAL_ERROR` 응답이 오고 로그에 `Unable to connect to Redis`가 출력된다 | Redis가 실행 중이 아니다. `docker compose up -d --wait`를 실행한다 |
 | 로그에 `WRONGPASS` 또는 `NOAUTH`가 출력된다 | Redis를 처음 실행한 뒤에 `REDIS_PASSWORD`를 변경했다. `docker compose up -d --wait`를 다시 실행하면 컨테이너가 새 값으로 다시 만들어진다 |
-| 올바른 토큰으로 `/internal/runner/**`를 호출해도 `401 TOKEN_INVALID` 응답이 온다 | `.env`에 `RUNNER_API_TOKEN`이 없거나 비어 있다. 이때는 백엔드를 실행할 때 로그에 `Runner 토큰(RUNNER_API_TOKEN)이 없습니다`가 출력된다. 값을 입력하고 백엔드를 다시 실행한다 |
+| 올바른 토큰으로 `/internal/runner/nodes/connect`를 호출해도 `401 TOKEN_INVALID` 응답이 온다 | `.env`에 `RUNNER_API_TOKEN`이 없거나 비어 있다. 이때는 백엔드를 실행할 때 로그에 `Runner 토큰(RUNNER_API_TOKEN)이 없습니다`가 출력된다. 값을 입력하고 백엔드를 다시 실행한다 |
+| 연결 보고는 되는데 동기화와 보고가 `401 TOKEN_INVALID`다 | 공용 토큰으로 호출했다. 연결 보고의 응답으로 받은 장비별 토큰(`tfxn_`으로 시작)을 쓴다. 토큰을 잃었으면 관리자가 장비 토큰을 초기화한 뒤 연결 보고를 다시 보낸다 |
 | SSH 키를 등록하면 `400 SSH_KEY_INVALID` 응답이 온다 | 공개 키(`.pub` 파일) 한 줄을 그대로 입력했는지 확인한다. 개인 키, 여러 줄로 된 값, 2048비트 미만의 RSA 키, 지원하지 않는 종류의 키는 등록할 수 없다. 응답의 `message`에서 이유를 확인할 수 있다 |
 | 가입을 신청하면 `429 TOO_MANY_REQUESTS` 응답이 온다 | 같은 PC에서 한 시간에 10번 넘게 신청했다. 백엔드를 다시 실행하면 횟수가 초기화된다 |
 | 로그인하거나 비밀번호를 변경하면 `429 TOO_MANY_REQUESTS` 응답이 온다 | 15분 안에 비밀번호를 10번 틀렸다. 15분 정도 기다리거나 백엔드를 다시 실행한다 |
@@ -615,8 +617,8 @@ CAPS-GPU-Server-Manage/
     │   ├── instance/         인스턴스 생성, 목록, 상세, 종료 접수, 관리자의 목록 조회와 강제 종료, 상태 전이
     │   ├── credit/           내 크레딧과 내역, 관리자의 부여, 조정, 내역 조회, 인스턴스가 끝날 때의 사용분 정산
     │   ├── event/            이벤트 기록, 관리자의 이벤트 피드, 내 알림과 읽음 처리, 장비 보고 끊김 감시, 크레딧 점검
-    │   ├── runner/           Runner 연동 API(동기화, 상태 보고, 하트비트, 측정 보고, 연결 보고). 아직 구현하지 않음
-    │   └── global/           공통 설정, 오류 응답, 보안(JWT, Runner 토큰), API 문서 설정, 화면용 설정값
+    │   ├── runner/           Runner 연동 API(동기화, 상태 보고, 하트비트, 측정 보고, 연결 보고)
+    │   └── global/           공통 설정, 오류 응답, 보안(JWT, 공용 토큰과 장비별 토큰), API 문서 설정, 화면용 설정값
     ├── main/resources/
     │   ├── application.yaml          공통 설정
     │   ├── application-local.yaml    로컬용 (.env를 읽는다)

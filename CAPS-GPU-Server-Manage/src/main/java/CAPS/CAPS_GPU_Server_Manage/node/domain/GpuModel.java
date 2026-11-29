@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 그래픽카드 모델. 손실과 여유분은 카드마다 따로 두지 않고 모델마다 하나씩 둔다.
- * 행은 측정 보고가 만든다(RunnerReportService.reportCalibration, 아직 구현하지 않았다).
+ * 행은 측정 보고가 만든다(RunnerReportService.reportCalibration). 같은 모델의 카드를 다시 측정하면 마지막 값으로 바뀐다.
  */
 @Entity
 @Table(name = "gpu_model")
@@ -49,6 +49,22 @@ public class GpuModel {
 
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
+
+	public static GpuModel of(String name, int vramMib, int lossMib, int marginMib) {
+		GpuModel model = new GpuModel();
+		model.name = name;
+		model.vramMib = vramMib;
+		model.lossMib = lossMib;
+		model.marginMib = marginMib;
+		return model;
+	}
+
+	/** 측정한 값으로 바꾼다 */
+	public void recalibrate(int vramMib, int lossMib, int marginMib) {
+		this.vramMib = vramMib;
+		this.lossMib = lossMib;
+		this.marginMib = marginMib;
+	}
 
 	@PrePersist
 	void onCreate() {

@@ -52,13 +52,19 @@ public enum ErrorCode {
 	INSTANCE_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 인스턴스가 이미 있습니다."),
 	INSUFFICIENT_CREDIT(HttpStatus.CONFLICT, "크레딧이 부족합니다."),
 	INVALID_INSTANCE_STATE(HttpStatus.CONFLICT, "현재 인스턴스 상태에서는 처리할 수 없는 요청입니다."),
+	/** Runner의 상태 보고가 현재 상태에서 허용되지 않는 전이일 때 */
+	INVALID_TRANSITION(HttpStatus.CONFLICT, "현재 인스턴스 상태에서 허용되지 않는 보고입니다."),
+	/** 다른 그래픽카드가 이미 선점한 인스턴스를 선점하려 할 때(backend-integration.md 2번) */
+	ALREADY_PLACED(HttpStatus.CONFLICT, "다른 그래픽카드에 이미 배치된 인스턴스입니다."),
+	/** 선점하려는 장비나 그래픽카드가 인스턴스를 받을 수 없을 때 */
+	PLACEMENT_REFUSED(HttpStatus.CONFLICT, "이 그래픽카드에 배치할 수 없습니다."),
 
 	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "요청 본문은 JSON 형식(Content-Type: application/json)으로 보내 주세요."),
 
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
-	/** 경로와 인증 설정만 있고 아직 구현하지 않은 API가 반환한다(현재는 Runner 연동 API) */
+	/** 경로와 인증 설정만 있고 아직 구현하지 않은 API가 반환한다 */
 	NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "아직 구현하지 않은 API입니다.");
 
 	private final HttpStatus status;
