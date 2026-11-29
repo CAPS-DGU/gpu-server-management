@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Activity } from 'lucide-react';
+import { Badge, EmptyState, ErrorAlert, Loading, PageHeader, Pagination, eventType, fmt, type AdminEvent, type EventType, useT } from '@caps/shared';
+import { useEvents, useNodes } from '../queries';
+
+const TYPES: EventType[] = ['INSTANCE_START_FAILED', 'INSTANCE_TERMINATED', 'INSTANCE_LOST', 'INSTANCE_REJECTED', 'INSTANCE_FORCE_STOPPED', 'NODE_OFFLINE', 'NODE_ONLINE', 'NODE_CONNECTED', 'NODE_CALIBRATED', 'NODE_CALIBRATION_FAILED', 'CREDIT_LOW', 'USER_SIGNUP_REQUESTED'];
+
+/** Details for administrators: the runner's message or the measured values stored with the event. */
+function detail(e: AdminEvent) {
+  if (!e.payload) return null;
+  try {
+    const p = JSON.parse(e.payload);
+    if (p.endMessage) return String(p.endMessage);
+    if (p.error) return String(p.error);
+    if (p.reportedGpus) return `${p.reportedGpus}${p.host ? ` · ${p.host}` : ''}`;
+    if (p.report?.gpus) return p.report.gpus.map((g: { model: string; poolMib: number }) => `${g.model} pool ${g.poolMib} MiB`).join(', ');
+    if (p.reason) return String(p.reason);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function EventsPage() {
+  const t = useT();
+  const [type, setType] = useState('');
+  const [severity, setSeverity] = useState('');
+  const [nodeId, setNodeId] = useState('');
+  const [page, setPage] = useState(0);
+  const events = useEvents({ type: type || undefined, severity: severity || undefined, nodeId: nodeId ? Number(nodeId) : undefined, page });
+  const nodes = useNodes();
+  const rows = events.data?.content ?? [];
+  return (
+    <>
+      <PageHeader title={t('Events')} description={t('What happened on the platform, newest first. Look here when a user reports a problem.')} />
+      <section className="card">
+        <div className="card-header">
+          <div className="row">
+            <select className="select" style={{ width: 230 }} value={type} onChange={(e) => { setType(e.target.value); setPage(0); }} aria-label={t('Type')}>
+              <option value="">{t('All events')}</option>
+              {TYPES.map((x) => <option key={x} value={x}>{eventType(x)}</option>)}
+            </select>
+            <select className="select" style={{ width: 150 }} value={severity} onChange={(e) => { setSeverity(e.target.value); setPage(0); }} aria-label={t('Severity')}>
+              <option value="">{t('All severities')}</option>
+              <option value="CRITICAL">{t('Critical')}</option>
+              <option value="WARNING">{t('Warning')}</option>
+              <option value="INFO">{t('Info')}</option>
+            </select>
+            <select className="select" style={{ width: 170 }} value={nodeId} onChange={(e) => { setNodeId(e.target.value); setPage(0); }} aria-label={t('Server')}>
+              <option value="">{t('All servers')}</option>
+              {(nodes.data ?? []).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+            </select>
+          </div>
+        </div>
+        {events.isLoading ? (
+          <Loading />
+        ) : events.error ? (
+          <div className="card-body"><ErrorAlert error={events.error} /></div>
+        ) : rows.length === 0 ? (
+          <EmptyState icon={<Activity size={24} />} title={t('No events match')} />
+        ) : (
+          <div className="table-wrap">
+            <table className="table responsive">
+              <thead>
+                <tr>
+                  <th>{t('When')}</th>
+                  <th>{t('Event')}</th>
+                  <th>{t('Subject')}</th>
+                  <th>{t('Details')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((e) => (
+                  <tr key={e.id}>
+                    <td data-label={t('When')} className="nowrap" title={fmt.dateTime(e.createdAt)}>{fmt.relative(e.createdAt)}</td>
+                    <td data-label={t('Event')}>
+                      <Badge tone={e.severity === 'CRITICAL' ? 'danger' : e.severity === 'WARNING' ? 'warn' : 'info'}>{eventType(e.type)}</Badge>
+                    </td>
+                    <td data-label={t('Subject')} className="small">
+                      {e.node && <div><Link to={`/servers/${e.node.id}`}>{e.node.name}</Link></div>}
+                      {e.instance && <div className="mono">{e.instance.sshUsername}</div>}
+                      {e.user && <div>{e.user.name} <span className="muted">{e.user.studentNo}</span></div>}
+                    </td>
+                    <td data-label={t('Details')} className="small muted" style={{ maxWidth: 420, overflowWrap: 'anywhere' }}>{detail(e) ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination page={page} totalPages={events.data?.totalPages ?? 0} total={events.data?.totalElements ?? 0} onPage={setPage} />
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

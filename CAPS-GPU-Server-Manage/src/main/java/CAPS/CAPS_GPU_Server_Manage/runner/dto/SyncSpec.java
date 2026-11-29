@@ -1,0 +1,25 @@
+package CAPS.CAPS_GPU_Server_Manage.runner.dto;
+
+import java.util.Map;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(description = """
+		인스턴스 사양. `image`는 이미지 주소, `usableMib`는 사용자에게 약속한 가용 크기다.
+		`vramLimitMib`(GPU 메모리 제한값)와 `computeLimitPct`(연산 상한)는 배치 보고 때 백엔드가 기록한 값이며 배치 전에는 `null`이다. Runner가 컨테이너를 다시 만들 때는 두 값을 그대로 사용한다.
+		`computeLimitPct`는 1~99일 때만 적용하고 `null`이나 100이면 적용하지 않는다. `env`에는 Jupyter 토큰(`JUPYTER_TOKEN`)이 들어 있다.""")
+public record SyncSpec(String sshUsername, SpecUser user, String image, Long tierId, int usableMib,
+		Integer vramLimitMib, Integer computeLimitPct, int diskQuotaGb, Map<String, String> env, Home home) {
+
+	/** 인스턴스의 홈. NAS에 접속 이름마다 하나 있는 디스크 이미지이고, sizeGb 이상이어야 한다(Runner가 키운다) */
+	@Schema(name = "SyncHome")
+	public record Home(String name, int sizeGb) {
+	}
+
+	/**
+	 * 인스턴스 소유자의 신원. 소속이 없으면 labId는 null이다.
+	 * uid는 컨테이너 안의 리눅스 uid이고 사용자마다 고정이다(10000 + 사용자 id). 어느 장비에서 실행해도 홈 디렉터리 파일의 소유자가 같다.
+	 */
+	public record SpecUser(Long userId, String studentNo, Long labId, int uid) {
+	}
+}

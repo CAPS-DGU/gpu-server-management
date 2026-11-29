@@ -1,0 +1,178 @@
+package CAPS.CAPS_GPU_Server_Manage.support;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import com.jayway.jsonpath.JsonPath;
+
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * 통합 테스트의 공통 설정. 실제 PostgreSQL과 Redis에서 실행한다.
+ * 스키마는 Flyway가 만들고, DB와 Redis는 테스트가 실행되는 동안에만 Testcontainers가 실행한다.
+ * .env 파일이나 로컬 DB는 필요 없고, Docker만 실행 중이면 된다.
+ * DB, Redis, 애플리케이션은 한 번만 시작하고 모든 테스트 클래스가 함께 사용한다. 그래서 테스트마다 다른 학번으로 계정을 만든다.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+public abstract class IntegrationTestSupport {
+
+	protected static final String PASSWORD = "start-Pass1234";
+
+	@ServiceConnection
+	static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
+
+	/** 로그인 세션을 저장하는 Redis */
+	static final GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
+	static {
+		// 테스트 클래스마다 새로 실행하지 않도록 여기서 한 번만 시작한다. 테스트가 끝나면 Testcontainers가 삭제한다
+		postgres.start();
+		redis.start();
+	}
+
+	@DynamicPropertySource
+	static void redisConnection(DynamicPropertyRegistry registry) {
+		registry.add("spring.data.redis.host", redis::getHost);
+		registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
+	}
+
+	/** Runner 토큰. 저장소에 두지 않고 테스트를 실행할 때마다 새로 만든다 */
+	protected static final String RUNNER_TOKEN = randomSecret();
+
+	/** 서명 키는 저장소에 두지 않는다. 테스트를 실행할 때마다 새로 만들어 설정한다. */
+	@DynamicPropertySource
+	static void signingKey(DynamicPropertyRegistry registry) {
+		String secret = randomSecret();
+		registry.add("app.jwt.secret", () -> secret);
+	}
+
+	/** Runner 토큰도 PC의 .env에 의존하지 않도록 여기서 설정한다. */
+	@DynamicPropertySource
+	static void runnerToken(DynamicPropertyRegistry registry) {
+		registry.add("app.runner.api-token", () -> RUNNER_TOKEN);
+	}
+
+	/** SSH 게이트웨이 토큰. Runner 토큰처럼 실행할 때마다 새로 만든다 */
+	protected static final String GATEWAY_TOKEN = randomSecret();
+
+	/** 게이트웨이가 인스턴스에 접속할 때 쓰는 공개 키(시험용 값) */
+	protected static final String GATEWAY_PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGatewayTestKeyOnly gateway@test";
+
+	@DynamicPropertySource
+	static void gateway(DynamicPropertyRegistry registry) {
+		registry.add("app.gateway.api-token", () -> GATEWAY_TOKEN);
+		registry.add("app.access.gateway-public-key", () -> GATEWAY_PUBLIC_KEY);
+	}
+
+	private static String randomSecret() {
+		byte[] random = new byte[48];
+		new SecureRandom().nextBytes(random);
+		return Base64.getEncoder().encodeToString(random);
+	}
+
+	/** 접속 주소는 환경마다 설정하는 값이다. 테스트가 PC의 .env에 의존하지 않도록 여기서 지정한다. */
+	@DynamicPropertySource
+	static void accessHost(DynamicPropertyRegistry registry) {
+		registry.add("app.access.host", () -> "gpu.test.example");
+	}
+
+	@Autowired
+	protected MockMvc mockMvc;
+
+	@Autowired
+	protected JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	protected PasswordEncoder passwordEncoder;
+
+	@Autowired
+	protected ObjectMapper objectMapper;
+
+	/** 가입과 승인을 거치지 않고 계정을 직접 넣는다. 비밀번호는 PASSWORD다. */
+	protected void insertUser(String studentNo, String role, String status, boolean mustChangePassword) {
+		jdbcTemplate.update(
+				"INSERT INTO users (student_no, password_hash, name, role, status, must_change_password) VALUES (?, ?, ?, ?, ?, ?)",
+				studentNo, passwordEncoder.encode(PASSWORD), "시험 계정", role, status, mustChangePassword);
+	}
+
+	protected int userId(String studentNo) {
+		return jdbcTemplate.queryForObject("SELECT id FROM users WHERE student_no = ?", Integer.class, studentNo);
+	}
+
+	/** 연구실을 직접 넣고 id를 반환한다. */
+	protected int insertLab(String name) {
+		return jdbcTemplate.queryForObject("INSERT INTO lab (name) VALUES (?) RETURNING id", Integer.class, name);
+	}
+
+	/** 그래픽카드 모델을 직접 넣고 id를 반환한다. 모델은 측정 보고가 만드는데, 측정 보고 처리는 아직 구현하지 않았다. */
+	protected int insertGpuModel(String name, int vramMib, int lossMib, int marginMib) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO gpu_model (name, vram_mib, loss_mib, margin_mib) VALUES (?, ?, ?, ?) RETURNING id",
+				Integer.class, name, vramMib, lossMib, marginMib);
+	}
+
+	/**
+	 * 장비를 직접 넣고 id를 반환한다. 장비는 서버의 연결 보고가 만드는데, 연결 보고 처리는 아직 구현하지 않았다.
+	 * 방금 보고한 상태로 넣는다. 등록 대기(DISCOVERED)가 아니면 등록과 측정이 끝난 상태로 넣는다.
+	 */
+	protected int insertNode(String name, String status, Integer labId, Integer maxInstances) {
+		boolean registered = !"DISCOVERED".equals(status);
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO node (name, machine_id, host, lab_id, status, cpu_cores, ram_mib, disk_gb, max_instances, "
+						+ "driver_version, reported_gpus, registered_at, calibrated_at, last_heartbeat_at) "
+						+ "VALUES (?, ?, '192.168.0.10', ?, ?, 8, 31744, 460, ?, '580.178.04', '시험 카드 × 1', "
+						+ "CASE WHEN ? THEN now() END, CASE WHEN ? THEN now() END, now()) RETURNING id",
+				Integer.class, name, "test-" + name, labId, status, maxInstances, registered, registered);
+	}
+
+	/** 그래픽카드를 직접 넣고 id를 반환한다. 카드는 측정 보고가 만든다. */
+	protected int insertGpu(int nodeId, int gpuModelId, int deviceIndex, int poolMib) {
+		return jdbcTemplate.queryForObject(
+				"INSERT INTO gpu (node_id, gpu_model_id, device_index, pool_mib) VALUES (?, ?, ?, ?) RETURNING id",
+				Integer.class, nodeId, gpuModelId, deviceIndex, poolMib);
+	}
+
+	/** 장비의 마지막 보고 시각을 seconds초 전으로 바꾼다. 0이면 방금 보고한 것이 된다. */
+	protected void setHeartbeatSecondsAgo(int nodeId, int seconds) {
+		jdbcTemplate.update("UPDATE node SET last_heartbeat_at = now() - make_interval(secs => ?) WHERE id = ?", seconds,
+				nodeId);
+	}
+
+	protected MvcResult login(String studentNo, String password) throws Exception {
+		return mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", studentNo, "password", password)))
+				.andExpect(status().isOk())
+				.andReturn();
+	}
+
+	protected MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder builder, Map<String, ?> body) {
+		return builder.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
+	}
+
+	protected static String accessToken(MvcResult result) throws Exception {
+		return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+	}
+
+	protected static String bearer(String token) {
+		return "Bearer " + token;
+	}
+}

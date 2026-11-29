@@ -1,0 +1,127 @@
+package CAPS.CAPS_GPU_Server_Manage.storage.domain;
+
+import java.time.Instant;
+
+import org.hibernate.annotations.DynamicUpdate;
+
+import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 사용자 홈. NAS에 접속 이름마다 하나씩 있는 디스크 이미지이고, 그 이름의 인스턴스가 실행되는 장비에서 마운트된다.
+ * 이미지는 Runner가 만들고 지운다. 백엔드는 크기, 사용량, 마지막 사용 시각, 삭제 요청을 기록한다.
+ * 삭제된 홈의 행은 남겨 두고, 같은 접속 이름으로 다시 만들면 빈 홈으로 다시 쓴다.
+ */
+@Entity
+@Table(name = "home_volume")
+@DynamicUpdate
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class HomeVolume {
+
+	/** 접속 이름. 홈 이미지의 파일 이름이기도 하다 */
+	@Id
+	@Column(name = "ssh_username", length = 45)
+	private String sshUsername;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "user_id", nullable = false, updatable = false)
+	private User user;
+
+	/** 이미지 크기(GB). 그 이름으로 만든 인스턴스의 디스크 할당량 중 가장 큰 값이다 */
+	@Column(name = "size_gb", nullable = false)
+	private int sizeGb;
+
+	@Column(name = "used_mib")
+	private Integer usedMib;
+
+	@Column(name = "total_mib")
+	private Integer totalMib;
+
+	/** 마지막으로 인스턴스가 이 홈을 쓴 시각. 보존 기간은 이 시각부터 센다 */
+	@Column(name = "last_used_at")
+	private Instant lastUsedAt;
+
+	@Column(name = "delete_requested_at")
+	private Instant deleteRequestedAt;
+
+	@Column(name = "deleted_at")
+	private Instant deletedAt;
+
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private Instant createdAt;
+
+	@Column(name = "updated_at", nullable = false)
+	private Instant updatedAt;
+
+	public static HomeVolume of(User user, String sshUsername, int sizeGb, Instant now) {
+		HomeVolume home = new HomeVolume();
+		home.user = user;
+		home.sshUsername = sshUsername;
+		home.sizeGb = sizeGb;
+		home.lastUsedAt = now;
+		return home;
+	}
+
+	/**
+	 * 이 홈으로 인스턴스를 만들었다. 크기는 커지기만 하고, 삭제 요청은 취소된다.
+	 * 이미 지운 홈이면 빈 홈으로 다시 시작한다(Runner가 이미지를 새로 만든다).
+	 */
+	public void reuse(int sizeGb, Instant now) {
+		if (deletedAt != null) {
+			this.sizeGb = sizeGb;
+			this.usedMib = null;
+			this.totalMib = null;
+			this.deletedAt = null;
+		} else {
+			this.sizeGb = Math.max(this.sizeGb, sizeGb);
+		}
+		this.deleteRequestedAt = null;
+		this.lastUsedAt = now;
+	}
+
+	public void recordUsage(Integer usedMib, Integer totalMib, Instant now) {
+		this.usedMib = usedMib;
+		this.totalMib = totalMib;
+		this.lastUsedAt = now;
+	}
+
+	public void requestDelete(Instant now) {
+		if (deletedAt == null && deleteRequestedAt == null) {
+			this.deleteRequestedAt = now;
+		}
+	}
+
+	public void markDeleted(Instant now) {
+		this.deletedAt = now;
+		this.usedMib = null;
+		this.totalMib = null;
+	}
+
+	public boolean isDeleted() {
+		return deletedAt != null;
+	}
+
+	@PrePersist
+	void onCreate() {
+		Instant now = Instant.now();
+		createdAt = now;
+		updatedAt = now;
+	}
+
+	@PreUpdate
+	void onUpdate() {
+		updatedAt = Instant.now();
+	}
+}

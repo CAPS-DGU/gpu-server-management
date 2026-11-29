@@ -1,0 +1,237 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Check, Circle, Loader2, RotateCcw, Square } from 'lucide-react';
+import {
+  Alert,
+  Card,
+  ConfirmDialog,
+  CopyBox,
+  ErrorAlert,
+  Loading,
+  PageHeader,
+  TierName,
+  endReason,
+  errorMessage,
+  fmt,
+  isActive,
+  type InstanceDetail,
+  useT,
+  useToast,
+} from '@caps/shared';
+import { useConfig, useInstance, useStopInstance } from '../queries';
+import { InstanceStatusBadge } from './Instances';
+
+export function InstanceDetailPage() {
+  const t = useT();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const instance = useInstance(Number(id));
+  const stop = useStopInstance();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+
+  if (instance.isLoading) return <Loading />;
+  if (instance.error || !instance.data)
+    return (
+      <>
+        <PageHeader crumbs={<Link to="/instances">{t('Instances')}</Link>} title={t('Instance')} />
+        <ErrorAlert error={instance.error} />
+      </>
+    );
+  const i = instance.data;
+  const canStop = i.status === 'REQUESTED' || i.status === 'PROVISIONING' || i.status === 'RUNNING';
+  const ended = !isActive(i.status);
+
+  const doStop = async () => {
+    try {
+      await stop.mutateAsync(i.id!);
+      toast.show(t('Stopping {name}. Files in its home are kept.', { name: i.sshUsername }));
+    } catch (e) {
+      toast.show(errorMessage(e), 'danger');
+    } finally {
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        crumbs={<Link to="/instances">{t('Instances')}</Link>}
+        title={
+          <span className="row" style={{ gap: 12 }}>
+            <span className="mono">{i.sshUsername}</span>
+            <InstanceStatusBadge status={i.status} />
+          </span>
+        }
+        description={i.name ? t('Instance “{name}”', { name: i.name }) : t('Your default instance')}
+        actions={
+          <>
+            {canStop && (
+              <button type="button" className="btn btn-danger-outline" onClick={() => setConfirm(true)}>
+                <Square size={14} aria-hidden="true" />
+                {t('Stop')}
+              </button>
+            )}
+            {ended && (
+              <button type="button" className="btn btn-primary" onClick={() => navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}`)}>
+                <RotateCcw size={14} aria-hidden="true" />
+                {t('Launch again')}
+              </button>
+            )}
+          </>
+        }
+      />
+
+      <div className="stack">
+        {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
+        {i.status === 'STOPPING' && <Alert tone="info">{t('Stopping. The GPU share is released as soon as the container ends.')}</Alert>}
+        {ended && <EndedNotice instance={i} />}
+        {i.status === 'RUNNING' && <ConnectCard instance={i} />}
+
+        <div className="grid-2">
+          <Card title={t('Details')}>
+            <dl className="kv">
+              <dt>{t('Size')}</dt>
+              <dd>
+                <TierName name={i.tier?.name} color={i.tier?.color} />
+              </dd>
+              <dt>{t('GPU memory')}</dt>
+              <dd>{fmt.mib(i.usableMib)}</dd>
+              <dt>{t('Home')}</dt>
+              <dd>
+                <span className="mono">{i.sshUsername}</span> · {fmt.gb(i.diskQuotaGb)} ·{' '}
+                <Link to="/homes">{t('Storage')}</Link>
+              </dd>
+              <dt>{t('Software image')}</dt>
+              <dd>{i.image?.name ?? '—'}</dd>
+              <dt>{t('Shared datasets')}</dt>
+              <dd>
+                <span className="mono">/datasets</span> <span className="muted">({t('read-only')})</span>
+              </dd>
+            </dl>
+          </Card>
+          <Card title={t('Usage')}>
+            <dl className="kv">
+              <dt>{t('Requested')}</dt>
+              <dd>{fmt.dateTime(i.createdAt)}</dd>
+              <dt>{t('Started')}</dt>
+              <dd>{fmt.dateTime(i.startedAt)}</dd>
+              {i.endedAt && (
+                <>
+                  <dt>{t('Ended')}</dt>
+                  <dd>{fmt.dateTime(i.endedAt)}</dd>
+                </>
+              )}
+              <dt>{t('Running time')}</dt>
+              <dd className="num">{i.startedAt ? fmt.duration(i.startedAt, i.endedAt) : '—'}</dd>
+              <dt>{t('Price')}</dt>
+              <dd>{fmt.creditsPerHour(i.creditPerHour)}</dd>
+              <dt>{t('Credits used')}</dt>
+              <dd className="num">{fmt.credits(i.accruedCredit)}</dd>
+            </dl>
+          </Card>
+        </div>
+
+        <Card title={t('What to expect')}>
+          <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
+            <li>{t('Inside the instance, nvidia-smi shows a GPU with about {mem} of memory: that is your share, not the whole card.', { mem: fmt.mib(i.usableMib) })}</li>
+            <li>{t('Asking for more GPU memory than your share gives a normal out-of-memory error. Lower the batch size or free memory, and continue.')}</li>
+            <li>{t('Other people may use the same GPU at the same time. Their programs cannot see yours, but the GPU’s speed is shared.')}</li>
+            <li>{t('Only your home ({home}) is kept after the instance stops. /tmp and anything outside your home are discarded.', { home: '~' })}</li>
+          </ul>
+        </Card>
+      </div>
+
+      {confirm && (
+        <ConfirmDialog title={t('Stop {name}?', { name: i.sshUsername })} confirmLabel={t('Stop instance')} danger busy={stop.isPending} onConfirm={doStop} onClose={() => setConfirm(false)}>
+          <div className="stack-sm">
+            <p>{t('Running programs end and the GPU share goes back to the pool. Charging stops.')}</p>
+            <p className="muted">{t('Files in your home are kept. Create an instance with the same name to continue where you left off.')}</p>
+          </div>
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}
+
+function StartProgress({ status }: { status: InstanceDetail['status'] }) {
+  const t = useT();
+  const steps = [
+    { key: 'REQUESTED', label: t('Request received') },
+    { key: 'PLACING', label: t('Finding a GPU server with a free seat') },
+    { key: 'PROVISIONING', label: t('Starting the container and mounting your home') },
+    { key: 'RUNNING', label: t('Ready to connect') },
+  ];
+  const at = status === 'REQUESTED' ? 1 : 2;
+  return (
+    <Card title={t('Starting your instance')}>
+      <ol className="stack-sm" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        {steps.map((s, idx) => (
+          <li key={s.key} className="row" style={{ color: idx > at ? 'var(--text-subtle)' : undefined }}>
+            {idx < at ? (
+              <Check size={16} color="var(--ok)" aria-hidden="true" />
+            ) : idx === at ? (
+              <Loader2 size={16} className="spin" style={{ animation: 'spin 1s linear infinite' }} aria-hidden="true" />
+            ) : (
+              <Circle size={16} aria-hidden="true" />
+            )}
+            {s.label}
+          </li>
+        ))}
+      </ol>
+      <p className="small muted" style={{ marginTop: 10 }}>{t('This usually takes 10–20 seconds. The page updates by itself.')}</p>
+    </Card>
+  );
+}
+
+function EndedNotice({ instance: i }: { instance: InstanceDetail }) {
+  const t = useT();
+  const reason = endReason(i.endReason);
+  const bad = i.status === 'FAILED' || i.status === 'LOST' || i.status === 'REJECTED' || (i.endReason && !['USER_STOP', 'ADMIN_STOP'].includes(i.endReason));
+  return (
+    <Alert tone={bad ? 'warn' : 'info'} title={reason || t('This instance has ended')}>
+      <div className="stack-sm">
+        {i.endMessage && <p>{i.endMessage}</p>}
+        {i.status === 'FAILED' && i.endReason === 'INIT_FAILED' && <p>{t('Nothing was charged. Try again; if it fails again, tell an administrator the instance name.')}</p>}
+        {i.status === 'LOST' && <p>{t('Files in your home were saved up to the moment the server went away.')}</p>}
+        <p className="muted">{t('Your files are kept in the home {home}. Launch again with the same name to continue.', { home: i.sshUsername })}</p>
+      </div>
+    </Alert>
+  );
+}
+
+function ConnectCard({ instance: i }: { instance: InstanceDetail }) {
+  const t = useT();
+  const config = useConfig();
+  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
+  const user = i.sshUsername ?? '';
+  const sshConfig = `Host gpu-${user}\n  HostName ${host}\n  User ${user}\n  IdentityFile ~/.ssh/id_ed25519`;
+  return (
+    <Card title={t('Connect')}>
+      <div className="stack">
+        <div className="stack-sm">
+          <div className="label" style={{ fontWeight: 600 }}>{t('SSH')}</div>
+          <CopyBox text={i.sshCommand ?? `ssh ${user}@${host}`} label={t('SSH command')} />
+          <p className="small muted">{t('Run it in a terminal (PowerShell on Windows). The key you registered is used; there is no password.')}</p>
+        </div>
+        <div className="grid-2">
+          <div className="stack-sm">
+            <div className="label" style={{ fontWeight: 600 }}>{t('VS Code and other SSH tools')}</div>
+            <CopyBox text={sshConfig} multiline label={t('SSH config entry')} />
+            <p className="small muted">{t('Add this to ~/.ssh/config, then connect to “gpu-{user}” from VS Code Remote-SSH or any SSH tool.', { user })}</p>
+          </div>
+          <div className="stack-sm">
+            <div className="label" style={{ fontWeight: 600 }}>{t('Copy files')}</div>
+            <CopyBox text={`scp results.csv ${user}@${host}:~/`} label={t('scp command')} />
+            <CopyBox text={`rsync -av ./project/ ${user}@${host}:~/project/`} label={t('rsync command')} />
+            <p className="small muted">{t('Port forwarding works too, e.g. for a notebook server you start yourself:')}</p>
+            <CopyBox text={`ssh -L 8888:localhost:8888 ${user}@${host}`} label={t('Port forwarding command')} />
+          </div>
+        </div>
+        <p className="small muted">
+          {t('The first connection asks you to trust the host key of {host}. It is the same for every instance.', { host })}
+        </p>
+      </div>
+    </Card>
+  );
+}

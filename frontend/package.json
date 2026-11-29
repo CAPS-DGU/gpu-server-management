@@ -1,14 +1,39 @@
 {
-  "name": "frontend",
-  "version": "1.0.0",
+  "name": "caps-gpu-frontend",
   "private": true,
-  "description": "GPU 공동 사용 플랫폼 화면 (외부 라이브러리 없음)",
-  "type": "module",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
-  },
+  "description": "GPU \uacf5\ub3d9 \uc0ac\uc6a9 \ud50c\ub7ab\ud3fc\uc758 \uc0ac\uc6a9\uc790 \ucf58\uc194(apps/console)\uacfc \uad00\ub9ac\uc790 \ucf58\uc194(apps/admin)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
+  },
+  "scripts": {
+    "gen:api": "openapi-typescript ../docs/openapi.yaml -o packages/shared/src/api/schema.ts",
+    "dev:console": "npm run dev -w @caps/console",
+    "dev:admin": "npm run dev -w @caps/admin",
+    "build": "npm run build -w @caps/console && npm run build -w @caps/admin",
+    "typecheck": "tsc --noEmit -p apps/console && tsc --noEmit -p apps/admin",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@testing-library/react": "16.3.3",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "6.3.0",
+    "jsdom": "31.0.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  },
+  "overrides": {
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "dependencies": {
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
   }
 }

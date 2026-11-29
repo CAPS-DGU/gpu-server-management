@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy the newest CAPS GPU database backup from EC2 to the NAS
+After=network-online.target remote-fs.target
+Wants=network-online.target
+RequiresMountsFor=/mnt/tfx-nas
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/caps-backup-pull

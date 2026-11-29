@@ -1,0 +1,40 @@
+# 장비 터널 전용 sshd. 셸, 파일 전송, 로컬 포트 전달은 막고 원격 포트 전달(-R)만 허용한다.
+Port 2223
+AddressFamily inet
+HostKey /etc/tfx-tunnel/hostkeys/ssh_host_ed25519_key
+
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+AuthorizedKeysFile /etc/tfx-tunnel/authorized/%u
+StrictModes no
+AllowGroups tfx-node tfx-backup
+MaxAuthTries 3
+LoginGraceTime 20
+
+# -R로 여는 포트는 루프백에만 묶인다(GatewayPorts no). 장비끼리 포트가 겹치지 않는 것은 백엔드의 포트 배정이 보장한다
+AllowTcpForwarding remote
+GatewayPorts no
+PermitListen any
+PermitOpen none
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTTY no
+PermitTunnel no
+ForceCommand /bin/false
+Subsystem sftp /bin/false
+
+# 끊긴 터널이 잡고 있던 포트를 빨리 풀어, 다시 연결하는 runner가 같은 포트를 열 수 있게 한다
+ClientAliveInterval 15
+ClientAliveCountMax 3
+TCPKeepAlive yes
+LogLevel INFO
+
+# GPU 서버가 데이터베이스 백업을 NAS로 가져갈 때 쓰는 계정. 가장 최근 백업을 내보내는 것만 할 수 있다(deploy/backup.sh)
+Match User backup-pull
+    ForceCommand /usr/local/bin/latest-backup
+    AllowTcpForwarding no
+    PermitListen none

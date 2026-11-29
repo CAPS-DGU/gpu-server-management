@@ -1,0 +1,67 @@
+import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
+import { Shell, UserMenu, fmt, role, useAuth, useT } from '@caps/shared';
+import { useCredits, useNotifications } from './queries';
+
+export function ConsoleLayout() {
+  const t = useT();
+  const { me, signOut } = useAuth();
+  const navigate = useNavigate();
+  const credits = useCredits();
+  const notifications = useNotifications(0, true);
+  const unread = notifications.data?.unreadCount ?? 0;
+
+  const sections = [
+    {
+      items: [
+        { to: '/instances', label: t('Instances'), icon: <Server size={17} aria-hidden="true" /> },
+        { to: '/homes', label: t('Storage'), icon: <HardDrive size={17} aria-hidden="true" /> },
+        { to: '/ssh-keys', label: t('SSH keys'), icon: <KeyRound size={17} aria-hidden="true" /> },
+        { to: '/credits', label: t('Credits'), icon: <Coins size={17} aria-hidden="true" /> },
+      ],
+    },
+    {
+      title: t('Help'),
+      items: [{ to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> }],
+    },
+  ];
+
+  return (
+    <Shell
+      sections={sections}
+      footer={t('Dongguk University · CSE GPU sharing')}
+      topbar={
+        <>
+          <Link to="/credits" className="btn btn-ghost" title={t('Credit balance')}>
+            <Coins size={16} aria-hidden="true" />
+            <span className="num">{credits.data ? fmt.credits(credits.data.balance) : '—'}</span>
+            <span className="muted hide-sm">{t('credits')}</span>
+          </Link>
+          <Link to="/notifications" className="btn btn-ghost btn-icon" aria-label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')} style={{ position: 'relative' }}>
+            <Bell size={17} aria-hidden="true" />
+            {unread > 0 && (
+              <span className="badge danger" style={{ position: 'absolute', top: 2, right: -2, height: 16, padding: '0 5px', fontSize: 10.5 }}>
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
+          </Link>
+          <UserMenu
+            name={me?.name ?? ''}
+            detail={`${me?.studentNo ?? ''} · ${role(me?.role)}`}
+            onSignOut={async () => {
+              await signOut();
+              navigate('/login');
+            }}
+          >
+            <Link to="/account" role="menuitem">
+              <Settings size={15} aria-hidden="true" />
+              {t('Account settings')}
+            </Link>
+          </UserMenu>
+        </>
+      }
+    >
+      <Outlet />
+    </Shell>
+  );
+}

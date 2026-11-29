@@ -1,0 +1,20 @@
+[Unit]
+Description=TFX GPU node runner
+Documentation=https://github.com/CAPS-DGU/gpu-server-management/tree/runner/runner
+Requires=docker.service
+After=docker.service network-online.target remote-fs.target
+Wants=network-online.target remote-fs.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/tfx-runner run --config /etc/tfx-runner/config.json
+Restart=always
+RestartSec=5
+# The default control-group kill mode ends the runner's ssh tunnels with it,
+# so a restarted runner does not race a stale tunnel for the remote port.
+# Session containers live in Docker's cgroups and keep running.
+TimeoutStopSec=30
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

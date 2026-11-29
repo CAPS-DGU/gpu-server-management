@@ -1,0 +1,132 @@
+package CAPS.CAPS_GPU_Server_Manage.auth.service;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.IssuedRefreshToken;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginRequest;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginResponse;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginResult;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginSession;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.RefreshResult;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.SignupRequest;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.SignupResponse;
+import CAPS.CAPS_GPU_Server_Manage.auth.dto.TokenResponse;
+import CAPS.CAPS_GPU_Server_Manage.event.service.EventService;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
+import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
+import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSummary;
+import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * 가입 신청, 로그인, 토큰 재발급, 로그아웃.
+ * 로그에는 비밀번호, 토큰, 입력한 학번을 남기지 않는다.
+ */
+@Slf4j
+@Service
+public class AuthService {
+
+	private static final String TOO_MANY_LOGIN_FAILURES = "로그인에 여러 번 실패했습니다. 잠시 뒤에 다시 시도해 주세요.";
+
+	private final UserService userService;
+	private final LoginSessionService loginSessionService;
+	private final SignupRateLimiter signupRateLimiter;
+	private final PasswordAttemptLimiter passwordAttemptLimiter;
+	private final EventService eventService;
+	private final JwtProvider jwtProvider;
+	private final PasswordEncoder passwordEncoder;
+	/** 없는 학번으로 로그인할 때 대신 비교하는 해시. 백엔드가 시작될 때 임의의 값으로 하나 만들어 두며, 어느 계정의 해시도 아니다 */
+	private final String unusedPasswordHash;
+
+	public AuthService(UserService userService, LoginSessionService loginSessionService,
+			SignupRateLimiter signupRateLimiter, PasswordAttemptLimiter passwordAttemptLimiter,
+			EventService eventService, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
+		this.userService = userService;
+		this.loginSessionService = loginSessionService;
+		this.signupRateLimiter = signupRateLimiter;
+		this.passwordAttemptLimiter = passwordAttemptLimiter;
+		this.eventService = eventService;
+		this.jwtProvider = jwtProvider;
+		this.passwordEncoder = passwordEncoder;
+		this.unusedPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+	}
+
+	/** 가입 신청. 승인 대기 계정만 만들고 로그인 처리는 하지 않는다. 관리자가 볼 수 있게 같은 트랜잭션에서 이벤트를 기록한다. */
+	@Transactional
+	public SignupResponse signup(SignupRequest request, String clientIp) {
+		if (!signupRateLimiter.tryAcquire(clientIp)) {
+			log.warn("가입 신청 횟수 초과 ip={}", clientIp);
+			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, "가입 신청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요.");
+		}
+		User user = userService.registerPending(request.studentNo(), request.name(), request.password());
+		eventService.recordSignupRequested(user.getStudentNo(), user.getName());
+		log.info("가입 신청 접수 userId={}", user.getId());
+		return SignupResponse.from(user);
+	}
+
+	/**
+	 * 비밀번호를 먼저 확인하고, 맞을 때만 승인 대기나 비활성 상태를 알려 준다.
+	 * 같은 학번이나 같은 IP에서 비밀번호를 여러 번 틀리면 한동안 로그인을 거절한다(429). 그동안에는 맞는 비밀번호도 거절한다.
+	 */
+	@Transactional
+	public LoginResult login(LoginRequest request, String clientIp) {
+		if (!passwordAttemptLimiter.tryAcquire(request.studentNo(), clientIp)) {
+			log.warn("로그인 시도 제한 ip={}", clientIp);
+			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, TOO_MANY_LOGIN_FAILURES);
+		}
+		User user = userService.findByStudentNo(request.studentNo()).orElse(null);
+		// 없는 학번이어도 해시를 한 번 비교한다. 응답까지 걸린 시간으로 학번이 있는지 알 수 없게 하기 위해서다
+		boolean matched = passwordEncoder.matches(request.password(),
+				user == null ? unusedPasswordHash : user.getPasswordHash());
+		if (user == null || !matched) {
+			// 입력한 학번은 남기지 않는다. 학번 입력란에 비밀번호를 잘못 입력하는 경우가 있다
+			log.info("로그인 실패 userId={}", user == null ? "없음" : user.getId());
+			throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
+		}
+		// 비밀번호가 맞았다. 아래에서 승인 대기나 비활성으로 거절되더라도 틀린 횟수로 세지 않는다
+		passwordAttemptLimiter.succeeded(request.studentNo(), clientIp);
+		if (user.getStatus() == UserStatus.PENDING) {
+			log.info("로그인 거절(승인 대기) userId={}", user.getId());
+			throw new ApiException(ErrorCode.ACCOUNT_PENDING);
+		}
+		if (user.getStatus() == UserStatus.DISABLED) {
+			log.info("로그인 거절(비활성 계정) userId={}", user.getId());
+			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
+		}
+		user.recordLogin(Instant.now());
+		IssuedRefreshToken refreshToken = loginSessionService.issue(user.getId());
+		String accessToken = jwtProvider.createAccessToken(user.getId(), refreshToken.id());
+		LoginResponse body = new LoginResponse(accessToken, jwtProvider.accessTtlSeconds(), UserSummary.from(user));
+		log.info("로그인 userId={} sessionId={}", user.getId(), refreshToken.id());
+		return new LoginResult(body, refreshToken.rawToken());
+	}
+
+	/** 리프레시 토큰을 새 값으로 바꾸고 액세스 토큰을 다시 발급한다. 로그인 세션은 그대로 이어진다. */
+	@Transactional
+	public RefreshResult refresh(String rawRefreshToken) {
+		LoginSession current = loginSessionService.find(rawRefreshToken)
+				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
+		AuthInfo user = userService.findAuthInfo(current.userId())
+				.filter(info -> info.status() == UserStatus.ACTIVE)
+				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
+		IssuedRefreshToken next = loginSessionService.rotate(rawRefreshToken);
+		String accessToken = jwtProvider.createAccessToken(user.id(), next.id());
+		log.debug("토큰 재발급 userId={} sessionId={}", user.id(), next.id());
+		return new RefreshResult(new TokenResponse(accessToken, jwtProvider.accessTtlSeconds()), next.rawToken());
+	}
+
+	/** 쿠키의 토큰이 속한 로그인 세션을 삭제한다. 토큰이 없거나 유효하지 않아도 오류 없이 끝낸다. */
+	@Transactional
+	public void logout(String rawRefreshToken) {
+		loginSessionService.revoke(rawRefreshToken);
+	}
+}

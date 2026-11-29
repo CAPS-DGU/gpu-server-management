@@ -1,0 +1,19 @@
+{
+  "name": "@caps/admin",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@caps/shared": "*",
+    "@tanstack/react-query": "5.107.1",
+    "lucide-react": "1.72.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "react-router-dom": "7.18.5"
+  }
+}
