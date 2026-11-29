@@ -110,6 +110,8 @@ func TestBuildHardening(t *testing.T) {
 		"CUDA_MODULE_LOADING=LAZY",
 		"MASTER_ADDR=127.0.0.1",
 		"WANDB_MODE=offline",
+		"LIBCUDA_LOG_LEVEL=1",
+		"CUDA_DEVICE_MEMORY_SHARED_CACHE=/tmp/cudevshr.cache",
 	} {
 		if !slices.Contains(b.Env, want) {
 			t.Errorf("env missing %s: %v", want, b.Env)
