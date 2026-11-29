@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -615,5 +616,61 @@ func TestPasswdWrittenForSession(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(h.cfg.StateDir, "sessions", "s1", "passwd"))
 	if err != nil || !strings.Contains(string(b), "tfx:x:20001:20001:") {
 		t.Fatalf("passwd %q %v", b, err)
+	}
+}
+
+// A session with a notebook gets a second node port and a second reverse
+// tunnel; both come back after a runner restart and both go at the end.
+func TestNotebookTunnelLifecycle(t *testing.T) {
+	h := newHarness(t)
+	h.init()
+	cmd := createCmd("r1", "s1", share(dev0, 2048))
+	cmd.Create.Env = map[string]string{"JUPYTER_TOKEN": "tok"}
+	cmd.Create.Notebook = &api.NotebookSpec{BasePath: "/i/1/", TunnelRemotePort: 50101}
+	h.central.push(cmd)
+	h.step()
+	mustResult(t, h.central, "r1", api.PhaseReady)
+
+	ssh, ok := h.tunnels.has("s1")
+	if !ok || ssh.RemotePort != 50001 {
+		t.Fatalf("ssh tunnel %+v %v", ssh, ok)
+	}
+	nb, ok := h.tunnels.has("s1/nb")
+	if !ok || nb.RemotePort != 50101 || nb.LocalPort == 0 || nb.LocalPort == ssh.LocalPort {
+		t.Fatalf("notebook tunnel %+v %v (ssh local %d)", nb, ok, ssh.LocalPort)
+	}
+	c := h.docker.byName("tfx-s1")
+	pb := c.body.HostConfig.PortBindings["8888/tcp"]
+	if len(pb) != 1 || pb[0].HostIP != "127.0.0.1" || pb[0].HostPort != strconv.Itoa(nb.LocalPort) {
+		t.Errorf("notebook port binding %+v", pb)
+	}
+
+	h.tunnels.StopAll()
+	h.r = h.newRunner()
+	h.init()
+	if got, ok := h.tunnels.has("s1/nb"); !ok || got != nb {
+		t.Errorf("notebook tunnel not reopened after restart: %+v %v", got, ok)
+	}
+
+	h.central.push(api.Command{RequestID: "r2", Type: api.CmdStop, Stop: &api.StopSpec{SessionID: "s1"}})
+	h.step()
+	waitFor(t, func() bool { return !h.docker.running("tfx-s1") })
+	h.step()
+	mustResult(t, h.central, "r1", api.PhaseEnded)
+	if _, ok := h.tunnels.has("s1/nb"); ok {
+		t.Errorf("notebook tunnel still up")
+	}
+
+	// Both node ports are free again: a new session gets the first two.
+	cmd2 := createCmd("r3", "s2", share(dev0, 2048))
+	cmd2.Create.Env = map[string]string{"JUPYTER_TOKEN": "tok"}
+	cmd2.Create.Notebook = &api.NotebookSpec{BasePath: "/i/2/", TunnelRemotePort: 50102}
+	h.central.push(cmd2)
+	h.step()
+	mustResult(t, h.central, "r3", api.PhaseReady)
+	s2, _ := h.tunnels.has("s2")
+	nb2, _ := h.tunnels.has("s2/nb")
+	if s2.LocalPort != ssh.LocalPort || nb2.LocalPort != nb.LocalPort {
+		t.Errorf("ports not reused: ssh %d→%d nb %d→%d", ssh.LocalPort, s2.LocalPort, nb.LocalPort, nb2.LocalPort)
 	}
 }

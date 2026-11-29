@@ -113,18 +113,21 @@ type session struct {
 	lossWarm    []int64
 	localPort   int
 	remotePort  int
-	rateMbps    int
-	state       api.SessionState
-	startedAt   time.Time
-	deadline    time.Time
-	create      *api.CreateSpec
-	warned      map[string]int
-	over        map[string]bool
-	slope       map[string]float64
-	lastMiB     map[string]int64
-	lastSample  time.Time
-	stopping    bool
-	finishing   bool
+	// Notebook (JupyterLab) ports; 0 when the session has none.
+	nbLocalPort  int
+	nbRemotePort int
+	rateMbps     int
+	state        api.SessionState
+	startedAt    time.Time
+	deadline     time.Time
+	create       *api.CreateSpec
+	warned       map[string]int
+	over         map[string]bool
+	slope        map[string]float64
+	lastMiB      map[string]int64
+	lastSample   time.Time
+	stopping     bool
+	finishing    bool
 }
 
 type startJob struct {
@@ -510,4 +513,31 @@ func storageCheck(dir string) error {
 	name := f.Name()
 	f.Close()
 	return os.Remove(name)
+}
+
+// nbTunnelID names a session's notebook tunnel in the tunnel manager.
+func nbTunnelID(sessionID string) string { return sessionID + "/nb" }
+
+// stopTunnels stops the session's SSH tunnel and, if any, its notebook tunnel.
+func (r *Runner) stopTunnels(id string) {
+	r.d.Tunnels.Stop(id)
+	r.d.Tunnels.Stop(nbTunnelID(id))
+}
+
+// ensureTunnels (re)starts the reverse tunnels of an interactive session.
+func (r *Runner) ensureTunnels(s *session) {
+	r.d.Tunnels.Ensure(s.id, tunnel.Spec{Reverse: true, RemotePort: s.remotePort, LocalPort: s.localPort})
+	if s.nbLocalPort > 0 && s.nbRemotePort > 0 {
+		r.d.Tunnels.Ensure(nbTunnelID(s.id), tunnel.Spec{Reverse: true, RemotePort: s.nbRemotePort, LocalPort: s.nbLocalPort})
+	}
+}
+
+// releasePorts frees the session's node loopback ports. Caller holds r.mu.
+func (r *Runner) releasePorts(s *session) {
+	if s.localPort > 0 {
+		delete(r.ports, s.localPort)
+	}
+	if s.nbLocalPort > 0 {
+		delete(r.ports, s.nbLocalPort)
+	}
 }

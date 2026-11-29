@@ -76,12 +76,10 @@ func (r *Runner) WatchOnce(ctx context.Context) {
 		r.finish(ctx, s, ins, time.Time{})
 	}
 	for _, s := range missing {
-		r.d.Tunnels.Stop(s.id)
+		r.stopTunnels(s.id)
 		r.mu.Lock()
 		delete(r.sessions, s.id)
-		if s.localPort > 0 {
-			delete(r.ports, s.localPort)
-		}
+		r.releasePorts(s)
 		r.mu.Unlock()
 		r.ledger.Release(s.id)
 		r.markLost(s.id, "container removed outside the runner")

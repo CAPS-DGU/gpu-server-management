@@ -68,14 +68,18 @@ const (
 	LabelBootID     = "tfx.boot_id"
 	LabelLocalPort  = "tfx.local_port"
 	LabelRemotePort = "tfx.remote_port"
-	LabelCreated    = "tfx.created"
-	LabelDeadline   = "tfx.deadline"
-	LabelProbe      = "tfx.probe"
+	// Notebook (JupyterLab) ports of an interactive session that has one.
+	LabelNbLocalPort  = "tfx.nb_local_port"
+	LabelNbRemotePort = "tfx.nb_remote_port"
+	LabelCreated      = "tfx.created"
+	LabelDeadline     = "tfx.deadline"
+	LabelProbe        = "tfx.probe"
 )
 
 var (
-	sessionIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$`)
-	envKeyRe    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	sessionIDRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$`)
+	nbBasePathRe = regexp.MustCompile(`^/([A-Za-z0-9_.-]+/){1,4}$`)
+	envKeyRe     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
 // hamiSharedCache is HAMi-core's default shared region file (MULTIPROCESS_SHARED_REGION_CACHE_DEFAULT),
@@ -116,6 +120,8 @@ type Input struct {
 	Shares    []DeviceShare
 	BootID    string
 	LocalPort int // interactive only
+	// NotebookLocalPort is the node loopback port for JupyterLab; 0 = no notebook.
+	NotebookLocalPort int
 	// Host paths prepared by the runner.
 	PreloadFile  string // contains VGPUTarget
 	HomeDir      string // chowned to the user's uid
@@ -172,9 +178,23 @@ func Validate(cfg *config.Config, c *api.CreateSpec) error {
 				errs = append(errs, errors.New("ssh key contains a newline"))
 			}
 		}
+		if nb := c.Notebook; nb != nil {
+			if !nbBasePathRe.MatchString(nb.BasePath) {
+				errs = append(errs, fmt.Errorf("notebook base_path %q: want /seg/…/ of [A-Za-z0-9_.-]", nb.BasePath))
+			}
+			if nb.TunnelRemotePort < 1024 || nb.TunnelRemotePort > 65535 || nb.TunnelRemotePort == c.TunnelRemotePort {
+				errs = append(errs, fmt.Errorf("notebook tunnel_remote_port %d out of range or equal to the ssh one", nb.TunnelRemotePort))
+			}
+			if c.Env["JUPYTER_TOKEN"] == "" {
+				errs = append(errs, errors.New("notebook without JUPYTER_TOKEN"))
+			}
+		}
 	case api.KindJob:
 		if len(c.Command) == 0 {
 			errs = append(errs, errors.New("job without command"))
+		}
+		if c.Notebook != nil {
+			errs = append(errs, errors.New("notebook is for interactive sessions only"))
 		}
 	default:
 		errs = append(errs, fmt.Errorf("unknown kind %q", c.Kind))
@@ -386,6 +406,12 @@ func Build(cfg *config.Config, in Input) (string, *dockerapi.CreateBody, error) 
 		b.HostConfig.Mounts = append(b.HostConfig.Mounts,
 			dockerapi.Mount{Type: "bind", Source: in.AuthKeysFile, Target: AuthKeysTarget, ReadOnly: true})
 		b.Env = append(b.Env, fmt.Sprintf("TFX_SSH_PORT=%d", cfg.Session.ContainerSSHPort))
+		if c.Notebook != nil && in.NotebookLocalPort > 0 {
+			np := fmt.Sprintf("%d/tcp", cfg.Session.ContainerNotebookPort)
+			b.ExposedPorts[np] = struct{}{}
+			b.HostConfig.PortBindings[np] = []dockerapi.PortBinding{{HostIP: "127.0.0.1", HostPort: strconv.Itoa(in.NotebookLocalPort)}}
+			b.Env = append(b.Env, fmt.Sprintf("TFX_NB_PORT=%d", cfg.Session.ContainerNotebookPort), "TFX_NB_BASE="+c.Notebook.BasePath)
+		}
 	case api.KindJob:
 		b.Cmd = c.Command
 	}
@@ -419,6 +445,10 @@ func Build(cfg *config.Config, in Input) (string, *dockerapi.CreateBody, error) 
 	if c.Kind == api.KindInteractive {
 		b.Labels[LabelLocalPort] = strconv.Itoa(in.LocalPort)
 		b.Labels[LabelRemotePort] = strconv.Itoa(c.TunnelRemotePort)
+		if c.Notebook != nil && in.NotebookLocalPort > 0 {
+			b.Labels[LabelNbLocalPort] = strconv.Itoa(in.NotebookLocalPort)
+			b.Labels[LabelNbRemotePort] = strconv.Itoa(c.Notebook.TunnelRemotePort)
+		}
 	}
 	if c.MaxDurationSec > 0 {
 		b.Labels[LabelDeadline] = now.Add(time.Duration(c.MaxDurationSec) * time.Second).UTC().Format(time.RFC3339)
@@ -465,8 +495,11 @@ type Parsed struct {
 	BootID     string
 	LocalPort  int
 	RemotePort int
-	Created    time.Time
-	Deadline   time.Time
+	// Notebook ports; 0 when the session has no notebook.
+	NbLocalPort  int
+	NbRemotePort int
+	Created      time.Time
+	Deadline     time.Time
 }
 
 func splitInts(s string) ([]int64, error) {
@@ -519,6 +552,8 @@ func ParseLabels(l map[string]string) (Parsed, error) {
 	p.BootID = l[LabelBootID]
 	p.LocalPort, _ = strconv.Atoi(l[LabelLocalPort])
 	p.RemotePort, _ = strconv.Atoi(l[LabelRemotePort])
+	p.NbLocalPort, _ = strconv.Atoi(l[LabelNbLocalPort])
+	p.NbRemotePort, _ = strconv.Atoi(l[LabelNbRemotePort])
 	p.Created, _ = time.Parse(time.RFC3339Nano, l[LabelCreated])
 	p.Deadline, _ = time.Parse(time.RFC3339, l[LabelDeadline])
 	return p, nil
