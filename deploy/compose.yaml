@@ -72,6 +72,8 @@ services:
       NOTEBOOK_HOST: ${NOTEBOOK_HOST:-}
       # true면 관리자는 2단계 로그인(인증 앱)을 설정해야 관리자 기능을 쓸 수 있다
       REQUIRE_2FA_FOR_ADMINS: ${REQUIRE_2FA_FOR_ADMINS:-false}
+      # 방금 바꾼 리프레시 토큰을 이 시간 안에 한 번 더 받는다(예: 20s). 0s면 끔
+      REFRESH_REUSE_WINDOW: ${REFRESH_REUSE_WINDOW:-0s}
     ports:
       - "127.0.0.1:8080:8080"
     networks: [internal, edge]

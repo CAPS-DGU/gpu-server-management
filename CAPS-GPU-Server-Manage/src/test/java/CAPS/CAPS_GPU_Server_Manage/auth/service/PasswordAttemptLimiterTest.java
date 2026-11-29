@@ -73,7 +73,7 @@ class PasswordAttemptLimiterTest {
 
 	private static AppProperties settings(int perAccount, int perIp) {
 		AppProperties.Auth auth = new AppProperties.Auth(false,
-				new AppProperties.Auth.PasswordAttempts(Duration.ofMinutes(15), perAccount, perIp), false);
+				new AppProperties.Auth.PasswordAttempts(Duration.ofMinutes(15), perAccount, perIp), false, java.time.Duration.ZERO);
 		return new AppProperties(null, null, auth, null, null, null, null, null, null, null, null, null, null, null);
 	}
 
