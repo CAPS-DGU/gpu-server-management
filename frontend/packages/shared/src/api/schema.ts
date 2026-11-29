@@ -5967,6 +5967,10 @@ export interface operations {
                 /** @description 소속 연구실 id */
                 labId?: number;
                 status?: components["schemas"]["UserStatus"];
+                /** @description 이용 기한이 이날 이전(포함)인 계정만. 예: 오늘부터 14일 뒤를 주면 곧 끝나거나 이미 끝난 계정 */
+                accessEndsBy?: string;
+                /** @description 이용 기한이 이날 이후(포함)인 계정만. accessEndsBy와 함께 주면 그 사이에 끝나는 계정 */
+                accessEndsFrom?: string;
                 /** @description 페이지 번호. 0부터 시작한다 */
                 page?: number;
                 /** @description 한 페이지의 항목 수. 1~100 */

@@ -8,11 +8,14 @@ import { useLabs, useUsers } from '../queries';
 export function UsersPage() {
   const t = useT();
   const [params, setParams] = useSearchParams();
-  const status = params.get('status') ?? '';
+  // ?ending=1: accounts whose access ends within 14 days (or has ended)
+  const ending = params.get('ending') === '1';
+  const status = ending ? '' : params.get('status') ?? '';
+  const endsBy = ending ? fmt.kstDateAfterDays(14) : undefined;
   // ?q= opens the page searched (links from the activity log)
   const [q, setQ] = useState(() => params.get('q') ?? '');
   const [page, setPage] = useState(0);
-  const users = useUsers({ q: q || undefined, status: status || undefined, page });
+  const users = useUsers({ q: q || undefined, status: status || undefined, accessEndsBy: endsBy, page });
   const [editing, setEditing] = useState<AdminUser | null>(null);
   const rows = users.data?.content ?? [];
   return (
@@ -27,10 +30,13 @@ export function UsersPage() {
               ['ACTIVE', t('Active')],
               ['DISABLED', t('Disabled')],
             ].map(([v, label]) => (
-              <button key={v} type="button" role="tab" aria-selected={status === v} onClick={() => { setParams(v ? { status: v } : {}); setPage(0); }}>
+              <button key={v} type="button" role="tab" aria-selected={!ending && status === v} onClick={() => { setParams(v ? { status: v } : {}); setPage(0); }}>
                 {label}
               </button>
             ))}
+            <button type="button" role="tab" aria-selected={ending} onClick={() => { setParams({ ending: '1' }); setPage(0); }}>
+              {t('Access ending')}
+            </button>
           </div>
           <input className="input" style={{ width: 220 }} placeholder={t('Search ID or name')} value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} aria-label={t('Search')} />
         </div>

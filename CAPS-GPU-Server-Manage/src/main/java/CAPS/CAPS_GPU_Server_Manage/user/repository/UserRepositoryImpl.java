@@ -38,7 +38,8 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 	@Override
 	public Page<User> search(UserSearchCondition condition, Pageable pageable) {
 		BooleanExpression[] where = { matches(condition.q()), hasRole(condition.role()), inLab(condition.labId()),
-				hasStatus(condition.status()) };
+				hasStatus(condition.status()), accessEndsBy(condition.accessEndsBy()),
+				accessEndsFrom(condition.accessEndsFrom()) };
 		// 승인 대기 계정을 맨 위로 올린다
 		NumberExpression<Integer> pendingFirst = new CaseBuilder()
 				.when(user.status.eq(UserStatus.PENDING)).then(0)
@@ -112,5 +113,13 @@ public class UserRepositoryImpl implements UserRepositoryCustom {
 
 	private BooleanExpression hasStatus(UserStatus status) {
 		return status == null ? null : user.status.eq(status);
+	}
+
+	private BooleanExpression accessEndsBy(java.time.LocalDate date) {
+		return date == null ? null : user.accessUntil.loe(date);
+	}
+
+	private BooleanExpression accessEndsFrom(java.time.LocalDate date) {
+		return date == null ? null : user.accessUntil.goe(date);
 	}
 }
