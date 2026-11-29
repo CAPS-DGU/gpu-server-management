@@ -688,6 +688,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/captcha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 사람 확인 문제
+         * @description 작업 증명 문제. 0 이상 `maxNumber` 미만의 수 n 중 SHA-256(`salt` + n)의 16진수가 `challenge`와 같은 n을 찾아,
+         *     `{salt, number, expires, signature}`를 가입 신청(`captcha`)이나 로그인(`captcha`)에 넣는다. 답은 한 번만 쓸 수 있고 `expires`(초)까지 유효하다.
+         */
+        get: operations["captchaChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1553,7 +1574,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -1612,6 +1633,16 @@ export interface components {
             recommendedMaxInstances?: number;
             gpus?: components["schemas"]["CalibratedGpu"][];
             error?: string;
+        };
+        Challenge: {
+            algorithm?: string;
+            challenge?: string;
+            salt?: string;
+            /** Format: int32 */
+            maxNumber?: number;
+            /** Format: int64 */
+            expires?: number;
+            signature?: string;
         };
         /** @description 비밀번호 변경 요청. 새 비밀번호는 8~72자이며 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수 없다. */
         ChangePasswordRequest: {
@@ -1798,9 +1829,10 @@ export interface components {
          *     - `NODE_CONNECTED`: 등록되지 않은 서버가 처음 연결됨
          *     - `CREDIT_LOW`: 크레딧이 곧 소진됨
          *     - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
+         *     - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -2155,6 +2187,7 @@ export interface components {
         LoginRequest: {
             studentNo: string;
             password: string;
+            captcha?: components["schemas"]["Solution"];
         };
         /**
          * @description 로그인 응답. `expiresIn`은 액세스 토큰의 유효 시간(초)이다.
@@ -2559,12 +2592,14 @@ export interface components {
          *     - `name`: 50자 이하. 글자나 숫자로 시작해야 하고, 그 밖에는 공백과 기호 `. , ' · ( ) -`만 사용할 수 있다. 앞뒤 공백은 제거하고 저장한다
          *     - `password`: 8~72자. 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수 없다
          *     - `consent`: 개인정보 수집·이용 안내에 동의했는지. `true`여야 가입할 수 있다(동의한 안내의 판을 계정에 남긴다)
+         *     - `captcha`: 사람 확인의 답(`GET /api/v1/auth/captcha`). 서버 설정(app.captcha.signup)이 켜져 있으면 필요하다
          */
         SignupRequest: {
             studentNo: string;
             name: string;
             password: string;
             consent: boolean;
+            captcha?: components["schemas"]["Solution"];
         };
         /**
          * @description 가입 신청 응답. `status`는 보통 `PENDING`(승인 대기)이고, 학번(과 이름)이 유효한 가입 명단에 있으면 바로 승인되어 `ACTIVE`다.
@@ -2583,6 +2618,14 @@ export interface components {
             id?: number;
             studentNo?: string;
             name?: string;
+        };
+        Solution: {
+            salt?: string;
+            /** Format: int32 */
+            number?: number;
+            /** Format: int64 */
+            expires?: number;
+            signature?: string;
         };
         SpecUser: {
             /** Format: int64 */
@@ -5541,6 +5584,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    captchaChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Challenge"];
                 };
             };
         };

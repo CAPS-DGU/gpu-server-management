@@ -21,7 +21,7 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 		@NotNull @Valid Access access, @NotNull @Valid Instance instance, @NotNull @Valid Tier tier,
 		@NotNull @Valid Node node, @NotNull @Valid Runner runner, @NotNull @Valid Credit credit,
 		@DefaultValue Push push, @DefaultValue Gateway gateway, @DefaultValue @Valid Storage storage,
-		@DefaultValue @Valid Notebook notebook) {
+		@DefaultValue @Valid Notebook notebook, @DefaultValue @Valid Captcha captcha) {
 
 	/**
 	 * 액세스 토큰의 서명 키와 토큰 유효 시간.
@@ -124,6 +124,15 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 		public Gateway {
 			apiToken = apiToken == null || apiToken.isBlank() ? null : apiToken.strip();
 		}
+	}
+
+	/**
+	 * 사람인지 확인(작업 증명). 브라우저가 1초쯤 계산해야 풀리는 문제를 내고 답을 확인한다. 외부 서비스를 쓰지 않는다.
+	 * signup이 켜져 있으면 가입 신청마다 필요하고, 로그인은 같은 학번이나 IP의 최근 실패가 failuresBeforeLogin번 이상일 때만 필요하다.
+	 * maxNumber가 클수록 풀기 오래 걸린다(평균 maxNumber/2번의 SHA-256).
+	 */
+	public record Captcha(@DefaultValue("true") boolean signup, @DefaultValue("3") @Min(1) int failuresBeforeLogin,
+			@DefaultValue("150000") @Min(1) int maxNumber, @DefaultValue("5m") Duration ttl) {
 	}
 
 	/**

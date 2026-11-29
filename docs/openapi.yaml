@@ -2200,6 +2200,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/auth/captcha:
+    get:
+      tags:
+      - 인증
+      summary: 사람 확인 문제
+      description: |-
+        작업 증명 문제. 0 이상 `maxNumber` 미만의 수 n 중 SHA-256(`salt` + n)의 16진수가 `challenge`와 같은 n을 찾아,
+        `{salt, number, expires, signature}`를 가입 신청(`captcha`)이나 로그인(`captcha`)에 넣는다. 답은 한 번만 쓸 수 있고 `expires`(초)까지 유효하다.
+      operationId: captchaChallenge
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Challenge"
+      security: []
   /api/v1/auth/login:
     post:
       tags:
@@ -4015,6 +4032,8 @@ components:
           - INVALID_INSTANCE_STATE
           - HOME_IN_USE
           - NOTEBOOK_UNAVAILABLE
+          - CAPTCHA_REQUIRED
+          - CAPTCHA_INVALID
           - TWO_FACTOR_CODE_INVALID
           - TWO_FACTOR_CHALLENGE_EXPIRED
           - TWO_FACTOR_SETUP_REQUIRED
@@ -4127,6 +4146,23 @@ components:
           type: string
       required:
       - success
+    Challenge:
+      type: object
+      properties:
+        algorithm:
+          type: string
+        challenge:
+          type: string
+        salt:
+          type: string
+        maxNumber:
+          type: integer
+          format: int32
+        expires:
+          type: integer
+          format: int64
+        signature:
+          type: string
     ChangePasswordRequest:
       type: object
       description: "비밀번호 변경 요청. 새 비밀번호는 8~72자이며 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수\
@@ -4451,6 +4487,7 @@ components:
         - `NODE_CONNECTED`: 등록되지 않은 서버가 처음 연결됨
         - `CREDIT_LOW`: 크레딧이 곧 소진됨
         - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
+        - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
       enum:
       - INSTANCE_REJECTED
       - INSTANCE_START_FAILED
@@ -4464,6 +4501,7 @@ components:
       - NODE_CONNECTED
       - CREDIT_LOW
       - USER_SIGNUP_REQUESTED
+      - SIGNIN_PAUSED
     FieldErrorDetail:
       type: object
       properties:
@@ -5046,6 +5084,8 @@ components:
           type: string
           maxLength: 72
           minLength: 0
+        captcha:
+          $ref: "#/components/schemas/Solution"
       required:
       - password
       - studentNo
@@ -5725,6 +5765,7 @@ components:
         - `name`: 50자 이하. 글자나 숫자로 시작해야 하고, 그 밖에는 공백과 기호 `. , ' · ( ) -`만 사용할 수 있다. 앞뒤 공백은 제거하고 저장한다
         - `password`: 8~72자. 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수 없다
         - `consent`: 개인정보 수집·이용 안내에 동의했는지. `true`여야 가입할 수 있다(동의한 안내의 판을 계정에 남긴다)
+        - `captcha`: 사람 확인의 답(`GET /api/v1/auth/captcha`). 서버 설정(app.captcha.signup)이 켜져 있으면 필요하다
       properties:
         studentNo:
           type: string
@@ -5738,6 +5779,8 @@ components:
           pattern: "^(?=.*[A-Za-z])(?=.*\\d)[\\x21-\\x7E]{8,72}$"
         consent:
           type: boolean
+        captcha:
+          $ref: "#/components/schemas/Solution"
       required:
       - consent
       - name
@@ -5769,6 +5812,19 @@ components:
         studentNo:
           type: string
         name:
+          type: string
+    Solution:
+      type: object
+      properties:
+        salt:
+          type: string
+        number:
+          type: integer
+          format: int32
+        expires:
+          type: integer
+          format: int64
+        signature:
           type: string
     SpecUser:
       type: object

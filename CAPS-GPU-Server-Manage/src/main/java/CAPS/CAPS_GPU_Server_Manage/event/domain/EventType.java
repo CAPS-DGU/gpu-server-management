@@ -20,7 +20,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		- `NODE_CALIBRATION_FAILED`: 측정 실패
 		- `NODE_CONNECTED`: 등록되지 않은 서버가 처음 연결됨
 		- `CREDIT_LOW`: 크레딧이 곧 소진됨
-		- `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴""")
+		- `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
+		- `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)""")
 public enum EventType {
 
 	/** 자리가 없어 거절됨 */
@@ -46,7 +47,9 @@ public enum EventType {
 	/** 크레딧이 곧 소진됨 */
 	CREDIT_LOW(Severity.WARNING, true),
 	/** 가입 신청이 들어옴. 신청을 거절하면 계정이 삭제되므로 대상 사용자를 지정하지 않는다 */
-	USER_SIGNUP_REQUESTED(Severity.INFO, false);
+	USER_SIGNUP_REQUESTED(Severity.INFO, false),
+	/** 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤. 계정 주인에게 알린다 */
+	SIGNIN_PAUSED(Severity.WARNING, true);
 
 	private final Severity severity;
 	private final boolean userNotification;

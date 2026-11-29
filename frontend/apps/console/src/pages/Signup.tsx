@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
-import { Alert, Brand, Field, api, checkPassword, checkPersonName, checkStudentNo, errorMessage, type SignupResponse, useT } from '@caps/shared';
+import { Alert, Brand, Field, api, checkPassword, checkPersonName, checkStudentNo, errorMessage, solveCaptcha, type SignupResponse, useT } from '@caps/shared';
 
 export function SignupPage() {
   const t = useT();
   const [form, setForm] = useState({ studentNo: '', name: '', password: '', confirm: '' });
   const [consent, setConsent] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,10 +31,14 @@ export function SignupPage() {
     setBusy(true);
     setError(null);
     try {
-      setDone(await api.post<SignupResponse>('/api/v1/auth/signup', { studentNo: form.studentNo.trim(), name: form.name.trim(), password: form.password, consent }));
+      setChecking(true);
+      const captcha = await solveCaptcha();
+      setChecking(false);
+      setDone(await api.post<SignupResponse>('/api/v1/auth/signup', { studentNo: form.studentNo.trim(), name: form.name.trim(), password: form.password, consent, captcha }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      setChecking(false);
       setBusy(false);
     }
   };
@@ -123,7 +128,7 @@ export function SignupPage() {
             </div>
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
               {busy && <span className="spinner" style={{ width: 16, height: 16 }} aria-hidden="true" />}
-              {t('Send request')}
+              {checking ? t('Checking that you are a person…') : t('Send request')}
             </button>
           </form>
         </div>

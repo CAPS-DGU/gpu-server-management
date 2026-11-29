@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useQueryClient } from '@tanstack/react-query';
 import { api, onUnauthorized, refreshAccessToken, request, setAccessToken } from './api/client';
 import type { LoginResponse, Me } from './api/types';
+import { solveCaptcha } from './captcha';
+import { errorCode } from './labels';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 export type SignInResult = { kind: 'done'; me: Me } | { kind: 'twoFactor'; challenge: string };
@@ -67,7 +69,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (studentNo: string, password: string) => {
-      const res = await request<LoginResponse>('POST', '/api/v1/auth/login', { body: { studentNo, password }, noRefresh: true });
+      let res: LoginResponse;
+      try {
+        res = await request<LoginResponse>('POST', '/api/v1/auth/login', { body: { studentNo, password }, noRefresh: true });
+      } catch (err) {
+        // After a few wrong passwords the server asks for the proof-of-work check: solve it and try once more
+        if (errorCode(err) !== 'CAPTCHA_REQUIRED') throw err;
+        const captcha = await solveCaptcha();
+        res = await request<LoginResponse>('POST', '/api/v1/auth/login', { body: { studentNo, password, captcha }, noRefresh: true });
+      }
       if (res.twoFactorChallenge) return { kind: 'twoFactor', challenge: res.twoFactorChallenge } as SignInResult;
       setAccessToken(res.accessToken ?? null);
       return { kind: 'done', me: await loadMe() } as SignInResult;

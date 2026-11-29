@@ -21,6 +21,8 @@ function notificationText(n: NotificationRow, t: (s: string, v?: Record<string, 
       return t('{name} ended because its GPU server went offline.', { name });
     case 'CREDIT_LOW':
       return t('Your credits will run out within an hour.');
+    case 'SIGNIN_PAUSED':
+      return t('Sign-in to your account was paused for a while after several wrong passwords. If this was not you, change your password and turn on two-step sign-in (Account settings).');
     default:
       return eventType(n.type);
   }
