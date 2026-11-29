@@ -180,9 +180,9 @@ export function UsagePage() {
                   <tfoot>
                     <tr>
                       <th scope="row" colSpan={4}>{t('Total')}</th>
-                      <td className="num"><b>{h(sum.h)}</b></td>
-                      <td className="num"><b>{h(sum.g)}</b></td>
-                      <td className="num"><b>{fmt.number(sum.c, 2)}</b></td>
+                      <td className="num" data-label={t('Hours in period')}><b>{h(sum.h)}</b></td>
+                      <td className="num" data-label={t('GPU-hours')}><b>{h(sum.g)}</b></td>
+                      <td className="num" data-label={t('Credits')}><b>{fmt.number(sum.c, 2)}</b></td>
                     </tr>
                   </tfoot>
                 </table>
