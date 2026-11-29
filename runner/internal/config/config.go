@@ -1,0 +1,320 @@
+// Package config loads /etc/tfx-runner/config.json.
+//
+// Only operational knobs live here. The container hardening rules
+// (device exposure, memory-limit env, preload injection, capabilities,
+// read-only root, bind-only mounts) are fixed in internal/spec and cannot be
+// switched off from this file.
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Duration accepts "100ms", "2s", ... in JSON.
+type Duration struct{ time.Duration }
+
+func (d Duration) MarshalJSON() ([]byte, error) { return json.Marshal(d.String()) }
+
+func (d *Duration) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	v, err := time.ParseDuration(s)
+	if err != nil {
+		return err
+	}
+	d.Duration = v
+	return nil
+}
+
+type Config struct {
+	NodeID   string `json:"node_id"`
+	StateDir string `json:"state_dir"`
+
+	Central Central `json:"central"`
+	Tunnel  Tunnel  `json:"tunnel"`
+	HAMi    HAMi    `json:"hami"`
+	Docker  Docker  `json:"docker"`
+	Session Session `json:"session"`
+	Storage Storage `json:"storage"`
+	Monitor Monitor `json:"monitor"`
+	Enforce Enforce `json:"enforce"`
+	Start   Start   `json:"start"`
+
+	// Images, if set, is the allow-list of work image references
+	// (repo@sha256:...). Requests for other images are rejected.
+	Images []string `json:"images,omitempty"`
+
+	// NetInterface is the uplink NIC whose link speed is reported
+	// (GPU1 negotiated 100 Mbps). Empty = interface of the default route.
+	NetInterface string `json:"net_interface,omitempty"`
+
+	// HeadcountCap overrides the RAM-based node cap when > 0.
+	HeadcountCap int `json:"headcount_cap,omitempty"`
+}
+
+type Central struct {
+	URL          string   `json:"url"`
+	TokenFile    string   `json:"token_file"`
+	CAFile       string   `json:"ca_file,omitempty"`
+	PollInterval Duration `json:"poll_interval"`
+	Timeout      Duration `json:"timeout"`
+	// OfflineAfter is how long without a successful sync before the runner
+	// reports itself disconnected. Running sessions are never touched.
+	OfflineAfter Duration `json:"offline_after"`
+	// ControlForward, if set, opens `ssh -N -L` to reach the backend over
+	// SSH (fallback if TCP 443 to EC2 turns out to be blocked). URL must
+	// then point at http(s)://127.0.0.1:<local_port>.
+	ControlForward *Forward `json:"control_forward,omitempty"`
+}
+
+type Forward struct {
+	LocalPort  int    `json:"local_port"`
+	RemoteHost string `json:"remote_host"`
+	RemotePort int    `json:"remote_port"`
+}
+
+type Tunnel struct {
+	Host           string   `json:"host"`
+	Port           int      `json:"port"`
+	User           string   `json:"user"`
+	IdentityFile   string   `json:"identity_file"`
+	KnownHostsFile string   `json:"known_hosts_file"`
+	SSHPath        string   `json:"ssh_path"`
+	AliveInterval  int      `json:"server_alive_interval"`
+	ExtraOptions   []string `json:"extra_options,omitempty"`
+	// RemoteBind is the address on EC2 the per-session -R listens on.
+	RemoteBind string `json:"remote_bind"`
+}
+
+type HAMi struct {
+	LibPath string `json:"lib_path"`
+	SHA256  string `json:"sha256"`
+}
+
+type Docker struct {
+	Socket  string `json:"socket"`
+	Network string `json:"network"`
+}
+
+type Session struct {
+	PortRangeStart   int    `json:"port_range_start"`
+	PortRangeEnd     int    `json:"port_range_end"`
+	ContainerSSHPort int    `json:"container_ssh_port"`
+	HomeTarget       string `json:"home_target"`
+	// LoginName is the account name inside the container (passwd entry
+	// generated per session for the request's uid/gid).
+	LoginName      string   `json:"login_name"`
+	ShmMiB         int64    `json:"shm_mib"`
+	TmpMiB         int64    `json:"tmp_mib"`
+	PidsLimit      int64    `json:"pids_limit"`
+	MaxHostMemMiB  int64    `json:"max_host_mem_mib"`
+	DefaultHostMem int64    `json:"default_host_mem_mib"`
+	StopTimeout    Duration `json:"stop_timeout"`
+	ReadyTimeout   Duration `json:"ready_timeout"`
+	RateLimitMbps  int      `json:"rate_limit_mbps"`
+	MinUID         int      `json:"min_uid"`
+}
+
+type Storage struct {
+	// Root is the host mount point of the NAS SMB share. Empty disables
+	// storage; requests that ask for storage are then rejected.
+	Root   string `json:"root,omitempty"`
+	Target string `json:"target"`
+}
+
+type Monitor struct {
+	Interval  Duration `json:"interval"`
+	Heartbeat Duration `json:"heartbeat"`
+	// WarnPercents are share-usage levels that raise a warning event.
+	WarnPercents []int `json:"warn_percents"`
+	// ExternalPolicy for GPU processes not started by the runner:
+	// "drain" stops new placements on the device (agreed with the A6000
+	// owners), "subtract" only removes their usage from the pool.
+	ExternalPolicy string `json:"external_policy"`
+	// IgnoreProcesses are process names (/proc/<pid>/comm) whose usage is
+	// subtracted but which never drain a device, e.g. a desktop compositor.
+	IgnoreProcesses []string `json:"ignore_processes,omitempty"`
+}
+
+const (
+	ExternalDrain    = "drain"
+	ExternalSubtract = "subtract"
+)
+
+func (m Monitor) Ignored(comm string) bool {
+	for _, n := range m.IgnoreProcesses {
+		if n == comm {
+			return true
+		}
+	}
+	return false
+}
+
+type Enforce struct {
+	// KillOnOverage stops a session whose physical usage exceeds
+	// limit + margin + KillSlackMiB. Off by default: turn it on once the
+	// monitor→kill latency has been measured on the node's card.
+	KillOnOverage bool  `json:"kill_on_overage"`
+	KillSlackMiB  int64 `json:"kill_slack_mib"`
+}
+
+type Start struct {
+	Interval       Duration `json:"interval"`
+	OOMRetryWindow Duration `json:"oom_retry_window"`
+	OOMRetries     int      `json:"oom_retries"`
+}
+
+func Default() Config {
+	return Config{
+		StateDir: "/var/lib/tfx-runner",
+		Central: Central{
+			TokenFile:    "/etc/tfx-runner/token",
+			PollInterval: Duration{2 * time.Second},
+			Timeout:      Duration{10 * time.Second},
+			OfflineAfter: Duration{30 * time.Second},
+		},
+		Tunnel: Tunnel{
+			Port:           22,
+			IdentityFile:   "/etc/tfx-runner/tunnel_ed25519",
+			KnownHostsFile: "/etc/tfx-runner/known_hosts",
+			SSHPath:        "ssh",
+			AliveInterval:  15,
+			RemoteBind:     "127.0.0.1",
+		},
+		HAMi:   HAMi{LibPath: "/usr/local/lib/tfx/libvgpu.so"},
+		Docker: Docker{Socket: "/var/run/docker.sock", Network: "tfx-net"},
+		Session: Session{
+			PortRangeStart:   42000,
+			PortRangeEnd:     42999,
+			ContainerSSHPort: 2222,
+			HomeTarget:       "/home/tfx",
+			LoginName:        "tfx",
+			ShmMiB:           2048,
+			TmpMiB:           1024,
+			PidsLimit:        4096,
+			MaxHostMemMiB:    16384,
+			DefaultHostMem:   1536,
+			StopTimeout:      Duration{10 * time.Second},
+			ReadyTimeout:     Duration{60 * time.Second},
+			RateLimitMbps:    16,
+			MinUID:           10000,
+		},
+		Storage: Storage{Target: "/data"},
+		Monitor: Monitor{
+			Interval:       Duration{100 * time.Millisecond},
+			Heartbeat:      Duration{5 * time.Second},
+			WarnPercents:   []int{90, 97},
+			ExternalPolicy: ExternalDrain,
+		},
+		Enforce: Enforce{KillSlackMiB: 0},
+		Start: Start{
+			Interval:       Duration{1 * time.Second},
+			OOMRetryWindow: Duration{30 * time.Second},
+			OOMRetries:     1,
+		},
+	}
+}
+
+var (
+	nodeIDRe  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+	sha256Re  = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	digestRef = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
+)
+
+// PinnedHAMiPrefix is the sha256 prefix of the libvgpu.so built from HAMi-core
+// f01e9f23 that every measurement used. A different build has not been
+// validated and is refused.
+const PinnedHAMiPrefix = "d75afe70"
+
+func Load(path string) (Config, error) {
+	c := Default()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return c, err
+	}
+	dec := json.NewDecoder(strings.NewReader(string(b)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&c); err != nil {
+		return c, fmt.Errorf("%s: %w", path, err)
+	}
+	return c, c.Validate()
+}
+
+func (c *Config) Validate() error {
+	var errs []error
+	if !nodeIDRe.MatchString(c.NodeID) {
+		errs = append(errs, fmt.Errorf("node_id %q: want [a-z0-9-], ≤63 chars", c.NodeID))
+	}
+	if c.StateDir == "" {
+		errs = append(errs, errors.New("state_dir is empty"))
+	}
+	if !strings.HasPrefix(c.Central.URL, "https://") &&
+		!(c.Central.ControlForward != nil && strings.HasPrefix(c.Central.URL, "http://127.0.0.1:")) {
+		errs = append(errs, errors.New("central.url must be https:// (http://127.0.0.1 only with control_forward)"))
+	}
+	if c.Tunnel.Host == "" || c.Tunnel.User == "" {
+		errs = append(errs, errors.New("tunnel.host and tunnel.user are required"))
+	}
+	if !sha256Re.MatchString(c.HAMi.SHA256) {
+		errs = append(errs, errors.New("hami.sha256 must be the full lowercase hex digest"))
+	} else if !strings.HasPrefix(c.HAMi.SHA256, PinnedHAMiPrefix) {
+		errs = append(errs, fmt.Errorf("hami.sha256 is not the validated build (%s…)", PinnedHAMiPrefix))
+	}
+	s := c.Session
+	if s.PortRangeStart < 1024 || s.PortRangeEnd > 65535 || s.PortRangeEnd < s.PortRangeStart {
+		errs = append(errs, errors.New("session port range invalid"))
+	}
+	if s.MinUID < 1000 {
+		errs = append(errs, errors.New("session.min_uid must be ≥ 1000"))
+	}
+	if s.RateLimitMbps < 0 {
+		errs = append(errs, errors.New("session.rate_limit_mbps must be ≥ 0"))
+	}
+	for _, img := range c.Images {
+		if !digestRef.MatchString(img) {
+			errs = append(errs, fmt.Errorf("images: %q is not a repo@sha256 digest reference", img))
+		}
+	}
+	if p := c.Monitor.ExternalPolicy; p != ExternalDrain && p != ExternalSubtract {
+		errs = append(errs, fmt.Errorf("monitor.external_policy %q: want drain or subtract", p))
+	}
+	if c.Monitor.Interval.Duration <= 0 || c.Monitor.Heartbeat.Duration <= 0 {
+		errs = append(errs, errors.New("monitor intervals must be > 0"))
+	}
+	return errors.Join(errs...)
+}
+
+// IsDigestRef reports whether ref pins an image by registry digest.
+func IsDigestRef(ref string) bool { return digestRef.MatchString(ref) }
+
+// ImageAllowed applies the allow-list.
+func (c *Config) ImageAllowed(ref string) bool {
+	if !IsDigestRef(ref) {
+		return false
+	}
+	if len(c.Images) == 0 {
+		return true
+	}
+	for _, i := range c.Images {
+		if i == ref {
+			return true
+		}
+	}
+	return false
+}
+
+// ImageDigest returns the sha256:... part of a digest reference.
+func ImageDigest(ref string) string {
+	if i := strings.LastIndex(ref, "@"); i >= 0 {
+		return ref[i+1:]
+	}
+	return ""
+}
