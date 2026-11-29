@@ -808,6 +808,7 @@ registerLocale('ko', {
   "Since {time}.": "{time}부터 응답이 없습니다.",
   "Size": "사양",
   "Sizes marked “Course” are for classes. If a size is full, the page shows which sizes have a free seat now.": "“수업용” 표시가 있는 사양은 수업에 쓰는 사양입니다. 사양이 가득 차면 지금 빈 자리가 있는 사양을 화면에 보여 줍니다.",
+  "Skip to main content": "본문으로 건너뛰기",
   "Software environments users can start instances from. Each image must be present and calibrated on the GPU servers that should run it.": "사용자가 인스턴스를 생성할 때 고르는 소프트웨어 환경입니다. 각 이미지는 그 이미지를 실행할 GPU 서버마다 미리 내려받아 보정해 두어야 합니다.",
   "Software image": "소프트웨어 이미지",
   "Some fields need attention.": "확인이 필요한 항목이 있습니다.",

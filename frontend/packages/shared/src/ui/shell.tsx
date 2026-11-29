@@ -43,6 +43,10 @@ export function Shell({ sub, sections, topbar, footer, children }: { sub?: strin
   }, [open]);
   return (
     <div className={`shell${open ? ' nav-open' : ''}`}>
+      {/* First thing a keyboard user reaches: jump past the navigation (WCAG 2.4.1) */}
+      <a className="skip-link" href="#main">
+        {t('Skip to main content')}
+      </a>
       <aside className="sidebar" id="app-sidebar" ref={asideRef} aria-label={t('Main navigation')}>
         <Brand sub={sub} />
         <nav className="nav">
@@ -78,7 +82,7 @@ export function Shell({ sub, sections, topbar, footer, children }: { sub?: strin
           <div className="spacer" />
           {topbar}
         </header>
-        <main className="content" id="main">
+        <main className="content" id="main" tabIndex={-1}>
           {children}
         </main>
       </div>
