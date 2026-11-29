@@ -25,7 +25,7 @@ export function OverviewPage() {
     ...(list.some((n) => !n.online && ['ACTIVE', 'DRAINING'].includes(n.status ?? '')) &&
     status.data &&
     !(status.data.notices ?? []).some((x) => x.kind === 'INCIDENT' && x.stage === 'ONGOING')
-      ? [{ key: 'notice', text: t('Users see an automatic warning about the silent servers. Post a notice saying what is being done'), to: '/notices?new=incident', tone: 'warn' as const }]
+      ? [{ key: 'notice', text: t('Post a notice about the silent servers'), to: '/notices?new=incident', tone: 'warn' as const }]
       : []),
     ...((pending.data?.totalElements ?? 0) > 0 ? [{ key: 'u', text: fmt.plural(pending.data?.totalElements ?? 0, '{n} sign-up request is waiting for approval', '{n} sign-up requests are waiting for approval'), to: '/users?status=PENDING', tone: 'accent' as const }] : []),
   ];

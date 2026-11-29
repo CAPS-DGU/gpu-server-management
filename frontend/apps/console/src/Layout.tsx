@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Activity, Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
 import { NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
@@ -12,6 +12,7 @@ export function ConsoleLayout() {
   const notifications = useNotifications(0, true);
   const unread = notifications.data?.unreadCount ?? 0;
   const status = useServiceStatus();
+  const location = useLocation();
 
   const sections = [
     {
@@ -73,7 +74,8 @@ export function ConsoleLayout() {
         </>
       }
     >
-      <NoticeBanners status={status.data} />
+      {/* The status page lists the same things itself */}
+      {location.pathname !== '/status' && <NoticeBanners status={status.data} />}
       <Outlet />
     </Shell>
   );

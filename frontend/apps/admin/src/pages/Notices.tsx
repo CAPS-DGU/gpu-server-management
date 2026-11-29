@@ -17,6 +17,7 @@ import {
   fmt,
   noticeTone,
   useNoticeHeading,
+  useServiceStatus,
   useT,
   type Notice,
   type NoticeKind,
@@ -38,6 +39,7 @@ type Form = { id?: number; kind: NoticeKind; title: string; body: string; starts
 export function NoticesPage() {
   const t = useT();
   const notices = useNotices();
+  const status = useServiceStatus();
   const heading = useNoticeHeading();
   const { run, busy } = useAction();
   const [params, setParams] = useSearchParams();
@@ -57,18 +59,20 @@ export function NoticesPage() {
   };
   const blank = (kind: NoticeKind): Form => {
     const now = new Date();
+    // An incident started when the servers went silent, if they did
+    const silentSince = kind === 'INCIDENT' ? status.data?.servers?.offlineSince : null;
     const later = new Date(now.getTime() + 2 * 3600_000);
-    return { kind, ...templates[kind], startsAt: toInput(now.toISOString()), endsAt: kind === 'MAINTENANCE' ? toInput(later.toISOString()) : '' };
+    return { kind, ...templates[kind], startsAt: toInput(silentSince ?? now.toISOString()), endsAt: kind === 'MAINTENANCE' ? toInput(later.toISOString()) : '' };
   };
 
   // ?new=incident opens the form (link from the overview when a server stops reporting)
   useEffect(() => {
     const k = params.get('new')?.toUpperCase();
-    if (k === 'INCIDENT' || k === 'MAINTENANCE' || k === 'INFO') {
+    if ((k === 'INCIDENT' || k === 'MAINTENANCE' || k === 'INFO') && !status.isLoading) {
       setForm(blank(k));
       setParams({}, { replace: true });
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [status.isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kindLabel: Record<NoticeKind, string> = { INCIDENT: t('Incident'), MAINTENANCE: t('Maintenance'), INFO: t('Information') };
   const error = form

@@ -59,9 +59,22 @@ export function useNoticeHeading() {
   };
 }
 
+/** Long notices show two lines with "Show more" so they do not push every page down (full text on Service status). */
 function NoticeBody({ text }: { text?: string | null }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
   if (!text) return null;
-  return <div style={{ whiteSpace: 'pre-line' }}>{text}</div>;
+  const long = text.length > 120 || text.includes('\n');
+  return (
+    <>
+      <div className={long && !open ? 'notice-body clamped' : 'notice-body'}>{text}</div>
+      {long && (
+        <button type="button" className="link-button small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? t('Show less') : t('Show more')}
+        </button>
+      )}
+    </>
+  );
 }
 
 /** The automatic server banner: only when no operator has posted an ongoing incident yet. */
