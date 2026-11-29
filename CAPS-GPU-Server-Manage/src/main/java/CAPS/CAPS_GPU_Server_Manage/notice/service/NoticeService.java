@@ -80,6 +80,7 @@ public class NoticeService {
 		check(request.kind(), startsAt, request.endsAt());
 		Notice n = Notice.create(request.kind(), request.title().strip(), blankToNull(request.body()), startsAt,
 				request.endsAt(), userRepository.getReferenceById(adminId), now);
+		n.changeEnglish(blankToNull(request.titleEn()), blankToNull(request.bodyEn()), now);
 		return NoticeResponse.of(noticeRepository.save(n), now, true);
 	}
 
@@ -90,6 +91,7 @@ public class NoticeService {
 		Instant startsAt = request.startsAt() == null ? n.getStartsAt() : request.startsAt();
 		check(n.getKind(), startsAt, request.endsAt());
 		n.update(request.title().strip(), blankToNull(request.body()), startsAt, request.endsAt(), now);
+		n.changeEnglish(blankToNull(request.titleEn()), blankToNull(request.bodyEn()), now);
 		return NoticeResponse.of(n, now, true);
 	}
 

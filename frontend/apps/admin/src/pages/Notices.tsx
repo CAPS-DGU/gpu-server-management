@@ -17,6 +17,7 @@ import {
   fmt,
   noticeTone,
   useNoticeHeading,
+  useI18n,
   useServiceStatus,
   useT,
   type Notice,
@@ -34,10 +35,11 @@ function toInput(iso?: string | null) {
 }
 const fromInput = (s: string) => (s ? new Date(s).toISOString() : null);
 
-type Form = { id?: number; kind: NoticeKind; title: string; body: string; startsAt: string; endsAt: string };
+type Form = { id?: number; kind: NoticeKind; title: string; body: string; titleEn: string; bodyEn: string; startsAt: string; endsAt: string };
 
 export function NoticesPage() {
   const t = useT();
+  const { locale } = useI18n();
   const notices = useNotices();
   const status = useServiceStatus();
   const heading = useNoticeHeading();
@@ -46,16 +48,22 @@ export function NoticesPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [deleting, setDeleting] = useState<Notice | null>(null);
 
-  const templates: Record<NoticeKind, Pick<Form, 'title' | 'body'>> = {
+  // Templates in the admin's language, with the English text alongside (the English is the source of the translation)
+  const english = (s: string) => (locale === 'en' ? '' : s);
+  const templates: Record<NoticeKind, Pick<Form, 'title' | 'body' | 'titleEn' | 'bodyEn'>> = {
     INCIDENT: {
       title: t('GPU servers are not responding'),
       body: t('Instances on the affected servers cannot be reached and new ones may not start. Files in your home are kept. We are checking the lab’s network and power and will update this notice.'),
+      titleEn: english('GPU servers are not responding'),
+      bodyEn: english('Instances on the affected servers cannot be reached and new ones may not start. Files in your home are kept. We are checking the lab’s network and power and will update this notice.'),
     },
     MAINTENANCE: {
       title: t('Scheduled maintenance of the GPU servers'),
       body: t('New instances cannot start during the maintenance and running instances will be stopped. Files in your home are kept. Save your work before it starts.'),
+      titleEn: english('Scheduled maintenance of the GPU servers'),
+      bodyEn: english('New instances cannot start during the maintenance and running instances will be stopped. Files in your home are kept. Save your work before it starts.'),
     },
-    INFO: { title: '', body: '' },
+    INFO: { title: '', body: '', titleEn: '', bodyEn: '' },
   };
   const blank = (kind: NoticeKind): Form => {
     const now = new Date();
@@ -87,7 +95,15 @@ export function NoticesPage() {
 
   const save = async () => {
     if (!form || error) return;
-    const body = { kind: form.kind, title: form.title.trim(), body: form.body.trim() || null, startsAt: fromInput(form.startsAt), endsAt: fromInput(form.endsAt) };
+    const body = {
+      kind: form.kind,
+      title: form.title.trim(),
+      body: form.body.trim() || null,
+      titleEn: form.titleEn.trim() || null,
+      bodyEn: form.bodyEn.trim() || null,
+      startsAt: fromInput(form.startsAt),
+      endsAt: fromInput(form.endsAt),
+    };
     const ok = form.id
       ? await run(() => api.patch(`/api/v1/admin/notices/${form.id}`, body), t('Notice updated.'), ['notices', 'service-status'])
       : await run(() => api.post('/api/v1/admin/notices', body), t('Notice posted. Users see it now.'), ['notices', 'service-status']);
@@ -139,6 +155,7 @@ export function NoticesPage() {
                     <td data-label={t('Notice')} style={{ maxWidth: 460 }}>
                       <Badge tone={noticeTone(n)}>{kindLabel[n.kind ?? 'INFO']}</Badge>
                       <div style={{ fontWeight: 600, marginTop: 4 }}>{n.title}</div>
+                      {n.titleEn && <div className="small muted" lang="en">EN · {n.titleEn}</div>}
                       {n.body && <div className="small muted" style={{ whiteSpace: 'pre-line' }}>{n.body}</div>}
                       <div className="small subtle">{t('by {name}, updated {time}', { name: n.createdBy ?? '—', time: fmt.relative(n.updatedAt) })}</div>
                     </td>
@@ -168,7 +185,7 @@ export function NoticesPage() {
                           type="button"
                           className="btn btn-sm btn-icon"
                           aria-label={t('Edit')}
-                          onClick={() => setForm({ id: n.id, kind: n.kind ?? 'INFO', title: n.title ?? '', body: n.body ?? '', startsAt: toInput(n.startsAt), endsAt: toInput(n.endsAt) })}
+                          onClick={() => setForm({ id: n.id, kind: n.kind ?? 'INFO', title: n.title ?? '', body: n.body ?? '', titleEn: n.titleEn ?? '', bodyEn: n.bodyEn ?? '', startsAt: toInput(n.startsAt), endsAt: toInput(n.endsAt) })}
                         >
                           <Pencil size={14} aria-hidden="true" />
                         </button>
@@ -224,6 +241,18 @@ export function NoticesPage() {
             <Field label={t('Details (optional)')} htmlFor="nt-body" help={t('Say what users can and cannot do, whether their files are safe, and when you will update the notice.')}>
               <textarea id="nt-body" className="input" rows={5} maxLength={2000} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
             </Field>
+            <details className="notice-en" open={!!(form.titleEn || form.bodyEn)}>
+              <summary>{t('English version (optional)')}</summary>
+              <p className="small muted">{t('Shown to people who use the console in English. Leave empty to show the text above to everyone.')}</p>
+              <div className="stack">
+                <Field label={t('Title in English')} htmlFor="nt-title-en">
+                  <input id="nt-title-en" className="input" lang="en" maxLength={120} value={form.titleEn} onChange={(e) => setForm({ ...form, titleEn: e.target.value })} />
+                </Field>
+                <Field label={t('Details in English')} htmlFor="nt-body-en">
+                  <textarea id="nt-body-en" className="input" lang="en" rows={4} maxLength={2000} value={form.bodyEn} onChange={(e) => setForm({ ...form, bodyEn: e.target.value })} />
+                </Field>
+              </div>
+            </details>
             <div className="grid-2">
               <Field label={t('Starts')} htmlFor="nt-start">
                 <input id="nt-start" type="datetime-local" className="input" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} />
