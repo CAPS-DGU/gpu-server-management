@@ -2588,6 +2588,7 @@ export interface components {
         /**
          * @description 공지 작성·수정. `kind`는 작성할 때만 쓰고 수정할 때는 무시한다. `startsAt`이 없으면 지금이다.
          *     점검은 `endsAt`이 필요하고, `endsAt`은 `startsAt`보다 뒤여야 한다.
+         *     수정할 때 `titleEn`, `bodyEn`을 비워 보내면 영어 내용을 없앤다.
          */
         NoticeRequest: {
             kind?: components["schemas"]["NoticeKind"];
@@ -2597,6 +2598,10 @@ export interface components {
             startsAt?: string;
             /** Format: date-time */
             endsAt?: string;
+            /** @description 영어 제목(선택). 영어 화면에 보인다 */
+            titleEn?: string;
+            /** @description 영어 내용(선택) */
+            bodyEn?: string;
         };
         /** @description 공지. `stage`는 지금의 단계이고, `visible`은 지금 사용자에게 보이는지다(관리자 목록에서만 의미가 있다). */
         NoticeResponse: {
@@ -2607,6 +2612,10 @@ export interface components {
             visible?: boolean;
             title?: string;
             body?: string;
+            /** @description 영어 제목(없으면 null) */
+            titleEn?: string;
+            /** @description 영어 내용(없으면 null) */
+            bodyEn?: string;
             /** Format: date-time */
             startsAt?: string;
             /** Format: date-time */

@@ -36,8 +36,11 @@ class NoticeIntegrationTest extends IntegrationTestSupport {
 		Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
 		int incident = idOf(call(admin, post(NOTICES), """
-				{"kind": "INCIDENT", "title": "ntc GPU 서버 응답 없음", "body": "연구실 네트워크를 확인하고 있습니다."}""")
+				{"kind": "INCIDENT", "title": "ntc GPU 서버 응답 없음", "body": "연구실 네트워크를 확인하고 있습니다.",
+				 "titleEn": "GPU servers not responding", "bodyEn": "We are checking the lab network."}""")
 				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.titleEn").value("GPU servers not responding"))
+				.andExpect(jsonPath("$.bodyEn").value("We are checking the lab network."))
 				.andExpect(jsonPath("$.stage").value("ONGOING"))
 				.andExpect(jsonPath("$.visible").value(true))
 				.andExpect(jsonPath("$.createdBy").value("시험 계정")));
@@ -80,7 +83,9 @@ class NoticeIntegrationTest extends IntegrationTestSupport {
 				{"title": "ntc GPU 서버 복구 중", "body": "전원을 다시 켰습니다."}""")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.title").value("ntc GPU 서버 복구 중"))
-				.andExpect(jsonPath("$.kind").value("INCIDENT"));
+				.andExpect(jsonPath("$.kind").value("INCIDENT"))
+				// 수정할 때 영어를 보내지 않으면 영어 내용은 없어진다
+				.andExpect(jsonPath("$.titleEn").doesNotExist());
 		call(admin, delete(NOTICES + "/" + far)).andExpect(status().isNoContent());
 		call(admin, get(NOTICES)).andExpect(jsonPath("$[?(@.id == " + far + ")]").isEmpty());
 	}

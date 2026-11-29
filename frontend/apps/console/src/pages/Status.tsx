@@ -1,7 +1,7 @@
 // Service status: are the GPU servers answering, how many seats are free per size, and what the operators announced.
 // The same notices appear as banners on every page; here they are all listed, including dismissed ones.
 import { CheckCircle2, AlertTriangle, XCircle, MinusCircle } from 'lucide-react';
-import { Card, ErrorAlert, Loading, PageHeader, Stat, TierName, fmt, noticeTone, useNoticeHeading, useServiceStatus, useT } from '@caps/shared';
+import { Card, ErrorAlert, Loading, PageHeader, Stat, TierName, fmt, noticeTone, useNoticeHeading, useNoticeText, useServiceStatus, useT } from '@caps/shared';
 import { useTiers } from '../queries';
 
 export function StatusPage() {
@@ -9,6 +9,7 @@ export function StatusPage() {
   const status = useServiceStatus();
   const tiers = useTiers();
   const heading = useNoticeHeading();
+  const text = useNoticeText();
   const s = status.data?.servers;
   const notices = status.data?.notices ?? [];
 
@@ -85,8 +86,8 @@ export function StatusPage() {
                 {notices.map((n) => (
                   <li key={n.id} className={`notice-item ${noticeTone(n)}`}>
                     <div className="notice-kind">{heading(n)}</div>
-                    <div className="title">{n.title}</div>
-                    {n.body && <p style={{ whiteSpace: 'pre-line', margin: '4px 0 0' }}>{n.body}</p>}
+                    <div className="title">{text(n).title}</div>
+                    {text(n).body && <p style={{ whiteSpace: 'pre-line', margin: '4px 0 0' }}>{text(n).body}</p>}
                     <div className="small subtle" style={{ marginTop: 4 }}>{t('Updated {time}', { time: fmt.dateTime(n.updatedAt) })}</div>
                   </li>
                 ))}

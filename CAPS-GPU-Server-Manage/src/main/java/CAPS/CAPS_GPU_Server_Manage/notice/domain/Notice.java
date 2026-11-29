@@ -45,6 +45,13 @@ public class Notice {
 	@Column(length = 2000)
 	private String body;
 
+	/** 영어 제목과 내용(선택). 영어 화면에 보인다 */
+	@Column(name = "title_en", length = 120)
+	private String titleEn;
+
+	@Column(name = "body_en", length = 2000)
+	private String bodyEn;
+
 	@Column(name = "starts_at", nullable = false)
 	private Instant startsAt;
 
@@ -79,6 +86,13 @@ public class Notice {
 		this.body = body;
 		this.startsAt = startsAt;
 		this.endsAt = endsAt;
+		this.updatedAt = now;
+	}
+
+	/** 영어 제목과 내용을 바꾼다(null이면 없앰) */
+	public void changeEnglish(String titleEn, String bodyEn, Instant now) {
+		this.titleEn = titleEn;
+		this.bodyEn = bodyEn;
 		this.updatedAt = now;
 	}
 
