@@ -15,4 +15,6 @@ RUN apt-get update \
  && pip install --no-cache-dir numpy nvidia-ml-py
 
 COPY tfx-entry.sh /usr/local/bin/tfx-entry
+# 저장소에서 실행 권한이 빠져도 진입점이 실행되게 한다
+RUN chmod 0755 /usr/local/bin/tfx-entry
 ENTRYPOINT ["/usr/local/bin/tfx-entry"]

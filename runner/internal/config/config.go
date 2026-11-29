@@ -61,8 +61,18 @@ type Config struct {
 }
 
 type Central struct {
-	URL          string   `json:"url"`
-	TokenFile    string   `json:"token_file"`
+	URL string `json:"url"`
+	// Protocol selects the wire format: "backend" (default) is the team
+	// backend's Runner API (/internal/runner/**, internal/backend);
+	// "legacy" is the single-endpoint command protocol of internal/api,
+	// still served by cmd/tfx-fakecentral.
+	Protocol string `json:"protocol,omitempty"`
+	// TokenFile holds the token the runner presents first: with the backend
+	// protocol it is the shared registration token, used only to connect.
+	TokenFile string `json:"token_file"`
+	// NodeTokenFile is where the per-node token issued by the backend's
+	// connect is kept (mode 600). Empty = <state_dir>/node_token.
+	NodeTokenFile string `json:"node_token_file,omitempty"`
 	CAFile       string   `json:"ca_file,omitempty"`
 	PollInterval Duration `json:"poll_interval"`
 	Timeout      Duration `json:"timeout"`
@@ -143,6 +153,14 @@ type Monitor struct {
 	// subtracted but which never drain a device, e.g. a desktop compositor.
 	IgnoreProcesses []string `json:"ignore_processes,omitempty"`
 }
+
+const (
+	ProtocolBackend = "backend"
+	ProtocolLegacy  = "legacy"
+)
+
+// UsesBackend reports whether the runner talks to the team backend.
+func (c Central) UsesBackend() bool { return c.Protocol == "" || c.Protocol == ProtocolBackend }
 
 const (
 	ExternalDrain    = "drain"
@@ -255,6 +273,9 @@ func (c *Config) Validate() error {
 	}
 	if c.StateDir == "" {
 		errs = append(errs, errors.New("state_dir is empty"))
+	}
+	if p := c.Central.Protocol; p != "" && p != ProtocolBackend && p != ProtocolLegacy {
+		errs = append(errs, fmt.Errorf("central.protocol %q: want %s or %s", p, ProtocolBackend, ProtocolLegacy))
 	}
 	if !strings.HasPrefix(c.Central.URL, "https://") &&
 		!(c.Central.ControlForward != nil && strings.HasPrefix(c.Central.URL, "http://127.0.0.1:")) {
