@@ -1,0 +1,167 @@
+package CAPS.CAPS_GPU_Server_Manage.credit.service;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditMath;
+import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditMath.Charging;
+import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditTransaction;
+import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditType;
+import CAPS.CAPS_GPU_Server_Manage.credit.dto.AdminCreditTransactionRow;
+import CAPS.CAPS_GPU_Server_Manage.credit.dto.CreditSearchCondition;
+import CAPS.CAPS_GPU_Server_Manage.credit.dto.CreditSummary;
+import CAPS.CAPS_GPU_Server_Manage.credit.dto.CreditTransactionRow;
+import CAPS.CAPS_GPU_Server_Manage.credit.dto.GrantRequest;
+import CAPS.CAPS_GPU_Server_Manage.credit.dto.GrantResult;
+import CAPS.CAPS_GPU_Server_Manage.credit.repository.CreditTransactionRepository;
+import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.global.response.PageResponse;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * 크레딧: 내 잔액과 내역, 관리자의 부여와 조정, 관리자의 내역 조회, 인스턴스가 끝날 때의 사용분 정산, 생성 전의 잔액 확인.
+ * 잔액(users.credit_balance)을 바꿀 때는 사용자의 행을 잠그고, 같은 트랜잭션에서 원장(credit_transaction)에 항목을 기록한다.
+ * 그래서 한 사용자의 원장을 모두 더하면 항상 정산된 잔액과 같다. 실행 중에는 원장을 건드리지 않고 추정 잔액을 계산해 반환한다.
+ * 로그에는 사용자와 인스턴스의 id, 금액만 남기고 사유 내용은 남기지 않는다.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class CreditService {
+
+	/** 잔액 컬럼(NUMERIC(12,2))에 저장할 수 있는 최댓값 */
+	private static final BigDecimal MAX_BALANCE = new BigDecimal("9999999999.99");
+
+	private final CreditTransactionRepository creditTransactionRepository;
+	private final UserService userService;
+	private final AppProperties properties;
+	private final Clock clock;
+
+	/**
+	 * 내 크레딧: 추정 잔액, 정산된 잔액, 감소 속도, 남은 시간. 과금 중인 인스턴스가 지금까지 사용한 크레딧을 빼서 계산한다.
+	 * 크레딧 점검(event 도메인의 CreditLowJob)이 같은 식(CreditMath)으로 남은 시간이 1시간 미만인 사용자를 찾아 CREDIT_LOW를 남긴다
+	 */
+	@Transactional(readOnly = true)
+	public CreditSummary summary(Long userId) {
+		BigDecimal settled = userService.creditBalance(userId);
+		List<Charging> charging = creditTransactionRepository.findChargingByUserId(userId);
+		BigDecimal balance = CreditMath.estimatedBalance(settled, CreditMath.accrued(charging, clock.instant()));
+		BigDecimal burnRate = CreditMath.burnRate(charging);
+		return new CreditSummary(balance, settled, burnRate, CreditMath.hoursLeft(balance, burnRate),
+				properties.credit().enforce());
+	}
+
+	/** 내 크레딧 내역. 최신순이다. */
+	@Transactional(readOnly = true)
+	public PageResponse<CreditTransactionRow> listMine(Long userId, Pageable pageable) {
+		return PageResponse.from(
+				creditTransactionRepository.findByUserId(userId, pageable).map(CreditTransactionRow::from));
+	}
+
+	/** 관리자의 크레딧 내역(부여, 조정, 사용분). 최신순이다. */
+	@Transactional(readOnly = true)
+	public PageResponse<AdminCreditTransactionRow> search(CreditSearchCondition condition, Pageable pageable) {
+		return PageResponse.from(
+				creditTransactionRepository.search(condition, pageable).map(AdminCreditTransactionRow::from));
+	}
+
+	/**
+	 * 한 명 또는 여러 명에게 부여하거나 조정한다. 대상의 행을 id 순서로 모두 잠근 뒤 한 명씩 원장에 기록하고 잔액을 바꾼다.
+	 * 한 명이라도 검증에 실패하면 아무에게도 적용하지 않는다(전부 롤백한다).
+	 * 부여는 양수만, 조정은 0이 아니어야 하고 사유가 있어야 한다. 음수 조정으로 정산된 잔액이 0 아래로 내려가면 거절한다.
+	 * 잔액이 이미 음수인 계정에 금액을 더하는 것은 거절하지 않는다.
+	 */
+	@Transactional
+	public GrantResult grant(Long adminId, GrantRequest request) {
+		CreditType type = request.type();
+		BigDecimal amount = request.amount().setScale(2);
+		String memo = request.memo() == null || request.memo().isBlank() ? null : request.memo().strip();
+		if (type == CreditType.USAGE) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "종류는 GRANT 또는 ADJUST여야 합니다.");
+		}
+		if (type == CreditType.ADJUST && memo == null) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "조정에는 사유를 입력해 주세요.");
+		}
+		if (amount.signum() == 0) {
+			throw new ApiException(ErrorCode.INVALID_AMOUNT, "금액은 0일 수 없습니다.");
+		}
+		if (type == CreditType.GRANT && amount.signum() < 0) {
+			throw new ApiException(ErrorCode.INVALID_AMOUNT, "부여 금액은 0보다 커야 합니다. 크레딧을 줄이려면 종류를 조정으로 선택해 주세요.");
+		}
+
+		// 같은 계정들을 수정하는 요청이 겹쳐도 데드락이 발생하지 않게, 잠그는 순서는 항상 id가 작은 쪽부터다
+		List<User> users = userService.lockAll(request.userIds());
+		for (User user : users) {
+			if (user.isPending()) {
+				// 승인 대기 계정은 크레딧 내역이 없어야 가입 신청을 항상 거절(삭제)할 수 있다
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "승인 대기 계정에는 크레딧을 부여하거나 조정할 수 없습니다. 먼저 승인해 주세요.");
+			}
+			BigDecimal after = user.getCreditBalance().add(amount);
+			if (amount.signum() < 0 && after.signum() < 0) {
+				throw new ApiException(ErrorCode.INVALID_AMOUNT, "잔액보다 많이 차감할 수 없습니다.");
+			}
+			if (after.compareTo(MAX_BALANCE) > 0) {
+				throw new ApiException(ErrorCode.INVALID_AMOUNT, "적용 후 잔액이 허용되는 최대 잔액을 초과합니다. 금액을 줄여 주세요.");
+			}
+		}
+
+		User admin = userService.reference(adminId);
+		List<CreditTransaction> lines = new ArrayList<>();
+		for (User user : users) {
+			BigDecimal balanceAfter = userService.addCredit(user, amount);
+			lines.add(CreditTransaction.byAdmin(user, type, amount, balanceAfter, memo, admin));
+		}
+		creditTransactionRepository.saveAll(lines);
+		log.info("크레딧 {} count={} amount={} userIds={} adminId={}", type == CreditType.GRANT ? "부여" : "조정",
+				users.size(), amount, users.stream().map(User::getId).toList(), adminId);
+		return new GrantResult(users.size(), amount.multiply(BigDecimal.valueOf(users.size())));
+	}
+
+	/**
+	 * 끝난 인스턴스의 사용분을 정산한다. 인스턴스가 끝나는 상태 전이(InstanceService.transit)와 같은 트랜잭션에서 호출된다.
+	 * 사용분은 요율 × (끝난 시각 − 실행을 시작한 시각)이고, 사용분(USAGE) 항목을 기록하고 잔액을 그만큼 줄인다.
+	 * 실행된 적이 없는 인스턴스(거절, 시작 실패, 실행 전의 종료)는 과금이 없어 아무것도 하지 않는다.
+	 * 크레딧 강제 여부와 관계없이 잔액이 0 아래로 내려갈 수 있다(강제는 생성할 때만 확인한다). 원장의 합과 잔액이 같아야 하므로 사용분을 깎지 않는다.
+	 */
+	@Transactional
+	public void settle(Instance instance) {
+		if (instance.getStartedAt() == null || instance.getEndedAt() == null) {
+			return;
+		}
+		BigDecimal used = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(), instance.getEndedAt());
+		// 같은 사용자의 부여나 조정, 다른 인스턴스의 정산과 겹쳐도 잔액 변경이 유실되지 않게, 사용자의 행을 잠그고 수정한다
+		User user = userService.lock(instance.getUser().getId());
+		BigDecimal balanceAfter = userService.addCredit(user, used.negate());
+		creditTransactionRepository.save(CreditTransaction.usage(user, instance, used.negate(), balanceAfter));
+		log.info("크레딧 정산 instanceId={} userId={} amount={}", instance.getId(), user.getId(), used.negate());
+	}
+
+	/**
+	 * 새 인스턴스를 만들어도 되는 잔액인지 확인한다. 크레딧 강제가 켜져 있을 때만 확인하고, 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다.
+	 * 인스턴스 생성에서 사용자 행을 잠근 뒤에 호출한다.
+	 */
+	@Transactional(readOnly = true)
+	public void requireCredit(User user) {
+		if (!properties.credit().enforce()) {
+			return;
+		}
+		List<Charging> charging = creditTransactionRepository.findChargingByUserId(user.getId());
+		BigDecimal balance = CreditMath.estimatedBalance(user.getCreditBalance(),
+				CreditMath.accrued(charging, clock.instant()));
+		if (balance.signum() <= 0) {
+			throw new ApiException(ErrorCode.INSUFFICIENT_CREDIT);
+		}
+	}
+}

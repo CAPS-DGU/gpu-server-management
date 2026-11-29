@@ -1,0 +1,39 @@
+# 로컬 개발용 PostgreSQL과 Redis. 실행 방법은 저장소의 docs/backend-local-setup.md에 있다.
+# 값은 같은 폴더의 .env 파일에서 읽는다(.env.example을 복사해 만든다).
+# 애플리케이션은 따로 실행한다: sh gradlew bootRun
+name: caps-gpu-local
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-gpu_platform}
+      POSTGRES_USER: ${DB_USERNAME:-gpu}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env 파일에 DB_PASSWORD를 적어 주세요}
+    ports:
+      # 내 PC에서만 접속할 수 있게 127.0.0.1에만 연다
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    # 로그인 세션을 저장한다. 컨테이너를 다시 실행해도 로그인이 유지되도록 변경 내용을 파일에 기록한다(AOF)
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?.env 파일에 REDIS_PASSWORD를 적어 주세요}", "--appendonly", "yes"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  db-data:
+  redis-data:

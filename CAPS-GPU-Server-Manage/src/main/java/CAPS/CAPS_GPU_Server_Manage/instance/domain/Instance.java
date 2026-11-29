@@ -1,0 +1,238 @@
+package CAPS.CAPS_GPU_Server_Manage.instance.domain;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditMath;
+import CAPS.CAPS_GPU_Server_Manage.image.domain.Image;
+import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
+import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 인스턴스. 사용자가 티어와 이미지를 선택해 만든 실행 환경 하나다.
+ * 티어의 가용 크기, 요율, 디스크 할당량과 이미지의 주소는 만들 때 복사해 둔다. 티어나 이미지를 나중에 수정해도 이미 만든 인스턴스의 값은 바뀌지 않는다.
+ * 배치된 카드와 메모리 제한값은 Runner가 배치를 보고할 때 채워진다. 그 전에는 비어 있다.
+ * 행은 삭제하지 않는다. 끝난 인스턴스도 이력으로 남고, 같은 접속 이름으로 새로 만들면 기존 홈 디렉터리를 이어받는다.
+ * 수정할 때는 바뀐 컬럼만 저장한다(@DynamicUpdate). 한 요청이 일부 컬럼만 바꿀 때, 그사이 다른 요청이 바꾼 컬럼을 이전 값으로 덮어쓰지 않는다.
+ */
+@Entity
+@Table(name = "instance")
+@DynamicUpdate
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Instance {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	/** 소유자 */
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "user_id", nullable = false, updatable = false)
+	private User user;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "tier_id", nullable = false, updatable = false)
+	private Tier tier;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "image_id", nullable = false, updatable = false)
+	private Image image;
+
+	/** 인스턴스가 배치된 그래픽카드. Runner가 배치를 보고하기 전에는 비어 있다. 장비는 카드에서 찾는다 */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "gpu_id")
+	private Gpu gpu;
+
+	/** 인스턴스 이름. null이면 기본 인스턴스다 */
+	@Column(length = 20, updatable = false)
+	private String name;
+
+	/** 접속 이름. 학번(기본 인스턴스) 또는 학번-이름. 활성 인스턴스끼리는 중복되지 않는다(DB의 부분 유니크 인덱스) */
+	@Column(name = "ssh_username", nullable = false, updatable = false, length = 45)
+	private String sshUsername;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private InstanceStatus status;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "end_reason", length = 30)
+	private EndReason endReason;
+
+	/** 사유 상세. 시작 실패 원인이나 관리자가 입력한 강제 종료 사유 */
+	@Column(name = "end_message", length = 500)
+	private String endMessage;
+
+	/** 메모리 제한값(MiB). 가용 크기에 배치된 카드 모델의 손실을 더한 값이고, 배치 전에는 비어 있다 */
+	@Column(name = "vram_limit_mib")
+	private Integer vramLimitMib;
+
+	/** 배치된 자리의 연산 상한(%). 배치 전이거나 연산 제한을 끈 티어면 비어 있다 */
+	@JdbcTypeCode(SqlTypes.SMALLINT)
+	@Column(name = "compute_limit_pct")
+	private Integer computeLimitPct;
+
+	/** 만들 때 복사해 둔 티어의 가용 크기 */
+	@Column(name = "usable_mib", nullable = false, updatable = false)
+	private int usableMib;
+
+	/** 만들 때 복사해 둔 티어의 요율 */
+	@Column(name = "credit_per_hour", nullable = false, updatable = false, precision = 8, scale = 2)
+	private BigDecimal creditPerHour;
+
+	/** 만들 때 복사해 둔 티어의 디스크 할당량(GB) */
+	@Column(name = "disk_quota_gb", nullable = false, updatable = false)
+	private int diskQuotaGb;
+
+	/** 만들 때 복사해 둔 이미지의 레지스트리 주소. Runner에는 이 값을 전달한다 */
+	@Column(name = "image_reference", nullable = false, updatable = false, length = 255)
+	private String imageReference;
+
+	/** 웹 도구 스위치. 주피터는 켜진 채로, 텐서보드는 꺼진 채로 시작한다 */
+	@Column(name = "jupyter_enabled", nullable = false)
+	private boolean jupyterEnabled;
+
+	@Column(name = "tensorboard_enabled", nullable = false)
+	private boolean tensorboardEnabled;
+
+	/** 웹 도구에 접속할 때 사용하는 토큰. 만들 때 발급해 Runner에 전달한다 */
+	@Column(name = "jupyter_token", updatable = false, length = 64)
+	private String jupyterToken;
+
+	/** Runner가 실행 보고와 함께 보내는 내부 라우팅 정보(JSON 문자열) */
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(name = "access_info")
+	private String accessInfo;
+
+	/** 요청 시각 */
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private Instant createdAt;
+
+	/** 실행을 시작한 시각. 이때부터 과금한다 */
+	@Column(name = "started_at")
+	private Instant startedAt;
+
+	/** 끝난 시각. 이때까지 과금한다 */
+	@Column(name = "ended_at")
+	private Instant endedAt;
+
+	@Column(name = "updated_at", nullable = false)
+	private Instant updatedAt;
+
+	/** 생성 요청을 접수한 인스턴스. 이때 티어와 이미지에서 사양을 복사한다. name이 null이면 기본 인스턴스다. */
+	public static Instance request(User user, Tier tier, Image image, String name, String jupyterToken) {
+		Instance instance = new Instance();
+		instance.user = user;
+		instance.tier = tier;
+		instance.image = image;
+		instance.name = name;
+		instance.sshUsername = sshUsernameOf(user.getStudentNo(), name);
+		instance.status = InstanceStatus.REQUESTED;
+		instance.usableMib = tier.getUsableMib();
+		instance.creditPerHour = tier.getCreditPerHour();
+		instance.diskQuotaGb = tier.getDiskQuotaGb();
+		instance.imageReference = image.getReference();
+		instance.jupyterEnabled = true;
+		instance.tensorboardEnabled = false;
+		instance.jupyterToken = jupyterToken;
+		return instance;
+	}
+
+	/** 접속 이름. 기본 인스턴스는 학번, 이름이 있으면 학번-이름이다. */
+	public static String sshUsernameOf(String studentNo, String name) {
+		return name == null ? studentNo : studentNo + "-" + name;
+	}
+
+	/**
+	 * 상태를 바꾸고 전이에 따른 값을 함께 기록한다. 현재 상태에서 허용되지 않는 전이면 아무것도 바꾸지 않고 false를 반환한다.
+	 * 호출하는 곳은 InstanceService.transit 하나뿐이다. 행을 잠근 뒤에 호출한다.
+	 */
+	public boolean apply(InstanceTransition transition) {
+		if (!transition.allowedFrom(status)) {
+			return false;
+		}
+		switch (transition.to()) {
+			case PROVISIONING -> {
+				InstanceTransition.Placement placement = transition.placement();
+				gpu = placement.gpu();
+				vramLimitMib = placement.vramLimitMib();
+				computeLimitPct = placement.computeLimitPct();
+			}
+			case RUNNING -> {
+				accessInfo = transition.accessInfo();
+				startedAt = transition.occurredAt();
+			}
+			case STOPPING -> {
+				endReason = transition.endReason();
+				endMessage = transition.endMessage();
+			}
+			default -> {
+				// 끝나는 전이
+				if (status == InstanceStatus.STOPPING && transition.to() == InstanceStatus.STOPPED) {
+					// 요청해 둔 종료가 끝났다. 요청할 때 기록한 사유와 내용(관리자의 강제 종료 사유)을 그대로 둔다.
+					// 전이의 endMessage는 기록해 둔 내용이 없을 때만 기록한다
+					if (endMessage == null) {
+						endMessage = transition.endMessage();
+					}
+				} else {
+					// 사유가 바뀌면 내용도 함께 바꾼다. 종료 중에 상실된 인스턴스에 강제 종료 사유가 남지 않게 한다
+					endReason = transition.endReason();
+					endMessage = transition.endMessage();
+				}
+				endedAt = transition.occurredAt();
+			}
+		}
+		status = transition.to();
+		return true;
+	}
+
+	public boolean isActive() {
+		return status.isActive();
+	}
+
+	public boolean isOwnedBy(Long userId) {
+		return user.getId().equals(userId);
+	}
+
+	/**
+	 * 이 인스턴스가 사용한 크레딧. 실행을 시작했고 아직 끝나지 않았으면(종료 중 포함) 지금까지, 끝났으면 끝난 시각까지이고(끝날 때의 정산 금액과 같다), 실행된 적이 없으면 0이다.
+	 * 식은 CreditMath에 있다.
+	 */
+	public BigDecimal accruedCredit(Instant now) {
+		return CreditMath.usage(creditPerHour, startedAt, endedAt != null ? endedAt : now);
+	}
+
+	@PrePersist
+	void onCreate() {
+		Instant now = Instant.now();
+		createdAt = now;
+		updatedAt = now;
+	}
+
+	@PreUpdate
+	void onUpdate() {
+		updatedAt = Instant.now();
+	}
+}

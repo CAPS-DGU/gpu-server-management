@@ -1,0 +1,125 @@
+package CAPS.CAPS_GPU_Server_Manage.event.service;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import CAPS.CAPS_GPU_Server_Manage.event.domain.Event;
+import CAPS.CAPS_GPU_Server_Manage.event.domain.EventMessages;
+import CAPS.CAPS_GPU_Server_Manage.event.domain.EventType;
+import CAPS.CAPS_GPU_Server_Manage.event.dto.AdminEventRow;
+import CAPS.CAPS_GPU_Server_Manage.event.dto.EventSearchCondition;
+import CAPS.CAPS_GPU_Server_Manage.event.repository.EventRepository;
+import CAPS.CAPS_GPU_Server_Manage.global.response.PageResponse;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
+import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * 이벤트: 기록과 관리자의 이벤트 피드.
+ * 기록은 호출한 쪽의 트랜잭션 안에서 한다. 상태 변경이 롤백되면 이벤트도 남지 않는다.
+ * 호출하는 쪽은 종류와 대상만 전달하고, 심각도는 종류가, 문장은 EventMessages가 정한다.
+ * auth와 instance 도메인의 Service가 이 클래스를 호출한다. 의존이 순환하지 않게 여기서는 다른 도메인의 Service를 호출하지 않고, UserService가 필요한 알림 읽음 처리는 NotificationService에 둔다.
+ * 로그에는 종류와 id만 남기고 문장과 상세 정보는 남기지 않는다.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class EventService {
+
+	private final EventRepository eventRepository;
+	private final ObjectMapper objectMapper;
+	private final Clock clock;
+
+	/**
+	 * 인스턴스가 끝날 때의 이벤트(거절, 시작 실패, 비정상 종료, 상실)를 남기고 소유자에게 알린다. 인스턴스가 끝나는 상태 전이와 같은 트랜잭션에서 호출된다.
+	 * 소유자에게는 종료 사유마다 정해 둔 문장을 전달한다. Runner가 보낸 메시지(end_message)는 알림 문장에 넣지 않고 이벤트의 상세 정보(payload)에 담는다.
+	 */
+	@Transactional
+	public void recordInstanceEnded(EventType type, Instance instance) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("endReason", instance.getEndReason());
+		if (instance.getEndMessage() != null) {
+			payload.put("endMessage", instance.getEndMessage());
+		}
+		save(type, nodeOf(instance), instance, instance.getUser(),
+				EventMessages.instanceEnded(type, instance.getEndReason()), payload);
+	}
+
+	/** 관리자의 강제 종료 접수를 남기고 소유자에게 알린다. 관리자가 입력한 사유(end_message)는 소유자에게 표시되는 문장에 포함된다. */
+	@Transactional
+	public void recordInstanceForceStopped(Instance instance, Long adminId) {
+		save(EventType.INSTANCE_FORCE_STOPPED, nodeOf(instance), instance, instance.getUser(),
+				EventMessages.instanceForceStopped(instance.getEndMessage()), Map.of("adminId", adminId));
+	}
+
+	/** 장비의 보고가 끊겼다. offlineSeconds는 끊겼다고 판정한 기준(초)이다. */
+	@Transactional
+	public void recordNodeOffline(Node node, int offlineSeconds) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("lastHeartbeatAt", node.getLastHeartbeatAt());
+		payload.put("offlineSeconds", offlineSeconds);
+		save(EventType.NODE_OFFLINE, node, null, null, EventMessages.nodeOffline(node.getName(), offlineSeconds),
+				payload);
+	}
+
+	/** 끊겼던 장비의 보고가 재개되었다. */
+	@Transactional
+	public void recordNodeOnline(Node node) {
+		save(EventType.NODE_ONLINE, node, null, null, EventMessages.nodeOnline(node.getName()),
+				Map.of("lastHeartbeatAt", node.getLastHeartbeatAt()));
+	}
+
+	/** 크레딧이 1시간 안에 소진된다고 사용자에게 알린다. 판정에 사용한 값을 상세 정보에 남긴다. */
+	@Transactional
+	public void recordCreditLow(User user, BigDecimal balance, BigDecimal burnRatePerHour, BigDecimal hoursLeft) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("balance", balance);
+		payload.put("burnRatePerHour", burnRatePerHour);
+		payload.put("hoursLeft", hoursLeft);
+		save(EventType.CREDIT_LOW, null, null, user, EventMessages.creditLow(), payload);
+	}
+
+	/**
+	 * 가입 신청이 들어왔다. 관리자 피드에만 남는다.
+	 * 신청을 거절하면 계정이 삭제되므로 대상 사용자를 지정하지 않고, 신청자의 학번과 이름을 문장과 상세 정보에 넣는다.
+	 */
+	@Transactional
+	public void recordSignupRequested(String studentNo, String name) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("studentNo", studentNo);
+		payload.put("name", name);
+		save(EventType.USER_SIGNUP_REQUESTED, null, null, null, EventMessages.signupRequested(studentNo, name),
+				payload);
+	}
+
+	/** 관리자의 이벤트 피드. 최신순이다. */
+	@Transactional(readOnly = true)
+	public PageResponse<AdminEventRow> search(EventSearchCondition condition, Pageable pageable) {
+		return PageResponse.from(eventRepository.search(condition, pageable).map(AdminEventRow::from));
+	}
+
+	// ── 내부 ──
+
+	private void save(EventType type, Node node, Instance instance, User user, String message,
+			Map<String, Object> payload) {
+		Event event = eventRepository.save(Event.of(type, node, instance, user, message,
+				objectMapper.writeValueAsString(payload), clock.instant()));
+		log.info("이벤트 기록 eventId={} type={} nodeId={} instanceId={} userId={}", event.getId(), type,
+				node == null ? null : node.getId(), instance == null ? null : instance.getId(),
+				user == null ? null : user.getId());
+	}
+
+	/** 인스턴스가 배치된 장비. 아직 어느 카드에도 배치되지 않았으면 없다 */
+	private static Node nodeOf(Instance instance) {
+		return instance.getGpu() == null ? null : instance.getGpu().getNode();
+	}
+}

@@ -1,3 +1,94 @@
 spring:
   application:
     name: CAPS-GPU-Server-Manage
+  profiles:
+    # 프로필을 지정하지 않으면 개발자 PC용 설정으로 실행한다
+    default: local
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 스키마는 Flyway(db/migration)가 만들고, JPA는 엔티티와 일치하는지만 확인한다
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # 지연 로딩하는 연관을 하나씩 조회하지 않고 이 개수만큼 묶어서 조회한다.
+        # 목록 쿼리는 응답에 필요한 연관을 함께 조회하도록 작성한다(fetch join). 이 값은 fetch join에서 빠진 연관이 생겨도
+        # 행 수만큼 쿼리가 실행되지(N+1) 않게 하는 안전장치다
+        default_batch_fetch_size: 100
+  data:
+    redis:
+      # 로그인 세션과 리프레시 토큰을 저장한다. 접속 정보는 프로필별 파일에서 설정한다.
+      # Redis가 응답하지 않으면 로그인과 인증이 필요한 요청이 오래 기다리지 않고 실패한다
+      connect-timeout: 2s
+      timeout: 2s
+      repositories:
+        # Redis는 키로 직접 읽고 쓴다. Spring Data의 Repository는 JPA만 사용한다
+        enabled: false
+  web:
+    resources:
+      add-mappings: false
+  jackson:
+    factory:
+      constraints:
+        read:
+          # 요청 본문(JSON) 한 건과 그 안의 문자열 하나의 최대 크기. 초과하면 끝까지 읽지 않고 400으로 거절한다.
+          # 로그인 없이 호출할 수 있는 API에 큰 본문을 보내 메모리를 점유하는 공격을 방지한다.
+          # 가장 큰 정상 요청(SSH 공개 키, 이미지의 라이브러리 목록)도 수 KB다
+          max-document-length: 1048576
+          max-string-length: 100000
+  thymeleaf:
+    check-template-location: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# API 문서(Swagger). 응답 형식을 */* 대신 JSON으로 표시한다
+springdoc:
+  default-produces-media-type: application/json
+
+# 운영하면서 조정할 수 있는 값. 바꾼 값은 애플리케이션을 다시 시작해야 적용된다
+app:
+  jwt:
+    access-ttl: 30m
+    refresh-ttl: 14d
+  signup:
+    # 같은 IP에서 한 시간 동안 허용하는 가입 신청 횟수
+    max-per-ip-per-hour: 10
+  auth:
+    refresh-cookie-secure: true
+    password-attempts:
+      # 이 시간 안에 비밀번호를 한도만큼 틀리면, 이 시간이 지날 때까지 로그인과 비밀번호 변경을 거절한다(429)
+      window: 15m
+      # 같은 계정(학번)으로 틀릴 수 있는 횟수
+      max-failures-per-account: 10
+      # 같은 IP에서 틀릴 수 있는 횟수. 여러 사람이 IP 하나를 함께 쓰는 교내망을 고려해 넉넉하게 둔다
+      max-failures-per-ip: 100
+  access:
+    # 접속 명령 템플릿. 백엔드가 {username}과 {host}를 채워 인스턴스 응답의 sshCommand를 만든다. 화면에도 GET /config로 템플릿을 그대로 전달한다
+    # 접속 주소(app.access.host)는 환경마다 달라 여기에 기본값을 두지 않고 프로필별 파일에서 설정한다
+    ssh-command-template: "ssh {username}@{host}"
+  instance:
+    max-active:
+      # 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생 / 그 밖의 역할
+      student: 1
+      default: 3
+  tier:
+    # 카드를 나눈 자리의 필요량 합계가 풀에 들어가는지 검사할 때 자리마다 적용하는 허용치(MiB). 메모리 부족을 막으려고 작게 둔다
+    smaller-tolerance-mib: 1
+  node:
+    # 장비의 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다
+    offline-seconds: 30
+  runner:
+    # Runner가 이 시간(초) 안에 가져가지 않은 인스턴스 요청은 시작 실패(RUNNER_TIMEOUT)로 처리한다
+    request-timeout-seconds: 120
+    # Runner가 내부 API(/internal/runner/**)를 호출할 때 보내는 토큰. 비밀 값이라 환경 변수로만 받고 기본값이 없다
+    # 32자 이상이어야 한다. 설정하지 않은 서버는 내부 API 요청을 모두 401로 거절한다
+    api-token: ${RUNNER_API_TOKEN:}
+  credit:
+    # 크레딧 강제. 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 끄면 잔액과 관계없이 만들 수 있다.
+    # 사용분은 어느 쪽이든 잔액에서 차감하고, 실행 중에는 잔액이 0 아래로 내려갈 수 있다
+    enforce: false
+  # 웹 푸시의 서버 공개 키(app.push.public-key)는 푸시를 사용할 때만 설정한다. 없으면 화면이 푸시 스위치를 숨긴다
