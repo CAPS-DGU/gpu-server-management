@@ -66,6 +66,8 @@ services:
       GATEWAY_API_TOKEN: ${GATEWAY_API_TOKEN:?GATEWAY_API_TOKEN}
       GATEWAY_PUBLIC_KEY: ${GATEWAY_PUBLIC_KEY:-}
       ACCESS_HOST: ${ACCESS_HOST:?ACCESS_HOST}
+      # 브라우저에서 여는 JupyterLab의 호스트. 비우면 노트북 기능이 꺼진다
+      NOTEBOOK_HOST: ${NOTEBOOK_HOST:-}
     ports:
       - "127.0.0.1:8080:8080"
     networks: [internal, edge]
@@ -75,18 +77,21 @@ services:
     image: caddy:2.11.8-alpine
     restart: unless-stopped
     depends_on: [backend]
-    ports:
-      - "80:80"
-      - "443:443"
+    # 호스트 네트워크: 노트북 터널은 EC2 루프백(127.0.0.1:30000-39999)에서 열리므로 Caddy가 거기에 닿아야 한다.
+    # 백엔드는 127.0.0.1:8080으로 부른다. 80/443은 호스트에서 바로 연다
+    network_mode: host
     environment:
       SITE_HOST: ${SITE_HOST:?SITE_HOST}
       ADMIN_HOST: ${ADMIN_HOST:?ADMIN_HOST}
+      NOTEBOOK_HOST: ${NOTEBOOK_HOST:?NOTEBOOK_HOST}
+      # 노트북 요청을 백엔드에 확인받을 때(forward_auth) 보내는 토큰
+      GATEWAY_API_TOKEN: ${GATEWAY_API_TOKEN:?GATEWAY_API_TOKEN}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # 파일이 아니라 디렉터리를 묶는다. 파일 하나를 묶으면 rsync로 바꾼 새 파일(새 inode)을 컨테이너가 보지 못한다
+      - ./caddy:/etc/caddy:ro
       - ./www:/srv:ro
       - caddy-data:/data
       - caddy-config:/config
-    networks: [edge]
     mem_limit: 128m
 
   tunnel:

@@ -1,0 +1,108 @@
+# 사용자 콘솔({$SITE_HOST})과 관리자 콘솔({$ADMIN_HOST}). 두 콘솔 모두 /api는 백엔드로 보낸다.
+# 노트북 호스트({$NOTEBOOK_HOST})는 인스턴스의 JupyterLab을 /i/<id>/ 경로로 보여 준다.
+# Caddy는 호스트 네트워크에서 실행한다(compose.yaml). 백엔드는 127.0.0.1:8080이다.
+
+{
+	# 호스트 네트워크에서는 관리 API(localhost:2019)가 EC2의 루프백에 열려 다른 프로세스가 설정을 바꿀 수 있으므로 끈다.
+	# 설정을 바꾼 뒤에는 caddy reload 대신 컨테이너를 다시 시작한다(docker compose restart web)
+	admin off
+}
+# 인증서는 Caddy가 Let's Encrypt에서 이름마다 받는다(HTTP-01, 80번 포트).
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		X-Frame-Options "DENY"
+		# 콘솔은 같은 출처의 스크립트, 스타일, API만 쓴다. 인라인 스크립트가 없으므로 script-src 'self'로 충분하다.
+		# React의 style 속성은 CSSOM으로 설정되어 style-src의 제한을 받지 않는다
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+		defer
+	}
+	# Runner는 /internal/runner를 쓴다. 그 밖의 내부 경로(게이트웨이 경로 조회 등)와 actuator는 인터넷에 열지 않는다
+	handle /internal/runner/* {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle /internal/* {
+		respond 404
+	}
+	handle /actuator/* {
+		respond 404
+	}
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8080
+	}
+}
+
+{$SITE_HOST} {
+	import common
+	handle {
+		root * /srv/console
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$ADMIN_HOST} {
+	import common
+	handle {
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+www.{$SITE_HOST} {
+	redir https://{$SITE_HOST}{uri} permanent
+}
+
+# 노트북 호스트. 요청마다 백엔드가 허락하고(forward_auth), 허락하면 보낼 곳(EC2 루프백의 노트북 터널)과
+# Jupyter 토큰을 응답 헤더로 알려 준다. 토큰은 여기서 Authorization 헤더로 붙이며 브라우저에는 가지 않는다.
+# 클라이언트가 X-Nb-* 헤더를 직접 보내도 forward_auth가 백엔드의 값으로 덮어쓴다.
+# Jupyter는 자기 CSP(frame-ancestors 'self')를 보내므로 콘솔의 CSP는 붙이지 않는다(JupyterLab은 인라인 스크립트가 필요하다).
+{$NOTEBOOK_HOST} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		-Server
+		defer
+	}
+	@instance path /i/*
+	handle @instance {
+		forward_auth 127.0.0.1:8080 {
+			uri /internal/gateway/notebook-auth
+			header_up Authorization "Bearer {$GATEWAY_API_TOKEN}"
+			copy_headers X-Nb-Upstream X-Nb-Token
+		}
+		reverse_proxy {http.request.header.X-Nb-Upstream} {
+			header_up Authorization "token {http.request.header.X-Nb-Token}"
+			header_up -X-Nb-Token
+			header_up -X-Nb-Upstream
+		}
+	}
+	handle {
+		redir https://{$SITE_HOST}/instances
+	}
+	# 터널이 아직 없거나 JupyterLab이 뜨는 중이면 연결이 거절된다
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		respond <<HTML
+			<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+			<title>JupyterLab is starting</title>
+			<body style="font-family:system-ui,sans-serif;max-width:560px;margin:15vh auto;padding:0 16px;line-height:1.5">
+			<h1 style="font-size:20px">JupyterLab is not reachable yet</h1>
+			<p>It starts a few seconds after the instance. Reload this page in a moment.</p>
+			<p>If it stays like this, go back to <a href="https://{$SITE_HOST}/instances">your instances</a> and open it again.</p>
+			</body>
+			HTML 502
+	}
+}
