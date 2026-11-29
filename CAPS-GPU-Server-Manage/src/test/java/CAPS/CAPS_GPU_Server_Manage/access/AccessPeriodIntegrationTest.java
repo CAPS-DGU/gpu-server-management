@@ -63,6 +63,18 @@ class AccessPeriodIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.accessUntil").doesNotExist());
 		login("accuser", PASSWORD);
+		// 곧 끝나는 계정만 찾기: 30일 뒤에 끝나는 계정은 14일 조건에 없고 31일 조건에 있다
+		call(admin, patch(USERS + "/" + id), "{\"accessUntil\": \"" + today().plusDays(30) + "\"}").andExpect(status().isOk());
+		call(admin, get(USERS).param("accessEndsBy", today().plusDays(14).toString()).param("q", "accuser"))
+				.andExpect(jsonPath("$.totalElements").value(0));
+		call(admin, get(USERS).param("accessEndsBy", today().plusDays(31).toString()).param("q", "accuser"))
+				.andExpect(jsonPath("$.totalElements").value(1));
+		// 아직 끝나지 않은 것만: 오늘 이후로 한정하면 30일 뒤 계정은 나오고, 내일 이후로 31일 뒤까지 해도 나온다
+		call(admin, get(USERS).param("accessEndsFrom", today().toString()).param("accessEndsBy", today().plusDays(31).toString())
+				.param("q", "accuser"))
+				.andExpect(jsonPath("$.totalElements").value(1));
+		call(admin, get(USERS).param("accessEndsFrom", today().plusDays(31).toString()).param("q", "accuser"))
+				.andExpect(jsonPath("$.totalElements").value(0));
 		// 다른 필드만 바꾸면 기간은 그대로
 		call(admin, patch(USERS + "/" + id), "{\"accessUntil\": \"" + today().plusDays(30) + "\"}").andExpect(status().isOk());
 		call(admin, patch(USERS + "/" + id), "{\"name\": \"이름 바꿈\"}")

@@ -91,3 +91,8 @@ export function daysUntil(date: string, now = Date.now()): number {
   const today = new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
 }
+
+/** The Seoul date n days from today, YYYY-MM-DD. */
+export function kstDateAfterDays(n: number, now = Date.now()): string {
+  return new Date(now + 9 * 3600 * 1000 + n * 86400000).toISOString().slice(0, 10);
+}

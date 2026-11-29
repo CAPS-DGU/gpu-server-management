@@ -2219,6 +2219,20 @@ paths:
         required: false
         schema:
           $ref: "#/components/schemas/UserStatus"
+      - name: accessEndsBy
+        in: query
+        description: "이용 기한이 이날 이전(포함)인 계정만. 예: 오늘부터 14일 뒤를 주면 곧 끝나거나 이미 끝난 계정"
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: accessEndsFrom
+        in: query
+        description: 이용 기한이 이날 이후(포함)인 계정만. accessEndsBy와 함께 주면 그 사이에 끝나는 계정
+        required: false
+        schema:
+          type: string
+          format: date
       - name: page
         in: query
         description: 페이지 번호. 0부터 시작한다
