@@ -60,7 +60,7 @@ export function CreditsPage() {
                       <td data-label={t('Date')}>{fmt.dateTime(r.createdAt)}</td>
                       <td data-label={t('Type')}>{creditTypeLabel(r.type, t)}</td>
                       <td data-label={t('Details')}>
-                        {r.instance ? <Link to={`/instances/${r.instance.id}`} className="mono">{r.instance.sshUsername}</Link> : r.memo ?? '—'}
+                        {r.instance ? <Link to={`/instances/${r.instance.id}`} className="mono">{r.instance.sshUsername}</Link> : r.memo === 'Starting credits' ? t('Starting credits') : r.memo ?? '—'}
                       </td>
                       <td className="num" data-label={t('Amount')} style={{ textAlign: 'right', color: (r.amount ?? 0) < 0 ? 'var(--danger)' : 'var(--ok)' }}>
                         {(r.amount ?? 0) > 0 ? '+' : ''}

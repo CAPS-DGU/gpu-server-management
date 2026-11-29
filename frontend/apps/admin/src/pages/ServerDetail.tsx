@@ -14,6 +14,7 @@ import {
   TierName,
   api,
   fmt,
+  instanceStatus,
   nodeStatus,
   type GpuCard,
   type NodeGpu,
@@ -289,7 +290,9 @@ function GpuPanel({ gpu, card, node }: { gpu: NodeGpu; card?: GpuCard; node: Nod
                     <td>{sl.user?.name} <span className="muted small">{sl.user?.studentNo}</span></td>
                     <td><TierName name={sl.tierName} color={sl.color} /></td>
                     <td className="num">{fmt.mib(sl.vramLimitMib)}</td>
-                    <td>{sl.status}</td>
+                    <td>
+                      <Badge tone={instanceStatus(sl.status).tone} pulse={instanceStatus(sl.status).busy}>{instanceStatus(sl.status).label}</Badge>
+                    </td>
                   </tr>
                 ))}
               </tbody>

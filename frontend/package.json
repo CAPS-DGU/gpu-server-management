@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit -p apps/console && tsc --noEmit -p apps/admin",
     "test": "vitest run",
     "i18n": "node scripts/i18n-strings.mjs",
-    "i18n:check": "node scripts/i18n-strings.mjs --check ko"
+    "i18n:check": "node scripts/i18n-strings.mjs --check ko",
+    "i18n:sort": "node scripts/i18n-sort.mjs ko"
   },
   "devDependencies": {
     "@testing-library/react": "16.3.3",

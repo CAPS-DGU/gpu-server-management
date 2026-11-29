@@ -26,7 +26,7 @@ VITE_API_TARGET=http://localhost:8080 npm run dev:console   # 로컬 백엔드�
 ```sh
 npm run typecheck
 npm test          # 단위 테스트(vitest): 명단 파일 읽기, 입력 검사, 표시 형식
-npm run i18n      # 번역할 영어 원문 문자열 목록, npm run i18n:check는 한국어 표에 빠진 문자열
+npm run i18n      # 번역할 영어 원문 문자열 목록, npm run i18n:check는 한국어 표에 빠진 문자열, npm run i18n:sort는 한국어 표 정렬
 npm run build              # apps/console/dist, apps/admin/dist
 ```
 
@@ -42,6 +42,14 @@ npm run gen:api
 
 ## 다국어
 
-화면 문구는 영어 원문을 `t('Create instance')`처럼 그대로 씁니다. 한국어는 영어 화면을 다 만든 뒤 국내 클라우드 콘솔의 표현을 조사해 `원문 → 한국어` 표로 넣습니다(`registerLocale('ko', …)`). 문장을 하나씩 옮기지 않고 실제 콘솔에서 쓰는 말을 고르기 위해서입니다.
+화면 문구는 영어 원문을 `t('Create instance')`처럼 그대로 씁니다. 한국어는 `packages/shared/src/i18n/ko.ts`의 `원문 → 한국어` 표입니다. 영어 화면을 다 만든 뒤 국내외 클라우드 콘솔의 한국어 화면에서 쓰는 말을 조사해 정했습니다(예: 중지, 삭제, 사양, 접속, 2단계 인증 — '종료'는 서비스마다 뜻이 달라 쓰지 않습니다).
+
+문구를 추가하거나 바꾸면:
+
+1. 코드에 영어 원문을 `t('…')`로 씁니다.
+2. `ko.ts`에 같은 원문을 키로 한국어를 넣고 `npm run i18n:sort`로 정렬합니다.
+3. `npm run i18n:check`가 빠진 문구 없이 통과해야 합니다.
+
+자리 표시자(`{name}`) 뒤의 조사는 값에 따라 달라지므로 `을(를)`, `이(가)`처럼 쓰거나 `의`, `에`처럼 받침과 상관없는 조사를 씁니다. 처음 접속할 때 브라우저 언어가 한국어면 한국어로 보이고, 사용자 메뉴에서 언어를 바꿀 수 있습니다.
 
 API의 오류 메시지는 한국어로 오므로, 화면은 오류 코드로 문구를 고릅니다(`packages/shared/src/labels.ts`).

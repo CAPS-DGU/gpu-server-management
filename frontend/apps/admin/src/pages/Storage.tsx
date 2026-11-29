@@ -39,7 +39,7 @@ export function StoragePage() {
                     <th>{t('Home')}</th>
                     <th>{t('Owner')}</th>
                     <th>{t('Used')}</th>
-                    <th>{t('Size')}</th>
+                    <th>{t('Quota')}</th>
                     <th>{t('Last used')}</th>
                     <th>{t('Status')}</th>
                     <th className="actions"><span className="sr-only">{t('Actions')}</span></th>
@@ -58,7 +58,7 @@ export function StoragePage() {
                           </>
                         ) : <span className="subtle">—</span>}
                       </td>
-                      <td className="num" data-label={t('Size')}>{fmt.gb(h.sizeGb)}</td>
+                      <td className="num" data-label={t('Quota')}>{fmt.gb(h.sizeGb)}</td>
                       <td data-label={t('Last used')}>{fmt.relative(h.lastUsedAt)}</td>
                       <td data-label={t('Status')}>
                         {h.inUse ? <Badge tone="ok">{t('In use')}</Badge> : h.deleteRequestedAt ? <Badge tone="warn">{t('Being deleted')}</Badge> : <span className="small muted">{t('Kept until {date}', { date: fmt.date(h.expiresAt) })}</span>}
