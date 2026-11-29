@@ -72,8 +72,10 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .scrim { display: none; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 272px; transform: translateX(-100%); transition: transform .18s ease; box-shadow: var(--shadow-lg); }
-  .shell.nav-open .sidebar { transform: none; }
+  /* Closed: off-screen and also hidden, so its links leave the tab order and the accessibility tree.
+     visibility switches after the slide-out, and at once when opening. */
+  .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: 272px; transform: translateX(-100%); visibility: hidden; transition: transform .18s ease, visibility 0s linear .18s; box-shadow: var(--shadow-lg); }
+  .shell.nav-open .sidebar { transform: none; visibility: visible; transition: transform .18s ease, visibility 0s; }
   .shell.nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.35); }
   .btn.menu-btn { display: inline-flex; }
   .topbar { padding: 0 12px; }
