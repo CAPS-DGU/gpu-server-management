@@ -443,6 +443,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 기간 사용 보고서
+         * @description 기간(서울 시간, 양 끝 포함, 최대 400일)과 실행 시간이 겹치는 인스턴스별 사용 시간·크레딧과, 자리를 내주는 카드별 등록·끊김 시간,
+         *     자리가 없어 시작하지 못한 요청 수를 돌려준다. 학과 회의나 연구실 보고에 쓰는 사용 현황 화면의 원자료다.
+         *     기간이 잘못되었으면 `400 VALIDATION_FAILED`.
+         */
+        get: operations["getUsageReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/rosters": {
         parameters: {
             query?: never;
@@ -1876,6 +1898,25 @@ export interface components {
             routes?: components["schemas"]["GatewayRoute"][];
         };
         /**
+         * @description 카드 하나의 기간 안 용량. `seconds`는 기간 중 카드가 등록되어 있던 시간, `offlineSeconds`는 그중 장비의 보고가 끊겼던 시간
+         *     (NODE_OFFLINE 이벤트의 마지막 보고 시각부터 NODE_ONLINE까지).
+         */
+        GpuCapacity: {
+            /** Format: int64 */
+            id?: number;
+            model?: string;
+            /** Format: int32 */
+            deviceIndex?: number;
+            /** Format: int32 */
+            poolMib?: number;
+            server?: components["schemas"]["Ref"];
+            serverLab?: components["schemas"]["Ref"];
+            /** Format: int64 */
+            seconds?: number;
+            /** Format: int64 */
+            offlineSeconds?: number;
+        };
+        /**
          * @description 그래픽카드 한 장. 비율(%) 필드는 모두 이 카드의 풀(`poolMib`, 나눠 줄 수 있는 총량)을 100%로 계산한 값이다.
          *     `plannedMib`는 지정한 자리 전체의 필요량 합계, `unplannedMib`는 자리로 지정하지 않고 남은 양, `allocatedMib`는 카드에 배치된 활성 인스턴스가 사용 중인 양의 합계다.
          *     `tiers`가 빈 배열이면 자리를 지정하지 않은 카드다. `slices`는 이 카드에 배치된 활성 인스턴스다.
@@ -2184,6 +2225,44 @@ export interface components {
             /** Format: date-time */
             endedAt?: string;
         };
+        /**
+         * @description 인스턴스 하나의 기간 안 사용량. `seconds`는 기간 안에서 실행된 시간, `credits`는 그 시간에 해당하는 크레딧(시간당 요금 × 시간, 소수 둘째 자리).
+         *     `debitMib`는 카드의 풀에서 차지한 양(메모리 제한값 + 카드 모델의 여유분)이고, 카드 한 장 기준 사용량(GPU 시간)은 `debitMib / poolMib × 시간`이다.
+         */
+        InstanceUsage: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            sshUsername?: string;
+            status?: components["schemas"]["InstanceStatus"];
+            user?: components["schemas"]["UserRef"];
+            tier?: components["schemas"]["Ref"];
+            /** @description 실행한 장비. 배치되지 않았으면 null */
+            server?: components["schemas"]["Ref"];
+            /** @description 장비의 소유 연구실 */
+            serverLab?: components["schemas"]["Ref"];
+            /**
+             * Format: int64
+             * @description 실행한 카드
+             */
+            gpuId?: number;
+            /**
+             * Format: int32
+             * @description 카드의 풀
+             */
+            poolMib?: number;
+            /** Format: int32 */
+            debitMib?: number;
+            /** Format: int32 */
+            usableMib?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            seconds?: number;
+            credits?: number;
+        };
         /** @description 연구실 추가, 이름 수정 요청. 이름은 50자 이하이며 앞뒤 공백은 제거하고 저장한다. */
         LabNameRequest: {
             name: string;
@@ -2364,6 +2443,11 @@ export interface components {
          * @enum {string}
          */
         NodeStatus: "DISCOVERED" | "PENDING" | "READY" | "ACTIVE" | "DRAINING" | "CALIBRATION_FAILED";
+        NotStarted: {
+            tier?: components["schemas"]["Ref"];
+            /** Format: int64 */
+            count?: number;
+        };
         /**
          * @description 브라우저에서 JupyterLab을 여는 주소. `url`에는 일회용 입장권(`ticket`)이 붙어 있으며 `expiresAt`까지 한 번만 쓸 수 있다.
          *     새 탭에서 이 주소를 열면 노트북 호스트가 이 인스턴스 경로에만 유효한 쿠키를 주고 JupyterLab으로 보낸다.
@@ -2530,6 +2614,11 @@ export interface components {
         /** @description 복구 코드. 이번 한 번만 보여 주며 서버에는 해시만 남는다. 각각 한 번씩 쓸 수 있다. */
         RecoveryCodes: {
             codes?: string[];
+        };
+        Ref: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
         };
         /** @description 장비 등록 요청. 이름은 50자 이하이며 앞뒤 공백은 제거하고 저장한다. `labId`는 소유 연구실이며 생략할 수 있다. */
         RegisterNodeRequest: {
@@ -3020,17 +3109,51 @@ export interface components {
             hours?: number;
             credits?: number;
         };
+        /**
+         * @description 기간 사용 보고서의 원자료. 관리자 콘솔이 연구실, 반(명단), 사용자, 장비, 티어별로 묶어 보여 주고 CSV로 내려받는다.
+         *     기간은 서울 시간 `from` 00:00부터 `to` 다음 날 00:00까지이며, 아직 지나지 않은 부분은 지금까지만 센다(`periodEnd`).
+         */
+        UsageReport: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /**
+             * Format: date-time
+             * @description 기간의 시작 시각
+             */
+            periodStart?: string;
+            /**
+             * Format: date-time
+             * @description 기간의 끝 시각. 기간이 아직 끝나지 않았으면 지금
+             */
+            periodEnd?: string;
+            /**
+             * Format: date-time
+             * @description 만든 시각
+             */
+            generatedAt?: string;
+            /** @description 기간과 실행 시간이 겹치는 인스턴스. 인스턴스 id순 */
+            instances?: components["schemas"]["InstanceUsage"][];
+            /** @description 운영 중이거나 비우는 중인 장비의 카드. 지난 상태 변경 이력은 없으므로 지금 자리를 내주는 카드만 용량으로 센다 */
+            gpus?: components["schemas"]["GpuCapacity"][];
+            /** @description 기간에 요청했지만 Runner가 빈 자리가 없어 시작하지 못한(거절됨) 인스턴스 수, 티어별. 화면은 자리가 없으면 생성 요청을 막으므로 실제 수요보다 적다 */
+            notStarted?: components["schemas"]["NotStarted"][];
+        };
         UsedBy: {
             /** Format: int64 */
             id?: number;
             studentNo?: string;
             name?: string;
         };
+        /** @description 인스턴스의 주인. `roster`는 이 계정을 승인한 가입 명단(반) */
         UserRef: {
             /** Format: int64 */
             id?: number;
             studentNo?: string;
             name?: string;
+            lab?: components["schemas"]["Ref"];
+            roster?: components["schemas"]["Ref"];
         };
         /**
          * @description 계정 상태.
@@ -4661,6 +4784,71 @@ export interface operations {
             };
             /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getUsageReport: {
+        parameters: {
+            query: {
+                /**
+                 * @description 시작일(포함)
+                 * @example 2026-11-01
+                 */
+                from: string;
+                /**
+                 * @description 종료일(포함)
+                 * @example 2026-11-30
+                 */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

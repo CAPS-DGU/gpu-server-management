@@ -314,3 +314,43 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 5px; border: 
 .menu-lang:empty { display: none; }
 .menu-lang { padding: 6px 10px; border-top: 1px solid var(--border); }
 .auth-foot:empty { display: none; }
+
+/* Usage report */
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; }
+.btn-group { display: inline-flex; gap: 4px; }
+.usage-chart { padding: 4px 0 0; }
+.chart-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 8px; padding: 0; font-size: 12.5px; color: var(--text-muted); }
+.chart-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend .swatch { width: 10px; height: 10px; border-radius: 2px; }
+.chart-frame { position: relative; width: 100%; }
+.chart-frame svg { display: block; }
+.chart-grid { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
+.chart-axis { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
+.chart-tick { fill: var(--text-subtle); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart-col { outline: none; cursor: default; }
+.chart-col.active path, .chart-col:focus-visible path { filter: brightness(1.08); }
+.chart-col:focus-visible rect { stroke: var(--accent); stroke-width: 1; }
+.chart-tooltip { position: absolute; top: 4px; width: 200px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); pointer-events: none; z-index: 2; }
+.chart-tooltip .line-key { display: inline-block; width: 10px; height: 2px; margin-right: 6px; vertical-align: middle; border-radius: 1px; }
+.chart-table { margin-top: 8px; }
+.chart-table summary { cursor: pointer; color: var(--link); }
+.alloc { display: flex; align-items: center; gap: 8px; }
+.alloc-track { flex: 1; height: 8px; border-radius: 4px; background: var(--accent-soft); overflow: hidden; }
+.alloc-fill { height: 100%; border-radius: 4px; background: var(--accent); }
+.usage-notes { padding: 12px 18px; }
+.usage-notes summary { cursor: pointer; font-weight: 600; }
+.usage-notes ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-muted); }
+.usage-notes li + li { margin-top: 4px; }
+
+/* Printing a page for a meeting: no navigation or buttons, content full width, tables kept whole */
+@media print {
+  .sidebar, .topbar, .no-print, .skip-link, .toasts, .sidebar-backdrop { display: none !important; }
+  .shell { display: block !important; }
+  body, .main, .content { background: #fff !important; }
+  .content { max-width: none !important; padding: 0 !important; }
+  .main { margin: 0 !important; padding: 0 !important; }
+  .card { box-shadow: none !important; break-inside: avoid; }
+  details.usage-notes { display: block; }
+  details.usage-notes > *:not(summary) { display: block; }
+  tr { break-inside: avoid; }
+}
