@@ -165,3 +165,13 @@ describe('CSV', () => {
     expect(text.endsWith('\r\n')).toBe(true);
   });
 });
+
+describe('daysUntil (Seoul days)', () => {
+  it('counts whole Seoul days, 0 on the day, negative after', async () => {
+    const { fmt } = await import('@caps/shared');
+    const at = Date.parse('2026-11-30T15:30:00Z'); // 2026-12-01 00:30 in Seoul
+    expect(fmt.daysUntil('2026-12-01', at)).toBe(0);
+    expect(fmt.daysUntil('2026-12-15', at)).toBe(14);
+    expect(fmt.daysUntil('2026-11-30', at)).toBe(-1);
+  });
+});

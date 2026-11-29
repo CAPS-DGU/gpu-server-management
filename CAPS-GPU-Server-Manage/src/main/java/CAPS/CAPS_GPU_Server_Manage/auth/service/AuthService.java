@@ -1,5 +1,6 @@
 package CAPS.CAPS_GPU_Server_Manage.auth.service;
 
+import java.time.LocalDate;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.Optional;
@@ -138,6 +139,10 @@ public class AuthService {
 			log.info("로그인 거절(비활성 계정) userId={}", user.getId());
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
 		}
+		if (user.accessEndedOn(LocalDate.now(clock.withZone(UserService.SEOUL)))) {
+			log.info("로그인 거절(이용 기간 끝) userId={} accessUntil={}", user.getId(), user.getAccessUntil());
+			throw new ApiException(ErrorCode.ACCESS_ENDED);
+		}
 		if (user.isTwoFactorEnabled()) {
 			log.info("로그인 2단계 요청 userId={}", user.getId());
 			return new LoginResult(LoginResponse.challenge(twoFactorService.createChallenge(user.getId()),
@@ -156,6 +161,9 @@ public class AuthService {
 		User user = userService.findById(userId);
 		if (user.getStatus() != UserStatus.ACTIVE) {
 			throw new ApiException(user.getStatus() == UserStatus.PENDING ? ErrorCode.ACCOUNT_PENDING : ErrorCode.ACCOUNT_DISABLED);
+		}
+		if (user.accessEndedOn(LocalDate.now(clock.withZone(UserService.SEOUL)))) {
+			throw new ApiException(ErrorCode.ACCESS_ENDED);
 		}
 		return issue(user);
 	}
@@ -194,7 +202,7 @@ public class AuthService {
 		LoginSession current = loginSessionService.find(rawRefreshToken)
 				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
 		AuthInfo user = userService.findAuthInfo(current.userId())
-				.filter(info -> info.status() == UserStatus.ACTIVE)
+				.filter(info -> info.status() == UserStatus.ACTIVE && !info.accessEnded())
 				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
 		IssuedRefreshToken next = loginSessionService.rotate(rawRefreshToken);
 		String accessToken = jwtProvider.createAccessToken(user.id(), next.id());

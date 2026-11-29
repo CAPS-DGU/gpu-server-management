@@ -60,6 +60,10 @@ public class Roster {
 	@Column(name = "valid_until")
 	private LocalDate validUntil;
 
+	/** 이 명단으로 승인한 계정의 이용 기간이 끝나는 날. null이면 끝을 정하지 않는다 */
+	@Column(name = "access_until")
+	private LocalDate accessUntil;
+
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "created_by")
 	private User createdBy;
@@ -68,7 +72,7 @@ public class Roster {
 	private Instant createdAt;
 
 	public static Roster create(String name, String note, Role role, Lab lab, BigDecimal startingCredits, LocalDate validUntil,
-			User createdBy) {
+			LocalDate accessUntil, User createdBy) {
 		Roster roster = new Roster();
 		roster.name = name;
 		roster.note = note;
@@ -76,6 +80,7 @@ public class Roster {
 		roster.lab = lab;
 		roster.startingCredits = startingCredits;
 		roster.validUntil = validUntil;
+		roster.accessUntil = accessUntil;
 		roster.createdBy = createdBy;
 		return roster;
 	}

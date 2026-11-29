@@ -1694,6 +1694,11 @@ export interface components {
             approval?: components["schemas"]["Approval"];
             rosterHint?: components["schemas"]["RosterHint"];
             twoFactorEnabled?: boolean;
+            /**
+             * Format: date
+             * @description 이용 기간이 끝나는 날(서울 날짜, 그날까지). null이면 끝이 없다
+             */
+            accessUntil?: string;
         };
         /**
          * @description 오류 응답. `code`는 오류 코드, `message`는 사용자에게 보여 줄 수 있는 문장이다.
@@ -1701,7 +1706,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCESS_ENDED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -1957,9 +1962,10 @@ export interface components {
          *     - `CREDIT_LOW`: 크레딧이 곧 소진됨
          *     - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
          *     - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
+         *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(14일, 3일 전. 대상 사용자의 알림으로도 표시)
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -2396,6 +2402,7 @@ export interface components {
          * @description 내 정보. `lab`은 소속 연구실이며 없으면 `null`이다.
          *     `mustChangePassword`가 `true`이면 비밀번호를 변경하기 전에는 내 정보 조회와 비밀번호 변경만 호출할 수 있다.
          *     `sshKeyCount`는 등록한 SSH 키 수, `unreadNotifications`는 읽지 않은 알림 수다.
+         *     `accessUntil`은 이용 기간이 끝나는 날(서울 날짜, 그날까지)이며 없으면 `null`이다.
          */
         MeResponse: {
             /** Format: int64 */
@@ -2411,6 +2418,8 @@ export interface components {
             unreadNotifications?: number;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: date */
+            accessUntil?: string;
         };
         NodeBeat: {
             /** Format: int64 */
@@ -2793,6 +2802,7 @@ export interface components {
          *     `studentNo`는 영문 소문자와 숫자 4~20자이며 대문자는 소문자로 바꿔 저장한다. 같은 학번이 여러 번 있으면 처음 것만 쓴다.
          *     `name`이 있으면 가입할 때 이름도 맞아야 한다(공백과 대소문자 무시). `role`은 `STUDENT` 또는 `RESEARCHER`다.
          *     `validUntil`은 그날까지(서울 시간) 자동 승인에 쓰며, 없으면 기한이 없다. `startingCredits`는 승인할 때 주는 크레딧이다.
+         *     `accessUntil`이 있으면 이 명단으로 승인한 계정의 이용 기간이 그날(서울 시간)까지가 된다(예: 수업 계정은 학기 끝).
          */
         RosterRequest: {
             name: string;
@@ -2803,6 +2813,8 @@ export interface components {
             startingCredits?: number;
             /** Format: date */
             validUntil?: string;
+            /** Format: date */
+            accessUntil?: string;
             entries: components["schemas"]["Entry"][];
         };
         /**
@@ -2820,6 +2832,8 @@ export interface components {
             startingCredits?: number;
             /** Format: date */
             validUntil?: string;
+            /** Format: date */
+            accessUntil?: string;
             active?: boolean;
             /** Format: int64 */
             entries?: number;
@@ -3249,6 +3263,7 @@ export interface components {
         /**
          * @description 사용자 수정 요청. 본문에 넣은 필드만 변경한다.
          *     `labId`를 `null`로 보내면 소속이 해제된다. `status`는 `ACTIVE` 또는 `DISABLED`만 지정할 수 있다.
+         *     `accessUntil`은 이용 기간이 끝나는 날(서울 날짜, 그날까지)이며 `null`로 보내면 기간을 없앤다.
          */
         UpdateUserRequest: {
             status?: components["schemas"]["UserStatus"];
@@ -3256,6 +3271,8 @@ export interface components {
             name?: string;
             /** Format: int64 */
             labId?: number;
+            /** Format: date */
+            accessUntil?: string;
         };
         Usage: {
             /** Format: int32 */

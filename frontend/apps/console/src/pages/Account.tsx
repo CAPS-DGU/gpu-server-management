@@ -20,6 +20,8 @@ export function AccountPage() {
             <dd>{me?.lab?.name ?? t('None')}</dd>
             <dt>{t('Member since')}</dt>
             <dd>{fmt.date(me?.createdAt)}</dd>
+            <dt>{t('Access until')}</dt>
+            <dd>{me?.accessUntil ? fmt.date(me.accessUntil) : t('No end date')}</dd>
           </dl>
           <p className="small muted" style={{ marginTop: 12 }}>{t('An administrator changes the name, role and lab.')}</p>
         </Card>

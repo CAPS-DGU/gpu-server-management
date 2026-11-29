@@ -63,6 +63,7 @@ export function UsersPage() {
                       <td data-label={t('User')}><b>{u.name}</b><div className="small muted mono">{u.studentNo}</div></td>
                       <td data-label={t('Status')}>
                         <Badge tone={s.tone}>{s.label}</Badge>
+                        <AccessUntilText until={u.accessUntil} />
                         <RosterHintText user={u} />
                       </td>
                       <td data-label={t('Role')}>{role(u.role)}</td>
@@ -89,6 +90,16 @@ export function UsersPage() {
   );
 }
 
+/** "Until 31 Aug" under the status; warns from 14 days before, shows "Access ended" after */
+function AccessUntilText({ until }: { until?: string | null }) {
+  const t = useT();
+  if (!until) return null;
+  const days = fmt.daysUntil(until);
+  const tone = days < 0 ? 'danger' : days <= 14 ? 'warn' : 'muted';
+  const text = days < 0 ? t('Access ended {date}', { date: fmt.date(until) }) : t('Until {date}', { date: fmt.date(until) });
+  return <div className={`small ${tone === 'muted' ? 'muted' : ''}`} style={tone === 'muted' ? undefined : { color: `var(--${tone})`, fontWeight: 600 }}>{text}</div>;
+}
+
 function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
   const t = useT();
   const labs = useLabs();
@@ -97,6 +108,7 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
   const [r, setR] = useState<Role>(user.role ?? 'STUDENT');
   const [labId, setLabId] = useState(user.lab?.id ? String(user.lab.id) : '');
   const [st, setSt] = useState<UserStatus>(user.status ?? 'ACTIVE');
+  const [until, setUntil] = useState(user.accessUntil ?? '');
   const [temp, setTemp] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [start, setStart] = useState('');
@@ -108,13 +120,14 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
     run(
       async () => {
         await api.post(`/api/v1/admin/users/${user.id}/approve`, { role: r, labId: labId ? Number(labId) : null });
+        if (until) await api.patch(`/api/v1/admin/users/${user.id}`, { accessUntil: until });
         if (startN > 0) await api.post('/api/v1/admin/credits/grants', { userIds: [user.id], type: 'GRANT', amount: startN, memo: 'Starting credits' });
         return true;
       },
       startN > 0 ? t('Approved {id} with {n} starting credits.', { id: user.studentNo ?? '', n: fmt.credits(startN) }) : t('Approved {id}.', { id: user.studentNo }),
       keys,
     ).then((ok) => ok !== undefined && onClose());
-  const save = () => run(() => api.patch(`/api/v1/admin/users/${user.id}`, { role: r, labId: labId ? Number(labId) : null, status: st }), t('Saved.'), keys).then((ok) => ok !== undefined && onClose());
+  const save = () => run(() => api.patch(`/api/v1/admin/users/${user.id}`, { role: r, labId: labId ? Number(labId) : null, status: st, accessUntil: until || null }), t('Saved.'), keys).then((ok) => ok !== undefined && onClose());
   const reset = async () => {
     const res = await run(() => api.post<{ temporaryPassword?: string }>(`/api/v1/admin/users/${user.id}/reset-password`), t('Password reset.'), keys);
     if (res?.temporaryPassword) setTemp(res.temporaryPassword);
@@ -178,6 +191,20 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
               <input id="u-start" type="number" min={0} step={1} inputMode="decimal" className="input" placeholder="0" value={start} onChange={(e) => setStart(e.target.value)} />
             </Field>
           )}
+          <Field
+            label={t('Access until (optional)')}
+            htmlFor="u-until"
+            help={t('The last day this account can be used, e.g. the end of the semester for a course account. Users are told 14 and 3 days before; after it, sign-in is refused and running instances stop. The home is kept, so extending the date brings everything back.')}
+          >
+            <div className="row" style={{ gap: 8 }}>
+              <input id="u-until" type="date" className="input" style={{ width: 'auto' }} value={until} onChange={(e) => setUntil(e.target.value)} />
+              {until && (
+                <button type="button" className="btn btn-sm" onClick={() => setUntil('')}>
+                  {t('No end')}
+                </button>
+              )}
+            </div>
+          </Field>
           {!pending && (
             <Field label={t('Status')} htmlFor="u-status" help={st === 'DISABLED' ? t('A disabled user cannot sign in. Running instances are not stopped automatically.') : undefined}>
               <select id="u-status" className="select" value={st} onChange={(e) => setSt(e.target.value as UserStatus)}>
