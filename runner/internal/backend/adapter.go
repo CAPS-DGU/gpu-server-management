@@ -270,7 +270,7 @@ func (a *Adapter) translate(res api.Result, snap api.Snapshot, startedAt time.Ti
 	if at.IsZero() {
 		at = a.d.Now()
 	}
-	msg := clip(strings.TrimSpace(res.Reason + ": " + res.Detail))
+	msg := resultMessage(res)
 	switch res.Phase {
 	case api.PhaseReady:
 		if !startedAt.IsZero() {
@@ -308,6 +308,22 @@ func (a *Adapter) translate(res api.Result, snap api.Snapshot, startedAt time.Ti
 	}
 	// accepted, done: nothing to tell the backend.
 	return nil
+}
+
+// resultMessage is the detail sent with a status report: the runner's
+// reason and detail, or nothing for an ordinary stop the user or an admin
+// asked for (the backend already records why).
+func resultMessage(res api.Result) string {
+	if res.Reason == api.EndCancelled && strings.TrimSpace(res.Detail) == "" {
+		return ""
+	}
+	parts := []string{}
+	for _, p := range []string{res.Reason, strings.TrimSpace(res.Detail)} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	return clip(strings.Join(parts, ": "))
 }
 
 func clip(s string) string {
