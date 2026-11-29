@@ -145,6 +145,19 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/** Download a file the API serves (e.g. a CSV) and save it under the given name. */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  let res = await send('GET', path, {});
+  if (res.status === 401 && accessToken !== null && (await refreshAccessToken())) res = await send('GET', path, {});
+  if (!res.ok) throw await toError(res);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export const api = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal }),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),

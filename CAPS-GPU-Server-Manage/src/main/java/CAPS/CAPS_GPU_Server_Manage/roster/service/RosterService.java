@@ -106,8 +106,93 @@ public class RosterService {
 
 	@Transactional(readOnly = true)
 	public PageResponse<RosterEntryRow> entries(Long rosterId, Pageable pageable) {
-		find(rosterId);
-		return PageResponse.from(entryRepository.findPageByRosterId(rosterId, pageable).map(RosterEntryRow::from));
+		Roster roster = find(rosterId);
+		org.springframework.data.domain.Page<RosterEntry> page = entryRepository.findPageByRosterId(rosterId, pageable);
+		ClassView view = classView(page.getContent(), roster.getCreatedAt());
+		return PageResponse.from(page.map(e -> {
+			User account = view.accounts().get(e.getStudentNo());
+			return RosterEntryRow.from(e, accountState(e, account), account == null ? null : view.usage().get(account.getId()));
+		}));
+	}
+
+	/**
+	 * 명단의 반(class) 보기를 CSV로. 학과에 보고하거나 성적 처리에 쓰는 표다. 엑셀이 한글을 바로 읽도록 UTF-8 BOM을 붙인다.
+	 * 열: 학번, 명단의 이름, 계정(이 명단으로 승인 / 이미 있던 계정 / 없음), 계정 이름, 활성 인스턴스, 사용 시간(시간), 쓴 크레딧
+	 */
+	@Transactional(readOnly = true)
+	public String exportCsv(Long rosterId) {
+		Roster roster = find(rosterId);
+		List<RosterEntry> entries = entryRepository.findAllByRosterId(rosterId);
+		ClassView view = classView(entries, roster.getCreatedAt());
+		StringBuilder csv = new StringBuilder("\uFEFFstudent_id,name_on_roster,account,account_name,active_instances,hours_used,credits_used\r\n");
+		for (RosterEntry e : entries) {
+			User account = view.accounts().get(e.getStudentNo());
+			RosterEntryRow.Usage u = account == null ? null : view.usage().get(account.getId());
+			csv.append(cell(e.getStudentNo())).append(',').append(cell(e.getName())).append(',')
+					.append(switch (accountState(e, account)) {
+						case "VIA_ROSTER" -> "via roster";
+						case "EXISTING" -> "existing";
+						default -> "none";
+					}).append(',')
+					.append(cell(account == null ? null : account.getName())).append(',')
+					.append(u == null ? "" : String.valueOf(u.activeInstances())).append(',')
+					.append(u == null ? "" : String.format(java.util.Locale.ROOT, "%.2f", u.hours())).append(',')
+					.append(u == null ? "" : u.credits().toPlainString()).append("\r\n");
+		}
+		return csv.toString();
+	}
+
+	private record ClassView(Map<String, User> accounts, Map<Long, RosterEntryRow.Usage> usage) {
+	}
+
+	private static String accountState(RosterEntry entry, User account) {
+		return entry.isUsed() ? "VIA_ROSTER" : account != null ? "EXISTING" : "NONE";
+	}
+
+	/** 명단의 학번마다 계정(이 명단으로 승인됐거나 이미 있던 계정)과 그 사용량 */
+	private ClassView classView(Collection<RosterEntry> entries, Instant since) {
+		Map<String, User> accounts = new HashMap<>();
+		List<String> unlinked = new ArrayList<>();
+		for (RosterEntry e : entries) {
+			if (e.isUsed()) {
+				accounts.put(e.getStudentNo(), e.getUsedBy());
+			} else {
+				unlinked.add(e.getStudentNo());
+			}
+		}
+		if (!unlinked.isEmpty()) {
+			userRepository.findByStudentNoIn(unlinked).forEach(u -> accounts.put(u.getStudentNo(), u));
+		}
+		List<Long> userIds = accounts.values().stream().map(User::getId).toList();
+		Map<Long, RosterEntryRow.Usage> out = new HashMap<>();
+		if (userIds.isEmpty()) {
+			return new ClassView(accounts, out);
+		}
+		Map<Long, BigDecimal> credits = new HashMap<>();
+		for (Object[] row : entryRepository.creditUsage(userIds, since)) {
+			credits.put(((Number) row[0]).longValue(), new BigDecimal(row[1].toString()).setScale(2, java.math.RoundingMode.HALF_UP));
+		}
+		Map<Long, int[]> active = new HashMap<>();
+		Map<Long, Double> seconds = new HashMap<>();
+		for (Object[] row : entryRepository.instanceUsage(userIds, since)) {
+			long id = ((Number) row[0]).longValue();
+			active.put(id, new int[] { ((Number) row[1]).intValue() });
+			seconds.put(id, ((Number) row[2]).doubleValue());
+		}
+		for (Long id : userIds) {
+			out.put(id, new RosterEntryRow.Usage(active.getOrDefault(id, new int[1])[0],
+					Math.round(seconds.getOrDefault(id, 0.0) / 36.0) / 100.0, credits.getOrDefault(id, BigDecimal.ZERO.setScale(2))));
+		}
+		return new ClassView(accounts, out);
+	}
+
+	/** CSV 칸: 쉼표, 따옴표, 줄바꿈이 있으면 따옴표로 감싼다. 엑셀이 수식으로 읽지 않게 =,+,-,@로 시작하면 '를 붙인다 */
+	private static String cell(String value) {
+		if (value == null) {
+			return "";
+		}
+		String v = value.matches("^[=+\\-@].*") ? "'" + value : value;
+		return v.matches(".*[,\"\r\n].*") ? '"' + v.replace("\"", "\"\"") + '"' : v;
 	}
 
 	/** 명단을 지운다. 이미 승인된 계정은 그대로이고 승인 경로(명단 이름)도 남는다 */

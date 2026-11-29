@@ -122,6 +122,44 @@ class RosterIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("반 보기: 가입한 사람의 활성 인스턴스, 사용 시간, 쓴 크레딧과 CSV(BOM, 수식 방지)")
+	void classView() throws Exception {
+		insertUser("rosview", "ADMIN", "ACTIVE", false);
+		String admin = accessToken(login("rosview", PASSWORD));
+		insertUser("rosv0003", "STUDENT", "ACTIVE", false);
+		String created = createRoster(admin, "반 보기 시험", null,
+				List.of(row("rosv0001", "가입함"), row("rosv0002", "=SUM(1)"), row("rosv0003", "이미 있음")))
+				.andReturn().getResponse().getContentAsString();
+		int rosterId = JsonPath.read(created, "$.id");
+		signup("rosv0001", "가입함").andExpect(jsonPath("$.status").value("ACTIVE"));
+		int userId = userId("rosv0001");
+		int tierId = jdbcTemplate.queryForObject("INSERT INTO tier (name, usable_mib, disk_quota_gb) VALUES ('rosv.small', 1024, 10) RETURNING id", Integer.class);
+		int imageId = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) VALUES ('rosv', 'RUNTIME', 'registry.test.example/rosv:1') RETURNING id", Integer.class);
+		Integer instanceId = jdbcTemplate.queryForObject("INSERT INTO instance (user_id, tier_id, image_id, ssh_username, status, usable_mib, "
+				+ "credit_per_hour, disk_quota_gb, image_reference, started_at, ended_at) VALUES (?, ?, ?, 'rosv0001', 'STOPPED', 1024, 1, 10, "
+				+ "'registry.test.example/rosv:1', now(), now() + interval '60 minutes') RETURNING id",
+				Integer.class, userId, tierId, imageId);
+		jdbcTemplate.update("INSERT INTO credit_transaction (user_id, type, amount, balance_after, instance_id) VALUES (?, 'USAGE', -1.00, 14.00, ?)",
+				userId, instanceId);
+
+		mockMvc.perform(get(ROSTERS + "/" + rosterId + "/entries").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+				.andExpect(jsonPath("$.content[?(@.studentNo == 'rosv0001')].usage.hours").value(contains(1.0)))
+				.andExpect(jsonPath("$.content[?(@.studentNo == 'rosv0001')].usage.credits").value(contains(1.0)))
+				.andExpect(jsonPath("$.content[?(@.studentNo == 'rosv0001')].usage.activeInstances").value(contains(0)))
+				.andExpect(jsonPath("$.content[?(@.studentNo == 'rosv0001')].account").value(contains("VIA_ROSTER")))
+				.andExpect(jsonPath("$.content[?(@.studentNo == 'rosv0003')].account").value(contains("EXISTING")))
+				.andExpect(jsonPath("$.content[?(@.studentNo == 'rosv0003')].usage.hours").value(contains(0.0)))
+				.andExpect(jsonPath("$.content[?(@.studentNo == 'rosv0002')].account").value(contains("NONE")))
+				.andExpect(jsonPath("$.content[?(@.studentNo == 'rosv0002')].usage").value(contains((Object) null)));
+		String csv = mockMvc.perform(get(ROSTERS + "/" + rosterId + "/export.csv").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(csv).startsWith("\uFEFFstudent_id,name_on_roster,account,account_name,active_instances,hours_used,credits_used\r\n")
+				.contains("rosv0001,가입함,via roster,가입함,0,1.00,1.00\r\n")
+				.contains("rosv0003,이미 있음,existing,시험 계정,0,0.00,0.00\r\n")
+				.contains("rosv0002,'=SUM(1),none,,,,\r\n");
+	}
+
+	@Test
 	@DisplayName("개인정보 수집·이용에 동의하지 않으면 가입할 수 없다")
 	void consentRequired() throws Exception {
 		Map<String, Object> body = new HashMap<>(Map.of("studentNo", "rosnocon", "name", "동의 안 함", "password", PASSWORD));

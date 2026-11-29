@@ -529,6 +529,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/rosters/{rosterId}/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 가입 명단의 반 보기(CSV)
+         * @description 학번, 명단의 이름, 가입 여부, 계정 이름, 활성 인스턴스, 명단을 만든 뒤의 사용 시간과 쓴 크레딧. 엑셀에서 바로 열리도록 UTF-8 BOM이 붙어 있다.
+         */
+        get: operations["exportRoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tiers": {
         parameters: {
             query?: never;
@@ -2526,7 +2546,11 @@ export interface components {
          * @enum {string}
          */
         Role: "STUDENT" | "RESEARCHER" | "ADMIN";
-        /** @description 가입 명단의 한 사람. 가입해 승인되었으면 `usedBy`(그 계정의 학번과 이름)와 `usedAt`이 있다. */
+        /**
+         * @description 가입 명단의 한 사람. 이 명단으로 가입해 승인되었으면 `usedBy`(그 계정의 학번과 이름)와 `usedAt`이 있다.
+         *     `account`는 이 학번의 계정 상태다: `VIA_ROSTER`(이 명단으로 승인), `EXISTING`(명단과 상관없이 이미 있는 계정), `NONE`(계정 없음).
+         *     계정이 있으면 `usage`에 지금 활성 인스턴스 수, 명단을 만든 뒤 시작한 인스턴스의 실행 시간(시간), 쓴 크레딧이 있다.
+         */
         RosterEntryRow: {
             /** Format: int64 */
             id?: number;
@@ -2535,6 +2559,8 @@ export interface components {
             usedBy?: components["schemas"]["UsedBy"];
             /** Format: date-time */
             usedAt?: string;
+            account?: string;
+            usage?: components["schemas"]["Usage"];
         };
         RosterHint: {
             status?: string;
@@ -2986,6 +3012,13 @@ export interface components {
             name?: string;
             /** Format: int64 */
             labId?: number;
+        };
+        Usage: {
+            /** Format: int32 */
+            activeInstances?: number;
+            /** Format: double */
+            hours?: number;
+            credits?: number;
         };
         UsedBy: {
             /** Format: int64 */
@@ -4902,6 +4935,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageResponseRosterEntryRow"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    exportRoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rosterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv;charset=UTF-8": string;
                 };
             };
             /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
