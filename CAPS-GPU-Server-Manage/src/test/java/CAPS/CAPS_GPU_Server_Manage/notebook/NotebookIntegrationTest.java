@@ -94,6 +94,15 @@ class NotebookIntegrationTest extends IntegrationTestSupport {
 		auth("/i/" + running + "/lab", null).andExpect(status().isFound());
 		auth("/i/" + running + "/lab", "nb_s=forged").andExpect(status().isFound());
 
+		// TensorBoard로 가는 입장권: 입장한 뒤 proxy/6006/으로 보낸다
+		String tbUrl = JsonPath.read(mockMvc.perform(post("/api/v1/instances/" + running + "/notebook").param("target", "tensorboard")
+				.header(HttpHeaders.AUTHORIZATION, bearer(ownerToken))).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(), "$.url");
+		assertThat(tbUrl).endsWith("&target=tensorboard");
+		auth("/i/" + running + "/" + tbUrl.substring(tbUrl.indexOf('?')), null)
+				.andExpect(status().isFound())
+				.andExpect(header().string(HttpHeaders.LOCATION, "/i/" + running + "/proxy/6006/"));
+
 		// 인스턴스가 끝나면 쿠키도 통하지 않는다
 		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", running);
 		auth("/i/" + running + "/lab", cookie).andExpect(status().isFound());

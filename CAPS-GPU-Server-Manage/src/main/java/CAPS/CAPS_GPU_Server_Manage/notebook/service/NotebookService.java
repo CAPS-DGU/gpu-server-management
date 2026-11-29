@@ -51,9 +51,24 @@ public class NotebookService {
 	private final AppProperties properties;
 	private final Clock clock;
 
+	/** 입장한 뒤 갈 곳. 정해진 값만 받는다(임의 경로를 받지 않는다) */
+	public enum Target {
+		LAB("lab"), TENSORBOARD("proxy/6006/");
+
+		private final String path;
+
+		Target(String path) {
+			this.path = path;
+		}
+
+		public static Target parse(String value) {
+			return "tensorboard".equalsIgnoreCase(value) ? TENSORBOARD : LAB;
+		}
+	}
+
 	/** 소유자에게 일회용 입장권이 붙은 노트북 주소를 준다. 실행 중이고 노트북 터널이 있는 인스턴스만 열 수 있다 */
 	@Transactional(readOnly = true)
-	public NotebookLink open(Long userId, Long instanceId) {
+	public NotebookLink open(Long userId, Long instanceId, Target target) {
 		Instance instance = instanceRepository.findById(instanceId)
 				.filter(found -> found.getUser().getId().equals(userId))
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
@@ -64,7 +79,7 @@ public class NotebookService {
 		Duration ttl = properties.notebook().ticketTtl();
 		redis.opsForValue().set(TICKET + sha256(ticket), instanceId + ":" + userId, ttl);
 		return new NotebookLink("https://" + properties.notebook().host() + AppProperties.Notebook.basePath(instanceId)
-				+ "?ticket=" + ticket, clock.instant().plus(ttl));
+				+ "?ticket=" + ticket + (target == Target.TENSORBOARD ? "&target=tensorboard" : ""), clock.instant().plus(ttl));
 	}
 
 	/**
@@ -96,7 +111,8 @@ public class NotebookService {
 					.httpOnly(true).secure(true).sameSite("Lax")
 					.path(AppProperties.Notebook.basePath(instanceId)).maxAge(ttl)
 					.build();
-			return Decision.login(AppProperties.Notebook.basePath(instanceId) + "lab", cookie.toString());
+			Target target = Target.parse(queryParam(query, "target"));
+			return Decision.login(AppProperties.Notebook.basePath(instanceId) + target.path, cookie.toString());
 		}
 
 		String session = cookie(cookieHeader, COOKIE);

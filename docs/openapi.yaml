@@ -2349,6 +2349,7 @@ paths:
         일회용 입장권이 붙은 노트북 주소를 반환한다. 화면은 이 주소를 새 탭에서 연다. 입장권은 한 번만, 짧은 시간 안에 쓸 수 있다.
         자기 인스턴스만 열 수 있다(관리자도 다른 사용자의 노트북은 열 수 없다). 다른 사용자의 인스턴스에는 `404`를 반환한다.
         실행 중이 아니거나 노트북이 없는 인스턴스, 노트북 기능을 설정하지 않은 서버에서는 `409 NOTEBOOK_UNAVAILABLE`을 반환한다.
+        `target`이 `tensorboard`이면 입장한 뒤 JupyterLab 대신 TensorBoard(`proxy/6006/`)로 간다. TensorBoard는 사용자가 인스턴스에서 먼저 실행해 두어야 한다.
       operationId: openNotebook
       parameters:
       - name: instanceId
@@ -2357,6 +2358,16 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: target
+        in: query
+        description: 입장한 뒤 갈 곳
+        required: false
+        schema:
+          type: string
+          default: lab
+          enum:
+          - lab
+          - tensorboard
       responses:
         "200":
           description: OK
