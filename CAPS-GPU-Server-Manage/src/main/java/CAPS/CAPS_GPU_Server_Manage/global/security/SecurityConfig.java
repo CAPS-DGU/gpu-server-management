@@ -20,11 +20,13 @@ import CAPS.CAPS_GPU_Server_Manage.auth.service.LoginSessionService;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.node.repository.NodeRepository;
 import CAPS.CAPS_GPU_Server_Manage.user.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 보안 설정. HTTP 세션을 만들지 않고 요청마다 토큰으로 인증한다. 사용자와 관리자는 액세스 토큰(JWT)으로, Runner는 Runner 토큰으로 인증한다.
+ * 보안 설정. HTTP 세션을 만들지 않고 요청마다 토큰으로 인증한다. 사용자와 관리자는 액세스 토큰(JWT)으로,
+ * Runner는 연결 보고만 공용 토큰으로, 나머지는 장비별 토큰으로 인증한다.
  * 필터에서 발생한 인증 오류와 권한 오류도 GlobalExceptionHandler를 거쳐 같은 형식으로 응답한다.
  */
 @Slf4j
@@ -34,28 +36,49 @@ public class SecurityConfig {
 
 	private static final String RUNNER = "RUNNER";
 
+	/** 연결 보고. 이 경로만 공용 토큰으로 호출한다 */
+	private static final String CONNECT_PATH = "/internal/runner/nodes/connect";
+
 	/** Runner 토큰의 최소 길이 */
 	private static final int MIN_RUNNER_TOKEN_LENGTH = 32;
 
 	/**
-	 * Runner 연동 API(/internal/runner/**) 전용 체인. 액세스 토큰이 아니라 Runner 토큰(app.runner.api-token)을 검증한다.
-	 * JWT 필터는 이 체인에 없다. 그래서 사용자의 액세스 토큰으로는 이 경로를 호출할 수 없다.
+	 * 서버의 연결 보고(/internal/runner/nodes/connect) 전용 체인. 공용 토큰(app.runner.api-token)을 검증한다.
+	 * 공용 토큰은 GPU 서버에 runner를 설치할 때 넣는 등록용 토큰이고, 이 경로에만 쓸 수 있다.
+	 * 연결 보고의 응답으로 받은 장비별 토큰으로 나머지 Runner 연동 API를 호출한다(runnerFilterChain).
 	 */
 	@Bean
-	@Order(1)
-	SecurityFilterChain runnerFilterChain(HttpSecurity http, AppProperties properties,
+	@Order(0)
+	SecurityFilterChain runnerConnectFilterChain(HttpSecurity http, AppProperties properties,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
 		String token = properties.runner().apiToken();
 		if (token == null) {
-			log.warn("Runner 토큰(RUNNER_API_TOKEN)이 없습니다. /internal/runner/** 요청을 모두 거절합니다");
+			log.warn("Runner 토큰(RUNNER_API_TOKEN)이 없습니다. GPU 서버의 연결 보고를 모두 거절합니다");
 		} else if (token.length() < MIN_RUNNER_TOKEN_LENGTH) {
 			// 토큰이 짧으면 애플리케이션이 시작되지 않는다. 오류 메시지는 로그에 남으므로 값을 넣지 않는다
 			throw new IllegalStateException("Runner 토큰(RUNNER_API_TOKEN)은 32자 이상이어야 합니다. 더 긴 값을 넣거나 비워 두세요.");
 		}
 		InternalTokenFilter tokenFilter = new InternalTokenFilter(token, RUNNER, exceptionResolver);
 
-		stateless(http.securityMatcher("/internal/runner/**"), exceptionResolver)
+		stateless(http.securityMatcher(CONNECT_PATH), exceptionResolver)
 				// 토큰이 일치하지 않는 요청은 필터가 이미 401을 반환했다
+				.authorizeHttpRequests(auth -> auth.anyRequest().hasRole(RUNNER))
+				.addFilterBefore(tokenFilter, UsernamePasswordAuthenticationFilter.class);
+		return http.build();
+	}
+
+	/**
+	 * Runner 연동 API(/internal/runner/**)에서 연결 보고를 뺀 나머지의 체인. 장비별 토큰을 검증한다.
+	 * 장비별 토큰으로는 자기 장비와 자기 장비에 배치된 인스턴스만 보고할 수 있다(RunnerReportService, RunnerSyncService가 확인한다).
+	 * JWT 필터는 이 체인에 없다. 그래서 사용자의 액세스 토큰으로는 이 경로를 호출할 수 없다.
+	 */
+	@Bean
+	@Order(1)
+	SecurityFilterChain runnerFilterChain(HttpSecurity http, NodeRepository nodeRepository,
+			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
+		NodeTokenFilter tokenFilter = new NodeTokenFilter(nodeRepository::findIdByTokenHash, exceptionResolver);
+
+		stateless(http.securityMatcher("/internal/runner/**"), exceptionResolver)
 				.authorizeHttpRequests(auth -> auth.anyRequest().hasRole(RUNNER))
 				.addFilterBefore(tokenFilter, UsernamePasswordAuthenticationFilter.class);
 		return http.build();

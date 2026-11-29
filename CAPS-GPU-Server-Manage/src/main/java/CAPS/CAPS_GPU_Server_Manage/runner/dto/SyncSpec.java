@@ -11,7 +11,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record SyncSpec(String sshUsername, SpecUser user, String image, Long tierId, int usableMib,
 		Integer vramLimitMib, Integer computeLimitPct, int diskQuotaGb, Map<String, String> env) {
 
-	/** 인스턴스 소유자의 신원. 소속이 없으면 labId는 null이다 */
-	public record SpecUser(Long userId, String studentNo, Long labId) {
+	/**
+	 * 인스턴스 소유자의 신원. 소속이 없으면 labId는 null이다.
+	 * uid는 컨테이너 안의 리눅스 uid이고 사용자마다 고정이다(10000 + 사용자 id). 어느 장비에서 실행해도 홈 디렉터리 파일의 소유자가 같다.
+	 */
+	public record SpecUser(Long userId, String studentNo, Long labId, int uid) {
 	}
 }

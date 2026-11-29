@@ -43,6 +43,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Instance {
 
+	/** 사용자 uid의 시작값. Runner는 10000 미만의 uid를 거절한다 */
+	public static final int UID_BASE = 10000;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -121,6 +124,20 @@ public class Instance {
 	@Column(name = "jupyter_token", updatable = false, length = 64)
 	private String jupyterToken;
 
+	/** 역방향 터널 포트(EC2 루프백). 배치될 때 정해지고, SSH 게이트웨이가 이 포트로 사용자를 보낸다 */
+	@Column(name = "tunnel_port")
+	private Integer tunnelPort;
+
+	/** 호스트 NVML로 잰 GPU 메모리 사용량과 최댓값(MiB). Runner가 하트비트로 알린다 */
+	@Column(name = "vram_used_mib")
+	private Integer vramUsedMib;
+
+	@Column(name = "vram_peak_mib")
+	private Integer vramPeakMib;
+
+	@Column(name = "usage_reported_at")
+	private Instant usageReportedAt;
+
 	/** Runner가 실행 보고와 함께 보내는 내부 라우팅 정보(JSON 문자열) */
 	@JdbcTypeCode(SqlTypes.JSON)
 	@Column(name = "access_info")
@@ -179,6 +196,7 @@ public class Instance {
 				gpu = placement.gpu();
 				vramLimitMib = placement.vramLimitMib();
 				computeLimitPct = placement.computeLimitPct();
+				tunnelPort = placement.tunnelPort();
 			}
 			case RUNNING -> {
 				accessInfo = transition.accessInfo();
@@ -210,6 +228,29 @@ public class Instance {
 
 	public boolean isActive() {
 		return status.isActive();
+	}
+
+	/** 실행 중에 접속 정보가 바뀌었다(웹 도구를 켜거나 터널을 다시 열었다). 상태는 그대로다 */
+	public void changeAccessInfo(String accessInfo) {
+		this.accessInfo = accessInfo;
+	}
+
+	/** Runner가 하트비트로 알린 GPU 메모리 사용량 */
+	public void recordUsage(Integer usedMib, Integer peakMib, Instant at) {
+		this.vramUsedMib = usedMib;
+		if (peakMib != null && (vramPeakMib == null || peakMib > vramPeakMib)) {
+			this.vramPeakMib = peakMib;
+		}
+		this.usageReportedAt = at;
+	}
+
+	/** 리눅스 uid. 어느 장비에서 실행해도 홈 디렉터리 파일의 소유자가 같도록 사용자 id로 정한다 */
+	public int uid() {
+		return uidOf(user.getId());
+	}
+
+	public static int uidOf(Long userId) {
+		return UID_BASE + Math.toIntExact(userId);
 	}
 
 	public boolean isOwnedBy(Long userId) {
