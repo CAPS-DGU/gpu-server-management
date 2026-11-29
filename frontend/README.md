@@ -28,7 +28,7 @@ npm run typecheck
 npm run build              # apps/console/dist, apps/admin/dist
 ```
 
-두 `dist`를 EC2의 `/opt/caps-gpu/www/console`, `/opt/caps-gpu/www/admin`에 복사하면 Caddy가 그대로 내보냅니다(`deploy/Caddyfile`). 컨테이너를 다시 시작할 필요는 없습니다.
+두 `dist`를 EC2의 `/opt/caps-gpu/www/console`, `/opt/caps-gpu/www/admin`에 복사하면 Caddy가 그대로 내보냅니다(`deploy/caddy/Caddyfile`). 컨테이너를 다시 시작할 필요는 없습니다.
 
 ## API 타입
 
