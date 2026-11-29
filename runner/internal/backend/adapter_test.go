@@ -420,7 +420,7 @@ func TestHeartbeatCarriesHomeUsage(t *testing.T) {
 	f := newFixture(t)
 	f.round(f.snapshot(api.Session{SessionID: "inst-41", Home: &api.HomeUsage{UsedMiB: 120, TotalMiB: 20480}}))
 	ib := f.be.beats[0].Nodes[0].Instances[0]
-	if ib.HomeUsedMiB != 120 || ib.HomeTotalMiB != 20480 {
+	if ib.HomeUsedMiB == nil || *ib.HomeUsedMiB != 120 || *ib.HomeTotalMiB != 20480 {
 		t.Fatalf("beat = %+v", ib)
 	}
 }

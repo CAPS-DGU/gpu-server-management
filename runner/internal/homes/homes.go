@@ -122,7 +122,10 @@ func (m *Manager) Attach(ctx context.Context, name string, sizeGB, uid, gid int,
 			return fmt.Errorf("grow home %s: %w", name, err)
 		}
 	}
-	out, err := m.Run(ctx, "losetup", "--find", "--show", img)
+	// Direct I/O: the loop device writes straight to the SMB file instead of
+	// through its page cache. Measured on gpu1 it is faster (line rate) and
+	// avoids the CIFS cache invalidation errors seen right after a detach.
+	out, err := m.Run(ctx, "losetup", "--find", "--show", "--direct-io=on", img)
 	if err != nil {
 		return err
 	}

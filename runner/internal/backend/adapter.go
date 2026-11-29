@@ -363,7 +363,8 @@ func (a *Adapter) heartbeat(ctx context.Context, snap api.Snapshot) error {
 			ib.PeakMiB += g.PeakMiB
 		}
 		if s.Home != nil {
-			ib.HomeUsedMiB, ib.HomeTotalMiB = s.Home.UsedMiB, s.Home.TotalMiB
+			used, total := s.Home.UsedMiB, s.Home.TotalMiB
+			ib.HomeUsedMiB, ib.HomeTotalMiB = &used, &total
 		}
 		beat.Instances = append(beat.Instances, ib)
 	}
