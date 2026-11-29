@@ -2683,12 +2683,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
-        "501":
-          description: "`NOT_IMPLEMENTED`: 아직 구현하지 않은 API입니다."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorResponse"
       security:
       - runner-token: []
   /internal/runner/instances/{instanceId}/status:
@@ -2751,12 +2745,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
-        "501":
-          description: "`NOT_IMPLEMENTED`: 아직 구현하지 않은 API입니다."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorResponse"
       security:
       - runner-token: []
   /internal/runner/nodes/connect:
@@ -2789,12 +2777,6 @@ paths:
                 $ref: "#/components/schemas/ApiErrorResponse"
         "401":
           description: "`TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorResponse"
-        "501":
-          description: "`NOT_IMPLEMENTED`: 아직 구현하지 않은 API입니다."
           content:
             application/json:
               schema:
@@ -2853,12 +2835,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
-        "501":
-          description: "`NOT_IMPLEMENTED`: 아직 구현하지 않은 API입니다."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorResponse"
       security:
       - runner-token: []
   /internal/runner/sync:
@@ -2879,12 +2855,6 @@ paths:
                 $ref: "#/components/schemas/SyncResponse"
         "401":
           description: "`TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiErrorResponse"
-        "501":
-          description: "`NOT_IMPLEMENTED`: 아직 구현하지 않은 API입니다."
           content:
             application/json:
               schema:
@@ -5138,5 +5108,5 @@ components:
       bearerFormat: JWT
     runner-token:
       type: http
-      description: Runner 토큰(RUNNER_API_TOKEN)
+      description: "연결 보고는 공용 토큰(RUNNER_API_TOKEN), 나머지는 연결 보고로 받은 장비별 토큰"
       scheme: bearer

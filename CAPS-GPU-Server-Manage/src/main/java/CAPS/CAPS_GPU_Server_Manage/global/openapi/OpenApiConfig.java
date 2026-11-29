@@ -62,7 +62,7 @@ public class OpenApiConfig {
 								.description("로그인 응답의 accessToken"))
 				// Runner 연동 API는 액세스 토큰이 아니라 Runner 토큰을 같은 헤더로 보낸다
 				.addSecuritySchemes(RUNNER, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer")
-						.description("Runner 토큰(RUNNER_API_TOKEN)"));
+						.description("연결 보고는 공용 토큰(RUNNER_API_TOKEN), 나머지는 연결 보고로 받은 장비별 토큰"));
 
 		return new OpenAPI()
 				.info(new Info().title("GPU 공동 사용 플랫폼 API").version("v1").description(description()))
@@ -189,8 +189,6 @@ public class OpenApiConfig {
 		}
 		if (path.startsWith(RUNNER_PREFIX)) {
 			codes.add(ErrorCode.TOKEN_INVALID);
-			// Runner 연동 API를 구현하면 이 줄을 삭제한다
-			codes.add(ErrorCode.NOT_IMPLEMENTED);
 		} else if (!path.startsWith(AUTH_PREFIX)) {
 			codes.addAll(List.of(ErrorCode.TOKEN_INVALID, ErrorCode.TOKEN_EXPIRED, ErrorCode.ACCOUNT_DISABLED));
 			if (!JwtAuthenticationFilter.allowedBeforePasswordChange(method.name(), path)) {
