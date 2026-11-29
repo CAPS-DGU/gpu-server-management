@@ -45,6 +45,9 @@ public interface InstanceRepositoryCustom {
 	/** 카드에 배치된 이 티어의 활성 인스턴스 중 연산 상한을 받은 값별 개수. 1%를 더 받는 자리를 몇 개 줬는지 셀 때 사용한다 */
 	long countActiveOnCardWithComputeLimit(Long gpuId, Long tierId, int computeLimitPct);
 
+	/** 실행 중(RUNNING)이고 터널 포트가 정해진 인스턴스. 소유자를 함께 조회한다. SSH 게이트웨이의 접속 경로다 */
+	List<Instance> findRunningWithTunnel();
+
 	/** 활성 인스턴스가 이 터널 포트를 쓰고 있는지 */
 	boolean existsActiveByTunnelPort(int tunnelPort);
 }

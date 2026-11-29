@@ -35,6 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 public class SecurityConfig {
 
 	private static final String RUNNER = "RUNNER";
+	private static final String GATEWAY = "GATEWAY";
 
 	/** 연결 보고. 이 경로만 공용 토큰으로 호출한다 */
 	private static final String CONNECT_PATH = "/internal/runner/nodes/connect";
@@ -84,9 +85,28 @@ public class SecurityConfig {
 		return http.build();
 	}
 
-	/** 그 밖의 모든 경로를 처리하는 체인 */
+	/**
+	 * SSH 게이트웨이의 접속 경로 조회(/internal/gateway/**) 체인. 게이트웨이 토큰(app.gateway.api-token)을 검증한다.
+	 * 토큰을 설정하지 않은 백엔드는 이 경로를 모두 거절한다. Runner 토큰과 사용자 액세스 토큰으로는 호출할 수 없다.
+	 */
 	@Bean
 	@Order(2)
+	SecurityFilterChain gatewayFilterChain(HttpSecurity http, AppProperties properties,
+			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
+		String token = properties.gateway().apiToken();
+		if (token != null && token.length() < MIN_RUNNER_TOKEN_LENGTH) {
+			throw new IllegalStateException("게이트웨이 토큰(GATEWAY_API_TOKEN)은 32자 이상이어야 합니다. 더 긴 값을 넣거나 비워 두세요.");
+		}
+		InternalTokenFilter tokenFilter = new InternalTokenFilter(token, GATEWAY, exceptionResolver);
+		stateless(http.securityMatcher("/internal/gateway/**"), exceptionResolver)
+				.authorizeHttpRequests(auth -> auth.anyRequest().hasRole(GATEWAY))
+				.addFilterBefore(tokenFilter, UsernamePasswordAuthenticationFilter.class);
+		return http.build();
+	}
+
+	/** 그 밖의 모든 경로를 처리하는 체인 */
+	@Bean
+	@Order(3)
 	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtProvider jwtProvider,
 			LoginSessionService loginSessionService, UserService userService,
 			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {

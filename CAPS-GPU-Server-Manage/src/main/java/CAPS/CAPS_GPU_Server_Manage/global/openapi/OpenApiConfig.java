@@ -47,6 +47,8 @@ public class OpenApiConfig {
 	private static final String AUTH_PREFIX = "/api/v1/auth/";
 	private static final String ADMIN_PREFIX = "/api/v1/admin/";
 	private static final String RUNNER_PREFIX = "/internal/runner/";
+	private static final String GATEWAY = "gateway-token";
+	private static final String GATEWAY_PREFIX = "/internal/gateway/";
 	private static final String ERROR_SCHEMA = "ApiErrorResponse";
 	/** @ApiErrors의 값을 addErrorResponses()로 넘길 때만 사용한다. 명세에는 포함되지 않는다 */
 	private static final String DECLARED_ERRORS = "x-declared-errors";
@@ -62,7 +64,9 @@ public class OpenApiConfig {
 								.description("로그인 응답의 accessToken"))
 				// Runner 연동 API는 액세스 토큰이 아니라 Runner 토큰을 같은 헤더로 보낸다
 				.addSecuritySchemes(RUNNER, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer")
-						.description("연결 보고는 공용 토큰(RUNNER_API_TOKEN), 나머지는 연결 보고로 받은 장비별 토큰"));
+						.description("연결 보고는 공용 토큰(RUNNER_API_TOKEN), 나머지는 연결 보고로 받은 장비별 토큰"))
+				.addSecuritySchemes(GATEWAY, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer")
+						.description("SSH 게이트웨이 토큰(GATEWAY_API_TOKEN)"));
 
 		return new OpenAPI()
 				.info(new Info().title("GPU 공동 사용 플랫폼 API").version("v1").description(description()))
@@ -168,6 +172,8 @@ public class OpenApiConfig {
 			operation.setSecurity(List.of());
 		} else if (path.startsWith(RUNNER_PREFIX)) {
 			operation.setSecurity(List.of(new SecurityRequirement().addList(RUNNER)));
+		} else if (path.startsWith(GATEWAY_PREFIX)) {
+			operation.setSecurity(List.of(new SecurityRequirement().addList(GATEWAY)));
 		}
 	}
 
@@ -187,7 +193,7 @@ public class OpenApiConfig {
 		if (hasInput(operation)) {
 			codes.add(ErrorCode.VALIDATION_FAILED);
 		}
-		if (path.startsWith(RUNNER_PREFIX)) {
+		if (path.startsWith(RUNNER_PREFIX) || path.startsWith(GATEWAY_PREFIX)) {
 			codes.add(ErrorCode.TOKEN_INVALID);
 		} else if (!path.startsWith(AUTH_PREFIX)) {
 			codes.addAll(List.of(ErrorCode.TOKEN_INVALID, ErrorCode.TOKEN_EXPIRED, ErrorCode.ACCOUNT_DISABLED));

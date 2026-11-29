@@ -110,6 +110,8 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.instances[0].createdAt").exists())
 				.andExpect(jsonPath("$.instances[0].spec.image").value(IMAGE))
 				.andExpect(jsonPath("$.instances[0].spec.user.uid").value(10000 + userId("flowuser1")))
+				// 사용자가 키를 등록하지 않았으므로 게이트웨이의 키만 있다
+				.andExpect(jsonPath("$.instances[0].sshPublicKeys[0]").value(GATEWAY_PUBLIC_KEY))
 				.andExpect(jsonPath("$.nodes[0].gpus[0].uuid").value("GPU-flow-1-0"))
 				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].slots").value(2))
 				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].used").value(0));
