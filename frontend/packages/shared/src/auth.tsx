@@ -2,7 +2,7 @@
 // login and logout go through the backend's /api/v1/auth endpoints.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, onUnauthorized, refreshAccessToken, request, setAccessToken } from './api/client';
+import { api, onUnauthorized, refreshAccessToken, request, sessionHint, setAccessToken } from './api/client';
 import type { LoginResponse, Me } from './api/types';
 import { solveCaptcha } from './captcha';
 import { errorCode } from './labels';
@@ -38,6 +38,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Signed out last time in this browser: nothing to refresh
+      if (sessionHint() === 'out') {
+        if (!cancelled) setStatus('signedOut');
+        return;
+      }
       if (await refreshAccessToken()) {
         try {
           const m = await api.get<Me>('/api/v1/users/me');
