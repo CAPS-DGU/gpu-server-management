@@ -768,6 +768,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instances/{instanceId}/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 브라우저에서 JupyterLab 열기
+         * @description 일회용 입장권이 붙은 노트북 주소를 반환한다. 화면은 이 주소를 새 탭에서 연다. 입장권은 한 번만, 짧은 시간 안에 쓸 수 있다.
+         *     자기 인스턴스만 열 수 있다(관리자도 다른 사용자의 노트북은 열 수 없다). 다른 사용자의 인스턴스에는 `404`를 반환한다.
+         *     실행 중이 아니거나 노트북이 없는 인스턴스, 노트북 기능을 설정하지 않은 서버에서는 `409 NOTEBOOK_UNAVAILABLE`을 반환한다.
+         *     `target`이 `tensorboard`이면 입장한 뒤 JupyterLab 대신 TensorBoard(`proxy/6006/`)로 간다. TensorBoard는 사용자가 인스턴스에서 먼저 실행해 두어야 한다.
+         */
+        post: operations["openNotebook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -988,6 +1011,30 @@ export interface paths {
         post?: never;
         /** SSH 키 삭제 */
         delete: operations["deleteMySshKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/gateway/notebook-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 노트북 요청 인증
+         * @description 노트북 호스트에 온 요청 하나를 판정한다. 프록시는 원래 요청의 경로와 쿼리를 `X-Forwarded-Uri`로, 쿠키를 `Cookie`로 넘긴다.
+         *
+         *     - 허용: `200`과 `X-Nb-Upstream`(보낼 곳, EC2 루프백의 노트북 터널), `X-Nb-Token`(Jupyter 토큰). 프록시는 토큰을 `Authorization` 헤더로 붙여 보내며 브라우저에는 주지 않는다.
+         *     - 입장권(`?ticket=`)으로 들어옴: `302`와 이 인스턴스 경로에만 유효한 세션 쿠키, `Location`은 JupyterLab.
+         *     - 거절: `302`로 콘솔의 인스턴스 화면에 돌려보낸다(세션 없음, 다른 사람의 인스턴스, 실행 중이 아님).
+         */
+        get: operations["notebookAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1274,7 +1321,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -1747,8 +1794,9 @@ export interface components {
         };
         /**
          * @description 실행 중인 인스턴스에 접속하는 방법. `sshCommand`는 접속 명령, `sshConfig`는 `~/.ssh/config`에 추가할 설정 예시, `scpExample`은 파일 복사 명령 예시다.
-         *     웹 도구의 주소(`jupyterUrl`, `tensorboardUrl`)는 꺼져 있는 도구의 것도 포함하므로, 켜져 있는지는 `tools`로 확인한다.
-         *     웹 도구 주소의 형식은 임시다. 웹 도구에 외부에서 접속하는 방식이 정해지면 바뀔 수 있다.
+         *     `jupyterUrl`은 노트북 프록시에서 이 인스턴스의 JupyterLab 주소, `tensorboardUrl`은 그 안의 TensorBoard 주소(`proxy/6006/`)다.
+         *     두 주소에는 토큰이 없다. 브라우저로 열려면 먼저 `POST /api/v1/instances/{id}/notebook`으로 일회용 입장권이 붙은 주소를 받는다.
+         *     노트북이 없는 인스턴스이거나 서버에 노트북 기능을 설정하지 않았으면 두 주소는 `null`이다.
          */
         InstanceConnection: {
             sshCommand?: string;
@@ -2003,6 +2051,15 @@ export interface components {
          */
         NodeStatus: "DISCOVERED" | "PENDING" | "READY" | "ACTIVE" | "DRAINING" | "CALIBRATION_FAILED";
         /**
+         * @description 브라우저에서 JupyterLab을 여는 주소. `url`에는 일회용 입장권(`ticket`)이 붙어 있으며 `expiresAt`까지 한 번만 쓸 수 있다.
+         *     새 탭에서 이 주소를 열면 노트북 호스트가 이 인스턴스 경로에만 유효한 쿠키를 주고 JupyterLab으로 보낸다.
+         */
+        NotebookLink: {
+            url?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        /**
          * @description 내 알림 목록. 페이지 단위로 조회하는 목록의 형식에 읽지 않은 알림 수(`unreadCount`)를 추가한 것이다.
          *     `unreadCount`는 `unreadOnly`와 관계없이 읽지 않은 알림 전체의 수다.
          */
@@ -2212,6 +2269,7 @@ export interface components {
          *     `computeLimitPct`, `vramLimitMib`, `tunnelPort`는 배치 보고(`PROVISIONING`)의 응답에만 포함한다.
          *     `computeLimitPct`는 연산 상한이며 Runner는 값이 1~99이면 컨테이너에 적용하고, 없거나 100이면 적용하지 않는다.
          *     `vramLimitMib`는 컨테이너에 걸 GPU 메모리 제한값(가용 크기 + 카드 모델의 손실), `tunnelPort`는 역방향 터널을 열 EC2 루프백 포트다.
+         *     `notebookTunnelPort`는 JupyterLab의 역방향 터널 포트이며, 노트북을 켠 인스턴스이고 노트북 기능을 설정한 서버일 때만 있다.
          */
         StatusReply: {
             /** Format: int64 */
@@ -2228,6 +2286,8 @@ export interface components {
             vramLimitMib?: number;
             /** Format: int32 */
             tunnelPort?: number;
+            /** Format: int32 */
+            notebookTunnelPort?: number;
         };
         /**
          * @description 인스턴스 상태 보고. 인스턴스의 상태가 바뀔 때마다 Runner가 한 번 보낸다.
@@ -2277,7 +2337,7 @@ export interface components {
         /**
          * @description 동기화 응답의 활성 인스턴스. `desired`는 Runner가 맞춰야 할 상태다.
          *     `placement`는 배치된 카드이며 배치 전(`REQUESTED`)에는 없다. `createdAt`은 요청 시각이고, Runner는 먼저 온 요청부터 배치한다.
-         *     `tunnelPort`는 배치될 때 정해지는 역방향 터널 포트(EC2 루프백)다.
+         *     `tunnelPort`는 배치될 때 정해지는 역방향 터널 포트(EC2 루프백)다. `notebookTunnelPort`는 JupyterLab의 터널 포트이며 노트북이 있는 인스턴스에만 있다.
          *     `spec`은 생성 시점의 사양이라 바뀌지 않고, `tools`와 `sshPublicKeys`는 실행 중에도 바뀔 수 있다.
          *     `stopReason`은 종료 중인 인스턴스에만 있으며(`USER_STOP`, `ADMIN_STOP`), Runner는 `STOPPED` 보고의 `endReason`으로 이 값을 그대로 보낸다.
          *     값이 없는 필드는 응답에 포함하지 않는다.
@@ -2296,6 +2356,8 @@ export interface components {
             placement?: components["schemas"]["SyncPlacement"];
             /** Format: int32 */
             tunnelPort?: number;
+            /** Format: int32 */
+            notebookTunnelPort?: number;
             spec?: components["schemas"]["SyncSpec"];
             tools?: components["schemas"]["Tools"];
             sshPublicKeys?: string[];
@@ -2316,6 +2378,9 @@ export interface components {
             /** Format: int32 */
             maxInstances?: number;
             gpus?: components["schemas"]["SyncGpu"][];
+        };
+        SyncNotebook: {
+            basePath?: string;
         };
         SyncPlacement: {
             /** Format: int64 */
@@ -2346,6 +2411,8 @@ export interface components {
          * @description 인스턴스 사양. `image`는 이미지 주소, `usableMib`는 사용자에게 약속한 가용 크기다.
          *     `vramLimitMib`(GPU 메모리 제한값)와 `computeLimitPct`(연산 상한)는 배치 보고 때 백엔드가 기록한 값이며 배치 전에는 `null`이다. Runner가 컨테이너를 다시 만들 때는 두 값을 그대로 사용한다.
          *     `computeLimitPct`는 1~99일 때만 적용하고 `null`이나 100이면 적용하지 않는다. `env`에는 Jupyter 토큰(`JUPYTER_TOKEN`)이 들어 있다.
+         *     `notebook`이 있으면 Runner는 컨테이너에서 JupyterLab을 `notebook.basePath` 경로로 띄우고, 노트북 터널 포트로 두 번째 역방향 터널을 연다.
+         *     노트북을 켜지 않은 인스턴스이거나 서버에 노트북 기능을 설정하지 않았으면 없다.
          */
         SyncSpec: {
             sshUsername?: string;
@@ -2365,6 +2432,7 @@ export interface components {
                 [key: string]: string;
             };
             home?: components["schemas"]["SyncHome"];
+            notebook?: components["schemas"]["SyncNotebook"];
         };
         SyncTierSlots: {
             /** Format: int64 */
@@ -5248,6 +5316,82 @@ export interface operations {
             };
         };
     };
+    openNotebook: {
+        parameters: {
+            query?: {
+                /** @description 입장한 뒤 갈 곳 */
+                target?: "lab" | "tensorboard";
+            };
+            header?: never;
+            path: {
+                instanceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookLink"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOTEBOOK_UNAVAILABLE`: 이 인스턴스에서는 지금 노트북을 열 수 없습니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     listMyNotifications: {
         parameters: {
             query?: {
@@ -5887,6 +6031,44 @@ export interface operations {
             };
             /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    notebookAuth: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 원래 요청의 경로와 쿼리 */
+                "X-Forwarded-Uri"?: string;
+                Cookie?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 허용 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 입장 또는 거절 */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
