@@ -106,8 +106,8 @@ export function SignupPage() {
               <input id="su-pw2" type="password" className="input" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} aria-invalid={!!show('confirm')} />
             </Field>
             <div className="field">
-              <label className="row" style={{ alignItems: 'flex-start', gap: 8, fontWeight: 500 }}>
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} aria-invalid={!!show('consent')} />
+              <label className="check">
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} aria-invalid={!!show('consent')} />
                 <span>{t('I agree to the collection and use of my personal information as described below.')}</span>
               </label>
               <details className="faq" style={{ marginTop: 6 }}>

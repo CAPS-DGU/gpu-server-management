@@ -304,3 +304,7 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .faq > div { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
 .os-tabs .tabs { margin-bottom: 12px; }
 kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--surface-2); }
+
+/* ── Checkbox with a sentence ── */
+.field > label.check, .check { display: flex; align-items: flex-start; gap: 8px; font-weight: 500; font-size: 13.5px; line-height: 1.45; cursor: pointer; }
+.check input { flex: none; margin-top: 2px; width: 16px; height: 16px; }

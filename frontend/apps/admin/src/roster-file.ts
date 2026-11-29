@@ -46,20 +46,22 @@ export function parseDelimited(text: string): string[][] {
     } else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(cell.trim());
-      if (row.some((x) => x !== '')) rows.push(row);
+      rows.push(row); // empty lines too, so row numbers match the file
       row = [];
       cell = '';
     } else cell += c;
   }
   row.push(cell.trim());
-  if (row.some((x) => x !== '')) rows.push(row);
+  rows.push(row);
+  while (rows.length && rows[rows.length - 1].every((x) => x === '')) rows.pop();
   return rows;
 }
 
 export async function readRosterFile(file: File): Promise<Sheet[]> {
   if (/\.xlsx$/i.test(file.name)) {
     const sheets = await readXlsxFile(file);
-    return sheets.map((s) => ({ name: s.sheet, rows: s.data.map((r) => r.map(cellText)).filter((r) => r.some((x) => x !== '')) }));
+    // Empty rows are kept so that row numbers in messages match what the administrator sees in Excel
+    return sheets.map((s) => ({ name: s.sheet, rows: s.data.map((r) => r.map(cellText)) }));
   }
   if (/\.(csv|txt|tsv)$/i.test(file.name)) {
     return [{ name: file.name, rows: parseDelimited(decodeText(await file.arrayBuffer())) }];
