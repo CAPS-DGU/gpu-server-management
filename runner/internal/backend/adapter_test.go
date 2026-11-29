@@ -424,3 +424,20 @@ func TestHeartbeatCarriesHomeUsage(t *testing.T) {
 		t.Fatalf("beat = %+v", ib)
 	}
 }
+
+func TestResultMessage(t *testing.T) {
+	cases := []struct {
+		res  api.Result
+		want string
+	}{
+		{api.Result{Reason: api.EndCancelled}, ""},
+		{api.Result{Reason: api.EndHostOOM}, "host_oom"},
+		{api.Result{Reason: "start_failed", Detail: "sshd did not listen"}, "start_failed: sshd did not listen"},
+		{api.Result{Detail: "adopted"}, "adopted"},
+	}
+	for _, c := range cases {
+		if got := resultMessage(c.res); got != c.want {
+			t.Errorf("%+v: got %q want %q", c.res, got, c.want)
+		}
+	}
+}
