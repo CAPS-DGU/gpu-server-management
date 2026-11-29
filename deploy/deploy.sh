@@ -31,8 +31,9 @@ echo "== 1. 백업"
 ./backup.sh
 
 echo "== 2. 이미지 받기"
+# .env는 받기가 끝난 뒤에 바꾼다. 받다가 실패해도(예: 패키지가 비공개) 지금 배포와 매일 백업은 그대로 돈다
+VERSION=$NEW docker compose -f compose.yaml -f compose.release.yaml pull backend web tunnel
 setenv COMPOSE_FILE compose.yaml:compose.release.yaml
-VERSION=$NEW docker compose pull backend web tunnel
 
 healthy() {
   i=0
