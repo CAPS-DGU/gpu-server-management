@@ -53,6 +53,17 @@ public enum ErrorCode {
 	INSUFFICIENT_CREDIT(HttpStatus.CONFLICT, "크레딧이 부족합니다."),
 	INVALID_INSTANCE_STATE(HttpStatus.CONFLICT, "현재 인스턴스 상태에서는 처리할 수 없는 요청입니다."),
 	HOME_IN_USE(HttpStatus.CONFLICT, "이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요."),
+	/** 노트북을 열 수 없는 인스턴스(실행 중이 아니거나 노트북이 없음) */
+	NOTEBOOK_UNAVAILABLE(HttpStatus.CONFLICT, "이 인스턴스에서는 지금 노트북을 열 수 없습니다."),
+	/** 사람 확인(작업 증명) */
+	CAPTCHA_REQUIRED(HttpStatus.BAD_REQUEST, "사람인지 확인이 필요합니다."),
+	CAPTCHA_INVALID(HttpStatus.BAD_REQUEST, "사람 확인이 맞지 않거나 시간이 지났습니다. 다시 시도해 주세요."),
+	/** 2단계 로그인 */
+	TWO_FACTOR_CODE_INVALID(HttpStatus.BAD_REQUEST, "코드가 맞지 않습니다."),
+	TWO_FACTOR_CHALLENGE_EXPIRED(HttpStatus.BAD_REQUEST, "로그인 시간이 지났습니다. 처음부터 다시 로그인해 주세요."),
+	TWO_FACTOR_SETUP_REQUIRED(HttpStatus.FORBIDDEN, "관리자는 2단계 로그인을 설정한 뒤에 사용할 수 있습니다."),
+	TWO_FACTOR_REQUIRED(HttpStatus.CONFLICT, "관리자는 2단계 로그인을 끌 수 없습니다."),
+	TWO_FACTOR_STATE(HttpStatus.CONFLICT, "2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다."),
 	/** Runner의 상태 보고가 현재 상태에서 허용되지 않는 전이일 때 */
 	INVALID_TRANSITION(HttpStatus.CONFLICT, "현재 인스턴스 상태에서 허용되지 않는 보고입니다."),
 	/** 다른 그래픽카드가 이미 선점한 인스턴스를 선점하려 할 때(backend-integration.md 2번) */

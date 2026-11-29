@@ -19,6 +19,7 @@ public final class ApiTags {
 	public static final String CREDIT = "크레딧";
 	public static final String NOTIFICATION = "알림";
 	public static final String CONFIG = "화면 설정";
+	public static final String STATUS = "서비스 상태";
 	public static final String STORAGE = "홈";
 	public static final String ADMIN_USER = "관리자: 사용자";
 	public static final String ADMIN_LAB = "관리자: 연구실";
@@ -30,6 +31,8 @@ public final class ApiTags {
 	public static final String ADMIN_CREDIT = "관리자: 크레딧";
 	public static final String ADMIN_EVENT = "관리자: 이벤트";
 	public static final String ADMIN_STORAGE = "관리자: 홈";
+	public static final String ADMIN_REPORT = "관리자: 보고서";
+	public static final String ADMIN_NOTICE = "관리자: 공지";
 	public static final String RUNNER = "Runner 연동";
 	public static final String GATEWAY = "SSH 게이트웨이";
 
@@ -48,6 +51,7 @@ public final class ApiTags {
 				tag(CREDIT, "내 크레딧 잔액과 내역."),
 				tag(NOTIFICATION, "내 알림 목록과 읽음 처리."),
 				tag(CONFIG, "화면에서 사용하는 서버 설정값."),
+				tag(STATUS, "GPU 서버 응답 현황과 공지. 로그인하지 않아도 볼 수 있다."),
 				tag(ADMIN_USER, "가입 승인, 역할과 소속 변경, 비활성화, 삭제, 비밀번호 초기화."),
 				tag(ADMIN_LAB, "연구실 목록, 추가, 이름 수정."),
 				tag(ADMIN_NODE, "장비(GPU 서버)의 등록, 재측정, 운영 시작, 비우기, 삭제."),
@@ -58,6 +62,8 @@ public final class ApiTags {
 				tag(ADMIN_CREDIT, "크레딧 부여와 조정, 전체 크레딧 내역."),
 				tag(ADMIN_EVENT, "이벤트 피드."),
 				tag(ADMIN_STORAGE, "모든 사용자의 홈과 삭제."),
+				tag(ADMIN_NOTICE, "장애, 점검, 안내 공지의 작성, 수정, 해결 표시, 삭제."),
+				tag(ADMIN_REPORT, "기간 사용 보고서(연구실, 반, 사용자, 장비별 사용 시간과 카드별 용량)."),
 				tag(RUNNER, "GPU 서버마다 도는 Runner가 호출하는 API. 연결 보고는 공용 토큰으로, 나머지는 장비별 토큰으로 인증한다."),
 				tag(GATEWAY, "EC2의 SSH 게이트웨이가 호출하는 API. 게이트웨이 토큰으로 인증한다."));
 	}

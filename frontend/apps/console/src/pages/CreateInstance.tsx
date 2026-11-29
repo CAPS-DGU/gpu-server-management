@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { HardDrive, KeyRound } from 'lucide-react';
+import { AddKeyDialog } from './SshKeys';
 import {
   Alert,
   Card,
@@ -19,13 +20,15 @@ import {
   useAuth,
   useT,
 } from '@caps/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useConfig, useHomes, useImages, useRefreshInstances, useTiers } from '../queries';
 
 export function CreateInstancePage() {
   const t = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { me } = useAuth();
+  const { me, reloadMe } = useAuth();
+  const qc = useQueryClient();
   const tiers = useTiers();
   const images = useImages();
   const config = useConfig();
@@ -37,6 +40,7 @@ export function CreateInstancePage() {
   const [name, setName] = useState(params.get('name') ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [addingKey, setAddingKey] = useState(false);
 
   const list = tiers.data?.tiers ?? [];
   useEffect(() => {
@@ -53,6 +57,13 @@ export function CreateInstancePage() {
   }, [images.data, imageId]);
 
   const tier = list.find((x) => x.id === tierId);
+  const hasSeat = (x: TierCard) => (x.availableSlots ?? 0) > 0;
+  const wanted = list.find((x) => x.id === Number(params.get('tier')));
+  const freeOthers = list.filter((x) => hasSeat(x) && x.id !== tierId);
+  const allFull = list.length > 0 && !list.some(hasSeat);
+  // No seat anywhere because no GPU server is online (or all are in maintenance), not because others use them
+  const noServer = allFull && list.every((x) => (x.totalSlots ?? 0) === 0);
+  const noCapacity = errorCode(error) === 'NO_CAPACITY';
   const nameError = checkInstanceName(name);
   const sshUser = name ? `${me?.studentNo}-${name}` : me?.studentNo ?? '';
   const existingHome = useMemo(() => homes.data?.find((h) => h.name === sshUser), [homes.data, sshUser]);
@@ -78,6 +89,7 @@ export function CreateInstancePage() {
   if (tiers.isLoading || images.isLoading) return <Loading />;
 
   return (
+    <>
     <form onSubmit={submit} noValidate>
       <PageHeader
         crumbs={<Link to="/instances">{t('Instances')}</Link>}
@@ -86,8 +98,18 @@ export function CreateInstancePage() {
       />
       <div className="stack">
         {noKeys && (
-          <Alert tone="warn" title={t('You have no SSH key yet')} action={<Link to="/ssh-keys" className="btn btn-sm"><KeyRound size={14} aria-hidden="true" />{t('Add SSH key')}</Link>}>
-            {t('You need one to log in to the instance.')}
+          <Alert
+            tone="warn"
+            title={t('You have no SSH key yet')}
+            action={
+              <button type="button" className="btn btn-sm" onClick={() => setAddingKey(true)}>
+                <KeyRound size={14} aria-hidden="true" />
+                {t('Add SSH key')}
+              </button>
+            }
+          >
+            {t('You need one to log in to the instance. Add it here; you stay on this page.')}{' '}
+            <Link to="/ssh-keys">{t('How to create a key')}</Link>
           </Alert>
         )}
         <ErrorAlert error={tiers.error} />
@@ -100,6 +122,28 @@ export function CreateInstancePage() {
               {list.map((x) => (
                 <TierChoice key={x.id} tier={x} selected={x.id === tierId} onSelect={() => setTierId(x.id ?? null)} />
               ))}
+            </div>
+          )}
+          {wanted && !hasSeat(wanted) && tierId !== wanted.id && (
+            <div style={{ marginTop: 12 }}>
+              <Alert tone="info">
+                {tier
+                  ? t('{wanted} has no free seat right now, so {chosen} is selected. Your home works with any size.', { wanted: wanted.name ?? '', chosen: tier.name ?? '' })
+                  : t('{wanted} has no free seat right now.', { wanted: wanted.name ?? '' })}
+              </Alert>
+            </div>
+          )}
+          {allFull && (
+            <div style={{ marginTop: 12 }}>
+              {noServer ? (
+                <Alert tone="warn" title={t('No GPU server is available right now')}>
+                  {t('The GPU servers are offline or under maintenance. Your home and its files are kept. This page updates by itself; try again later.')}
+                </Alert>
+              ) : (
+                <Alert tone="warn" title={t('Every size is full right now')}>
+                  {t('Seats free up when other instances stop. This page updates by itself; try again in a few minutes.')}
+                </Alert>
+              )}
             </div>
           )}
           <p className="small muted" style={{ marginTop: 12 }}>
@@ -126,7 +170,7 @@ export function CreateInstancePage() {
               label={t('Instance name (optional)')}
               htmlFor="inst-name"
               error={nameError}
-              help={t('Leave empty for your default instance. Name it to run several, e.g. “lab3”.')}
+              help={t('Leave it empty and your user name is {id}. Add a name to run several instances side by side.', { id: me?.studentNo ?? '' })}
             >
               <div className="input-group">
                 <span className="addon">{me?.studentNo}-</span>
@@ -137,14 +181,14 @@ export function CreateInstancePage() {
                   maxLength={12}
                   autoCapitalize="none"
                   spellCheck={false}
-                  placeholder={t('default')}
+                  placeholder={t('e.g. lab3')}
                   onChange={(e) => setName(e.target.value.toLowerCase())}
                   aria-invalid={!!nameError}
                 />
               </div>
             </Field>
             <div className="stack-sm">
-              <div className="label" style={{ fontWeight: 600, fontSize: 13 }}>{t('Home directory')}</div>
+              <div className="label" style={{ fontWeight: 600, fontSize: 13 }}>{t('User name and home')}</div>
               <div className="row">
                 <HardDrive size={16} aria-hidden="true" />
                 <span className="mono">{sshUser}</span>
@@ -193,12 +237,50 @@ export function CreateInstancePage() {
           </div>
           {error ? (
             <div style={{ marginTop: 12 }}>
-              <Alert tone="danger">{errorMessage(error)}</Alert>
+              <Alert tone="danger">
+                <div className="stack-sm">
+                  <span>{errorMessage(error)}</span>
+                  {noCapacity && <FreeSizes tiers={freeOthers} onPick={(id) => { setTierId(id); setError(null); }} />}
+                </div>
+              </Alert>
+            </div>
+          ) : tier && !hasSeat(tier) && freeOthers.length > 0 ? (
+            <div style={{ marginTop: 12 }}>
+              <Alert tone="info">
+                <FreeSizes tiers={freeOthers} onPick={setTierId} />
+              </Alert>
             </div>
           ) : null}
         </Card>
       </div>
     </form>
+    {addingKey && (
+      <AddKeyDialog
+        onClose={() => setAddingKey(false)}
+        onAdded={() => {
+          qc.invalidateQueries({ queryKey: ['ssh-keys'] });
+          reloadMe();
+        }}
+      />
+    )}
+    </>
+  );
+}
+
+/** Points at sizes that have a free seat, one click each. */
+function FreeSizes({ tiers, onPick }: { tiers: TierCard[]; onPick: (id: number) => void }) {
+  const t = useT();
+  if (tiers.length === 0) return <span>{t('No other size has a free seat right now. Try again in a few minutes.')}</span>;
+  return (
+    <div className="row" style={{ flexWrap: 'wrap' }}>
+      <span>{t('Free now:')}</span>
+      {tiers.map((x) => (
+        <button key={x.id} type="button" className="btn btn-sm" onClick={() => x.id && onPick(x.id)}>
+          <TierName name={x.name} color={x.color} />
+          <span className="muted">{fmt.mib(x.usableMib)}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -222,7 +304,13 @@ function TierChoice({ tier, selected, onSelect }: { tier: TierCard; selected: bo
         <b>{fmt.creditsPerHour(tier.creditPerHour, true)}</b>
       </div>
       <div className={`small ${disabled ? '' : 'muted'}`} style={disabled ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>
-        {disabled ? t('No free seats right now') : t('{free} of {total} seats free', { free, total: tier.totalSlots ?? 0 })}
+        {disabled
+          ? (tier.totalSlots ?? 0) === 0
+            ? t('No GPU server online')
+            : t('No free seats right now')
+          : (tier.totalSlots ?? 0) === 1
+            ? t('{free} of 1 seat free', { free })
+            : t('{free} of {total} seats free', { free, total: tier.totalSlots ?? 0 })}
       </div>
     </button>
   );

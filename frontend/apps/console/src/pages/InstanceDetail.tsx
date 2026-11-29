@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, Circle, Loader2, RotateCcw, Square } from 'lucide-react';
+import { BookOpen, Check, Circle, ExternalLink, LineChart, Loader2, RotateCcw, Square } from 'lucide-react';
 import {
   Alert,
   Card,
   ConfirmDialog,
+  GpuMemoryUse,
   CopyBox,
   ErrorAlert,
   Loading,
@@ -14,12 +15,15 @@ import {
   errorMessage,
   fmt,
   isActive,
+  api,
   type InstanceDetail,
+  type NotebookLink,
   useT,
   useToast,
 } from '@caps/shared';
 import { useConfig, useInstance, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
+import { SshTroubleshooting, ToolsGuide } from '../guides';
 
 export function InstanceDetailPage() {
   const t = useT();
@@ -83,9 +87,24 @@ export function InstanceDetailPage() {
       />
 
       <div className="stack">
+        {i.serverResponding === false && (
+          <Alert tone="warn" title={t('The GPU server is not responding')}>
+            <div className="stack-sm">
+              <p>
+                {t('The server running this instance has not reported since {when}. SSH and JupyterLab may not work meanwhile.', {
+                  when: fmt.relative(i.serverLastSeenAt),
+                })}
+              </p>
+              <p className="muted">
+                {t('This is usually a network or power problem in the lab. The instance continues when the server is back; files saved in your home are kept. You can still stop it here.')}
+              </p>
+            </div>
+          </Alert>
+        )}
         {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
         {i.status === 'STOPPING' && <Alert tone="info">{t('Stopping. The GPU share is released as soon as the container ends.')}</Alert>}
         {ended && <EndedNotice instance={i} />}
+        {i.status === 'RUNNING' && i.connection?.jupyterUrl && <NotebookCard instance={i} />}
         {i.status === 'RUNNING' && <ConnectCard instance={i} />}
 
         <div className="grid-2">
@@ -97,6 +116,19 @@ export function InstanceDetailPage() {
               </dd>
               <dt>{t('GPU memory')}</dt>
               <dd>{fmt.mib(i.usableMib)}</dd>
+              {i.status === 'RUNNING' && (
+                <>
+                  <dt>{t('In use now')}</dt>
+                  <dd>
+                    <GpuMemoryUse usage={i.gpuMemory} limitMib={i.usableMib} />
+                    <div className="small subtle" style={{ marginTop: 4 }}>
+                      {i.gpuMemory?.reportedAt
+                        ? t('Measured on the GPU server {when}. Includes CUDA’s own working memory, so it can read a little above your share. Very short spikes between measurements are not seen.', { when: fmt.relative(i.gpuMemory.reportedAt) })
+                        : t('Shown after your first program uses the GPU.')}
+                    </div>
+                  </dd>
+                </>
+              )}
               <dt>{t('Home')}</dt>
               <dd>
                 <span className="mono">{i.sshUsername}</span> · {fmt.gb(i.diskQuotaGb)} ·{' '}
@@ -138,6 +170,7 @@ export function InstanceDetailPage() {
             <li>{t('Asking for more GPU memory than your share gives a normal out-of-memory error. Lower the batch size or free memory, and continue.')}</li>
             <li>{t('Other people may use the same GPU at the same time. Their programs cannot see yours, but the GPU’s speed is shared.')}</li>
             <li>{t('Only your home ({home}) is kept after the instance stops. /tmp and anything outside your home are discarded.', { home: '~' })}</li>
+            <li>{t('JupyterLab runs inside the same instance: same GPU share, same home, same files as your SSH sessions.')}</li>
           </ul>
         </Card>
       </div>
@@ -191,7 +224,13 @@ function EndedNotice({ instance: i }: { instance: InstanceDetail }) {
   return (
     <Alert tone={bad ? 'warn' : 'info'} title={reason || t('This instance has ended')}>
       <div className="stack-sm">
-        {i.endMessage && <p>{i.endMessage}</p>}
+        {/* Only an administrator's own words are shown; for other reasons the label above says it in the user's language */}
+        {i.endReason === 'ADMIN_STOP' && i.endMessage && (
+          <p>
+            <b>{t('Message from the administrator:')}</b> {i.endMessage}
+          </p>
+        )}
+        {i.endReason === 'RUNNER_TIMEOUT' && <p>{t('Nothing was charged. Try again; another GPU server may take it.')}</p>}
         {i.status === 'FAILED' && i.endReason === 'INIT_FAILED' && <p>{t('Nothing was charged. Try again; if it fails again, tell an administrator the instance name.')}</p>}
         {i.status === 'LOST' && <p>{t('Files in your home were saved up to the moment the server went away.')}</p>}
         <p className="muted">{t('Your files are kept in the home {home}. Launch again with the same name to continue.', { home: i.sshUsername })}</p>
@@ -200,37 +239,85 @@ function EndedNotice({ instance: i }: { instance: InstanceDetail }) {
   );
 }
 
+/**
+ * Opens JupyterLab (or TensorBoard inside it) in a new tab. The tab is opened during the click so that popup blockers
+ * allow it, then sent to the one-time ticket URL; the new page gets no handle back to the console.
+ */
+function NotebookCard({ instance: i }: { instance: InstanceDetail }) {
+  const t = useT();
+  const toast = useToast();
+  const [busy, setBusy] = useState<'lab' | 'tensorboard' | null>(null);
+  const open = async (target: 'lab' | 'tensorboard') => {
+    const tab = window.open('about:blank', '_blank');
+    setBusy(target);
+    try {
+      const link = await api.post<NotebookLink>(`/api/v1/instances/${i.id}/notebook${target === 'tensorboard' ? '?target=tensorboard' : ''}`);
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = link.url!;
+      } else {
+        window.location.href = link.url!;
+      }
+    } catch (e) {
+      tab?.close();
+      toast.show(errorMessage(e), 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Card title={t('JupyterLab')}>
+      <div className="stack">
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-primary" onClick={() => open('lab')} disabled={busy !== null}>
+            {busy === 'lab' ? <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" /> : <BookOpen size={15} aria-hidden="true" />}
+            {t('Open JupyterLab')}
+            <ExternalLink size={13} aria-hidden="true" />
+          </button>
+          <button type="button" className="btn" onClick={() => open('tensorboard')} disabled={busy !== null}>
+            {busy === 'tensorboard' ? <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" /> : <LineChart size={15} aria-hidden="true" />}
+            {t('Open TensorBoard')}
+            <ExternalLink size={13} aria-hidden="true" />
+          </button>
+        </div>
+        <p className="small muted">
+          {t('Opens in a new tab, signed in, in your home. No SSH key or port forwarding needed. Only you can open it.')}
+        </p>
+        <div className="stack-sm">
+          <p className="small muted">{t('For TensorBoard, start it first in a JupyterLab terminal or over SSH, then open it here:')}</p>
+          <CopyBox text="tensorboard --logdir runs" label={t('TensorBoard command')} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function ConnectCard({ instance: i }: { instance: InstanceDetail }) {
   const t = useT();
   const config = useConfig();
   const host = config.data?.accessHost ?? 'dongguk-gpu.com';
   const user = i.sshUsername ?? '';
-  const sshConfig = `Host gpu-${user}\n  HostName ${host}\n  User ${user}\n  IdentityFile ~/.ssh/id_ed25519`;
   return (
-    <Card title={t('Connect')}>
+    <Card title={t('Connect with SSH')}>
       <div className="stack">
         <div className="stack-sm">
-          <div className="label" style={{ fontWeight: 600 }}>{t('SSH')}</div>
           <CopyBox text={i.sshCommand ?? `ssh ${user}@${host}`} label={t('SSH command')} />
-          <p className="small muted">{t('Run it in a terminal (PowerShell on Windows). The key you registered is used; there is no password.')}</p>
+          <p className="small muted">
+            {t('Run it in a terminal (PowerShell on Windows). The key you registered is used; there is no password. The first time, answer “yes” to trust {host}; it is the same for every instance.', { host })}
+          </p>
         </div>
-        <div className="grid-2">
-          <div className="stack-sm">
-            <div className="label" style={{ fontWeight: 600 }}>{t('VS Code and other SSH tools')}</div>
-            <CopyBox text={sshConfig} multiline label={t('SSH config entry')} />
-            <p className="small muted">{t('Add this to ~/.ssh/config, then connect to “gpu-{user}” from VS Code Remote-SSH or any SSH tool.', { user })}</p>
-          </div>
-          <div className="stack-sm">
-            <div className="label" style={{ fontWeight: 600 }}>{t('Copy files')}</div>
-            <CopyBox text={`scp results.csv ${user}@${host}:~/`} label={t('scp command')} />
-            <CopyBox text={`rsync -av ./project/ ${user}@${host}:~/project/`} label={t('rsync command')} />
-            <p className="small muted">{t('Port forwarding works too, e.g. for a notebook server you start yourself:')}</p>
-            <CopyBox text={`ssh -L 8888:localhost:8888 ${user}@${host}`} label={t('Port forwarding command')} />
-          </div>
+        <ToolsGuide user={user} host={host} />
+        <div className="stack-sm">
+          <div className="label" style={{ fontWeight: 600 }}>{t('Port forwarding')}</div>
+          <p className="small muted">{t('For other web apps you start yourself, forward their port and open http://localhost:<port>:')}</p>
+          <CopyBox text={`ssh -L 8080:localhost:8080 ${user}@${host}`} label={t('Port forwarding command')} />
         </div>
-        <p className="small muted">
-          {t('The first connection asks you to trust the host key of {host}. It is the same for every instance.', { host })}
-        </p>
+        <details className="faq">
+          <summary>{t('Trouble connecting?')}</summary>
+          <div>
+            <SshTroubleshooting host={host} />
+          </div>
+        </details>
       </div>
     </Card>
   );

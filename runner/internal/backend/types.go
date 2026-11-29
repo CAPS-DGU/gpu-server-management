@@ -152,6 +152,8 @@ type StatusReply struct {
 	ComputeLimitPct int    `json:"computeLimitPct,omitempty"`
 	VRAMLimitMiB    int64  `json:"vramLimitMib,omitempty"`
 	TunnelPort      int    `json:"tunnelPort,omitempty"`
+	// NotebookTunnelPort is set when the instance has a notebook (JupyterLab).
+	NotebookTunnelPort int `json:"notebookTunnelPort,omitempty"`
 }
 
 type SyncResponse struct {
@@ -188,16 +190,18 @@ type TierSlots struct {
 }
 
 type SyncInstance struct {
-	InstanceID    int64      `json:"instanceId"`
-	Status        string     `json:"status"`
-	Desired       string     `json:"desired"`
-	CreatedAt     time.Time  `json:"createdAt"`
-	Placement     *Placement `json:"placement,omitempty"`
-	TunnelPort    int        `json:"tunnelPort,omitempty"`
-	Spec          Spec       `json:"spec"`
-	Tools         Tools      `json:"tools"`
-	SSHPublicKeys []string   `json:"sshPublicKeys"`
-	StopReason    string     `json:"stopReason,omitempty"`
+	InstanceID int64      `json:"instanceId"`
+	Status     string     `json:"status"`
+	Desired    string     `json:"desired"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	Placement  *Placement `json:"placement,omitempty"`
+	TunnelPort int        `json:"tunnelPort,omitempty"`
+	// NotebookTunnelPort is the notebook's EC2 loopback port, recorded at the claim.
+	NotebookTunnelPort int      `json:"notebookTunnelPort,omitempty"`
+	Spec               Spec     `json:"spec"`
+	Tools              Tools    `json:"tools"`
+	SSHPublicKeys      []string `json:"sshPublicKeys"`
+	StopReason         string   `json:"stopReason,omitempty"`
 }
 
 type Placement struct {
@@ -217,6 +221,14 @@ type Spec struct {
 	DiskQuotaGB     int               `json:"diskQuotaGb"`
 	Env             map[string]string `json:"env,omitempty"`
 	Home            *HomeRef          `json:"home,omitempty"`
+	// Notebook, if set, asks for JupyterLab behind the notebook proxy; the
+	// token is Env["JUPYTER_TOKEN"].
+	Notebook *NotebookRef `json:"notebook,omitempty"`
+}
+
+// NotebookRef is where the notebook proxy serves the instance's JupyterLab.
+type NotebookRef struct {
+	BasePath string `json:"basePath"`
 }
 
 // HomeRef is the instance's persistent home on the NAS.

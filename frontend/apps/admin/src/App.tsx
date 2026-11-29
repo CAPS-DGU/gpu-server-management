@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Brand, Field, Loading, errorMessage, useAuth, useT } from '@caps/shared';
+import { Alert, Brand, Field, Loading, SecondStepForm, TwoFactorPanel, errorMessage, useAuth, useT, useTwoFactorStatus } from '@caps/shared';
 import { AdminLayout } from './Layout';
 import { OverviewPage } from './pages/Overview';
 import { ServersPage } from './pages/Servers';
@@ -9,9 +9,12 @@ import { InstancesPage } from './pages/Instances';
 import { TiersPage } from './pages/Tiers';
 import { ImagesPage } from './pages/Images';
 import { UsersPage } from './pages/Users';
+import { RostersPage } from './pages/Rosters';
 import { LabsPage } from './pages/Labs';
 import { CreditsPage } from './pages/Credits';
 import { StoragePage } from './pages/Storage';
+import { UsagePage } from './pages/Usage';
+import { NoticesPage } from './pages/Notices';
 import { EventsPage } from './pages/Events';
 
 function RequireAdmin() {
@@ -47,12 +50,36 @@ function RequireAdmin() {
         </div>
       </div>
     );
+  return <RequireTwoFactorIfAsked />;
+}
+
+/** When the server requires two-step sign-in for administrators, set it up before anything else. */
+function RequireTwoFactorIfAsked() {
+  const t = useT();
+  const tf = useTwoFactorStatus();
+  if (tf.isLoading) return <Loading />;
+  if (tf.data?.required && !tf.data.enabled)
+    return (
+      <div className="auth">
+        <div className="auth-card" style={{ maxWidth: 560 }}>
+          <Brand sub={t('Administration')} />
+          <div className="card">
+            <div className="card-body stack">
+              <h1 style={{ fontSize: 20 }}>{t('Set up two-step sign-in')}</h1>
+              <p className="muted">{t('Administrator accounts must use a code from an authenticator app in addition to the password. Set it up once; afterwards sign-in asks for the code.')}</p>
+              <TwoFactorPanel onEnabled={() => tf.refetch()} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   return <Outlet />;
 }
 
 function LoginPage() {
   const t = useT();
   const { status, signIn } = useAuth();
+  const [challenge, setChallenge] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const [id, setId] = useState('');
@@ -66,7 +93,12 @@ function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(id.trim(), pw);
+      const result = await signIn(id.trim(), pw);
+      if (result.kind === 'twoFactor') {
+        setChallenge(result.challenge);
+        setPw('');
+        return;
+      }
       navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true });
     } catch (err) {
       setError(errorMessage(err));
@@ -79,6 +111,9 @@ function LoginPage() {
       <div className="auth-card">
         <Brand sub={t('Administration')} />
         <div className="card">
+          {challenge ? (
+            <SecondStepForm challenge={challenge} onDone={() => navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true })} onRestart={() => setChallenge(null)} />
+          ) : (
           <form className="card-body stack" onSubmit={submit}>
             <h1 style={{ fontSize: 20 }}>{t('Sign in to administration')}</h1>
             {error && <Alert tone="danger">{error}</Alert>}
@@ -92,6 +127,7 @@ function LoginPage() {
               {t('Sign in')}
             </button>
           </form>
+          )}
         </div>
       </div>
     </div>
@@ -111,10 +147,13 @@ export function App() {
           <Route path="/tiers" element={<TiersPage />} />
           <Route path="/images" element={<ImagesPage />} />
           <Route path="/users" element={<UsersPage />} />
+          <Route path="/rosters" element={<RostersPage />} />
           <Route path="/labs" element={<LabsPage />} />
           <Route path="/credits" element={<CreditsPage />} />
           <Route path="/storage" element={<StoragePage />} />
           <Route path="/events" element={<EventsPage />} />
+          <Route path="/usage" element={<UsagePage />} />
+          <Route path="/notices" element={<NoticesPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

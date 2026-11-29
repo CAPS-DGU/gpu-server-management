@@ -12,7 +12,7 @@
   --border-strong: #cdd2d9;
   --text: #16191d;
   --text-muted: #5a6370;
-  --text-subtle: #808894;
+  --text-subtle: #666e7a; /* 4.7:1 on --bg, 5.2:1 on --surface (WCAG AA) */
   --link: #1f5fd6;
 
   --accent: #1f5fd6;
@@ -20,9 +20,9 @@
   --accent-soft: #e8effc;
   --accent-text: #ffffff;
 
-  --ok: #13803d;
+  --ok: #0f6e34; /* 5.6:1 on --ok-soft */
   --ok-soft: #e5f4ea;
-  --warn: #a35f00;
+  --warn: #8f5200; /* 5.6:1 on --warn-soft */
   --warn-soft: #fdf1dc;
   --danger: #c62828;
   --danger-hover: #a91f1f;
@@ -37,6 +37,16 @@
   --tier-orange: #c46200;
   --tier-black: #22262b;
   --tier-gray: #6b7280;
+
+  /* Chart series: categorical slots in fixed order, validated for colour-vision deficiency and contrast
+     (light against #ffffff, dark against #171b21). "Other" is a neutral, never a ninth hue. */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-other: #a7aeb8;
 
   --radius: 6px;
   --radius-lg: 10px;
@@ -86,6 +96,14 @@
     --tier-orange: #f0a04a;
     --tier-black: #c9d0d8;
     --tier-gray: #9aa3ad;
+
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-other: #5b636e;
 
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);

@@ -2,8 +2,12 @@ package CAPS.CAPS_GPU_Server_Manage.auth.service;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Optional;
+import java.time.Clock;
+import java.time.Duration;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +25,11 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import CAPS.CAPS_GPU_Server_Manage.roster.service.RosterService;
+import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
+import CAPS.CAPS_GPU_Server_Manage.captcha.CaptchaService;
+import CAPS.CAPS_GPU_Server_Manage.twofactor.service.TwoFactorService;
+import CAPS.CAPS_GPU_Server_Manage.roster.domain.Roster;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSummary;
@@ -42,6 +51,12 @@ public class AuthService {
 	private final SignupRateLimiter signupRateLimiter;
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final EventService eventService;
+	private final RosterService rosterService;
+	private final TwoFactorService twoFactorService;
+	private final CaptchaService captchaService;
+	private final StringRedisTemplate redis;
+	private final AppProperties appProperties;
+	private final Clock clock;
 	private final JwtProvider jwtProvider;
 	private final PasswordEncoder passwordEncoder;
 	/** 없는 학번으로 로그인할 때 대신 비교하는 해시. 백엔드가 시작될 때 임의의 값으로 하나 만들어 두며, 어느 계정의 해시도 아니다 */
@@ -49,28 +64,43 @@ public class AuthService {
 
 	public AuthService(UserService userService, LoginSessionService loginSessionService,
 			SignupRateLimiter signupRateLimiter, PasswordAttemptLimiter passwordAttemptLimiter,
-			EventService eventService, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
+			EventService eventService, RosterService rosterService, TwoFactorService twoFactorService, CaptchaService captchaService, StringRedisTemplate redis, AppProperties appProperties, Clock clock, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
 		this.userService = userService;
 		this.loginSessionService = loginSessionService;
 		this.signupRateLimiter = signupRateLimiter;
 		this.passwordAttemptLimiter = passwordAttemptLimiter;
 		this.eventService = eventService;
+		this.rosterService = rosterService;
+		this.twoFactorService = twoFactorService;
+		this.captchaService = captchaService;
+		this.redis = redis;
+		this.appProperties = appProperties;
+		this.clock = clock;
 		this.jwtProvider = jwtProvider;
 		this.passwordEncoder = passwordEncoder;
 		this.unusedPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
-	/** 가입 신청. 승인 대기 계정만 만들고 로그인 처리는 하지 않는다. 관리자가 볼 수 있게 같은 트랜잭션에서 이벤트를 기록한다. */
+	/**
+	 * 가입 신청. 계정을 만들고 로그인 처리는 하지 않는다. 관리자가 볼 수 있게 같은 트랜잭션에서 이벤트를 기록한다.
+	 * 개인정보 수집·이용 안내에 동의한 판(Consent.VERSION)을 남긴다. 학번(과 이름)이 유효한 가입 명단에 있으면 바로 승인하고,
+	 * 없으면 관리자의 승인을 기다린다(PENDING).
+	 */
 	@Transactional
 	public SignupResponse signup(SignupRequest request, String clientIp) {
 		if (!signupRateLimiter.tryAcquire(clientIp)) {
 			log.warn("가입 신청 횟수 초과 ip={}", clientIp);
 			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, "가입 신청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요.");
 		}
+		if (captchaService.requiredForSignup()) {
+			captchaService.verify(request.captcha());
+		}
 		User user = userService.registerPending(request.studentNo(), request.name(), request.password());
+		user.recordConsent(Consent.VERSION, clock.instant());
 		eventService.recordSignupRequested(user.getStudentNo(), user.getName());
-		log.info("가입 신청 접수 userId={}", user.getId());
-		return SignupResponse.from(user);
+		Optional<Roster> roster = rosterService.approveOnSignup(user);
+		log.info("가입 신청 접수 userId={} roster={}", user.getId(), roster.map(Roster::getId).orElse(null));
+		return SignupResponse.from(user, roster.map(Roster::getName).orElse(null));
 	}
 
 	/**
@@ -79,8 +109,14 @@ public class AuthService {
 	 */
 	@Transactional
 	public LoginResult login(LoginRequest request, String clientIp) {
+		// 같은 학번의 최근 실패가 몇 번 이상이거나 같은 IP에서 많이 틀렸으면 사람 확인을 요구한다(처음 몇 번 틀린 사람은 보지 않는다)
+		if (captchaService.requiredForLogin(passwordAttemptLimiter.recentAccountFailures(request.studentNo()),
+				passwordAttemptLimiter.recentIpFailures(clientIp))) {
+			captchaService.verify(request.captcha());
+		}
 		if (!passwordAttemptLimiter.tryAcquire(request.studentNo(), clientIp)) {
 			log.warn("로그인 시도 제한 ip={}", clientIp);
+			notifySigninPaused(request.studentNo());
 			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, TOO_MANY_LOGIN_FAILURES);
 		}
 		User user = userService.findByStudentNo(request.studentNo()).orElse(null);
@@ -102,10 +138,52 @@ public class AuthService {
 			log.info("로그인 거절(비활성 계정) userId={}", user.getId());
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
 		}
+		if (user.isTwoFactorEnabled()) {
+			log.info("로그인 2단계 요청 userId={}", user.getId());
+			return new LoginResult(LoginResponse.challenge(twoFactorService.createChallenge(user.getId()),
+					TwoFactorService.CHALLENGE_TTL.toSeconds()), null);
+		}
+		return issue(user);
+	}
+
+	/**
+	 * 로그인 2단계. 비밀번호 단계에서 받은 challenge와 인증 앱의 코드(또는 복구 코드)를 확인하고 로그인을 끝낸다.
+	 * challenge 하나에 코드는 5번까지만 받는다.
+	 */
+	@Transactional
+	public LoginResult loginSecondStep(String challenge, String code) {
+		Long userId = twoFactorService.completeChallenge(challenge, code);
+		User user = userService.findById(userId);
+		if (user.getStatus() != UserStatus.ACTIVE) {
+			throw new ApiException(user.getStatus() == UserStatus.PENDING ? ErrorCode.ACCOUNT_PENDING : ErrorCode.ACCOUNT_DISABLED);
+		}
+		return issue(user);
+	}
+
+	/**
+	 * 비밀번호를 여러 번 틀려 로그인을 멈춘 계정의 주인에게 알린다(창 하나에 한 번). 없는 학번이면 아무것도 하지 않는다.
+	 * 알림 기록이 실패해도 로그인 거절은 그대로 한다.
+	 */
+	private void notifySigninPaused(String studentNo) {
+		try {
+			Duration window = appProperties.auth().passwordAttempts().window();
+			userService.findByStudentNo(studentNo).ifPresent(user -> {
+				if (Boolean.TRUE.equals(redis.opsForValue().setIfAbsent("signin-paused:" + user.getId(), "1", window))) {
+					eventService.recordSigninPaused(user, window.toMinutes());
+				}
+			});
+		} catch (RuntimeException e) {
+			log.warn("로그인 중지 알림을 남기지 못함", e);
+		}
+	}
+
+	private LoginResult issue(User user) {
 		user.recordLogin(Instant.now());
 		IssuedRefreshToken refreshToken = loginSessionService.issue(user.getId());
 		String accessToken = jwtProvider.createAccessToken(user.getId(), refreshToken.id());
-		LoginResponse body = new LoginResponse(accessToken, jwtProvider.accessTtlSeconds(), UserSummary.from(user));
+		boolean setupRequired = twoFactorService.isRequired(user.getRole()) && !user.isTwoFactorEnabled();
+		LoginResponse body = new LoginResponse(accessToken, jwtProvider.accessTtlSeconds(), UserSummary.from(user), null,
+				setupRequired ? Boolean.TRUE : null);
 		log.info("로그인 userId={} sessionId={}", user.getId(), refreshToken.id());
 		return new LoginResult(body, refreshToken.rawToken());
 	}

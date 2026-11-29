@@ -37,6 +37,8 @@ export function checkSshKey(v: string) {
   const s = v.trim();
   if (!s) return t('Paste your public key.');
   if (s.includes('PRIVATE KEY')) return t('This is a private key. Never share it. Paste the .pub file instead.');
+  if (/^(SHA256|MD5):/i.test(s)) return t('This is a key fingerprint, not the key. Paste the contents of the .pub file.');
+  if ((s.match(/(^|\s)(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp\d+) /g) ?? []).length > 1) return t('Add one key at a time.');
   if (s.includes('\n')) return t('Paste a single line.');
   if (!SSH_KEY.test(s)) return t('This does not look like an OpenSSH public key (it should start with ssh-ed25519, ssh-rsa or ecdsa-sha2-…).');
   return undefined;

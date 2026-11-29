@@ -97,7 +97,7 @@ public class RunnerSyncService {
 		// SSH 게이트웨이가 인스턴스에 접속할 때 쓰는 키를 사용자의 키와 함께 허용한다(사용자는 게이트웨이에서 자기 키로 확인받는다)
 		String gatewayKey = properties.access().gatewayPublicKey();
 		List<SyncInstance> syncInstances = instances.stream()
-				.map(instance -> toSync(instance, withGatewayKey(keys.getOrDefault(instance.getUser().getId(), List.of()),
+				.map(instance -> toSync(instance, properties.notebook().enabled(), withGatewayKey(keys.getOrDefault(instance.getUser().getId(), List.of()),
 						gatewayKey)))
 				.toList();
 
@@ -123,7 +123,7 @@ public class RunnerSyncService {
 		return all;
 	}
 
-	private static SyncInstance toSync(Instance instance, List<String> sshPublicKeys) {
+	private static SyncInstance toSync(Instance instance, boolean notebookEnabled, List<String> sshPublicKeys) {
 		User user = instance.getUser();
 		Gpu gpu = instance.getGpu();
 		SyncInstance.Placement placement = gpu == null ? null
@@ -134,10 +134,12 @@ public class RunnerSyncService {
 				instance.getImageReference(), instance.getTier().getId(), instance.getUsableMib(),
 				instance.getVramLimitMib(), instance.getComputeLimitPct(), instance.getDiskQuotaGb(),
 				instance.getJupyterToken() == null ? Map.of() : Map.of("JUPYTER_TOKEN", instance.getJupyterToken()),
-				new SyncSpec.Home(instance.getSshUsername(), instance.getDiskQuotaGb()));
+				new SyncSpec.Home(instance.getSshUsername(), instance.getDiskQuotaGb()),
+				notebookEnabled && instance.isJupyterEnabled() && instance.getJupyterToken() != null
+						? new SyncSpec.Notebook(AppProperties.Notebook.basePath(instance.getId())) : null);
 		boolean stopping = instance.getStatus() == InstanceStatus.STOPPING;
 		return new SyncInstance(instance.getId(), instance.getStatus(), RunnerReportService.desiredOf(instance.getStatus()),
-				instance.getCreatedAt(), placement, instance.getTunnelPort(), spec,
+				instance.getCreatedAt(), placement, instance.getTunnelPort(), instance.getNotebookTunnelPort(), spec,
 				new SyncInstance.Tools(instance.isJupyterEnabled(), instance.isTensorboardEnabled()), sshPublicKeys,
 				stopping ? instance.getEndReason() : null);
 	}

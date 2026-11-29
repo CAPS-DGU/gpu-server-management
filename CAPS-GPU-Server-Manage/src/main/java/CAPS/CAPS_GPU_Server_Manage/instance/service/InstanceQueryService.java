@@ -61,7 +61,7 @@ public class InstanceQueryService {
 	// ── 아래는 InstanceService가 방금 만들거나 바꾼 인스턴스를 응답으로 변환할 때도 호출한다 ──
 
 	public InstanceSummary toSummary(Instance instance) {
-		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null);
+		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null, serverResponding(instance));
 	}
 
 	/** 소유자에게 반환하는 상세. 실행 중이면 접속 방법도 포함한다. */
@@ -69,13 +69,29 @@ public class InstanceQueryService {
 		return toDetail(instance, true, false);
 	}
 
+	/** 배치된 활성 인스턴스의 GPU 서버가 제때 보고하고 있는지(장비 화면의 online과 같은 기준). 배치 전이거나 끝났으면 null */
+	private Boolean serverResponding(Instance instance) {
+		if (!instance.isActive() || instance.getGpu() == null) {
+			return null;
+		}
+		return instance.getGpu().getNode().isOnline(clock.instant(), properties.node().offlineSeconds());
+	}
+
+	/** 노트북 프록시에서 인스턴스의 JupyterLab 주소. 노트북 터널이 없으면 null */
+	private String notebookUrl(Instance instance) {
+		AppProperties.Notebook notebook = properties.notebook();
+		return notebook.enabled() && instance.getNotebookTunnelPort() != null
+				? "https://" + notebook.host() + AppProperties.Notebook.basePath(instance.getId()) : null;
+	}
+
 	private InstanceDetail toDetail(Instance instance, boolean withConnection, boolean admin) {
 		String endMessage = admin || (instance.getEndReason() != null && instance.getEndReason().messageVisibleToOwner())
 				? instance.getEndMessage() : null;
 		InstanceConnection connection = !withConnection || !isRunning(instance) ? null
 				: InstanceConnection.of(sshCommand(instance), properties.access().host(), instance.getSshUsername(),
-						instance.getJupyterToken());
-		return InstanceDetail.of(instance, endMessage, instance.accruedCredit(clock.instant()), connection);
+						notebookUrl(instance));
+		return InstanceDetail.of(instance, endMessage, instance.accruedCredit(clock.instant()), connection,
+				serverResponding(instance));
 	}
 
 	static ApiException notFound() {

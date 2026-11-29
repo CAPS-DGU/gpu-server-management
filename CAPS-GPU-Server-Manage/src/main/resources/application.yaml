@@ -59,6 +59,8 @@ app:
     max-per-ip-per-hour: 10
   auth:
     refresh-cookie-secure: true
+    # 켜면 2단계 로그인을 설정하지 않은 관리자는 설정할 때까지 관리자 API를 쓸 수 없다
+    require-two-factor-for-admins: ${REQUIRE_2FA_FOR_ADMINS:false}
     password-attempts:
       # 이 시간 안에 비밀번호를 한도만큼 틀리면, 이 시간이 지날 때까지 로그인과 비밀번호 변경을 거절한다(429)
       window: 15m
@@ -99,6 +101,9 @@ app:
   storage:
     # 사용자 홈(NAS)의 보존 기간(일). 마지막으로 쓴 뒤 이 기간이 지나고 쓰는 인스턴스가 없는 홈은 삭제를 요청한다
     home-retention-days: 90
+  notebook:
+    # 브라우저에서 여는 JupyterLab의 노트북 호스트 이름(예: nb.dongguk-gpu.com). 비워 두면 기능을 끄고 인스턴스는 SSH만 연다
+    host: ${NOTEBOOK_HOST:}
   gateway:
     # SSH 게이트웨이가 접속 경로 조회 API(/internal/gateway/**)를 호출할 때 보내는 토큰. 32자 이상. 설정하지 않으면 이 API는 모두 401이다
     api-token: ${GATEWAY_API_TOKEN:}

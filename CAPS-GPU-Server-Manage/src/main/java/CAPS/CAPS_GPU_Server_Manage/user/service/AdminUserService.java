@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.user.service;
 
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import CAPS.CAPS_GPU_Server_Manage.lab.service.LabService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.TemporaryPassword;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
+import CAPS.CAPS_GPU_Server_Manage.roster.service.RosterService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AdminUserResponse;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.ApproveUserRequest;
@@ -47,6 +49,8 @@ public class AdminUserService {
 	private final LabService labService;
 	private final LoginSessionService loginSessionService;
 	private final PasswordEncoder passwordEncoder;
+	private final RosterService rosterService;
+	private final Clock clock;
 	private final SecureRandom secureRandom = new SecureRandom();
 
 	/** 사용자 목록. 승인 대기 계정이 맨 위에 오고 그다음은 최근 가입순이다. */
@@ -55,8 +59,9 @@ public class AdminUserService {
 		Page<User> users = userRepository.search(condition, pageable);
 		Map<Long, Long> activeInstances = userRepository
 				.countActiveInstancesByUser(users.getContent().stream().map(User::getId).toList());
+		Map<Long, AdminUserResponse.RosterHint> hints = rosterService.hintsFor(users.getContent());
 		return PageResponse.from(users.map(user -> AdminUserResponse.of(user,
-				activeInstances.getOrDefault(user.getId(), 0L).intValue())));
+				activeInstances.getOrDefault(user.getId(), 0L).intValue(), hints.get(user.getId()))));
 	}
 
 	/** 가입 신청을 승인한다. 역할과 소속을 함께 지정할 수 있다. adminId는 승인한 관리자다. */
@@ -69,6 +74,7 @@ public class AdminUserService {
 		Role role = request != null && request.role() != null ? request.role() : user.getRole();
 		Lab lab = request != null && request.labId() != null ? labService.getById(request.labId()) : user.getLab();
 		user.approve(role, lab);
+		user.recordApproval(userRepository.getReferenceById(adminId), null, clock.instant());
 		log.info("가입 승인 userId={} role={} labId={} adminId={}", userId, role, idOf(lab), adminId);
 		// 승인 대기 계정은 로그인한 적이 없어 인스턴스가 없다
 		return AdminUserResponse.of(user, 0);

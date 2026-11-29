@@ -60,7 +60,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 
 		// 가입 신청: 승인 대기 계정만 생기고 토큰과 쿠키는 없다
 		MvcResult signup = mockMvc.perform(json(post("/api/v1/auth/signup"),
-				Map.of("studentNo", "2021113377", "name", "강예린", "password", PASSWORD)))
+				Map.of("studentNo", "2021113377", "name", "강예린", "password", PASSWORD, "consent", true)))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.status").value("PENDING"))
 				.andExpect(jsonPath("$.accessToken").doesNotExist())
@@ -215,18 +215,18 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.code").value("NOT_FOUND"))
 				.andExpect(jsonPath("$.message").isNotEmpty());
 		// 형식이 잘못된 입력이면 검증에 실패한 필드도 함께 반환된다
-		mockMvc.perform(json(post("/api/v1/auth/signup"), Map.of("studentNo", "AB", "name", "", "password", "short")))
+		mockMvc.perform(json(post("/api/v1/auth/signup"), Map.of("studentNo", "AB", "name", "", "password", "short", "consent", true)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 				.andExpect(jsonPath("$.fieldErrors.length()").value(3));
 		// 이름은 관리자 화면에 그대로 표시되는 값이다. 태그로 해석될 수 있는 기호는 허용하지 않는다
 		mockMvc.perform(json(post("/api/v1/auth/signup"),
-				Map.of("studentNo", "tagname01", "name", "<img src=x onerror=alert(1)>", "password", PASSWORD)))
+				Map.of("studentNo", "tagname01", "name", "<img src=x onerror=alert(1)>", "password", PASSWORD, "consent", true)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
 		// 줄바꿈 없는 공백(U+00A0)만 있는 이름은 빈 이름과 같다. 앞뒤 공백을 제거해도 남으므로 형식 검사에서 거절한다
 		mockMvc.perform(json(post("/api/v1/auth/signup"),
-				Map.of("studentNo", "nbspname01", "name", "\u00A0\u00A0", "password", PASSWORD)))
+				Map.of("studentNo", "nbspname01", "name", "\u00A0\u00A0", "password", PASSWORD, "consent", true)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
 		// JSON이 아닌 본문에는 415와 그에 맞는 오류 코드를 반환한다
@@ -324,7 +324,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 						.andExpect(jsonPath("$.code").value("VALIDATION_FAILED")),
 				// 가입 이름은 그대로 저장된다
 				() -> mockMvc.perform(json(post("/api/v1/auth/signup"),
-						Map.of("studentNo", "nulname01", "name", "강\u0000예린", "password", PASSWORD)))
+						Map.of("studentNo", "nulname01", "name", "강\u0000예린", "password", PASSWORD, "consent", true)))
 						.andExpect(status().isBadRequest())
 						.andExpect(jsonPath("$.code").value("VALIDATION_FAILED")));
 	}
@@ -344,7 +344,7 @@ class AuthFlowIntegrationTest extends IntegrationTestSupport {
 	}
 
 	private MockHttpServletRequestBuilder signupFrom(String remoteAddr, String studentNo) {
-		return json(post("/api/v1/auth/signup"), Map.of("studentNo", studentNo, "name", "제한 확인", "password", PASSWORD))
+		return json(post("/api/v1/auth/signup"), Map.of("studentNo", studentNo, "name", "제한 확인", "password", PASSWORD, "consent", true))
 				.with(request -> {
 					request.setRemoteAddr(remoteAddr);
 					return request;

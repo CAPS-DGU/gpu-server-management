@@ -116,10 +116,12 @@ type Docker struct {
 }
 
 type Session struct {
-	PortRangeStart   int    `json:"port_range_start"`
-	PortRangeEnd     int    `json:"port_range_end"`
-	ContainerSSHPort int    `json:"container_ssh_port"`
-	HomeTarget       string `json:"home_target"`
+	PortRangeStart   int `json:"port_range_start"`
+	PortRangeEnd     int `json:"port_range_end"`
+	ContainerSSHPort int `json:"container_ssh_port"`
+	// ContainerNotebookPort is where the image's JupyterLab listens (sessions with a notebook).
+	ContainerNotebookPort int    `json:"container_notebook_port"`
+	HomeTarget            string `json:"home_target"`
 	// LoginName is the account name inside the container (passwd entry
 	// generated per session for the request's uid/gid).
 	LoginName      string   `json:"login_name"`
@@ -230,20 +232,21 @@ func Default() Config {
 		HAMi:   HAMi{LibPath: "/usr/local/lib/tfx/libvgpu.so"},
 		Docker: Docker{Socket: "/var/run/docker.sock", Network: "tfx-net"},
 		Session: Session{
-			PortRangeStart:   42000,
-			PortRangeEnd:     42999,
-			ContainerSSHPort: 2222,
-			HomeTarget:       "/home/tfx",
-			LoginName:        "tfx",
-			ShmMiB:           2048,
-			TmpMiB:           1024,
-			PidsLimit:        4096,
-			MaxHostMemMiB:    16384,
-			DefaultHostMem:   1536,
-			StopTimeout:      Duration{10 * time.Second},
-			ReadyTimeout:     Duration{60 * time.Second},
-			RateLimitMbps:    16,
-			MinUID:           10000,
+			PortRangeStart:        42000,
+			PortRangeEnd:          42999,
+			ContainerSSHPort:      2222,
+			ContainerNotebookPort: 8888,
+			HomeTarget:            "/home/tfx",
+			LoginName:             "tfx",
+			ShmMiB:                2048,
+			TmpMiB:                1024,
+			PidsLimit:             4096,
+			MaxHostMemMiB:         16384,
+			DefaultHostMem:        1536,
+			StopTimeout:           Duration{10 * time.Second},
+			ReadyTimeout:          Duration{60 * time.Second},
+			RateLimitMbps:         16,
+			MinUID:                10000,
 		},
 		Storage: Storage{Target: "/data", HomesDir: "homes", DatasetsTarget: "/datasets"},
 		Monitor: Monitor{

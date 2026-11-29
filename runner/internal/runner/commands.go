@@ -242,7 +242,7 @@ func (r *Runner) stopSession(ctx context.Context, id, reason string) bool {
 			ss.StopReason = reason
 		}
 	})
-	r.d.Tunnels.Stop(id)
+	r.stopTunnels(id)
 	cid := s.containerID
 	go func() {
 		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.cfg.Session.StopTimeout.Duration+30*time.Second)

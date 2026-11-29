@@ -71,4 +71,8 @@ public final class EventMessages {
 	public static String signupRequested(String studentNo, String name) {
 		return "가입 신청: %s %s".formatted(studentNo, name);
 	}
+
+	public static String signinPaused(String studentNo, long minutes) {
+		return "%s 계정의 비밀번호가 여러 번 틀려 로그인을 %d분 동안 멈췄습니다".formatted(studentNo, minutes);
+	}
 }

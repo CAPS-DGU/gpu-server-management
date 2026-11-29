@@ -104,7 +104,13 @@ export function refreshAccessToken(): Promise<boolean> {
   if (!refreshing) {
     refreshing = (async () => {
       try {
-        const res = await send('POST', '/api/v1/auth/refresh', { noRefresh: true });
+        let res = await send('POST', '/api/v1/auth/refresh', { noRefresh: true });
+        if (res.status === 401) {
+          // Refresh tokens are single-use. Another tab of the same browser may have just used the
+          // cookie we sent; its response has put the new cookie in the shared jar, so try once more.
+          await new Promise((r) => setTimeout(r, 400));
+          res = await send('POST', '/api/v1/auth/refresh', { noRefresh: true });
+        }
         if (!res.ok) {
           accessToken = null;
           return false;
@@ -137,6 +143,19 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** Download a file the API serves (e.g. a CSV) and save it under the given name. */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  let res = await send('GET', path, {});
+  if (res.status === 401 && accessToken !== null && (await refreshAccessToken())) res = await send('GET', path, {});
+  if (!res.ok) throw await toError(res);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 export const api = {

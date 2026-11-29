@@ -9,7 +9,8 @@ export function UsersPage() {
   const t = useT();
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
-  const [q, setQ] = useState('');
+  // ?q= opens the page searched (links from the activity log)
+  const [q, setQ] = useState(() => params.get('q') ?? '');
   const [page, setPage] = useState(0);
   const users = useUsers({ q: q || undefined, status: status || undefined, page });
   const [editing, setEditing] = useState<AdminUser | null>(null);
@@ -60,7 +61,10 @@ export function UsersPage() {
                   return (
                     <tr key={u.id}>
                       <td data-label={t('User')}><b>{u.name}</b><div className="small muted mono">{u.studentNo}</div></td>
-                      <td data-label={t('Status')}><Badge tone={s.tone}>{s.label}</Badge></td>
+                      <td data-label={t('Status')}>
+                        <Badge tone={s.tone}>{s.label}</Badge>
+                        <RosterHintText user={u} />
+                      </td>
                       <td data-label={t('Role')}>{role(u.role)}</td>
                       <td data-label={t('Lab')}>{u.lab?.name ?? <span className="subtle">—</span>}</td>
                       <td className="num" data-label={t('Credits')}>{fmt.credits(u.creditBalance)}</td>
@@ -95,9 +99,21 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
   const [st, setSt] = useState<UserStatus>(user.status ?? 'ACTIVE');
   const [temp, setTemp] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const keys = ['users', 'labs'];
+  const [start, setStart] = useState('');
+  const startN = start.trim() === '' ? 0 : Number(start);
+  const startValid = Number.isFinite(startN) && startN >= 0;
+  const keys = ['users', 'labs', 'credits'];
 
-  const approve = () => run(() => api.post(`/api/v1/admin/users/${user.id}/approve`, { role: r, labId: labId ? Number(labId) : null }), t('Approved {id}.', { id: user.studentNo }), keys).then((ok) => ok !== undefined && onClose());
+  const approve = () =>
+    run(
+      async () => {
+        await api.post(`/api/v1/admin/users/${user.id}/approve`, { role: r, labId: labId ? Number(labId) : null });
+        if (startN > 0) await api.post('/api/v1/admin/credits/grants', { userIds: [user.id], type: 'GRANT', amount: startN, memo: 'Starting credits' });
+        return true;
+      },
+      startN > 0 ? t('Approved {id} with {n} starting credits.', { id: user.studentNo ?? '', n: fmt.credits(startN) }) : t('Approved {id}.', { id: user.studentNo }),
+      keys,
+    ).then((ok) => ok !== undefined && onClose());
   const save = () => run(() => api.patch(`/api/v1/admin/users/${user.id}`, { role: r, labId: labId ? Number(labId) : null, status: st }), t('Saved.'), keys).then((ok) => ok !== undefined && onClose());
   const reset = async () => {
     const res = await run(() => api.post<{ temporaryPassword?: string }>(`/api/v1/admin/users/${user.id}/reset-password`), t('Password reset.'), keys);
@@ -114,7 +130,7 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
         pending ? (
           <>
             <button type="button" className="btn btn-danger-outline" onClick={remove} disabled={busy}>{t('Decline')}</button>
-            <button type="button" className="btn btn-primary" onClick={approve} disabled={busy}>{t('Approve')}</button>
+            <button type="button" className="btn btn-primary" onClick={approve} disabled={busy || !startValid}>{t('Approve')}</button>
           </>
         ) : (
           <>
@@ -126,6 +142,18 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
     >
       <div className="stack">
         {pending && <p className="muted">{t('Student ID {id}, requested {when}. Declining deletes the request.', { id: user.studentNo, when: fmt.relative(user.createdAt) })}</p>}
+        {pending && user.rosterHint && (
+          <Alert tone={user.rosterHint.status === 'MATCH' ? 'ok' : 'info'}>
+            <RosterHintText user={user} />
+          </Alert>
+        )}
+        {!pending && user.approval && (
+          <p className="small muted">
+            {user.approval.via
+              ? t('Approved automatically on {when} because the student ID and name are on the roster “{roster}”.', { when: fmt.dateTime(user.approval.at), roster: user.approval.via })
+              : t('Approved by {who} on {when}.', { who: user.approval.by ?? '—', when: fmt.dateTime(user.approval.at) })}
+          </p>
+        )}
         <div className="grid-2">
           <Field label={t('Role')} htmlFor="u-role" help={r === 'STUDENT' ? t('Students see course tiers only and run one instance at a time.') : undefined}>
             <select id="u-role" className="select" value={r} onChange={(e) => setR(e.target.value as Role)}>
@@ -140,6 +168,16 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
               {(labs.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </Field>
+          {pending && (
+            <Field
+              label={t('Starting credits (optional)')}
+              htmlFor="u-start"
+              error={startValid ? undefined : t('Enter zero or a positive number.')}
+              help={t('Granted right after approval; the user sees it as “Starting credits” in their history. Without credits the balance goes below zero as they use instances.')}
+            >
+              <input id="u-start" type="number" min={0} step={1} inputMode="decimal" className="input" placeholder="0" value={start} onChange={(e) => setStart(e.target.value)} />
+            </Field>
+          )}
           {!pending && (
             <Field label={t('Status')} htmlFor="u-status" help={st === 'DISABLED' ? t('A disabled user cannot sign in. Running instances are not stopped automatically.') : undefined}>
               <select id="u-status" className="select" value={st} onChange={(e) => setSt(e.target.value as UserStatus)}>
@@ -164,6 +202,17 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
                 <CopyBox text={temp} />
               </Alert>
             )}
+            {user.twoFactorEnabled && (
+              <div className="row-between">
+                <div>
+                  <b>{t('Reset two-step sign-in')}</b>
+                  <p className="small muted">{t('For someone who lost both the phone and the recovery codes. Check who you are talking to first; they can set it up again after signing in with the password.')}</p>
+                </div>
+                <button type="button" className="btn" onClick={() => run(() => api.post(`/api/v1/admin/users/${user.id}/2fa/reset`), t('Two-step sign-in turned off for {id}.', { id: user.studentNo ?? '' }), keys)} disabled={busy}>
+                  {t('Reset')}
+                </button>
+              </div>
+            )}
             <div className="row-between">
               <div>
                 <b>{t('Delete account')}</b>
@@ -180,4 +229,20 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
       </div>
     </Modal>
   );
+}
+
+/** Why a waiting request was not approved by a roster (or that it can be now). */
+function RosterHintText({ user }: { user: AdminUser }) {
+  const t = useT();
+  const h = user.rosterHint;
+  if (!h) return null;
+  const text =
+    h.status === 'MATCH'
+      ? t('On the roster “{r}”: can be approved with it (Sign-up rosters).', { r: h.rosterName ?? '' })
+      : h.status === 'NAME_MISMATCH'
+        ? t('Student ID is on “{r}”, but under another name.', { r: h.rosterName ?? '' })
+        : h.status === 'EXPIRED'
+          ? t('On “{r}”, which has ended.', { r: h.rosterName ?? '' })
+          : t('On “{r}”, but that entry was already used by another account.', { r: h.rosterName ?? '' });
+  return <div className="small" style={{ marginTop: 4, color: h.status === 'MATCH' ? 'var(--ok)' : 'var(--text-muted)' }}>{text}</div>;
 }

@@ -24,7 +24,10 @@ export function GettingStartedPage() {
         </Card>
         <Card title={t('3. Connect')}>
           <div className="stack-sm">
-            <p>{t('When the instance is running, connect from a terminal:')}</p>
+            <p>
+              <b>{t('In the browser:')}</b> {t('open the running instance and choose “Open JupyterLab”. Notebooks, a terminal and a file browser, in your home.')}
+            </p>
+            <p>{t('Or from a terminal, with your SSH key:')}</p>
             <CopyBox text={`ssh ${user}@${host}`} />
             <p className="small muted">{t('A named instance adds its name: ssh {user}-lab3@{host}', { user, host })}</p>
           </div>

@@ -424,3 +424,50 @@ func TestHeartbeatCarriesHomeUsage(t *testing.T) {
 		t.Fatalf("beat = %+v", ib)
 	}
 }
+
+func TestResultMessage(t *testing.T) {
+	cases := []struct {
+		res  api.Result
+		want string
+	}{
+		{api.Result{Reason: api.EndCancelled}, ""},
+		{api.Result{Reason: api.EndHostOOM}, "host_oom"},
+		{api.Result{Reason: "start_failed", Detail: "sshd did not listen"}, "start_failed: sshd did not listen"},
+		{api.Result{Detail: "adopted"}, "adopted"},
+	}
+	for _, c := range cases {
+		if got := resultMessage(c.res); got != c.want {
+			t.Errorf("%+v: got %q want %q", c.res, got, c.want)
+		}
+	}
+}
+
+func TestPassesTheNotebookOnlyWithPathPortAndToken(t *testing.T) {
+	f := newFixture(t)
+	f.be.statusFn = func(id int64, r StatusReport) (*StatusReply, error) {
+		return &StatusReply{InstanceID: id, Status: r.Status, VRAMLimitMiB: 3792, TunnelPort: 20041, NotebookTunnelPort: 30041}, nil
+	}
+	in := waitingInstance(41)
+	in.Spec.Notebook = &NotebookRef{BasePath: "/i/41/"}
+	f.be.sync.Instances = []SyncInstance{in}
+	out := f.round(f.snapshot())
+	if len(out.Commands) != 1 {
+		t.Fatalf("commands %+v", out.Commands)
+	}
+	nb := out.Commands[0].Create.Notebook
+	if nb == nil || nb.BasePath != "/i/41/" || nb.TunnelRemotePort != 30041 {
+		t.Fatalf("notebook %+v", nb)
+	}
+
+	// No token: SSH only.
+	g := newFixture(t)
+	g.be.statusFn = f.be.statusFn
+	in2 := waitingInstance(42)
+	in2.Spec.Notebook = &NotebookRef{BasePath: "/i/42/"}
+	in2.Spec.Env = nil
+	g.be.sync.Instances = []SyncInstance{in2}
+	out = g.round(g.snapshot())
+	if len(out.Commands) != 1 || out.Commands[0].Create.Notebook != nil {
+		t.Fatalf("notebook without a token: %+v", out.Commands)
+	}
+}

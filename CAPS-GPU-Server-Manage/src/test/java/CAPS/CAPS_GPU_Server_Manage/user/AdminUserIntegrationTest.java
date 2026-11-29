@@ -215,7 +215,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("NOT_FOUND"));
 		mockMvc.perform(json(post("/api/v1/auth/signup"),
-				Map.of("studentNo", "delpend01", "name", "다시 신청", "password", PASSWORD)))
+				Map.of("studentNo", "delpend01", "name", "다시 신청", "password", PASSWORD, "consent", true)))
 				.andExpect(status().isCreated());
 
 		// 로그인과 SSH 키가 있던 계정: 둘 다 함께 삭제되고, 이미 발급된 토큰은 사용할 수 없다

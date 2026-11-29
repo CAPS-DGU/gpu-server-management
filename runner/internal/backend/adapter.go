@@ -270,7 +270,7 @@ func (a *Adapter) translate(res api.Result, snap api.Snapshot, startedAt time.Ti
 	if at.IsZero() {
 		at = a.d.Now()
 	}
-	msg := clip(strings.TrimSpace(res.Reason + ": " + res.Detail))
+	msg := resultMessage(res)
 	switch res.Phase {
 	case api.PhaseReady:
 		if !startedAt.IsZero() {
@@ -308,6 +308,22 @@ func (a *Adapter) translate(res api.Result, snap api.Snapshot, startedAt time.Ti
 	}
 	// accepted, done: nothing to tell the backend.
 	return nil
+}
+
+// resultMessage is the detail sent with a status report: the runner's
+// reason and detail, or nothing for an ordinary stop the user or an admin
+// asked for (the backend already records why).
+func resultMessage(res api.Result) string {
+	if res.Reason == api.EndCancelled && strings.TrimSpace(res.Detail) == "" {
+		return ""
+	}
+	parts := []string{}
+	for _, p := range []string{res.Reason, strings.TrimSpace(res.Detail)} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	return clip(strings.Join(parts, ": "))
 }
 
 func clip(s string) string {
@@ -516,7 +532,7 @@ func (a *Adapter) plan(ctx context.Context, snap api.Snapshot, self *SyncNode, d
 		case in.Status == StatusProvisioning && !isLive && !isKnown && !requests[sid]:
 			// Claimed but never handed to the runner (e.g. a restart in
 			// between): create it now with the values recorded at the claim.
-			if c, ok := a.createCommand(in, self, in.Placement.GPUIndex, in.Spec.VRAMLimitMiB, in.TunnelPort, in.Spec.ComputeLimitPct, snap); ok {
+			if c, ok := a.createCommand(in, self, in.Placement.GPUIndex, in.Spec.VRAMLimitMiB, in.TunnelPort, in.NotebookTunnelPort, in.Spec.ComputeLimitPct, snap); ok {
 				cmds = append(cmds, c)
 			}
 		case in.Status == StatusRunning && !isLive && !isKnown:
@@ -629,7 +645,7 @@ func (a *Adapter) claim(ctx context.Context, snap api.Snapshot, self *SyncNode, 
 				a.d.Log.Info("claim not taken", "instance", in.InstanceID, "gpu", g.Index, "err", err)
 				break
 			}
-			c, ok := a.createCommand(in, self, g.Index, reply.VRAMLimitMiB, reply.TunnelPort, reply.ComputeLimitPct, snap)
+			c, ok := a.createCommand(in, self, g.Index, reply.VRAMLimitMiB, reply.TunnelPort, reply.NotebookTunnelPort, reply.ComputeLimitPct, snap)
 			if !ok {
 				break
 			}
@@ -644,7 +660,7 @@ func (a *Adapter) claim(ctx context.Context, snap api.Snapshot, self *SyncNode, 
 	return cmds
 }
 
-func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndex int, limitMiB int64, tunnelPort, computePct int,
+func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndex int, limitMiB int64, tunnelPort, nbTunnelPort, computePct int,
 	snap api.Snapshot) (api.Command, bool) {
 	var uuid string
 	for _, d := range snap.Devices {
@@ -672,6 +688,11 @@ func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndex int, l
 	}
 	if h := in.Spec.Home; h != nil && a.d.Homes != nil {
 		cs.Home = &api.HomeSpec{Name: h.Name, SizeGB: h.SizeGB}
+	}
+	// A notebook needs its path, its tunnel port and the token; without all
+	// three the instance starts with SSH only.
+	if nb := in.Spec.Notebook; nb != nil && nbTunnelPort > 0 && in.Spec.Env["JUPYTER_TOKEN"] != "" {
+		cs.Notebook = &api.NotebookSpec{BasePath: nb.BasePath, TunnelRemotePort: nbTunnelPort}
 	}
 	return api.Command{RequestID: sid, Type: api.CmdCreate, Create: cs}, true
 }

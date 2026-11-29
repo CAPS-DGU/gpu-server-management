@@ -52,7 +52,7 @@ export function HomesPage() {
                 <tr>
                   <th>{t('Home')}</th>
                   <th>{t('Used')}</th>
-                  <th>{t('Size')}</th>
+                  <th>{t('Quota')}</th>
                   <th>{t('Last used')}</th>
                   <th>{t('Status')}</th>
                   <th className="actions">
@@ -81,7 +81,7 @@ export function HomesPage() {
                         </span>
                       )}
                     </td>
-                    <td className="num" data-label={t('Size')}>
+                    <td className="num" data-label={t('Quota')}>
                       {fmt.gb(h.sizeGb)}
                     </td>
                     <td data-label={t('Last used')} title={fmt.dateTime(h.lastUsedAt)}>

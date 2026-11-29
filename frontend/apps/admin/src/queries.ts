@@ -11,6 +11,7 @@ import {
   type Home,
   type ImageResponse,
   type Lab,
+  type Notice,
   type NodeResponse,
   type Page,
 } from '@caps/shared';
@@ -53,3 +54,5 @@ export function useInvalidate() {
   const qc = useQueryClient();
   return (...keys: string[]) => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 }
+
+export const useNotices = () => useQuery({ queryKey: ['notices'], queryFn: () => api.get<Notice[]>('/api/v1/admin/notices'), refetchInterval: 30000 });

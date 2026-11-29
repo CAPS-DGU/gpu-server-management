@@ -128,6 +128,10 @@ public class Instance {
 	@Column(name = "tunnel_port")
 	private Integer tunnelPort;
 
+	/** JupyterLab의 역방향 터널 포트(EC2 루프백). 노트북을 켠 인스턴스가 배치될 때 정해지고, 노트북 프록시가 이 포트로 보낸다 */
+	@Column(name = "notebook_tunnel_port")
+	private Integer notebookTunnelPort;
+
 	/** 호스트 NVML로 잰 GPU 메모리 사용량과 최댓값(MiB). Runner가 하트비트로 알린다 */
 	@Column(name = "vram_used_mib")
 	private Integer vramUsedMib;
@@ -197,6 +201,7 @@ public class Instance {
 				vramLimitMib = placement.vramLimitMib();
 				computeLimitPct = placement.computeLimitPct();
 				tunnelPort = placement.tunnelPort();
+				notebookTunnelPort = placement.notebookTunnelPort();
 			}
 			case RUNNING -> {
 				accessInfo = transition.accessInfo();

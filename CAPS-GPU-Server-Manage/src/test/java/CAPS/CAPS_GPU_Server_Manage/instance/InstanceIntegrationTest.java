@@ -332,7 +332,21 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		call(researcher, get(INSTANCES + "/{id}", first))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.sshCommand").value("ssh instcount@gpu.test.example"))
-				.andExpect(jsonPath("$.connection.jupyterUrl").isNotEmpty());
+				.andExpect(jsonPath("$.connection.sshConfig").isNotEmpty())
+				// 노트북 주소는 노트북 터널이 있는 인스턴스에만 있다(NotebookIntegrationTest). 이 인스턴스는 터널 없이 넣었다
+				.andExpect(jsonPath("$.connection.jupyterUrl").doesNotExist());
+		// GPU 서버가 제때 보고하면 true, 연락이 끊기면 false(인스턴스 상태는 그대로)
+		setHeartbeatSecondsAgo(stage.nodeId(), 1);
+		call(researcher, get(INSTANCES + "/{id}", first))
+				.andExpect(jsonPath("$.serverResponding").value(true))
+				.andExpect(jsonPath("$.serverLastSeenAt").isNotEmpty());
+		setHeartbeatSecondsAgo(stage.nodeId(), 3600);
+		call(researcher, get(INSTANCES + "/{id}", first))
+				.andExpect(jsonPath("$.status").value("RUNNING"))
+				.andExpect(jsonPath("$.serverResponding").value(false));
+		call(researcher, get(INSTANCES).param("scope", "active"))
+				.andExpect(jsonPath("$.content[?(@.id == " + first + ")].serverResponding").value(contains(false)));
+		setHeartbeatSecondsAgo(stage.nodeId(), 1);
 		call(admin, get(INSTANCES + "/{id}", first))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("RUNNING"))

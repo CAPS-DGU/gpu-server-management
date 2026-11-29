@@ -1,0 +1,18 @@
+# 릴리스 이미지(GHCR)로 돌릴 때 compose.yaml 위에 겹치는 설정.
+# deploy.sh가 .env에 COMPOSE_FILE=compose.yaml:compose.release.yaml 과 VERSION=<버전> 을 적으므로,
+# 그 뒤로는 이 폴더의 모든 docker compose 명령(backup.sh, restore.sh 포함)이 릴리스 이미지를 쓴다.
+#   backend  ghcr.io/caps-dgu/gpu-server-management/backend:<버전>
+#   web      ghcr.io/caps-dgu/gpu-server-management/web:<버전>  (두 콘솔과 Caddyfile이 이미지 안에 있다)
+#   tunnel   ghcr.io/caps-dgu/gpu-server-management/tunnel:<버전>
+services:
+  backend:
+    image: ${IMAGE_PREFIX:-ghcr.io/caps-dgu/gpu-server-management}/backend:${VERSION:?VERSION}
+  web:
+    image: ${IMAGE_PREFIX:-ghcr.io/caps-dgu/gpu-server-management}/web:${VERSION:?VERSION}
+    # www/와 caddy/를 묶지 않는다(이미지 안의 것을 쓴다). 인증서는 볼륨에 남는다
+    volumes: !override
+      - caddy-data:/data
+      - caddy-config:/config
+  tunnel:
+    build: !reset null
+    image: ${IMAGE_PREFIX:-ghcr.io/caps-dgu/gpu-server-management}/tunnel:${VERSION:?VERSION}

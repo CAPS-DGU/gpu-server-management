@@ -1,7 +1,8 @@
-import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
-import { Shell, UserMenu, fmt, role, useAuth, useT } from '@caps/shared';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Activity, Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
+import { NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
+import { HelpButton } from './help';
 
 export function ConsoleLayout() {
   const t = useT();
@@ -10,6 +11,8 @@ export function ConsoleLayout() {
   const credits = useCredits();
   const notifications = useNotifications(0, true);
   const unread = notifications.data?.unreadCount ?? 0;
+  const status = useServiceStatus();
+  const location = useLocation();
 
   const sections = [
     {
@@ -22,7 +25,10 @@ export function ConsoleLayout() {
     },
     {
       title: t('Help'),
-      items: [{ to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> }],
+      items: [
+        { to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> },
+        { to: '/status', label: t('Service status'), icon: <Activity size={17} aria-hidden="true" /> },
+      ],
     },
   ];
 
@@ -32,11 +38,18 @@ export function ConsoleLayout() {
       footer={t('Dongguk University · CSE GPU sharing')}
       topbar={
         <>
-          <Link to="/credits" className="btn btn-ghost" title={t('Credit balance')}>
+          <Link
+            to="/credits"
+            className="btn btn-ghost"
+            title={(credits.data?.balance ?? 0) < 0 ? t('Credit balance: below zero. See Credits for what this means.') : t('Credit balance')}
+          >
             <Coins size={16} aria-hidden="true" />
-            <span className="num">{credits.data ? fmt.credits(credits.data.balance) : '—'}</span>
+            <span className="num" style={(credits.data?.balance ?? 0) < 0 ? { color: 'var(--warn)' } : undefined}>
+              {credits.data ? fmt.credits(credits.data.balance) : '—'}
+            </span>
             <span className="muted hide-sm">{t('credits')}</span>
           </Link>
+          <HelpButton />
           <Link to="/notifications" className="btn btn-ghost btn-icon" aria-label={unread ? t('Notifications, {n} unread', { n: unread }) : t('Notifications')} style={{ position: 'relative' }}>
             <Bell size={17} aria-hidden="true" />
             {unread > 0 && (
@@ -61,6 +74,8 @@ export function ConsoleLayout() {
         </>
       }
     >
+      {/* The status page lists the same things itself */}
+      {location.pathname !== '/status' && <NoticeBanners status={status.data} />}
       <Outlet />
     </Shell>
   );

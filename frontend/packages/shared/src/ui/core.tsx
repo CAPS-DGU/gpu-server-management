@@ -124,9 +124,10 @@ export function CopyBox({ text, label, multiline }: { text: string; label?: stri
   );
 }
 
-export function Meter({ value, max, tone, label }: { value: number; max: number; tone?: 'ok' | 'warn' | 'danger'; label?: string }) {
+/** Bar meter. Without a tone it turns amber/red near full; tone "accent" keeps it neutral (no warning meaning). */
+export function Meter({ value, max, tone, label }: { value: number; max: number; tone?: 'ok' | 'warn' | 'danger' | 'accent'; label?: string }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
-  const auto = tone ?? (pct >= 97 ? 'danger' : pct >= 90 ? 'warn' : undefined);
+  const auto = tone === 'accent' ? undefined : tone ?? (pct >= 97 ? 'danger' : pct >= 90 ? 'warn' : undefined);
   return (
     <div className={`meter${auto ? ` ${auto}` : ''}`} role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-label={label}>
       <span style={{ width: `${pct}%` }} />
@@ -150,6 +151,7 @@ export function useFieldId() {
 
 /** Modal dialog with focus on open and Escape to close. */
 export function Modal({ title, children, footer, onClose, wide }: { title: ReactNode; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -168,7 +170,7 @@ export function Modal({ title, children, footer, onClose, wide }: { title: React
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="row-between">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Close" data-close>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label={t('Close')} data-close>
             <X size={16} aria-hidden="true" />
           </button>
         </header>

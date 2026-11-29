@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -32,6 +33,9 @@ import tools.jackson.databind.ObjectMapper;
  * .env 파일이나 로컬 DB는 필요 없고, Docker만 실행 중이면 된다.
  * DB, Redis, 애플리케이션은 한 번만 시작하고 모든 테스트 클래스가 함께 사용한다. 그래서 테스트마다 다른 학번으로 계정을 만든다.
  */
+// 사람 확인은 CaptchaIntegrationTest에서만 켠다(다른 테스트는 가입과 로그인 실패를 그대로 시험한다). 하위 클래스의 @TestPropertySource가 이 값을 덮는다
+@TestPropertySource(properties = { "app.captcha.signup=false", "app.captcha.failures-before-login=1000",
+		"app.captcha.failures-before-login-per-ip=1000" })
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class IntegrationTestSupport {
@@ -94,7 +98,11 @@ public abstract class IntegrationTestSupport {
 	@DynamicPropertySource
 	static void accessHost(DynamicPropertyRegistry registry) {
 		registry.add("app.access.host", () -> "gpu.test.example");
+		registry.add("app.notebook.host", () -> NOTEBOOK_HOST);
 	}
+
+	/** 노트북 프록시의 호스트. 설정되어 있으므로 노트북을 켠 인스턴스는 배치될 때 노트북 터널 포트를 받는다 */
+	protected static final String NOTEBOOK_HOST = "nb.test.example";
 
 	@Autowired
 	protected MockMvc mockMvc;

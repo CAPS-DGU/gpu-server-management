@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginRequest;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginResponse;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.LoginResult;
+import CAPS.CAPS_GPU_Server_Manage.twofactor.dto.TwoFactorDtos;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.RefreshResult;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.SignupRequest;
 import CAPS.CAPS_GPU_Server_Manage.auth.dto.SignupResponse;
@@ -61,7 +62,24 @@ public class AuthController {
 	@PostMapping("/login")
 	public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request,
 			HttpServletRequest httpRequest) {
-		LoginResult result = authService.login(request, httpRequest.getRemoteAddr());
+		return withCookie(authService.login(request, httpRequest.getRemoteAddr()));
+	}
+
+	@Operation(operationId = "loginSecondStep", summary = "로그인 2단계", description = """
+			2단계 로그인을 켠 계정의 로그인을 끝낸다. 로그인 응답의 `twoFactorChallenge`와 인증 앱의 6자리 코드(또는 복구 코드)를 보낸다.
+			응답은 로그인과 같다. 코드가 틀리면 `400 TWO_FACTOR_CODE_INVALID`, challenge가 없거나 만료됐거나 5번 틀렸으면
+			`400 TWO_FACTOR_CHALLENGE_EXPIRED`(처음부터 다시 로그인).""")
+	@ApiErrors({ ErrorCode.TWO_FACTOR_CODE_INVALID, ErrorCode.TWO_FACTOR_CHALLENGE_EXPIRED, ErrorCode.ACCOUNT_DISABLED })
+	@PostMapping("/login/2fa")
+	public ResponseEntity<LoginResponse> loginSecondStep(@Valid @RequestBody TwoFactorDtos.SecondStep request) {
+		return withCookie(authService.loginSecondStep(request.challenge(), request.code()));
+	}
+
+	/** 토큰을 발급한 로그인에만 리프레시 쿠키를 붙인다(2단계 로그인의 첫 단계에는 없다) */
+	private ResponseEntity<LoginResponse> withCookie(LoginResult result) {
+		if (result.refreshToken() == null) {
+			return ResponseEntity.ok(result.body());
+		}
 		return ResponseEntity.ok()
 				.header(HttpHeaders.SET_COOKIE, refreshCookie.issue(result.refreshToken()).toString())
 				.body(result.body());

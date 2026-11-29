@@ -443,6 +443,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 공지 목록
+         * @description 최근 100개. 시작 시각이 늦은 것부터.
+         */
+        get: operations["adminListNotices"];
+        put?: never;
+        /**
+         * 공지 쓰기
+         * @description 점검은 끝 시각이 필요하다. 시작 시각이 없으면 지금 게시한다.
+         */
+        post: operations["adminCreateNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 공지 삭제 */
+        delete: operations["adminDeleteNotice"];
+        options?: never;
+        head?: never;
+        /**
+         * 공지 수정
+         * @description 제목, 내용, 시작·끝 시각을 바꾼다. 종류는 바꿀 수 없다.
+         */
+        patch: operations["adminUpdateNotice"];
+        trace?: never;
+    };
+    "/api/v1/admin/notices/{noticeId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 장애 해결 표시
+         * @description `resolved=false`면 해결을 취소한다. 장애 공지만 된다.
+         */
+        post: operations["adminResolveNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 기간 사용 보고서
+         * @description 기간(서울 시간, 양 끝 포함, 최대 400일)과 실행 시간이 겹치는 인스턴스별 사용 시간·크레딧과, 자리를 내주는 카드별 등록·끊김 시간,
+         *     자리가 없어 시작하지 못한 요청 수를 돌려준다. 학과 회의나 연구실 보고에 쓰는 사용 현황 화면의 원자료다.
+         *     기간이 잘못되었으면 `400 VALIDATION_FAILED`.
+         */
+        get: operations["getUsageReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rosters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 가입 명단 목록
+         * @description 최근에 만든 명단부터 반환한다.
+         */
+        get: operations["listRosters"];
+        put?: never;
+        /**
+         * 가입 명단 만들기
+         * @description 명단에 있는 학번(과 이름)으로 가입하면 관리자를 기다리지 않고 명단의 역할, 소속, 시작 크레딧으로 승인한다.
+         *     학번 형식이 아닌 행이 있으면 `400 VALIDATION_FAILED`(처음 몇 개를 메시지에 보여 준다).
+         */
+        post: operations["createRoster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rosters/{rosterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 가입 명단 삭제
+         * @description 이미 승인된 계정은 그대로 두고, 승인 경로(명단 이름)도 남는다.
+         */
+        delete: operations["deleteRoster"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rosters/{rosterId}/approve-waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 명단에 있는 대기 계정 승인
+         * @description 명단을 올리기 전에 가입해 승인을 기다리는 계정 중 이 명단과 맞는(학번, 이름) 계정을 모두 명단의 조건으로 승인한다.
+         *     기한이 지난 명단이면 `400`.
+         */
+        post: operations["approveWaitingOnRoster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rosters/{rosterId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 가입 명단의 사람들
+         * @description 학번순. 가입해 승인된 사람은 그 계정이 함께 나온다.
+         */
+        get: operations["listRosterEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rosters/{rosterId}/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 가입 명단의 반 보기(CSV)
+         * @description 학번, 명단의 이름, 가입 여부, 계정 이름, 활성 인스턴스, 명단을 만든 뒤의 사용 시간과 쓴 크레딧. 엑셀에서 바로 열리도록 UTF-8 BOM이 붙어 있다.
+         */
+        get: operations["exportRoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tiers": {
         parameters: {
             query?: never;
@@ -540,6 +733,26 @@ export interface paths {
         patch: operations["adminUpdateUser"];
         trace?: never;
     };
+    "/api/v1/admin/users/{userId}/2fa/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 사용자의 2단계 로그인 초기화(관리자)
+         * @description 인증 앱과 복구 코드를 모두 잃은 사용자를 위해 2단계 로그인을 끈다. 본인 확인은 관리자가 따로 한다.
+         */
+        post: operations["resetUserTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{userId}/approve": {
         parameters: {
             query?: never;
@@ -582,6 +795,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/captcha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 사람 확인 문제
+         * @description 작업 증명 문제. 0 이상 `maxNumber` 미만의 수 n 중 SHA-256(`salt` + n)의 16진수가 `challenge`와 같은 n을 찾아,
+         *     `{salt, number, expires, signature}`를 가입 신청(`captcha`)이나 로그인(`captcha`)에 넣는다. 답은 한 번만 쓸 수 있고 `expires`(초)까지 유효하다.
+         */
+        get: operations["captchaChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -600,6 +834,28 @@ export interface paths {
          *     - 같은 계정으로 15분 안에 비밀번호를 10번 틀리면 최대 15분 동안 `429`를 반환한다. 그동안에는 올바른 비밀번호도 거절한다.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login/2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 로그인 2단계
+         * @description 2단계 로그인을 켠 계정의 로그인을 끝낸다. 로그인 응답의 `twoFactorChallenge`와 인증 앱의 6자리 코드(또는 복구 코드)를 보낸다.
+         *     응답은 로그인과 같다. 코드가 틀리면 `400 TWO_FACTOR_CODE_INVALID`, challenge가 없거나 만료됐거나 5번 틀렸으면
+         *     `400 TWO_FACTOR_CHALLENGE_EXPIRED`(처음부터 다시 로그인).
+         */
+        post: operations["loginSecondStep"];
         delete?: never;
         options?: never;
         head?: never;
@@ -768,6 +1024,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instances/{instanceId}/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 브라우저에서 JupyterLab 열기
+         * @description 일회용 입장권이 붙은 노트북 주소를 반환한다. 화면은 이 주소를 새 탭에서 연다. 입장권은 한 번만, 짧은 시간 안에 쓸 수 있다.
+         *     자기 인스턴스만 열 수 있다(관리자도 다른 사용자의 노트북은 열 수 없다). 다른 사용자의 인스턴스에는 `404`를 반환한다.
+         *     실행 중이 아니거나 노트북이 없는 인스턴스, 노트북 기능을 설정하지 않은 서버에서는 `409 NOTEBOOK_UNAVAILABLE`을 반환한다.
+         *     `target`이 `tensorboard`이면 입장한 뒤 JupyterLab 대신 TensorBoard(`proxy/6006/`)로 간다. TensorBoard는 사용자가 인스턴스에서 먼저 실행해 두어야 한다.
+         */
+        post: operations["openNotebook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -808,6 +1087,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 서비스 상태와 공지
+         * @description GPU 서버가 몇 대 응답하는지와 지금 보이는 공지(장애, 점검, 안내)를 돌려준다. 로그인 화면에서도 쓰므로 토큰 없이 호출한다.
+         */
+        get: operations["getServiceStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tiers": {
         parameters: {
             query?: never;
@@ -842,6 +1141,103 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 2단계 로그인 상태 */
+        get: operations["getTwoFactor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 2단계 로그인 끄기
+         * @description 현재 비밀번호로 확인한다. 2단계 로그인이 필수인 계정(설정이 켜진 서버의 관리자)은 끌 수 없다(`409 TWO_FACTOR_REQUIRED`).
+         */
+        post: operations["disableTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 2단계 로그인 켜기
+         * @description 설정 시작에서 받은 비밀 값으로 인증 앱이 만든 6자리 코드를 확인하고 켠다. 복구 코드 10개를 이번 한 번만 반환한다.
+         */
+        post: operations["enableTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 복구 코드 다시 만들기
+         * @description 현재 비밀번호로 확인하고, 쓰지 않은 복구 코드를 모두 지운 뒤 새 복구 코드 10개를 반환한다.
+         */
+        post: operations["regenerateRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/2fa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 2단계 로그인 설정 시작
+         * @description 인증 앱에 넣을 비밀 값과 QR 코드용 주소를 반환한다. 10분 안에 인증 앱의 코드로 `enable`을 호출하면 켜진다.
+         */
+        post: operations["setupTwoFactor"];
         delete?: never;
         options?: never;
         head?: never;
@@ -988,6 +1384,30 @@ export interface paths {
         post?: never;
         /** SSH 키 삭제 */
         delete: operations["deleteMySshKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/gateway/notebook-auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 노트북 요청 인증
+         * @description 노트북 호스트에 온 요청 하나를 판정한다. 프록시는 원래 요청의 경로와 쿼리를 `X-Forwarded-Uri`로, 쿠키를 `Cookie`로 넘긴다.
+         *
+         *     - 허용: `200`과 `X-Nb-Upstream`(보낼 곳, EC2 루프백의 노트북 터널), `X-Nb-Token`(Jupyter 토큰). 프록시는 토큰을 `Authorization` 헤더로 붙여 보내며 브라우저에는 주지 않는다.
+         *     - 입장권(`?ticket=`)으로 들어옴: `302`와 이 인스턴스 경로에만 유효한 세션 쿠키, `Location`은 JupyterLab.
+         *     - 거절: `302`로 콘솔의 인스턴스 화면에 돌려보낸다(세션 없음, 다른 사람의 인스턴스, 실행 중이 아님).
+         */
+        get: operations["notebookAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1198,7 +1618,7 @@ export interface components {
         /**
          * @description 관리자 API의 인스턴스 응답. 소유자(`user`)와 인스턴스가 배치된 장비(`node`), 카드(`gpu`)를 포함한다.
          *     `node`, `gpu`, `vramLimitMib`(GPU 메모리 제한값)는 배치 전에는 `null`이다. `computeLimitPct`(연산 상한)는 배치 전이거나 연산 제한을 끈 티어면 `null`이다.
-         *     `endMessage`는 종료 사유의 상세다.
+         *     `endMessage`는 종료 사유의 상세다. `gpuMemory`는 Runner가 잰 GPU 메모리 사용량이며 보고된 적이 없으면 `null`이다.
          */
         AdminInstanceRow: {
             /** Format: int64 */
@@ -1216,6 +1636,7 @@ export interface components {
             vramLimitMib?: number;
             /** Format: int32 */
             computeLimitPct?: number;
+            gpuMemory?: components["schemas"]["GpuMemoryUsage"];
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -1250,6 +1671,10 @@ export interface components {
         /**
          * @description 관리자 API의 사용자 응답. `creditBalance`는 정산된 크레딧 잔액, `activeInstances`는 활성 인스턴스 수다.
          *     `lab`은 소속이 없으면, `lastLoginAt`은 로그인한 적이 없으면 `null`이다.
+         *     `approval`은 승인 기록이다(이 기능 전에 승인된 계정은 `null`). 명단으로 자동 승인했으면 `via`에 명단의 이름이 있고 `by`는 없다.
+         *     `rosterHint`는 승인 대기 계정에만 있으며, 이 학번이 가입 명단에 있는데 자동 승인되지 않은 이유를 알려 준다
+         *     (`MATCH`: 지금 승인할 수 있음, `NAME_MISMATCH`: 이름이 다름, `EXPIRED`: 명단 기간이 지남, `USED`: 그 항목을 이미 다른 계정이 씀).
+         *     `twoFactorEnabled`는 2단계 로그인을 켰는지다.
          */
         AdminUserResponse: {
             /** Format: int64 */
@@ -1266,6 +1691,9 @@ export interface components {
             lastLoginAt?: string;
             /** Format: date-time */
             createdAt?: string;
+            approval?: components["schemas"]["Approval"];
+            rosterHint?: components["schemas"]["RosterHint"];
+            twoFactorEnabled?: boolean;
         };
         /**
          * @description 오류 응답. `code`는 오류 코드, `message`는 사용자에게 보여 줄 수 있는 문장이다.
@@ -1273,9 +1701,15 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
+        };
+        Approval: {
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            via?: string;
         };
         /** @description 가입 승인 요청. 두 필드 모두 생략할 수 있다. 생략한 필드는 계정의 현재 값(가입 직후에는 수강생, 소속 없음)을 유지한다. */
         ApproveUserRequest: {
@@ -1326,6 +1760,16 @@ export interface components {
             recommendedMaxInstances?: number;
             gpus?: components["schemas"]["CalibratedGpu"][];
             error?: string;
+        };
+        Challenge: {
+            algorithm?: string;
+            challenge?: string;
+            salt?: string;
+            /** Format: int32 */
+            maxNumber?: number;
+            /** Format: int64 */
+            expires?: number;
+            signature?: string;
         };
         /** @description 비밀번호 변경 요청. 새 비밀번호는 8~72자이며 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수 없다. */
         ChangePasswordRequest: {
@@ -1482,6 +1926,10 @@ export interface components {
          * @enum {string}
          */
         EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST";
+        Entry: {
+            studentNo: string;
+            name?: string;
+        };
         EventInstanceRef: {
             /** Format: int64 */
             id?: number;
@@ -1508,9 +1956,10 @@ export interface components {
          *     - `NODE_CONNECTED`: 등록되지 않은 서버가 처음 연결됨
          *     - `CREDIT_LOW`: 크레딧이 곧 소진됨
          *     - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
+         *     - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -1532,6 +1981,25 @@ export interface components {
          */
         GatewayRoutes: {
             routes?: components["schemas"]["GatewayRoute"][];
+        };
+        /**
+         * @description 카드 하나의 기간 안 용량. `seconds`는 기간 중 카드가 등록되어 있던 시간, `offlineSeconds`는 그중 장비의 보고가 끊겼던 시간
+         *     (NODE_OFFLINE 이벤트의 마지막 보고 시각부터 NODE_ONLINE까지).
+         */
+        GpuCapacity: {
+            /** Format: int64 */
+            id?: number;
+            model?: string;
+            /** Format: int32 */
+            deviceIndex?: number;
+            /** Format: int32 */
+            poolMib?: number;
+            server?: components["schemas"]["Ref"];
+            serverLab?: components["schemas"]["Ref"];
+            /** Format: int64 */
+            seconds?: number;
+            /** Format: int64 */
+            offlineSeconds?: number;
         };
         /**
          * @description 그래픽카드 한 장. 비율(%) 필드는 모두 이 카드의 풀(`poolMib`, 나눠 줄 수 있는 총량)을 100%로 계산한 값이다.
@@ -1580,6 +2048,19 @@ export interface components {
             computeLimitPct?: number;
             /** Format: int32 */
             computeBonusSlots?: number;
+        };
+        /**
+         * @description 인스턴스의 GPU 메모리 사용량(MiB). 컨테이너 안의 값이 아니라 장비의 Runner가 호스트 NVML로 잰 값이고, 하트비트(5초)마다 갱신된다.
+         *     `peakMib`는 실행을 시작한 뒤의 최댓값이다. `reportedAt`은 마지막으로 보고된 시각이다.
+         *     매우 짧게 잡았다 놓은 메모리는 측정 간격 사이에 지나가 최댓값에 잡히지 않을 수 있다.
+         */
+        GpuMemoryUsage: {
+            /** Format: int32 */
+            usedMib?: number;
+            /** Format: int32 */
+            peakMib?: number;
+            /** Format: date-time */
+            reportedAt?: string;
         };
         /** @description 카드 모델의 측정값. 인스턴스의 GPU 메모리 제한값은 `가용 크기 + lossMib`이고, 자리 하나의 필요량은 거기에 `marginMib`를 더한 값이다. */
         GpuModelConstants: {
@@ -1733,8 +2214,9 @@ export interface components {
         };
         /**
          * @description 실행 중인 인스턴스에 접속하는 방법. `sshCommand`는 접속 명령, `sshConfig`는 `~/.ssh/config`에 추가할 설정 예시, `scpExample`은 파일 복사 명령 예시다.
-         *     웹 도구의 주소(`jupyterUrl`, `tensorboardUrl`)는 꺼져 있는 도구의 것도 포함하므로, 켜져 있는지는 `tools`로 확인한다.
-         *     웹 도구 주소의 형식은 임시다. 웹 도구에 외부에서 접속하는 방식이 정해지면 바뀔 수 있다.
+         *     `jupyterUrl`은 노트북 프록시에서 이 인스턴스의 JupyterLab 주소, `tensorboardUrl`은 그 안의 TensorBoard 주소(`proxy/6006/`)다.
+         *     두 주소에는 토큰이 없다. 브라우저로 열려면 먼저 `POST /api/v1/instances/{id}/notebook`으로 일회용 입장권이 붙은 주소를 받는다.
+         *     노트북이 없는 인스턴스이거나 서버에 노트북 기능을 설정하지 않았으면 두 주소는 `null`이다.
          */
         InstanceConnection: {
             sshCommand?: string;
@@ -1747,7 +2229,10 @@ export interface components {
          * @description 인스턴스 상세. 요약 응답에 종료 사유의 상세(`endMessage`), 이미지, 디스크 할당량, 사용한 크레딧, 웹 도구, 접속 방법을 추가한 것이다.
          *     `accruedCredit`은 실행을 시작했고 아직 끝나지 않았으면 지금까지, 끝났으면 끝난 시각까지 사용한 크레딧이다.
          *     `sshCommand`와 `connection`은 실행 중인 인스턴스를 소유자가 조회할 때만 있고 그 밖에는 `null`이다.
+         *     `gpuMemory`는 실행 중인 인스턴스의 GPU 메모리 사용량(호스트 NVML 기준)이며, 끝났거나 보고된 적이 없으면 `null`이다.
          *     `endMessage`는 관리자에게는 항상 반환한다. 소유자에게는 관리자가 입력한 강제 종료 사유(`ADMIN_STOP`)와 시간 초과 안내(`RUNNER_TIMEOUT`)만 반환하고 그 밖의 사유에서는 `null`이다.
+         *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지다(장비 화면의 online과 같은 기준). 배치 전이거나 끝난 인스턴스는 `null`이다.
+         *     `false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
          */
         InstanceDetail: {
             /** Format: int64 */
@@ -1768,6 +2253,10 @@ export interface components {
             tools?: components["schemas"]["Tools"];
             sshCommand?: string;
             connection?: components["schemas"]["InstanceConnection"];
+            gpuMemory?: components["schemas"]["GpuMemoryUsage"];
+            serverResponding?: boolean;
+            /** Format: date-time */
+            serverLastSeenAt?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -1799,6 +2288,7 @@ export interface components {
          *     `usableMib`와 `creditPerHour`는 생성 시점에 고정된 값이다.
          *     `endReason`은 종료를 요청하기 전에는 `null`이다. `sshCommand`는 실행 중(`RUNNING`)일 때만 있다.
          *     `startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
+         *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
          */
         InstanceSummary: {
             /** Format: int64 */
@@ -1812,12 +2302,51 @@ export interface components {
             usableMib?: number;
             creditPerHour?: number;
             sshCommand?: string;
+            serverResponding?: boolean;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
             startedAt?: string;
             /** Format: date-time */
             endedAt?: string;
+        };
+        /**
+         * @description 인스턴스 하나의 기간 안 사용량. `seconds`는 기간 안에서 실행된 시간, `credits`는 그 시간에 해당하는 크레딧(시간당 요금 × 시간, 소수 둘째 자리).
+         *     `debitMib`는 카드의 풀에서 차지한 양(메모리 제한값 + 카드 모델의 여유분)이고, 카드 한 장 기준 사용량(GPU 시간)은 `debitMib / poolMib × 시간`이다.
+         */
+        InstanceUsage: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            sshUsername?: string;
+            status?: components["schemas"]["InstanceStatus"];
+            user?: components["schemas"]["UserRef"];
+            tier?: components["schemas"]["Ref"];
+            /** @description 실행한 장비. 배치되지 않았으면 null */
+            server?: components["schemas"]["Ref"];
+            /** @description 장비의 소유 연구실 */
+            serverLab?: components["schemas"]["Ref"];
+            /**
+             * Format: int64
+             * @description 실행한 카드
+             */
+            gpuId?: number;
+            /**
+             * Format: int32
+             * @description 카드의 풀
+             */
+            poolMib?: number;
+            /** Format: int32 */
+            debitMib?: number;
+            /** Format: int32 */
+            usableMib?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            seconds?: number;
+            credits?: number;
         };
         /** @description 연구실 추가, 이름 수정 요청. 이름은 50자 이하이며 앞뒤 공백은 제거하고 저장한다. */
         LabNameRequest: {
@@ -1842,13 +2371,26 @@ export interface components {
         LoginRequest: {
             studentNo: string;
             password: string;
+            captcha?: components["schemas"]["Solution"];
         };
-        /** @description 로그인 응답. `expiresIn`은 액세스 토큰의 유효 시간(초)이다. */
+        /**
+         * @description 로그인 응답. `expiresIn`은 액세스 토큰의 유효 시간(초)이다.
+         *     2단계 로그인을 켠 계정은 비밀번호가 맞아도 토큰 대신 `twoFactorChallenge`(일회용, 5분)만 받는다. 이 값과 인증 앱의 코드로
+         *     `POST /api/v1/auth/login/2fa`를 호출하면 로그인이 끝난다. 그때 `accessToken`과 `user`는 없고 `expiresIn`은 challenge의 유효 시간이다.
+         *     `twoFactorSetupRequired`가 `true`이면 2단계 로그인이 필수인데 아직 설정하지 않은 관리자이며, 설정하기 전에는 관리자 API를 쓸 수 없다.
+         */
         LoginResponse: {
             accessToken?: string;
             /** Format: int64 */
             expiresIn?: number;
             user?: components["schemas"]["UserSummary"];
+            twoFactorChallenge?: string;
+            twoFactorSetupRequired?: boolean;
+        };
+        /** @description 로그인 2단계. `challenge`는 로그인 응답의 `twoFactorChallenge`, `code`는 인증 앱의 6자리 코드나 복구 코드(`xxxx-xxxx`)다. */
+        LoginSecondStep: {
+            challenge: string;
+            code: string;
         };
         /**
          * @description 내 정보. `lab`은 소속 연구실이며 없으면 `null`이다.
@@ -1986,6 +2528,66 @@ export interface components {
          * @enum {string}
          */
         NodeStatus: "DISCOVERED" | "PENDING" | "READY" | "ACTIVE" | "DRAINING" | "CALIBRATION_FAILED";
+        NotStarted: {
+            tier?: components["schemas"]["Ref"];
+            /** Format: int64 */
+            count?: number;
+        };
+        /**
+         * @description 브라우저에서 JupyterLab을 여는 주소. `url`에는 일회용 입장권(`ticket`)이 붙어 있으며 `expiresAt`까지 한 번만 쓸 수 있다.
+         *     새 탭에서 이 주소를 열면 노트북 호스트가 이 인스턴스 경로에만 유효한 쿠키를 주고 JupyterLab으로 보낸다.
+         */
+        NotebookLink: {
+            url?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        /**
+         * @description 공지의 종류.
+         *     - `INCIDENT`: 장애. 해결할 때까지 보이고, 해결한 뒤 12시간 동안 '해결됨'으로 남는다
+         *     - `MAINTENANCE`: 점검. 시작 7일 전부터 끝날 때까지 보인다(끝 시각 필수)
+         *     - `INFO`: 안내. 시작부터 끝 시각(없으면 내릴 때)까지 보인다
+         * @enum {string}
+         */
+        NoticeKind: "INCIDENT" | "MAINTENANCE" | "INFO";
+        /**
+         * @description 공지 작성·수정. `kind`는 작성할 때만 쓰고 수정할 때는 무시한다. `startsAt`이 없으면 지금이다.
+         *     점검은 `endsAt`이 필요하고, `endsAt`은 `startsAt`보다 뒤여야 한다.
+         */
+        NoticeRequest: {
+            kind?: components["schemas"]["NoticeKind"];
+            title: string;
+            body?: string;
+            /** Format: date-time */
+            startsAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+        };
+        /** @description 공지. `stage`는 지금의 단계이고, `visible`은 지금 사용자에게 보이는지다(관리자 목록에서만 의미가 있다). */
+        NoticeResponse: {
+            /** Format: int64 */
+            id?: number;
+            kind?: components["schemas"]["NoticeKind"];
+            stage?: components["schemas"]["NoticeStage"];
+            visible?: boolean;
+            title?: string;
+            body?: string;
+            /** Format: date-time */
+            startsAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** @description 작성한 관리자 이름(관리자 목록에서만) */
+            createdBy?: string;
+        };
+        /**
+         * @description 공지의 지금 단계. `SCHEDULED`: 예정된 점검, `ONGOING`: 진행 중인 장애·점검이나 게시 중인 안내, `RESOLVED`: 해결된 장애
+         * @enum {string}
+         */
+        NoticeStage: "SCHEDULED" | "ONGOING" | "RESOLVED";
         /**
          * @description 내 알림 목록. 페이지 단위로 조회하는 목록의 형식에 읽지 않은 알림 수(`unreadCount`)를 추가한 것이다.
          *     `unreadCount`는 `unreadOnly`와 관계없이 읽지 않은 알림 전체의 수다.
@@ -2097,6 +2699,18 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        /** @description 페이지 단위로 조회하는 목록의 응답. `page`(0부터 시작)와 `size`는 실제로 적용한 값이다. */
+        PageResponseRosterEntryRow: {
+            content?: components["schemas"]["RosterEntryRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         PlacedGpu: {
             /** Format: int64 */
             id?: number;
@@ -2128,6 +2742,15 @@ export interface components {
         PutGpuTiersRequest: {
             tiers: components["schemas"]["TierSlots"][];
         };
+        /** @description 복구 코드. 이번 한 번만 보여 주며 서버에는 해시만 남는다. 각각 한 번씩 쓸 수 있다. */
+        RecoveryCodes: {
+            codes?: string[];
+        };
+        Ref: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+        };
         /** @description 장비 등록 요청. 이름은 50자 이하이며 앞뒤 공백은 제거하고 저장한다. `labId`는 소유 연구실이며 생략할 수 있다. */
         RegisterNodeRequest: {
             name: string;
@@ -2144,30 +2767,135 @@ export interface components {
          */
         Role: "STUDENT" | "RESEARCHER" | "ADMIN";
         /**
+         * @description 가입 명단의 한 사람. 이 명단으로 가입해 승인되었으면 `usedBy`(그 계정의 학번과 이름)와 `usedAt`이 있다.
+         *     `account`는 이 학번의 계정 상태다: `VIA_ROSTER`(이 명단으로 승인), `EXISTING`(명단과 상관없이 이미 있는 계정), `NONE`(계정 없음).
+         *     계정이 있으면 `usage`에 지금 활성 인스턴스 수, 명단을 만든 뒤 시작한 인스턴스의 실행 시간(시간), 쓴 크레딧이 있다.
+         */
+        RosterEntryRow: {
+            /** Format: int64 */
+            id?: number;
+            studentNo?: string;
+            name?: string;
+            usedBy?: components["schemas"]["UsedBy"];
+            /** Format: date-time */
+            usedAt?: string;
+            account?: string;
+            usage?: components["schemas"]["Usage"];
+        };
+        RosterHint: {
+            status?: string;
+            /** Format: int64 */
+            rosterId?: number;
+            rosterName?: string;
+        };
+        /**
+         * @description 가입 명단 만들기. 화면이 엑셀이나 CSV에서 읽은 행을 `entries`로 보낸다(파일은 보내지 않는다).
+         *     `studentNo`는 영문 소문자와 숫자 4~20자이며 대문자는 소문자로 바꿔 저장한다. 같은 학번이 여러 번 있으면 처음 것만 쓴다.
+         *     `name`이 있으면 가입할 때 이름도 맞아야 한다(공백과 대소문자 무시). `role`은 `STUDENT` 또는 `RESEARCHER`다.
+         *     `validUntil`은 그날까지(서울 시간) 자동 승인에 쓰며, 없으면 기한이 없다. `startingCredits`는 승인할 때 주는 크레딧이다.
+         */
+        RosterRequest: {
+            name: string;
+            note?: string;
+            role: components["schemas"]["Role"];
+            /** Format: int64 */
+            labId?: number;
+            startingCredits?: number;
+            /** Format: date */
+            validUntil?: string;
+            entries: components["schemas"]["Entry"][];
+        };
+        /**
+         * @description 가입 명단. `entries`는 명단의 사람 수, `used`는 그중 가입해 승인된 수, `waiting`은 지금 승인 대기 중이면서 이 명단과 맞는 계정 수다
+         *     (명단을 올리기 전에 가입한 사람들 — `POST /api/v1/admin/rosters/{id}/approve-waiting`으로 한 번에 승인한다).
+         *     `active`는 오늘 자동 승인에 쓰이는지(기한 안인지)다.
+         */
+        RosterResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            note?: string;
+            role?: components["schemas"]["Role"];
+            lab?: components["schemas"]["LabRef"];
+            startingCredits?: number;
+            /** Format: date */
+            validUntil?: string;
+            active?: boolean;
+            /** Format: int64 */
+            entries?: number;
+            /** Format: int64 */
+            used?: number;
+            /** Format: int64 */
+            waiting?: number;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        /**
+         * @description `total`: 운영 중이거나 점검 모드인 서버, `online`: 그중 보고가 들어오는 서버, `maintenance`: 점검 모드(새 인스턴스를 받지 않음),
+         *     `offlineSince`: 보고가 끊긴 서버 중 가장 먼저 끊긴 서버의 마지막 보고 시각(모두 온라인이면 null)
+         */
+        Servers: {
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            online?: number;
+            /** Format: int32 */
+            maintenance?: number;
+            /** Format: date-time */
+            offlineSince?: string;
+        };
+        /**
+         * @description 서비스 상태. 로그인하지 않아도 볼 수 있다. `servers`는 인스턴스를 받는(운영 중, 점검 모드) GPU 서버의 수로,
+         *     서버 이름이나 주소는 담지 않는다. `notices`는 지금 보이는 공지(진행 중인 장애, 7일 안의 점검, 게시 중인 안내).
+         */
+        ServiceStatus: {
+            /** Format: date-time */
+            generatedAt?: string;
+            servers?: components["schemas"]["Servers"];
+            notices?: components["schemas"]["NoticeResponse"][];
+        };
+        /**
          * @description 가입 신청 요청.
          *
          *     - `studentNo`: 영문 소문자와 숫자 4~20자
          *     - `name`: 50자 이하. 글자나 숫자로 시작해야 하고, 그 밖에는 공백과 기호 `. , ' · ( ) -`만 사용할 수 있다. 앞뒤 공백은 제거하고 저장한다
          *     - `password`: 8~72자. 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수 없다
+         *     - `consent`: 개인정보 수집·이용 안내에 동의했는지. `true`여야 가입할 수 있다(동의한 안내의 판을 계정에 남긴다)
+         *     - `captcha`: 사람 확인의 답(`GET /api/v1/auth/captcha`). 서버 설정(app.captcha.signup)이 켜져 있으면 필요하다
          */
         SignupRequest: {
             studentNo: string;
             name: string;
             password: string;
+            consent: boolean;
+            captcha?: components["schemas"]["Solution"];
         };
-        /** @description 가입 신청 응답. `status`는 항상 `PENDING`(승인 대기)이다. 토큰은 발급하지 않는다. */
+        /**
+         * @description 가입 신청 응답. `status`는 보통 `PENDING`(승인 대기)이고, 학번(과 이름)이 유효한 가입 명단에 있으면 바로 승인되어 `ACTIVE`다.
+         *     그때 `approvedVia`에 명단의 이름이 있다. 토큰은 발급하지 않으므로 화면은 로그인으로 안내한다.
+         */
         SignupResponse: {
             /** Format: int64 */
             id?: number;
             studentNo?: string;
             name?: string;
             status?: components["schemas"]["UserStatus"];
+            approvedVia?: string;
         };
         SliceOwner: {
             /** Format: int64 */
             id?: number;
             studentNo?: string;
             name?: string;
+        };
+        Solution: {
+            salt?: string;
+            /** Format: int32 */
+            number?: number;
+            /** Format: int64 */
+            expires?: number;
+            signature?: string;
         };
         SpecUser: {
             /** Format: int64 */
@@ -2196,6 +2924,7 @@ export interface components {
          *     `computeLimitPct`, `vramLimitMib`, `tunnelPort`는 배치 보고(`PROVISIONING`)의 응답에만 포함한다.
          *     `computeLimitPct`는 연산 상한이며 Runner는 값이 1~99이면 컨테이너에 적용하고, 없거나 100이면 적용하지 않는다.
          *     `vramLimitMib`는 컨테이너에 걸 GPU 메모리 제한값(가용 크기 + 카드 모델의 손실), `tunnelPort`는 역방향 터널을 열 EC2 루프백 포트다.
+         *     `notebookTunnelPort`는 JupyterLab의 역방향 터널 포트이며, 노트북을 켠 인스턴스이고 노트북 기능을 설정한 서버일 때만 있다.
          */
         StatusReply: {
             /** Format: int64 */
@@ -2212,6 +2941,8 @@ export interface components {
             vramLimitMib?: number;
             /** Format: int32 */
             tunnelPort?: number;
+            /** Format: int32 */
+            notebookTunnelPort?: number;
         };
         /**
          * @description 인스턴스 상태 보고. 인스턴스의 상태가 바뀔 때마다 Runner가 한 번 보낸다.
@@ -2261,7 +2992,7 @@ export interface components {
         /**
          * @description 동기화 응답의 활성 인스턴스. `desired`는 Runner가 맞춰야 할 상태다.
          *     `placement`는 배치된 카드이며 배치 전(`REQUESTED`)에는 없다. `createdAt`은 요청 시각이고, Runner는 먼저 온 요청부터 배치한다.
-         *     `tunnelPort`는 배치될 때 정해지는 역방향 터널 포트(EC2 루프백)다.
+         *     `tunnelPort`는 배치될 때 정해지는 역방향 터널 포트(EC2 루프백)다. `notebookTunnelPort`는 JupyterLab의 터널 포트이며 노트북이 있는 인스턴스에만 있다.
          *     `spec`은 생성 시점의 사양이라 바뀌지 않고, `tools`와 `sshPublicKeys`는 실행 중에도 바뀔 수 있다.
          *     `stopReason`은 종료 중인 인스턴스에만 있으며(`USER_STOP`, `ADMIN_STOP`), Runner는 `STOPPED` 보고의 `endReason`으로 이 값을 그대로 보낸다.
          *     값이 없는 필드는 응답에 포함하지 않는다.
@@ -2280,6 +3011,8 @@ export interface components {
             placement?: components["schemas"]["SyncPlacement"];
             /** Format: int32 */
             tunnelPort?: number;
+            /** Format: int32 */
+            notebookTunnelPort?: number;
             spec?: components["schemas"]["SyncSpec"];
             tools?: components["schemas"]["Tools"];
             sshPublicKeys?: string[];
@@ -2300,6 +3033,9 @@ export interface components {
             /** Format: int32 */
             maxInstances?: number;
             gpus?: components["schemas"]["SyncGpu"][];
+        };
+        SyncNotebook: {
+            basePath?: string;
         };
         SyncPlacement: {
             /** Format: int64 */
@@ -2330,6 +3066,8 @@ export interface components {
          * @description 인스턴스 사양. `image`는 이미지 주소, `usableMib`는 사용자에게 약속한 가용 크기다.
          *     `vramLimitMib`(GPU 메모리 제한값)와 `computeLimitPct`(연산 상한)는 배치 보고 때 백엔드가 기록한 값이며 배치 전에는 `null`이다. Runner가 컨테이너를 다시 만들 때는 두 값을 그대로 사용한다.
          *     `computeLimitPct`는 1~99일 때만 적용하고 `null`이나 100이면 적용하지 않는다. `env`에는 Jupyter 토큰(`JUPYTER_TOKEN`)이 들어 있다.
+         *     `notebook`이 있으면 Runner는 컨테이너에서 JupyterLab을 `notebook.basePath` 경로로 띄우고, 노트북 터널 포트로 두 번째 역방향 터널을 연다.
+         *     노트북을 켜지 않은 인스턴스이거나 서버에 노트북 기능을 설정하지 않았으면 없다.
          */
         SyncSpec: {
             sshUsername?: string;
@@ -2349,6 +3087,7 @@ export interface components {
                 [key: string]: string;
             };
             home?: components["schemas"]["SyncHome"];
+            notebook?: components["schemas"]["SyncNotebook"];
         };
         SyncTierSlots: {
             /** Format: int64 */
@@ -2437,6 +3176,34 @@ export interface components {
             jupyter?: boolean;
             tensorboard?: boolean;
         };
+        /** @description 인증 앱의 6자리 코드 */
+        TwoFactorCode: {
+            code: string;
+        };
+        /** @description 본인 확인용 현재 비밀번호 */
+        TwoFactorPassword: {
+            password: string;
+        };
+        /**
+         * @description 설정 시작. 인증 앱에 `otpauthUri`(QR 코드로 보여 준다)나 `secret`(직접 입력)을 넣고, 앱이 보여 주는 6자리 코드로 `enable`을 호출한다.
+         *     `secret`은 10분 동안만 유효하며 아직 저장되지 않는다.
+         */
+        TwoFactorSetup: {
+            secret?: string;
+            otpauthUri?: string;
+        };
+        /**
+         * @description 내 2단계 로그인 상태. `required`는 이 계정에 2단계 로그인이 필수인지(관리자이고 서버 설정이 켜져 있을 때),
+         *     `recoveryCodesLeft`는 쓰지 않은 복구 코드 수다.
+         */
+        TwoFactorStatus: {
+            enabled?: boolean;
+            /** Format: date-time */
+            enabledAt?: string;
+            required?: boolean;
+            /** Format: int64 */
+            recoveryCodesLeft?: number;
+        };
         /**
          * @description 이미지 수정 요청. 본문에 넣은 필드만 변경한다.
          *     `libraries`와 `builtAt`을 `null`로 보내면 값이 삭제된다. `isDefault`를 `true`로 보내면 이 이미지가 기본 이미지가 된다.
@@ -2490,11 +3257,58 @@ export interface components {
             /** Format: int64 */
             labId?: number;
         };
+        Usage: {
+            /** Format: int32 */
+            activeInstances?: number;
+            /** Format: double */
+            hours?: number;
+            credits?: number;
+        };
+        /**
+         * @description 기간 사용 보고서의 원자료. 관리자 콘솔이 연구실, 반(명단), 사용자, 장비, 티어별로 묶어 보여 주고 CSV로 내려받는다.
+         *     기간은 서울 시간 `from` 00:00부터 `to` 다음 날 00:00까지이며, 아직 지나지 않은 부분은 지금까지만 센다(`periodEnd`).
+         */
+        UsageReport: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /**
+             * Format: date-time
+             * @description 기간의 시작 시각
+             */
+            periodStart?: string;
+            /**
+             * Format: date-time
+             * @description 기간의 끝 시각. 기간이 아직 끝나지 않았으면 지금
+             */
+            periodEnd?: string;
+            /**
+             * Format: date-time
+             * @description 만든 시각
+             */
+            generatedAt?: string;
+            /** @description 기간과 실행 시간이 겹치는 인스턴스. 인스턴스 id순 */
+            instances?: components["schemas"]["InstanceUsage"][];
+            /** @description 운영 중이거나 비우는 중인 장비의 카드. 지난 상태 변경 이력은 없으므로 지금 자리를 내주는 카드만 용량으로 센다 */
+            gpus?: components["schemas"]["GpuCapacity"][];
+            /** @description 기간에 요청했지만 Runner가 빈 자리가 없어 시작하지 못한(거절됨) 인스턴스 수, 티어별. 화면은 자리가 없으면 생성 요청을 막으므로 실제 수요보다 적다 */
+            notStarted?: components["schemas"]["NotStarted"][];
+        };
+        UsedBy: {
+            /** Format: int64 */
+            id?: number;
+            studentNo?: string;
+            name?: string;
+        };
+        /** @description 인스턴스의 주인. `roster`는 이 계정을 승인한 가입 명단(반) */
         UserRef: {
             /** Format: int64 */
             id?: number;
             studentNo?: string;
             name?: string;
+            lab?: components["schemas"]["Ref"];
+            roster?: components["schemas"]["Ref"];
         };
         /**
          * @description 계정 상태.
@@ -4134,6 +4948,750 @@ export interface operations {
             };
         };
     };
+    adminListNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResponse"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminCreateNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminDeleteNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminUpdateNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminResolveNotice: {
+        parameters: {
+            query?: {
+                resolved?: boolean;
+            };
+            header?: never;
+            path: {
+                noticeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getUsageReport: {
+        parameters: {
+            query: {
+                /**
+                 * @description 시작일(포함)
+                 * @example 2026-11-01
+                 */
+                from: string;
+                /**
+                 * @description 종료일(포함)
+                 * @example 2026-11-30
+                 */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    listRosters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterResponse"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    createRoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RosterRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteRoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rosterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    approveWaitingOnRoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rosterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    listRosterEntries: {
+        parameters: {
+            query?: {
+                /** @description 페이지 번호. 0부터 시작한다 */
+                page?: number;
+                /** @description 한 페이지의 항목 수. 1~100 */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                rosterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseRosterEntryRow"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    exportRoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rosterId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv;charset=UTF-8": string;
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     adminListTiers: {
         parameters: {
             query?: {
@@ -4567,6 +6125,69 @@ export interface operations {
             };
         };
     };
+    resetUserTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     adminApproveUser: {
         parameters: {
             query?: never;
@@ -4710,6 +6331,26 @@ export interface operations {
             };
         };
     };
+    captchaChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Challenge"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -4764,6 +6405,52 @@ export interface operations {
             };
             /** @description `TOO_MANY_REQUESTS`: 요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    loginSecondStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginSecondStep"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /**
+             * @description - `VALIDATION_FAILED`: 입력값을 확인해 주세요.
+             *     - `TWO_FACTOR_CODE_INVALID`: 코드가 맞지 않습니다.
+             *     - `TWO_FACTOR_CHALLENGE_EXPIRED`: 로그인 시간이 지났습니다. 처음부터 다시 로그인해 주세요.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `ACCOUNT_DISABLED`: 비활성화된 계정입니다. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5232,6 +6919,82 @@ export interface operations {
             };
         };
     };
+    openNotebook: {
+        parameters: {
+            query?: {
+                /** @description 입장한 뒤 갈 곳 */
+                target?: "lab" | "tensorboard";
+            };
+            header?: never;
+            path: {
+                instanceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookLink"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOTEBOOK_UNAVAILABLE`: 이 인스턴스에서는 지금 노트북을 열 수 없습니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     listMyNotifications: {
         parameters: {
             query?: {
@@ -5307,6 +7070,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getServiceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceStatus"];
+                };
             };
             /**
              * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
@@ -5410,6 +7217,311 @@ export interface operations {
             };
             /** @description `ACCOUNT_DISABLED`: 비활성화된 계정입니다. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorStatus"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    disableTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorPassword"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description - `VALIDATION_FAILED`: 입력값을 확인해 주세요.
+             *     - `PASSWORD_MISMATCH`: 현재 비밀번호가 다릅니다.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TWO_FACTOR_REQUIRED`: 관리자는 2단계 로그인을 끌 수 없습니다.
+             *     - `TWO_FACTOR_STATE`: 2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    enableTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /**
+             * @description - `VALIDATION_FAILED`: 입력값을 확인해 주세요.
+             *     - `TWO_FACTOR_CODE_INVALID`: 코드가 맞지 않습니다.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `TWO_FACTOR_STATE`: 2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorPassword"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /**
+             * @description - `VALIDATION_FAILED`: 입력값을 확인해 주세요.
+             *     - `PASSWORD_MISMATCH`: 현재 비밀번호가 다릅니다.
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `TWO_FACTOR_STATE`: 2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    setupTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorSetup"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `TWO_FACTOR_STATE`: 2단계 로그인의 현재 상태에서는 처리할 수 없는 요청입니다. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5871,6 +7983,44 @@ export interface operations {
             };
             /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    notebookAuth: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 원래 요청의 경로와 쿼리 */
+                "X-Forwarded-Uri"?: string;
+                Cookie?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 허용 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 입장 또는 거절 */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

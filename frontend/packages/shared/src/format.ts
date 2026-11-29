@@ -80,3 +80,8 @@ export function creditsPerHour(value: number | null | undefined, short = false):
   if (short) return value === 1 ? t('{v} credit/h', { v }) : t('{v} credits/h', { v });
   return value === 1 ? t('{v} credit/hour', { v }) : t('{v} credits/hour', { v });
 }
+
+/** "1 seat", "3 seats": English plural forms (a locale table can map both). */
+export function plural(n: number, one: string, many: string): string {
+  return t(n === 1 ? one : many, { n });
+}

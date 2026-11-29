@@ -79,6 +79,31 @@ public class User {
 	@Column(name = "last_login_at")
 	private Instant lastLoginAt;
 
+	/** 승인한 시각과 관리자(명단으로 자동 승인했으면 null), 명단으로 승인했으면 그 명단의 이름 */
+	@Column(name = "approved_at")
+	private Instant approvedAt;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "approved_by")
+	private User approvedBy;
+
+	@Column(name = "approved_via", length = 100)
+	private String approvedVia;
+
+	/** 가입할 때 동의한 개인정보 수집·이용 안내의 판과 시각 */
+	@Column(name = "consent_version", length = 20)
+	private String consentVersion;
+
+	@Column(name = "consent_at")
+	private Instant consentAt;
+
+	/** 2단계 로그인(TOTP) 비밀 값(암호화)과 켠 시각. 꺼져 있으면 둘 다 null */
+	@Column(name = "totp_secret")
+	private String totpSecret;
+
+	@Column(name = "totp_enabled_at")
+	private Instant totpEnabledAt;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -105,6 +130,32 @@ public class User {
 	/** 관리자 API를 사용할 수 있는 계정인지 */
 	public boolean isActiveAdmin() {
 		return role == Role.ADMIN && status == UserStatus.ACTIVE;
+	}
+
+	/** 승인 기록. admin은 승인한 관리자, via는 명단으로 승인했을 때 명단의 이름이다 */
+	public void recordApproval(User admin, String via, Instant now) {
+		this.approvedBy = admin;
+		this.approvedVia = via;
+		this.approvedAt = now;
+	}
+
+	public boolean isTwoFactorEnabled() {
+		return totpEnabledAt != null;
+	}
+
+	public void enableTwoFactor(String sealedSecret, Instant now) {
+		this.totpSecret = sealedSecret;
+		this.totpEnabledAt = now;
+	}
+
+	public void disableTwoFactor() {
+		this.totpSecret = null;
+		this.totpEnabledAt = null;
+	}
+
+	public void recordConsent(String version, Instant now) {
+		this.consentVersion = version;
+		this.consentAt = now;
 	}
 
 	/** 가입 신청을 승인한다. 역할과 소속은 승인하면서 함께 지정할 수 있다. */

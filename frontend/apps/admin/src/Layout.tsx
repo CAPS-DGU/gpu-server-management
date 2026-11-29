@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Activity, Building2, Coins, HardDrive, Layers, LayoutDashboard, Package, Server, ServerCog, Users } from 'lucide-react';
+import { Activity, BarChart3, Megaphone, Building2, Coins, HardDrive, Layers, LayoutDashboard, Package, Server, ServerCog, Users, ListChecks } from 'lucide-react';
 import { Shell, UserMenu, useAuth, useT } from '@caps/shared';
 import { useNodes, useUsers } from './queries';
 
@@ -27,11 +27,19 @@ export function AdminLayout() {
       title: t('People'),
       items: [
         { to: '/users', label: t('Users'), icon: <Users size={17} aria-hidden="true" />, count: pending.data?.totalElements ?? 0 },
+        { to: '/rosters', label: t('Sign-up rosters'), icon: <ListChecks size={17} aria-hidden="true" /> },
         { to: '/labs', label: t('Labs'), icon: <Building2 size={17} aria-hidden="true" /> },
         { to: '/credits', label: t('Credits'), icon: <Coins size={17} aria-hidden="true" /> },
       ],
     },
-    { title: t('Monitoring'), items: [{ to: '/events', label: t('Events'), icon: <Activity size={17} aria-hidden="true" /> }] },
+    {
+      title: t('Monitoring'),
+      items: [
+        { to: '/usage', label: t('Usage report'), icon: <BarChart3 size={17} aria-hidden="true" /> },
+        { to: '/notices', label: t('Notices'), icon: <Megaphone size={17} aria-hidden="true" /> },
+        { to: '/events', label: t('Events'), icon: <Activity size={17} aria-hidden="true" /> },
+      ],
+    },
   ];
 
   return (

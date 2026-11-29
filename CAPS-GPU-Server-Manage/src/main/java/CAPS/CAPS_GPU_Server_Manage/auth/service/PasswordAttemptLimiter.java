@@ -63,6 +63,16 @@ public class PasswordAttemptLimiter {
 		}
 	}
 
+	/** 이 학번의 최근 실패 수. 로그인에 사람 확인이 필요한지 판단할 때 쓴다 */
+	public int recentAccountFailures(String studentNo) {
+		return failuresByAccount.count(studentNo, clock.instant());
+	}
+
+	/** 이 IP의 최근 실패 수 */
+	public int recentIpFailures(String ip) {
+		return ip == null ? 0 : failuresByIp.count(ip, clock.instant());
+	}
+
 	/** 시간이 지난 기록을 정리한다. */
 	@Scheduled(fixedDelay = 5 * 60 * 1000)
 	public void cleanUp() {

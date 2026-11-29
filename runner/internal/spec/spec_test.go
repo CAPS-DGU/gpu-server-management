@@ -110,6 +110,8 @@ func TestBuildHardening(t *testing.T) {
 		"CUDA_MODULE_LOADING=LAZY",
 		"MASTER_ADDR=127.0.0.1",
 		"WANDB_MODE=offline",
+		"LIBCUDA_LOG_LEVEL=1",
+		"CUDA_DEVICE_MEMORY_SHARED_CACHE=/tmp/cudevshr.cache",
 	} {
 		if !slices.Contains(b.Env, want) {
 			t.Errorf("env missing %s: %v", want, b.Env)
@@ -218,5 +220,58 @@ func TestPasswdMountedReadOnly(t *testing.T) {
 	}
 	if !found["/etc/passwd"] || !found["/etc/group"] {
 		t.Errorf("passwd/group not mounted: %v", found)
+	}
+}
+
+func TestNotebookBuildAndValidate(t *testing.T) {
+	cfg := testConfig()
+	c := interactive()
+	c.Env = map[string]string{"JUPYTER_TOKEN": "tok"}
+	c.Notebook = &api.NotebookSpec{BasePath: "/i/42/", TunnelRemotePort: 50101}
+	if err := Validate(cfg, &c); err != nil {
+		t.Fatalf("valid notebook rejected: %v", err)
+	}
+	in := input(c)
+	in.NotebookLocalPort = 42002
+	_, b, err := Build(cfg, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pb := b.HostConfig.PortBindings["8888/tcp"]
+	if len(pb) != 1 || pb[0].HostIP != "127.0.0.1" || pb[0].HostPort != "42002" {
+		t.Errorf("notebook binding %+v", pb)
+	}
+	for _, want := range []string{"TFX_NB_PORT=8888", "TFX_NB_BASE=/i/42/", "JUPYTER_TOKEN=tok"} {
+		if !slices.Contains(b.Env, want) {
+			t.Errorf("env missing %s", want)
+		}
+	}
+	p, err := ParseLabels(b.Labels)
+	if err != nil || p.NbLocalPort != 42002 || p.NbRemotePort != 50101 {
+		t.Errorf("labels %+v %v", p, err)
+	}
+
+	// Without a notebook nothing of it appears.
+	plain := interactive()
+	_, b2, _ := Build(cfg, input(plain))
+	if _, ok := b2.HostConfig.PortBindings["8888/tcp"]; ok || slices.ContainsFunc(b2.Env, func(e string) bool { return strings.HasPrefix(e, "TFX_NB_") }) {
+		t.Errorf("notebook settings without a notebook: %v", b2.Env)
+	}
+
+	for name, mut := range map[string]func(*api.CreateSpec){
+		"bad path":  func(c *api.CreateSpec) { c.Notebook.BasePath = "/i/../x/" + "?" },
+		"no slash":  func(c *api.CreateSpec) { c.Notebook.BasePath = "i/42" },
+		"same port": func(c *api.CreateSpec) { c.Notebook.TunnelRemotePort = c.TunnelRemotePort },
+		"no token":  func(c *api.CreateSpec) { c.Env = nil },
+		"job":       func(c *api.CreateSpec) { c.Kind, c.Command = api.KindJob, []string{"true"} },
+		"low port":  func(c *api.CreateSpec) { c.Notebook.TunnelRemotePort = 80 },
+	} {
+		bad := interactive()
+		bad.Env = map[string]string{"JUPYTER_TOKEN": "tok"}
+		bad.Notebook = &api.NotebookSpec{BasePath: "/i/42/", TunnelRemotePort: 50101}
+		mut(&bad)
+		if Validate(cfg, &bad) == nil {
+			t.Errorf("%s: accepted", name)
+		}
 	}
 }

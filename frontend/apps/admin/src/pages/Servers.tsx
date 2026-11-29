@@ -18,7 +18,7 @@ export function ServersPage() {
       />
       <div className="stack">
         {waiting.length > 0 && (
-          <Alert tone="info" title={t('{n} new server(s) waiting for registration', { n: waiting.length })}>
+          <Alert tone="info" title={fmt.plural(waiting.length, '{n} new server is waiting for registration', '{n} new servers are waiting for registration')}>
             {waiting.map((n) => (
               <span key={n.id} className="row">
                 <Link to={`/servers/${n.id}`}>{n.name}</Link>
