@@ -89,9 +89,9 @@ type CardBeat struct {
 }
 
 type InstanceBeat struct {
-	InstanceID   int64 `json:"instanceId"`
-	UsedMiB      int64 `json:"usedMib"`
-	PeakMiB      int64 `json:"peakMib"`
+	InstanceID int64 `json:"instanceId"`
+	UsedMiB    int64 `json:"usedMib"`
+	PeakMiB    int64 `json:"peakMib"`
 	// Pointers: 0 MiB used is a value to report, not an absent one.
 	HomeUsedMiB  *int64 `json:"homeUsedMib,omitempty"`
 	HomeTotalMiB *int64 `json:"homeTotalMib,omitempty"`
