@@ -76,7 +76,21 @@ export function InstancesPage() {
       />
 
       <div className="stack">
-        {noKeys && (
+        {noKeys && config.data?.notebooksEnabled && (
+          <Alert
+            tone="info"
+            title={t('Connecting with SSH? Add a key first')}
+            action={
+              <Link to="/ssh-keys" className="btn btn-sm">
+                <KeyRound size={14} aria-hidden="true" />
+                {t('Add SSH key')}
+              </Link>
+            }
+          >
+            {t('JupyterLab in the browser needs no key. For a terminal, VS Code or file copies, add the public key of your computer; there are no passwords.')}
+          </Alert>
+        )}
+        {noKeys && !config.data?.notebooksEnabled && (
           <Alert
             tone="warn"
             title={t('Add an SSH key before you create an instance')}

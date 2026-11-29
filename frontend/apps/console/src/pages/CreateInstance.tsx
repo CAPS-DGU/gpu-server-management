@@ -68,10 +68,13 @@ export function CreateInstancePage() {
   const sshUser = name ? `${me?.studentNo}-${name}` : me?.studentNo ?? '';
   const existingHome = useMemo(() => homes.data?.find((h) => h.name === sshUser), [homes.data, sshUser]);
   const noKeys = (me?.sshKeyCount ?? 0) === 0;
+  // With notebooks on, an instance is usable in the browser without any SSH key: a missing key is a hint, not a block
+  const notebooks = !!config.data?.notebooksEnabled;
+  const keyBlocks = noKeys && !notebooks;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!tierId || nameError || noKeys) return;
+    if (!tierId || nameError || keyBlocks) return;
     setBusy(true);
     setError(null);
     try {
@@ -97,7 +100,22 @@ export function CreateInstancePage() {
         description={t('Choose how much GPU memory you need. The instance starts on whichever GPU server has a free seat of that size.')}
       />
       <div className="stack">
-        {noKeys && (
+        {noKeys && notebooks && (
+          <Alert
+            tone="info"
+            title={t('No SSH key yet — you can still start')}
+            action={
+              <button type="button" className="btn btn-sm" onClick={() => setAddingKey(true)}>
+                <KeyRound size={14} aria-hidden="true" />
+                {t('Add SSH key')}
+              </button>
+            }
+          >
+            {t('Open JupyterLab in the browser as soon as the instance runs; no key is needed for that. To connect from a terminal, VS Code or to copy files with scp, add the public key of your computer (now or later).')}{' '}
+            <Link to="/ssh-keys">{t('How to create a key')}</Link>
+          </Alert>
+        )}
+        {keyBlocks && (
           <Alert
             tone="warn"
             title={t('You have no SSH key yet')}
@@ -229,7 +247,7 @@ export function CreateInstancePage() {
               <Link to="/instances" className="btn">
                 {t('Cancel')}
               </Link>
-              <button type="submit" className="btn btn-primary btn-lg" disabled={busy || !tier || !!nameError || noKeys || (tier.availableSlots ?? 0) <= 0 || !!existingHome?.inUse}>
+              <button type="submit" className="btn btn-primary btn-lg" disabled={busy || !tier || !!nameError || keyBlocks || (tier.availableSlots ?? 0) <= 0 || !!existingHome?.inUse}>
                 {busy && <span className="spinner" style={{ width: 16, height: 16 }} aria-hidden="true" />}
                 {t('Create instance')}
               </button>
