@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, Circle, Loader2, RotateCcw, Square } from 'lucide-react';
+import { BookOpen, Check, Circle, ExternalLink, LineChart, Loader2, RotateCcw, Square } from 'lucide-react';
 import {
   Alert,
   Card,
@@ -15,7 +15,9 @@ import {
   errorMessage,
   fmt,
   isActive,
+  api,
   type InstanceDetail,
+  type NotebookLink,
   useT,
   useToast,
 } from '@caps/shared';
@@ -87,6 +89,7 @@ export function InstanceDetailPage() {
         {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
         {i.status === 'STOPPING' && <Alert tone="info">{t('Stopping. The GPU share is released as soon as the container ends.')}</Alert>}
         {ended && <EndedNotice instance={i} />}
+        {i.status === 'RUNNING' && i.connection?.jupyterUrl && <NotebookCard instance={i} />}
         {i.status === 'RUNNING' && <ConnectCard instance={i} />}
 
         <div className="grid-2">
@@ -152,6 +155,7 @@ export function InstanceDetailPage() {
             <li>{t('Asking for more GPU memory than your share gives a normal out-of-memory error. Lower the batch size or free memory, and continue.')}</li>
             <li>{t('Other people may use the same GPU at the same time. Their programs cannot see yours, but the GPU’s speed is shared.')}</li>
             <li>{t('Only your home ({home}) is kept after the instance stops. /tmp and anything outside your home are discarded.', { home: '~' })}</li>
+            <li>{t('JupyterLab runs inside the same instance: same GPU share, same home, same files as your SSH sessions.')}</li>
           </ul>
         </Card>
       </div>
@@ -214,6 +218,59 @@ function EndedNotice({ instance: i }: { instance: InstanceDetail }) {
   );
 }
 
+/**
+ * Opens JupyterLab (or TensorBoard inside it) in a new tab. The tab is opened during the click so that popup blockers
+ * allow it, then sent to the one-time ticket URL; the new page gets no handle back to the console.
+ */
+function NotebookCard({ instance: i }: { instance: InstanceDetail }) {
+  const t = useT();
+  const toast = useToast();
+  const [busy, setBusy] = useState<'lab' | 'tensorboard' | null>(null);
+  const open = async (target: 'lab' | 'tensorboard') => {
+    const tab = window.open('about:blank', '_blank');
+    setBusy(target);
+    try {
+      const link = await api.post<NotebookLink>(`/api/v1/instances/${i.id}/notebook${target === 'tensorboard' ? '?target=tensorboard' : ''}`);
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = link.url!;
+      } else {
+        window.location.href = link.url!;
+      }
+    } catch (e) {
+      tab?.close();
+      toast.show(errorMessage(e), 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Card title={t('JupyterLab')}>
+      <div className="stack">
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-primary" onClick={() => open('lab')} disabled={busy !== null}>
+            {busy === 'lab' ? <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" /> : <BookOpen size={15} aria-hidden="true" />}
+            {t('Open JupyterLab')}
+            <ExternalLink size={13} aria-hidden="true" />
+          </button>
+          <button type="button" className="btn" onClick={() => open('tensorboard')} disabled={busy !== null}>
+            {busy === 'tensorboard' ? <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" /> : <LineChart size={15} aria-hidden="true" />}
+            {t('Open TensorBoard')}
+            <ExternalLink size={13} aria-hidden="true" />
+          </button>
+        </div>
+        <p className="small muted">
+          {t('Opens in a new tab, signed in, in your home. No SSH key or port forwarding needed. Only you can open it.')}
+        </p>
+        <div className="stack-sm">
+          <p className="small muted">{t('For TensorBoard, start it first in a JupyterLab terminal or over SSH, then open it here:')}</p>
+          <CopyBox text="tensorboard --logdir runs" label={t('TensorBoard command')} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function ConnectCard({ instance: i }: { instance: InstanceDetail }) {
   const t = useT();
   const config = useConfig();
@@ -238,7 +295,7 @@ function ConnectCard({ instance: i }: { instance: InstanceDetail }) {
             <div className="label" style={{ fontWeight: 600 }}>{t('Copy files')}</div>
             <CopyBox text={`scp results.csv ${user}@${host}:~/`} label={t('scp command')} />
             <CopyBox text={`rsync -av ./project/ ${user}@${host}:~/project/`} label={t('rsync command')} />
-            <p className="small muted">{t('Port forwarding works too, e.g. for a notebook server you start yourself:')}</p>
+            <p className="small muted">{t('Port forwarding works too, for other web apps you start yourself:')}</p>
             <CopyBox text={`ssh -L 8888:localhost:8888 ${user}@${host}`} label={t('Port forwarding command')} />
           </div>
         </div>

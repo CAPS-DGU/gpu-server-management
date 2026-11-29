@@ -173,6 +173,7 @@ const ERRORS: Record<string, string> = {
   INSUFFICIENT_CREDIT: 'You do not have enough credits.',
   INVALID_INSTANCE_STATE: 'The instance is not in a state that allows this.',
   HOME_IN_USE: 'An instance is using this home. Stop it first.',
+  NOTEBOOK_UNAVAILABLE: 'JupyterLab is not available for this instance right now. It works for running instances only.',
   TOO_MANY_REQUESTS: 'Too many attempts. Wait a moment and try again.',
   INTERNAL_ERROR: 'Something went wrong on our side. Try again.',
 };

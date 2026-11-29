@@ -22,6 +22,7 @@ export type ClientConfig = S['ClientConfigResponse'];
 export type InstanceSummary = S['InstanceSummary'];
 export type InstanceDetail = S['InstanceDetail'];
 export type GpuMemoryUsage = S['GpuMemoryUsage'];
+export type NotebookLink = S['NotebookLink'];
 export type InstanceConnection = S['InstanceConnection'];
 export type TierCard = S['TierCard'];
 export type TierList = S['TierListResponse'];
