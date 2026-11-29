@@ -1,21 +1,41 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity } from 'lucide-react';
-import { Badge, EmptyState, ErrorAlert, Loading, PageHeader, Pagination, eventType, fmt, type AdminEvent, type EventType, useT } from '@caps/shared';
+import { Badge, EmptyState, ErrorAlert, Loading, PageHeader, Pagination, endReasonAdmin, eventType, fmt, translate, type AdminEvent, type EventType, useT } from '@caps/shared';
 import { useEvents, useNodes } from '../queries';
 
-const TYPES: EventType[] = ['INSTANCE_START_FAILED', 'INSTANCE_TERMINATED', 'INSTANCE_LOST', 'INSTANCE_REJECTED', 'INSTANCE_FORCE_STOPPED', 'NODE_OFFLINE', 'NODE_ONLINE', 'NODE_CONNECTED', 'NODE_CALIBRATED', 'NODE_CALIBRATION_FAILED', 'CREDIT_LOW', 'USER_SIGNUP_REQUESTED'];
+const TYPES: EventType[] = ['INSTANCE_START_FAILED', 'INSTANCE_TERMINATED', 'INSTANCE_LOST', 'INSTANCE_REJECTED', 'INSTANCE_FORCE_STOPPED', 'NODE_OFFLINE', 'NODE_ONLINE', 'NODE_CONNECTED', 'NODE_CALIBRATED', 'NODE_CALIBRATION_FAILED', 'CREDIT_LOW', 'USER_SIGNUP_REQUESTED', 'SIGNIN_PAUSED'];
+
+/** The event's stored details. The API sends a JSON object (its schema says string), so accept both. */
+function payloadOf(e: AdminEvent): any {
+  const raw: unknown = e.payload;
+  if (!raw) return null;
+  if (typeof raw !== 'string') return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
 
 /** Details for administrators: the runner's message or the measured values stored with the event. */
 function detail(e: AdminEvent) {
-  if (!e.payload) return null;
+  const p = payloadOf(e);
+  if (!p) return null;
   try {
-    const p = JSON.parse(e.payload);
     if (p.endMessage) return String(p.endMessage);
+    if (p.endReason) return endReasonAdmin(p.endReason);
     if (p.error) return String(p.error);
     if (p.reportedGpus) return `${p.reportedGpus}${p.host ? ` · ${p.host}` : ''}`;
-    if (p.report?.gpus) return p.report.gpus.map((g: { model: string; poolMib: number }) => `${g.model} pool ${g.poolMib} MiB`).join(', ');
+    if (p.report?.gpus)
+      return p.report.gpus.map((g: { model: string; poolMib: number }) => translate('{model} · pool {pool}', { model: g.model, pool: fmt.mib(g.poolMib) })).join(', ');
     if (p.reason) return String(p.reason);
+    if (p.lastHeartbeatAt) return translate('Last report {time}', { time: fmt.dateTime(p.lastHeartbeatAt) });
+    if (p.hoursLeft !== undefined && p.balance !== undefined)
+      return Number(p.hoursLeft) > 0
+        ? translate('Balance {balance} · about {hours} h left', { balance: String(p.balance), hours: String(p.hoursLeft) })
+        : translate('Balance {balance} · used up', { balance: String(p.balance) });
+    if (p.minutes !== undefined) return translate('Sign-in paused for {n} min', { n: String(p.minutes) });
     return null;
   } catch {
     return null;
@@ -24,13 +44,9 @@ function detail(e: AdminEvent) {
 
 /** A sign-up request has no account link (declining deletes the account); the name and student ID are in the payload. */
 function applicant(e: AdminEvent): { name?: string; studentNo?: string } | null {
-  if (e.type !== 'USER_SIGNUP_REQUESTED' || !e.payload) return null;
-  try {
-    const p = JSON.parse(e.payload);
-    return p.studentNo ? { name: p.name, studentNo: p.studentNo } : null;
-  } catch {
-    return null;
-  }
+  if (e.type !== 'USER_SIGNUP_REQUESTED') return null;
+  const p = payloadOf(e);
+  return p?.studentNo ? { name: p.name, studentNo: String(p.studentNo) } : null;
 }
 
 export function EventsPage() {
