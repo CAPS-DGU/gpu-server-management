@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
+import { Activity, BarChart3, Bell, BookOpen, Coins, GraduationCap, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
 import { Alert, NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
 import { HelpButton } from './help';
@@ -29,6 +29,7 @@ export function ConsoleLayout() {
       items: [
         { to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> },
         { to: '/status', label: t('Service status'), icon: <Activity size={17} aria-hidden="true" /> },
+        { to: '/instructors', label: t('For instructors'), icon: <GraduationCap size={17} aria-hidden="true" /> },
       ],
     },
   ];

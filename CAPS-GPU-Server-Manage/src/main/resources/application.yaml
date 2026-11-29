@@ -74,6 +74,8 @@ app:
     ssh-command-template: "ssh {username}@{host}"
     # SSH 게이트웨이가 인스턴스에 접속할 때 쓰는 공개 키(ssh-ed25519 …). 설정하면 Runner에 보내는 허용 키 목록에 더한다
     gateway-public-key: ${GATEWAY_PUBLIC_KEY:}
+    # 화면에 보이는 문의처(이메일, 방 번호 등). 비우면 "관리자에게 문의"라고만 보인다
+    support-contact: ${SUPPORT_CONTACT:}
   instance:
     max-active:
       # 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생 / 그 밖의 역할

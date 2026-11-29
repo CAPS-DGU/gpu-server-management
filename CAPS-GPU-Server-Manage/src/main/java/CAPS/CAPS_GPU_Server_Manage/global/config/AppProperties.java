@@ -62,11 +62,14 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	public record Access(
 			@NotBlank(message = "접속 주소(ACCESS_HOST)가 비어 있습니다") String host,
 			@NotBlank String sshCommandTemplate,
-			String gatewayPublicKey) {
+			String gatewayPublicKey,
+			/** 화면에 보이는 문의처(이메일이나 방 번호 등). 비우면 화면은 "관리자에게 문의"라고만 쓴다 */
+			String supportContact) {
 
 		/** 빈 값도 설정하지 않은 것으로 본다. */
 		public Access {
 			gatewayPublicKey = gatewayPublicKey == null || gatewayPublicKey.isBlank() ? null : gatewayPublicKey.strip();
+			supportContact = supportContact == null || supportContact.isBlank() ? null : supportContact.strip();
 		}
 	}
 
