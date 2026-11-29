@@ -6,6 +6,7 @@ import { Alert, Brand, Field, api, checkPassword, checkPersonName, checkStudentN
 export function SignupPage() {
   const t = useT();
   const [form, setForm] = useState({ studentNo: '', name: '', password: '', confirm: '' });
+  const [consent, setConsent] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,6 +17,7 @@ export function SignupPage() {
     name: checkPersonName(form.name),
     password: checkPassword(form.password),
     confirm: form.confirm !== form.password ? t('The passwords do not match.') : undefined,
+    consent: consent ? undefined : t('Please agree to the collection and use of your personal information.'),
   };
   const show = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -28,13 +30,35 @@ export function SignupPage() {
     setBusy(true);
     setError(null);
     try {
-      setDone(await api.post<SignupResponse>('/api/v1/auth/signup', { studentNo: form.studentNo.trim(), name: form.name.trim(), password: form.password }));
+      setDone(await api.post<SignupResponse>('/api/v1/auth/signup', { studentNo: form.studentNo.trim(), name: form.name.trim(), password: form.password, consent }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
   };
+
+  if (done?.status === 'ACTIVE') {
+    return (
+      <div className="auth">
+        <div className="auth-card">
+          <Brand />
+          <div className="card">
+            <div className="card-body stack" style={{ alignItems: 'center', textAlign: 'center' }}>
+              <CheckCircle2 size={36} color="var(--ok)" aria-hidden="true" />
+              <h1 style={{ fontSize: 20 }}>{t('Your account is ready')}</h1>
+              <p className="muted">
+                {t('{id} is on the list “{list}”, so no approval was needed. Sign in to start.', { id: done.studentNo ?? '', list: done.approvedVia ?? '' })}
+              </p>
+              <Link to="/login" className="btn btn-primary btn-block">
+                {t('Sign in')}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (done) {
     return (
@@ -66,7 +90,7 @@ export function SignupPage() {
           <form className="card-body stack" onSubmit={submit} noValidate>
             <div>
               <h1 style={{ fontSize: 20 }}>{t('Request an account')}</h1>
-              <p className="muted">{t('Accounts are for students and researchers of the department. An administrator approves each request.')}</p>
+              <p className="muted">{t('Accounts are for students and researchers of the department. If your course or lab gave the administrators a list, your account is ready at once; otherwise an administrator approves the request.')}</p>
             </div>
             {error && <Alert tone="danger">{error}</Alert>}
             <Field label={t('Student ID')} htmlFor="su-id" error={show('studentNo')} help={t('Lowercase letters and digits. It becomes your SSH user name.')}>
@@ -81,6 +105,22 @@ export function SignupPage() {
             <Field label={t('Confirm password')} htmlFor="su-pw2" error={show('confirm')}>
               <input id="su-pw2" type="password" className="input" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} aria-invalid={!!show('confirm')} />
             </Field>
+            <div className="field">
+              <label className="row" style={{ alignItems: 'flex-start', gap: 8, fontWeight: 500 }}>
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} aria-invalid={!!show('consent')} />
+                <span>{t('I agree to the collection and use of my personal information as described below.')}</span>
+              </label>
+              <details className="faq" style={{ marginTop: 6 }}>
+                <summary>{t('Collection and use of personal information')}</summary>
+                <div className="small">
+                  <p><b>{t('What')}</b>: {t('student ID, name, the SSH public keys you add, and records of your use (instances, their times, GPU memory use, credits).')}</p>
+                  <p><b>{t('Why')}</b>: {t('to run your account, share the GPUs fairly, and report usage to the department.')}</p>
+                  <p><b>{t('How long')}</b>: {t('until your account is deleted; usage records as long as the department’s rules require.')}</p>
+                  <p><b>{t('Your choice')}</b>: {t('you may refuse; without it no account can be created.')}</p>
+                </div>
+              </details>
+              {show('consent') && <div className="error" role="alert">{show('consent')}</div>}
+            </div>
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
               {busy && <span className="spinner" style={{ width: 16, height: 16 }} aria-hidden="true" />}
               {t('Send request')}

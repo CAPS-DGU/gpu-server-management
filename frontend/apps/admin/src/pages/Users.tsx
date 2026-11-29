@@ -60,7 +60,10 @@ export function UsersPage() {
                   return (
                     <tr key={u.id}>
                       <td data-label={t('User')}><b>{u.name}</b><div className="small muted mono">{u.studentNo}</div></td>
-                      <td data-label={t('Status')}><Badge tone={s.tone}>{s.label}</Badge></td>
+                      <td data-label={t('Status')}>
+                        <Badge tone={s.tone}>{s.label}</Badge>
+                        <RosterHintText user={u} />
+                      </td>
                       <td data-label={t('Role')}>{role(u.role)}</td>
                       <td data-label={t('Lab')}>{u.lab?.name ?? <span className="subtle">—</span>}</td>
                       <td className="num" data-label={t('Credits')}>{fmt.credits(u.creditBalance)}</td>
@@ -138,6 +141,18 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
     >
       <div className="stack">
         {pending && <p className="muted">{t('Student ID {id}, requested {when}. Declining deletes the request.', { id: user.studentNo, when: fmt.relative(user.createdAt) })}</p>}
+        {pending && user.rosterHint && (
+          <Alert tone={user.rosterHint.status === 'MATCH' ? 'ok' : 'info'}>
+            <RosterHintText user={user} />
+          </Alert>
+        )}
+        {!pending && user.approval && (
+          <p className="small muted">
+            {user.approval.via
+              ? t('Approved automatically on {when} because the student ID and name are on the roster “{roster}”.', { when: fmt.dateTime(user.approval.at), roster: user.approval.via })
+              : t('Approved by {who} on {when}.', { who: user.approval.by ?? '—', when: fmt.dateTime(user.approval.at) })}
+          </p>
+        )}
         <div className="grid-2">
           <Field label={t('Role')} htmlFor="u-role" help={r === 'STUDENT' ? t('Students see course tiers only and run one instance at a time.') : undefined}>
             <select id="u-role" className="select" value={r} onChange={(e) => setR(e.target.value as Role)}>
@@ -202,4 +217,20 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
       </div>
     </Modal>
   );
+}
+
+/** Why a waiting request was not approved by a roster (or that it can be now). */
+function RosterHintText({ user }: { user: AdminUser }) {
+  const t = useT();
+  const h = user.rosterHint;
+  if (!h) return null;
+  const text =
+    h.status === 'MATCH'
+      ? t('On the roster “{r}”: can be approved with it (Sign-up rosters).', { r: h.rosterName ?? '' })
+      : h.status === 'NAME_MISMATCH'
+        ? t('Student ID is on “{r}”, but under another name.', { r: h.rosterName ?? '' })
+        : h.status === 'EXPIRED'
+          ? t('On “{r}”, which has ended.', { r: h.rosterName ?? '' })
+          : t('On “{r}”, but that entry was already used by another account.', { r: h.rosterName ?? '' });
+  return <div className="small" style={{ marginTop: 4, color: h.status === 'MATCH' ? 'var(--ok)' : 'var(--text-muted)' }}>{text}</div>;
 }
