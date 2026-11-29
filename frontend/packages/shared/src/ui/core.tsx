@@ -151,6 +151,7 @@ export function useFieldId() {
 
 /** Modal dialog with focus on open and Escape to close. */
 export function Modal({ title, children, footer, onClose, wide }: { title: ReactNode; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -169,7 +170,7 @@ export function Modal({ title, children, footer, onClose, wide }: { title: React
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="row-between">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Close" data-close>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label={t('Close')} data-close>
             <X size={16} aria-hidden="true" />
           </button>
         </header>

@@ -18,6 +18,11 @@ export function registerLocale(locale: Locale, table: Table) {
 
 let current: Locale = 'en';
 
+/** Locales that can be offered: English always, others once their table has content. */
+export function availableLocales(): Locale[] {
+  return (['en', 'ko'] as Locale[]).filter((l) => l === 'en' || Object.keys(tables[l]).length > 0);
+}
+
 function interpolate(text: string, vars?: Vars) {
   if (!vars) return text;
   return text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined || vars[k] === null ? m : String(vars[k])));
@@ -40,16 +45,19 @@ const STORAGE_KEY = 'caps.locale';
 function initialLocale(): Locale {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'en' || saved === 'ko') return saved;
+    if ((saved === 'en' || saved === 'ko') && availableLocales().includes(saved)) return saved;
   } catch {
     // storage blocked
   }
-  return 'en';
+  // First visit: follow the browser's language when we have it
+  const browser = (navigator.languages?.[0] ?? navigator.language ?? 'en').toLowerCase();
+  return browser.startsWith('ko') && availableLocales().includes('ko') ? 'ko' : 'en';
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => {
     current = initialLocale();
+    document.documentElement.lang = current;
     return current;
   });
   const setLocale = useCallback((l: Locale) => {
@@ -72,4 +80,28 @@ export function useI18n() {
 
 export function useT() {
   return useContext(I18nContext).t;
+}
+
+const LOCALE_NAMES: Record<Locale, string> = { en: 'English', ko: '한국어' };
+
+/** Language choice; renders nothing while English is the only locale. */
+export function LanguageSwitch({ compact }: { compact?: boolean }) {
+  const { locale, setLocale } = useI18n();
+  const locales = availableLocales();
+  if (locales.length < 2) return null;
+  return (
+    <select
+      className="select"
+      style={compact ? { width: 'auto', height: 30, padding: '0 28px 0 8px', fontSize: 13 } : { width: 'auto' }}
+      value={locale}
+      onChange={(e) => setLocale(e.target.value as Locale)}
+      aria-label="Language / 언어"
+    >
+      {locales.map((l) => (
+        <option key={l} value={l}>
+          {LOCALE_NAMES[l]}
+        </option>
+      ))}
+    </select>
+  );
 }

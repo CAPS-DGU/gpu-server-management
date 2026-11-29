@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
-import { Alert, Brand, Field, api, checkPassword, checkPersonName, checkStudentNo, errorMessage, solveCaptcha, type SignupResponse, useT } from '@caps/shared';
+import { Alert, Brand, Field, api, checkPassword, checkPersonName, checkStudentNo, errorMessage, solveCaptcha, type SignupResponse, LanguageSwitch, useT } from '@caps/shared';
 
 export function SignupPage() {
   const t = useT();
@@ -132,6 +132,7 @@ export function SignupPage() {
             </button>
           </form>
         </div>
+        <div className="auth-foot"><LanguageSwitch compact /></div>
         <p className="auth-foot">
           {t('Already have an account?')} <Link to="/login">{t('Sign in')}</Link>
         </p>

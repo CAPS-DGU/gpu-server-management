@@ -1,7 +1,7 @@
 {
   "name": "caps-gpu-frontend",
   "private": true,
-  "description": "GPU \uacf5\ub3d9 \uc0ac\uc6a9 \ud50c\ub7ab\ud3fc\uc758 \uc0ac\uc6a9\uc790 \ucf58\uc194(apps/console)\uacfc \uad00\ub9ac\uc790 \ucf58\uc194(apps/admin)",
+  "description": "GPU 공동 사용 플랫폼의 사용자 콘솔(apps/console)과 관리자 콘솔(apps/admin)",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -15,7 +15,9 @@
     "dev:admin": "npm run dev -w @caps/admin",
     "build": "npm run build -w @caps/console && npm run build -w @caps/admin",
     "typecheck": "tsc --noEmit -p apps/console && tsc --noEmit -p apps/admin",
-    "test": "vitest run"
+    "test": "vitest run",
+    "i18n": "node scripts/i18n-strings.mjs",
+    "i18n:check": "node scripts/i18n-strings.mjs --check ko"
   },
   "devDependencies": {
     "@testing-library/react": "16.3.3",

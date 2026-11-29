@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Brand, Field, SecondStepForm, checkStudentNo, errorCode, errorMessage, useAuth, useT } from '@caps/shared';
+import { Alert, Brand, Field, SecondStepForm, checkStudentNo, errorCode, errorMessage, useAuth, LanguageSwitch, useT } from '@caps/shared';
 
 export function LoginPage() {
   const t = useT();
@@ -89,6 +89,7 @@ export function LoginPage() {
           </form>
           )}
         </div>
+        <div className="auth-foot"><LanguageSwitch compact /></div>
         <p className="auth-foot">
           {t('No account yet?')} <Link to="/signup">{t('Request an account')}</Link>
         </p>
