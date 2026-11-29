@@ -324,6 +324,11 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 5px; border: 
 
 textarea.input { height: auto; min-height: 96px; padding-top: 8px; padding-bottom: 8px; resize: vertical; line-height: 1.5; }
 
+/* Skip link: off screen until focused */
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 200; padding: 8px 14px; border-radius: var(--radius); background: var(--accent); color: var(--accent-text); font-weight: 600; text-decoration: none; transition: top .1s; }
+.skip-link:focus { top: 10px; outline: none; box-shadow: var(--focus); }
+main.content:focus { outline: none; }
+
 /* Service notices above the page and on the sign-in page */
 .notices { display: grid; gap: 8px; margin-bottom: 16px; }
 .notices .alert .title { display: flex; flex-direction: column; gap: 1px; }
