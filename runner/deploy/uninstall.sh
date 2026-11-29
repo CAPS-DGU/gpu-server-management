@@ -28,6 +28,22 @@ fi
 
 systemctl disable --now tfx-runner 2>/dev/null || true
 
+# NAS homes still mounted under the state directory (a session that ended
+# while the runner was down) are unmounted first; rm -rf below must never
+# reach into a mounted home.
+for m in $(awk '$2 ~ "^/var/lib/tfx-runner/" {print $2}' /proc/self/mounts | sort -r); do
+	dev=$(awk -v m="$m" '$2 == m {print $1}' /proc/self/mounts)
+	umount "$m" && case "$dev" in /dev/loop*) losetup -d "$dev" ;; esac
+done
+if awk '$2 ~ "^/var/lib/tfx-runner/" {found=1} END {exit !found}' /proc/self/mounts; then
+	echo "a home is still mounted under /var/lib/tfx-runner; not removing anything" >&2
+	exit 1
+fi
+# NAS mount units installed with --nas.
+grep '\.mount$' "$MAN" | while read -r unit; do
+	systemctl disable --now "$(basename "$unit")" 2>/dev/null || true
+done
+
 while read -r f; do
 	case "$f" in
 	/var/lib/tfx-runner)

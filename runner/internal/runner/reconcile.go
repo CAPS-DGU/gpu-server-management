@@ -275,7 +275,25 @@ func (r *Runner) markLost(id, detail string) {
 }
 
 func (r *Runner) cleanupFiles(id string) {
-	if err := os.RemoveAll(r.homeDir(id)); err != nil {
+	home := r.homeDir(id)
+	if r.d.Homes != nil {
+		if _, mounted := r.d.Homes.Mounted(home); mounted {
+			// A NAS home: unmount it and keep the data. If it cannot be
+			// unmounted it stays mounted; it is never removed recursively.
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			err := r.d.Homes.Detach(ctx, home)
+			cancel()
+			if err != nil {
+				r.log.Error("home stays mounted", "session", id, "err", err)
+				r.event(api.Event{Kind: api.EvStorage, SessionID: id, Message: "home could not be unmounted: " + err.Error()})
+			} else if err := os.Remove(home); err != nil && !os.IsNotExist(err) {
+				r.log.Warn("remove home mountpoint", "session", id, "err", err)
+			}
+			_ = os.RemoveAll(r.sessionDir(id))
+			return
+		}
+	}
+	if err := os.RemoveAll(home); err != nil {
 		r.log.Warn("remove home", "session", id, "err", err)
 	}
 	_ = os.RemoveAll(r.sessionDir(id))

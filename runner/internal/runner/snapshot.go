@@ -58,6 +58,13 @@ func (r *Runner) Snapshot() api.Snapshot {
 				ss.Warnings = append(ss.Warnings, "over_share:"+u)
 			}
 		}
+		if r.d.Homes != nil && r.d.HomeUsage != nil {
+			if _, mounted := r.d.Homes.Mounted(r.homeDir(s.id)); mounted {
+				if used, total, err := r.d.HomeUsage(r.homeDir(s.id)); err == nil {
+					ss.Home = &api.HomeUsage{UsedMiB: used, TotalMiB: total}
+				}
+			}
+		}
 		if s.kind == api.KindInteractive && s.remotePort > 0 {
 			ts := &api.TunnelStatus{RemotePort: s.remotePort}
 			if t, ok := r.d.Tunnels.Status(s.id); ok {

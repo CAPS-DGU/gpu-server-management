@@ -89,9 +89,11 @@ type CardBeat struct {
 }
 
 type InstanceBeat struct {
-	InstanceID int64 `json:"instanceId"`
-	UsedMiB    int64 `json:"usedMib"`
-	PeakMiB    int64 `json:"peakMib"`
+	InstanceID   int64 `json:"instanceId"`
+	UsedMiB      int64 `json:"usedMib"`
+	PeakMiB      int64 `json:"peakMib"`
+	HomeUsedMiB  int64 `json:"homeUsedMib,omitempty"`
+	HomeTotalMiB int64 `json:"homeTotalMib,omitempty"`
 }
 
 type CalibrationReport struct {
@@ -158,6 +160,9 @@ type SyncResponse struct {
 	SmallerToleranceMiB int             `json:"smallerToleranceMib"`
 	GPUModels           []ModelConstant `json:"gpuModels"`
 	Images              []ImageRef      `json:"images"`
+	// HomesToDelete are NAS homes no active instance uses that are due for
+	// deletion (retention, or the owner or an admin asked).
+	HomesToDelete []string `json:"homesToDelete,omitempty"`
 }
 
 type SyncNode struct {
@@ -210,6 +215,13 @@ type Spec struct {
 	ComputeLimitPct int               `json:"computeLimitPct,omitempty"`
 	DiskQuotaGB     int               `json:"diskQuotaGb"`
 	Env             map[string]string `json:"env,omitempty"`
+	Home            *HomeRef          `json:"home,omitempty"`
+}
+
+// HomeRef is the instance's persistent home on the NAS.
+type HomeRef struct {
+	Name   string `json:"name"`
+	SizeGB int    `json:"sizeGb"`
 }
 
 type SpecUser struct {

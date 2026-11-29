@@ -111,11 +111,22 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 	}
 
 	home := r.homeDir(c.SessionID)
-	if err := os.MkdirAll(home, 0o700); err != nil {
-		return nil, fail(api.EndStartFailed, err)
-	}
-	if err := r.d.Chown(home, c.User.UID, c.User.GID); err != nil {
-		return nil, fail(api.EndStartFailed, fmt.Errorf("chown home: %w", err))
+	if c.Home != nil {
+		// Persistent home on the NAS: the image is mounted on the session's
+		// home directory and unmounted before the end is reported.
+		if r.d.Homes == nil {
+			return nil, fail(api.EndStorageFailed, errors.New("this node has no NAS for homes"))
+		}
+		if err := r.d.Homes.Attach(ctx, c.Home.Name, c.Home.SizeGB, c.User.UID, c.User.GID, home); err != nil {
+			return nil, fail(api.EndStorageFailed, err)
+		}
+	} else {
+		if err := os.MkdirAll(home, 0o700); err != nil {
+			return nil, fail(api.EndStartFailed, err)
+		}
+		if err := r.d.Chown(home, c.User.UID, c.User.GID); err != nil {
+			return nil, fail(api.EndStartFailed, fmt.Errorf("chown home: %w", err))
+		}
 	}
 
 	s := &session{
@@ -162,7 +173,8 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 	name, body, err := spec.Build(cfg, spec.Input{
 		RequestID: j.requestID, Create: c, Shares: j.shares, BootID: r.bootID, LocalPort: s.localPort,
 		PreloadFile: r.preloadPath(), HomeDir: home, AuthKeysFile: authKeys, StorageDir: storageDir, Now: r.now(),
-		PasswdFile: passwdFile, GroupFile: groupFile,
+		DatasetsDir: cfg.Storage.DatasetsRoot,
+		PasswdFile:  passwdFile, GroupFile: groupFile,
 	})
 	if err != nil {
 		return s, fail(api.EndStartFailed, err)

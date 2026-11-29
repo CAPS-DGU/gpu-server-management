@@ -48,6 +48,12 @@ type Backend interface {
 	Heartbeat(ctx context.Context, r HeartbeatReport) error
 	Calibration(ctx context.Context, nodeID int64, r CalibrationReport) (*NodeReply, error)
 	Status(ctx context.Context, instanceID int64, r StatusReport) (*StatusReply, error)
+	HomeDeleted(ctx context.Context, name string) error
+}
+
+// HomeStore deletes NAS homes (internal/homes).
+type HomeStore interface {
+	Delete(ctx context.Context, name string) error
 }
 
 // HostInfo describes the machine for the connect report.
@@ -69,6 +75,9 @@ type Deps struct {
 	Host     func() HostInfo
 	Log      *slog.Logger
 	Now      func() time.Time
+	// Homes is nil on nodes without a NAS: they neither run sessions with
+	// a home nor delete homes.
+	Homes HomeStore
 }
 
 // Adapter implements central.Syncer on top of the backend Runner API.
@@ -82,6 +91,10 @@ type Adapter struct {
 	lastCalib     time.Time
 	// stopping remembers instances a stop was already sent for.
 	stopping map[int64]bool
+	// deleteSeen counts consecutive rounds a home was listed for deletion;
+	// it is deleted only on the second, so a home that a new instance takes
+	// in between is not removed on a stale list.
+	deleteSeen map[string]int
 }
 
 func NewAdapter(d Deps) *Adapter {
@@ -91,7 +104,7 @@ func NewAdapter(d Deps) *Adapter {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &Adapter{d: d, stopping: map[int64]bool{}}
+	return &Adapter{d: d, stopping: map[int64]bool{}, deleteSeen: map[string]int{}}
 }
 
 // NodeID is the backend's id of this node (0 before the first connect).
@@ -137,6 +150,7 @@ func (a *Adapter) Sync(ctx context.Context, req *api.SyncRequest) (*api.SyncResp
 		a.reportCalibration(ctx, req.Snapshot)
 	}
 	out.Commands = a.plan(ctx, req.Snapshot, self, desired)
+	a.deleteHomes(ctx, desired.HomesToDelete)
 	return out, nil
 }
 
@@ -347,6 +361,9 @@ func (a *Adapter) heartbeat(ctx context.Context, snap api.Snapshot) error {
 		for _, g := range s.Devices {
 			ib.UsedMiB += g.ObservedMiB
 			ib.PeakMiB += g.PeakMiB
+		}
+		if s.Home != nil {
+			ib.HomeUsedMiB, ib.HomeTotalMiB = s.Home.UsedMiB, s.Home.TotalMiB
 		}
 		beat.Instances = append(beat.Instances, ib)
 	}
@@ -652,5 +669,48 @@ func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndex int, l
 	if computePct > 0 && computePct < 100 {
 		cs.SMLimitPercent = computePct
 	}
+	if h := in.Spec.Home; h != nil && a.d.Homes != nil {
+		cs.Home = &api.HomeSpec{Name: h.Name, SizeGB: h.SizeGB}
+	}
 	return api.Command{RequestID: sid, Type: api.CmdCreate, Create: cs}, true
+}
+
+// deleteHomes removes NAS homes the backend lists in two consecutive rounds
+// and reports each deletion. Any node with the NAS may do it.
+func (a *Adapter) deleteHomes(ctx context.Context, names []string) {
+	if a.d.Homes == nil {
+		return
+	}
+	listed := map[string]bool{}
+	for _, n := range names {
+		listed[n] = true
+	}
+	a.mu.Lock()
+	var due []string
+	for n := range listed {
+		a.deleteSeen[n]++
+		if a.deleteSeen[n] >= 2 {
+			due = append(due, n)
+		}
+	}
+	for n := range a.deleteSeen {
+		if !listed[n] {
+			delete(a.deleteSeen, n)
+		}
+	}
+	a.mu.Unlock()
+	for _, n := range due {
+		if err := a.d.Homes.Delete(ctx, n); err != nil {
+			a.d.Log.Warn("delete home", "home", n, "err", err)
+			continue
+		}
+		if err := a.d.Backend.HomeDeleted(ctx, n); err != nil {
+			a.d.Log.Warn("report deleted home", "home", n, "err", err)
+			continue
+		}
+		a.mu.Lock()
+		delete(a.deleteSeen, n)
+		a.mu.Unlock()
+		a.d.Log.Info("home deleted", "home", n)
+	}
 }

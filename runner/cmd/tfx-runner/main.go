@@ -24,6 +24,7 @@ import (
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/config"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/dockerapi"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/gpu"
+	"github.com/CAPS-DGU/gpu-server-management/runner/internal/homes"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/node"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/profile"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/runner"
@@ -153,6 +154,11 @@ func cmdRun(args []string) error {
 	tm := tunnel.New(cfg.Tunnel)
 	tm.OnDown = func(id, msg string) { log.Warn("tunnel down", "session", id, "err", msg) }
 	host := node.Default()
+	// Persistent homes on the NAS (one ext4 image per home), when the node has one.
+	var hm *homes.Manager
+	if p := cfg.Storage.HomesPath(); p != "" {
+		hm = homes.New(p)
+	}
 	// The team backend's Runner API by default; the legacy command protocol
 	// only for tfx-fakecentral.
 	var cc central.Syncer
@@ -161,8 +167,12 @@ func cmdRun(args []string) error {
 		if err != nil {
 			return err
 		}
-		cc = backend.NewAdapter(backend.Deps{Config: cfg, Backend: bc, GPU: nv, Profiles: profiles, State: st,
-			Host: backend.LocalHost(host.DefaultRouteInterface, cfg.StateDir), Log: log})
+		ad := backend.Deps{Config: cfg, Backend: bc, GPU: nv, Profiles: profiles, State: st,
+			Host: backend.LocalHost(host.DefaultRouteInterface, cfg.StateDir), Log: log}
+		if hm != nil {
+			ad.Homes = hm
+		}
+		cc = backend.NewAdapter(ad)
 	} else {
 		lc, err := central.New(cfg.Central, cfg.NodeID)
 		if err != nil {
@@ -186,6 +196,7 @@ func cmdRun(args []string) error {
 		Config: cfg, Docker: dk, GPU: nv, ContainerOf: gpu.ProcContainerID("/proc"), ProcName: gpu.ProcName("/proc"), Central: cc,
 		Tunnels: tm, Shaper: shaper.New(host), Host: host, Profiles: profiles, State: st,
 		Log: log, Version: version, Smoke: smokeFunc(cfg, profiles, nv, cal),
+		Homes: homesOrNil(hm), HomeUsage: homes.Usage,
 	})
 	if err := r.Init(ctx); err != nil {
 		return err
@@ -544,4 +555,13 @@ func cmdCheck(args []string) error {
 	}
 	fmt.Printf("config ok: node %s, central %s, tunnel %s@%s:%d\n", cfg.NodeID, cfg.Central.URL, cfg.Tunnel.User, cfg.Tunnel.Host, cfg.Tunnel.Port)
 	return nil
+}
+
+// homesOrNil keeps the runner's Homes interface nil (not a typed nil) on
+// nodes without a NAS.
+func homesOrNil(m *homes.Manager) runner.Homes {
+	if m == nil {
+		return nil
+	}
+	return m
 }
