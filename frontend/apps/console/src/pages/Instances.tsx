@@ -200,7 +200,7 @@ export function InstancesPage() {
                         {i.startedAt ? fmt.duration(i.startedAt, i.endedAt) : '—'}
                         {i.endedAt && <div className="small subtle">{t('ended {when}', { when: fmt.relative(i.endedAt) })}</div>}
                       </td>
-                      <td data-label={t('Connect')} style={{ minWidth: 220 }}>
+                      <td className="block-cell" data-label={t('Connect')} style={{ minWidth: 220 }}>
                         {i.status === 'RUNNING' && i.sshCommand ? (
                           <CopyBox text={i.sshCommand} label={t('SSH command')} />
                         ) : i.status === 'STOPPED' || i.status === 'FAILED' || i.status === 'LOST' ? (

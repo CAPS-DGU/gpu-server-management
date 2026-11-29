@@ -33,7 +33,7 @@ export function CreditsPage() {
           <Stat label={t('Using now')} value={c ? t('{rate}/h', { rate: fmt.credits(c.burnRatePerHour) }) : '—'} hint={t('Sum of the prices of your running instances')} />
           <Stat
             label={t('Lasts about')}
-            value={c?.hoursLeft !== undefined && c?.hoursLeft !== null ? t('{h} h', { h: fmt.number(c.hoursLeft, 1) }) : '—'}
+            value={c?.hoursLeft !== undefined && c?.hoursLeft !== null && c.hoursLeft > 0 ? t('{h} h', { h: fmt.number(c.hoursLeft, 1) }) : '—'}
             hint={c?.enforced ? t('New instances need a positive balance') : t('Instances keep running at zero; usage is recorded')}
           />
         </div>
