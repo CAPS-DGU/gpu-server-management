@@ -84,8 +84,9 @@ public class CaptchaService {
 		return settings.signup();
 	}
 
-	public int failuresBeforeLogin() {
-		return settings.failuresBeforeLogin();
+	/** 로그인에 사람 확인이 필요한지: 학번의 최근 실패가 한도 이상이거나 IP의 최근 실패가 IP 한도 이상 */
+	public boolean requiredForLogin(int accountFailures, int ipFailures) {
+		return accountFailures >= settings.failuresBeforeLogin() || ipFailures >= settings.failuresBeforeLoginPerIp();
 	}
 
 	private String sign(String challenge, String salt, long expires) {

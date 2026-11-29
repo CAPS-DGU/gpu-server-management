@@ -22,7 +22,8 @@ import com.jayway.jsonpath.JsonPath;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
 /** 사람 확인: 가입에는 항상, 로그인에는 최근 실패가 3번 이상일 때. 그리고 로그인을 멈춘 계정의 주인에게 알림 */
-@TestPropertySource(properties = { "app.captcha.signup=true", "app.captcha.failures-before-login=3", "app.captcha.max-number=500" })
+@TestPropertySource(properties = { "app.captcha.signup=true", "app.captcha.failures-before-login=3",
+		"app.captcha.failures-before-login-per-ip=6", "app.captcha.max-number=500" })
 class CaptchaIntegrationTest extends IntegrationTestSupport {
 
 	@Test
@@ -58,6 +59,11 @@ class CaptchaIntegrationTest extends IntegrationTestSupport {
 		}
 		loginWith("caplogin", PASSWORD, solve()).andExpect(status().isTooManyRequests());
 		loginWith("caplogin", PASSWORD, solve()).andExpect(status().isTooManyRequests());
+		// 같은 IP의 다른 학번: IP의 실패가 IP 한도(6) 이상이므로 사람 확인이 필요하다. 한도 아래인 IP라면 필요 없다
+		insertUser("capother", "RESEARCHER", "ACTIVE", false);
+		tryLogin("capother", PASSWORD).andExpect(jsonPath("$.code").value("CAPTCHA_REQUIRED"));
+		mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", "capother", "password", PASSWORD)).with(ip("192.0.2.99")))
+				.andExpect(status().isOk());
 		// 계정 주인의 알림(이벤트)은 멈춘 동안 한 번만
 		Integer paused = jdbcTemplate.queryForObject("SELECT count(*) FROM event e JOIN users u ON u.id = e.user_id "
 				+ "WHERE e.type = 'SIGNIN_PAUSED' AND u.student_no = 'caplogin'", Integer.class);

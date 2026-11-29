@@ -109,8 +109,9 @@ public class AuthService {
 	 */
 	@Transactional
 	public LoginResult login(LoginRequest request, String clientIp) {
-		// 같은 학번이나 IP의 최근 실패가 몇 번 이상이면 사람 확인을 요구한다(처음 몇 번 틀린 사람은 보지 않는다)
-		if (passwordAttemptLimiter.recentFailures(request.studentNo(), clientIp) >= captchaService.failuresBeforeLogin()) {
+		// 같은 학번의 최근 실패가 몇 번 이상이거나 같은 IP에서 많이 틀렸으면 사람 확인을 요구한다(처음 몇 번 틀린 사람은 보지 않는다)
+		if (captchaService.requiredForLogin(passwordAttemptLimiter.recentAccountFailures(request.studentNo()),
+				passwordAttemptLimiter.recentIpFailures(clientIp))) {
 			captchaService.verify(request.captcha());
 		}
 		if (!passwordAttemptLimiter.tryAcquire(request.studentNo(), clientIp)) {

@@ -34,7 +34,8 @@ import tools.jackson.databind.ObjectMapper;
  * DB, Redis, 애플리케이션은 한 번만 시작하고 모든 테스트 클래스가 함께 사용한다. 그래서 테스트마다 다른 학번으로 계정을 만든다.
  */
 // 사람 확인은 CaptchaIntegrationTest에서만 켠다(다른 테스트는 가입과 로그인 실패를 그대로 시험한다). 하위 클래스의 @TestPropertySource가 이 값을 덮는다
-@TestPropertySource(properties = { "app.captcha.signup=false", "app.captcha.failures-before-login=1000" })
+@TestPropertySource(properties = { "app.captcha.signup=false", "app.captcha.failures-before-login=1000",
+		"app.captcha.failures-before-login-per-ip=1000" })
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class IntegrationTestSupport {
