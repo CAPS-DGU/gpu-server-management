@@ -13,6 +13,7 @@ export function InstructorsPage() {
   const course = (tiers.data?.tiers ?? []).filter((x) => x.practice);
   const seats = course.reduce((n, x) => n + (x.totalSlots ?? 0), 0);
   const servers = status.data?.servers?.total ?? 0;
+  const online = status.data?.servers?.online ?? 0;
   const contact = config.data?.supportContact;
 
   return (
@@ -34,9 +35,11 @@ export function InstructorsPage() {
 
         <Card title={t('Plan around the real capacity')}>
           <p style={{ marginTop: 0 }}>
-            {servers > 0
-              ? t('Right now there are {seats} course-size seats on {servers} GPU servers.', { seats, servers })
-              : t('No GPU server is open for instances right now.')}
+            {servers === 0
+              ? t('No GPU server is open for instances right now.')
+              : online < servers
+                ? t('Right now {online} of {servers} GPU servers are responding, with {seats} course-size seats between them. When all are running there are more; the Service status page shows the current state.', { online, servers, seats })
+                : t('Right now there are {seats} course-size seats on {servers} GPU servers.', { seats, servers })}
           </p>
           <p className="muted" style={{ marginBottom: 0 }}>
             {t('A class larger than that cannot all run at the same time. Plan pairs or turns, keep exercises small, and remind students to stop instances at the end of a session. Ask the administrators early if your sessions need more seats.')}

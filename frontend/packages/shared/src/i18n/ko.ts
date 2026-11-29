@@ -739,6 +739,7 @@ registerLocale('ko', {
   "Resolved · {time}": "해결됨 · {time}",
   "Resume": "운영 재개",
   "Review": "검토",
+  "Right now {online} of {servers} GPU servers are responding, with {seats} course-size seats between them. When all are running there are more; the Service status page shows the current state.": "지금 GPU 서버 {servers}대 중 {online}대가 응답하고 있고, 수업용 자리는 {seats}개입니다. 모든 서버가 운영되면 자리가 더 있습니다. 지금 상태는 서비스 상태 화면에서 볼 수 있습니다.",
   "Right now there are {seats} course-size seats on {servers} GPU servers.": "지금 GPU 서버 {servers}대에 수업용 자리가 {seats}개 있습니다.",
   "Role": "역할",
   "Roster": "명단",
