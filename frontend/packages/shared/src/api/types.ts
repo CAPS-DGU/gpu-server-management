@@ -48,8 +48,11 @@ export type AdminCreditTransaction = S['AdminCreditTransactionRow'];
 export type NodeResponse = S['NodeResponse'];
 export type NodeGpu = S['NodeGpu'];
 export type GpuCard = S['GpuCard'];
+export type GpuCapacity = S['GpuCapacity'];
 export type GpuSlice = S['GpuSlice'];
 export type ImageResponse = S['ImageResponse'];
 export type Lab = S['LabResponse'];
 
 export type Page<T> = { content?: T[]; page?: number; size?: number; totalElements?: number; totalPages?: number };
+export type UsageReport = S['UsageReport'];
+export type InstanceUsage = S['InstanceUsage'];

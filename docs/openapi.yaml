@@ -62,6 +62,8 @@ tags:
   description: 이벤트 피드.
 - name: "관리자: 홈"
   description: 모든 사용자의 홈과 삭제.
+- name: "관리자: 보고서"
+  description: "기간 사용 보고서(연구실, 반, 사용자, 장비별 사용 시간과 카드별 용량)."
 - name: Runner 연동
   description: "GPU 서버마다 도는 Runner가 호출하는 API. 연결 보고는 공용 토큰으로, 나머지는 장비별 토큰으로 인증한다."
 - name: SSH 게이트웨이
@@ -1412,6 +1414,63 @@ paths:
                 $ref: "#/components/schemas/ApiErrorResponse"
         "404":
           description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/reports/usage:
+    get:
+      tags:
+      - "관리자: 보고서"
+      summary: 기간 사용 보고서
+      description: |-
+        기간(서울 시간, 양 끝 포함, 최대 400일)과 실행 시간이 겹치는 인스턴스별 사용 시간·크레딧과, 자리를 내주는 카드별 등록·끊김 시간,
+        자리가 없어 시작하지 못한 요청 수를 돌려준다. 학과 회의나 연구실 보고에 쓰는 사용 현황 화면의 원자료다.
+        기간이 잘못되었으면 `400 VALIDATION_FAILED`.
+      operationId: getUsageReport
+      parameters:
+      - name: from
+        in: query
+        description: 시작일(포함)
+        required: true
+        schema:
+          type: string
+          format: date
+        example: 2026-11-01
+      - name: to
+        in: query
+        description: 종료일(포함)
+        required: true
+        schema:
+          type: string
+          format: date
+        example: 2026-11-30
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageReport"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
           content:
             application/json:
               schema:
@@ -4594,6 +4653,33 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GatewayRoute"
+    GpuCapacity:
+      type: object
+      description: |-
+        카드 하나의 기간 안 용량. `seconds`는 기간 중 카드가 등록되어 있던 시간, `offlineSeconds`는 그중 장비의 보고가 끊겼던 시간
+        (NODE_OFFLINE 이벤트의 마지막 보고 시각부터 NODE_ONLINE까지).
+      properties:
+        id:
+          type: integer
+          format: int64
+        model:
+          type: string
+        deviceIndex:
+          type: integer
+          format: int32
+        poolMib:
+          type: integer
+          format: int32
+        server:
+          $ref: "#/components/schemas/Ref"
+        serverLab:
+          $ref: "#/components/schemas/Ref"
+        seconds:
+          type: integer
+          format: int64
+        offlineSeconds:
+          type: integer
+          format: int64
     GpuCard:
       type: object
       description: |-
@@ -5088,6 +5174,56 @@ components:
         endedAt:
           type: string
           format: date-time
+    InstanceUsage:
+      type: object
+      description: |-
+        인스턴스 하나의 기간 안 사용량. `seconds`는 기간 안에서 실행된 시간, `credits`는 그 시간에 해당하는 크레딧(시간당 요금 × 시간, 소수 둘째 자리).
+        `debitMib`는 카드의 풀에서 차지한 양(메모리 제한값 + 카드 모델의 여유분)이고, 카드 한 장 기준 사용량(GPU 시간)은 `debitMib / poolMib × 시간`이다.
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        sshUsername:
+          type: string
+        status:
+          $ref: "#/components/schemas/InstanceStatus"
+        user:
+          $ref: "#/components/schemas/UserRef"
+        tier:
+          $ref: "#/components/schemas/Ref"
+        server:
+          $ref: "#/components/schemas/Ref"
+          description: 실행한 장비. 배치되지 않았으면 null
+        serverLab:
+          $ref: "#/components/schemas/Ref"
+          description: 장비의 소유 연구실
+        gpuId:
+          type: integer
+          format: int64
+          description: 실행한 카드
+        poolMib:
+          type: integer
+          format: int32
+          description: 카드의 풀
+        debitMib:
+          type: integer
+          format: int32
+        usableMib:
+          type: integer
+          format: int32
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        seconds:
+          type: integer
+          format: int64
+        credits:
+          type: number
     LabNameRequest:
       type: object
       description: "연구실 추가, 이름 수정 요청. 이름은 50자 이하이며 앞뒤 공백은 제거하고 저장한다."
@@ -5399,6 +5535,14 @@ components:
       - ACTIVE
       - DRAINING
       - CALIBRATION_FAILED
+    NotStarted:
+      type: object
+      properties:
+        tier:
+          $ref: "#/components/schemas/Ref"
+        count:
+          type: integer
+          format: int64
     NotebookLink:
       type: object
       description: |-
@@ -5676,6 +5820,14 @@ components:
           type: array
           items:
             type: string
+    Ref:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
     RegisterNodeRequest:
       type: object
       description: 장비 등록 요청. 이름은 50자 이하이며 앞뒤 공백은 제거하고 저장한다. `labId`는 소유 연구실이며 생략할
@@ -6472,6 +6624,47 @@ components:
           format: double
         credits:
           type: number
+    UsageReport:
+      type: object
+      description: |-
+        기간 사용 보고서의 원자료. 관리자 콘솔이 연구실, 반(명단), 사용자, 장비, 티어별로 묶어 보여 주고 CSV로 내려받는다.
+        기간은 서울 시간 `from` 00:00부터 `to` 다음 날 00:00까지이며, 아직 지나지 않은 부분은 지금까지만 센다(`periodEnd`).
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        periodStart:
+          type: string
+          format: date-time
+          description: 기간의 시작 시각
+        periodEnd:
+          type: string
+          format: date-time
+          description: 기간의 끝 시각. 기간이 아직 끝나지 않았으면 지금
+        generatedAt:
+          type: string
+          format: date-time
+          description: 만든 시각
+        instances:
+          type: array
+          description: 기간과 실행 시간이 겹치는 인스턴스. 인스턴스 id순
+          items:
+            $ref: "#/components/schemas/InstanceUsage"
+        gpus:
+          type: array
+          description: 운영 중이거나 비우는 중인 장비의 카드. 지난 상태 변경 이력은 없으므로 지금 자리를 내주는 카드만 용량으로
+            센다
+          items:
+            $ref: "#/components/schemas/GpuCapacity"
+        notStarted:
+          type: array
+          description: "기간에 요청했지만 Runner가 빈 자리가 없어 시작하지 못한(거절됨) 인스턴스 수, 티어별. 화면은 자\
+            리가 없으면 생성 요청을 막으므로 실제 수요보다 적다"
+          items:
+            $ref: "#/components/schemas/NotStarted"
     UsedBy:
       type: object
       properties:
@@ -6484,6 +6677,7 @@ components:
           type: string
     UserRef:
       type: object
+      description: 인스턴스의 주인. `roster`는 이 계정을 승인한 가입 명단(반)
       properties:
         id:
           type: integer
@@ -6492,6 +6686,10 @@ components:
           type: string
         name:
           type: string
+        lab:
+          $ref: "#/components/schemas/Ref"
+        roster:
+          $ref: "#/components/schemas/Ref"
     UserStatus:
       type: string
       description: |-
