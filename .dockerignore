@@ -1,0 +1,13 @@
+# 이미지 빌드에 쓰지 않는 것. 특히 비밀 값과 로컬 산출물은 빌드 문맥에 넣지 않는다
+**/node_modules
+**/dist
+**/build
+**/.gradle
+**/.env
+**/.env.*
+!**/.env.example
+deploy/secrets
+deploy/backups
+deploy/www
+deploy/tunnel/keys
+.git
