@@ -8,6 +8,13 @@
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "same-origin"
 		X-Frame-Options "DENY"
+		# 콘솔은 같은 출처의 스크립트, 스타일, API만 쓴다. 인라인 스크립트가 없으므로 script-src 'self'로 충분하다.
+		# React의 style 속성은 CSSOM으로 설정되어 style-src의 제한을 받지 않는다
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
 		defer
 	}
 	# Runner는 /internal/runner를 쓴다. 그 밖의 내부 경로(게이트웨이 경로 조회 등)와 actuator는 인터넷에 열지 않는다
