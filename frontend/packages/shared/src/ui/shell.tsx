@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu as MenuIcon, UserRound } from 'lucide-react';
-import { useT } from '../i18n';
+import { LanguageSwitch, useT } from '../i18n';
 
 export type NavItem = { to: string; label: string; icon?: ReactNode; end?: boolean; count?: number };
 export type NavSection = { title?: string; items: NavItem[] };
@@ -112,6 +112,7 @@ export function UserMenu({ name, detail, children, onSignOut }: { name: string; 
         <div className="menu-panel" role="menu" onClick={() => setOpen(false)}>
           {detail && <div className="head">{detail}</div>}
           {children}
+          <div className="menu-lang" onClick={(e) => e.stopPropagation()}><LanguageSwitch compact /></div>
           <div className="sep" />
           <button type="button" role="menuitem" onClick={onSignOut}>
             <LogOut size={15} aria-hidden="true" />
