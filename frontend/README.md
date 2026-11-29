@@ -25,6 +25,8 @@ VITE_API_TARGET=http://localhost:8080 npm run dev:console   # 로컬 백엔드�
 
 ```sh
 npm run typecheck
+npm test          # 단위 테스트(vitest): 명단 파일 읽기, 입력 검사, 표시 형식
+npm run i18n      # 번역할 영어 원문 문자열 목록, npm run i18n:check는 한국어 표에 빠진 문자열
 npm run build              # apps/console/dist, apps/admin/dist
 ```
 
