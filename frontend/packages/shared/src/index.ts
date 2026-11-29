@@ -1,3 +1,5 @@
+// Registers the Korean table before any component reads a locale
+import './i18n/ko';
 export * from './api/client';
 export * from './api/types';
 export * from './auth';
