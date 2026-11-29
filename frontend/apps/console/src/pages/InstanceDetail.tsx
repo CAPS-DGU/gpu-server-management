@@ -87,6 +87,20 @@ export function InstanceDetailPage() {
       />
 
       <div className="stack">
+        {i.serverResponding === false && (
+          <Alert tone="warn" title={t('The GPU server is not responding')}>
+            <div className="stack-sm">
+              <p>
+                {t('The server running this instance has not reported since {when}. SSH and JupyterLab may not work meanwhile.', {
+                  when: fmt.relative(i.serverLastSeenAt),
+                })}
+              </p>
+              <p className="muted">
+                {t('This is usually a network or power problem in the lab. The instance continues when the server is back; files saved in your home are kept. You can still stop it here.')}
+              </p>
+            </div>
+          </Alert>
+        )}
         {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
         {i.status === 'STOPPING' && <Alert tone="info">{t('Stopping. The GPU share is released as soon as the container ends.')}</Alert>}
         {ended && <EndedNotice instance={i} />}
