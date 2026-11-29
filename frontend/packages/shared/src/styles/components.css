@@ -10,6 +10,9 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
+/* Korean breaks lines between words (at spaces), not between syllables: "끝남", not "끝 / 남".
+   A word too long for its box may still break so nothing overflows. */
+:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3, h4 { margin: 0; line-height: 1.3; font-weight: 600; }

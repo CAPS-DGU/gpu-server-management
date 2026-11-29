@@ -61,6 +61,8 @@ export function CreateInstancePage() {
   const wanted = list.find((x) => x.id === Number(params.get('tier')));
   const freeOthers = list.filter((x) => hasSeat(x) && x.id !== tierId);
   const allFull = list.length > 0 && !list.some(hasSeat);
+  // No seat anywhere because no GPU server is online (or all are in maintenance), not because others use them
+  const noServer = allFull && list.every((x) => (x.totalSlots ?? 0) === 0);
   const noCapacity = errorCode(error) === 'NO_CAPACITY';
   const nameError = checkInstanceName(name);
   const sshUser = name ? `${me?.studentNo}-${name}` : me?.studentNo ?? '';
@@ -133,9 +135,15 @@ export function CreateInstancePage() {
           )}
           {allFull && (
             <div style={{ marginTop: 12 }}>
-              <Alert tone="warn" title={t('Every size is full right now')}>
-                {t('Seats free up when other instances stop. This page updates by itself; try again in a few minutes.')}
-              </Alert>
+              {noServer ? (
+                <Alert tone="warn" title={t('No GPU server is available right now')}>
+                  {t('The GPU servers are offline or under maintenance. Your home and its files are kept. This page updates by itself; try again later.')}
+                </Alert>
+              ) : (
+                <Alert tone="warn" title={t('Every size is full right now')}>
+                  {t('Seats free up when other instances stop. This page updates by itself; try again in a few minutes.')}
+                </Alert>
+              )}
             </div>
           )}
           <p className="small muted" style={{ marginTop: 12 }}>
@@ -297,7 +305,9 @@ function TierChoice({ tier, selected, onSelect }: { tier: TierCard; selected: bo
       </div>
       <div className={`small ${disabled ? '' : 'muted'}`} style={disabled ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>
         {disabled
-          ? t('No free seats right now')
+          ? (tier.totalSlots ?? 0) === 0
+            ? t('No GPU server online')
+            : t('No free seats right now')
           : (tier.totalSlots ?? 0) === 1
             ? t('{free} of 1 seat free', { free })
             : t('{free} of {total} seats free', { free, total: tier.totalSlots ?? 0 })}
