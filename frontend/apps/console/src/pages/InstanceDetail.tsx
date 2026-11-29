@@ -23,6 +23,7 @@ import {
 } from '@caps/shared';
 import { useConfig, useInstance, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
+import { SshTroubleshooting, ToolsGuide } from '../guides';
 
 export function InstanceDetailPage() {
   const t = useT();
@@ -276,32 +277,27 @@ function ConnectCard({ instance: i }: { instance: InstanceDetail }) {
   const config = useConfig();
   const host = config.data?.accessHost ?? 'dongguk-gpu.com';
   const user = i.sshUsername ?? '';
-  const sshConfig = `Host gpu-${user}\n  HostName ${host}\n  User ${user}\n  IdentityFile ~/.ssh/id_ed25519`;
   return (
-    <Card title={t('Connect')}>
+    <Card title={t('Connect with SSH')}>
       <div className="stack">
         <div className="stack-sm">
-          <div className="label" style={{ fontWeight: 600 }}>{t('SSH')}</div>
           <CopyBox text={i.sshCommand ?? `ssh ${user}@${host}`} label={t('SSH command')} />
-          <p className="small muted">{t('Run it in a terminal (PowerShell on Windows). The key you registered is used; there is no password.')}</p>
+          <p className="small muted">
+            {t('Run it in a terminal (PowerShell on Windows). The key you registered is used; there is no password. The first time, answer “yes” to trust {host}; it is the same for every instance.', { host })}
+          </p>
         </div>
-        <div className="grid-2">
-          <div className="stack-sm">
-            <div className="label" style={{ fontWeight: 600 }}>{t('VS Code and other SSH tools')}</div>
-            <CopyBox text={sshConfig} multiline label={t('SSH config entry')} />
-            <p className="small muted">{t('Add this to ~/.ssh/config, then connect to “gpu-{user}” from VS Code Remote-SSH or any SSH tool.', { user })}</p>
-          </div>
-          <div className="stack-sm">
-            <div className="label" style={{ fontWeight: 600 }}>{t('Copy files')}</div>
-            <CopyBox text={`scp results.csv ${user}@${host}:~/`} label={t('scp command')} />
-            <CopyBox text={`rsync -av ./project/ ${user}@${host}:~/project/`} label={t('rsync command')} />
-            <p className="small muted">{t('Port forwarding works too, for other web apps you start yourself:')}</p>
-            <CopyBox text={`ssh -L 8888:localhost:8888 ${user}@${host}`} label={t('Port forwarding command')} />
-          </div>
+        <ToolsGuide user={user} host={host} />
+        <div className="stack-sm">
+          <div className="label" style={{ fontWeight: 600 }}>{t('Port forwarding')}</div>
+          <p className="small muted">{t('For other web apps you start yourself, forward their port and open http://localhost:<port>:')}</p>
+          <CopyBox text={`ssh -L 8080:localhost:8080 ${user}@${host}`} label={t('Port forwarding command')} />
         </div>
-        <p className="small muted">
-          {t('The first connection asks you to trust the host key of {host}. It is the same for every instance.', { host })}
-        </p>
+        <details className="faq">
+          <summary>{t('Trouble connecting?')}</summary>
+          <div>
+            <SshTroubleshooting host={host} />
+          </div>
+        </details>
       </div>
     </Card>
   );
