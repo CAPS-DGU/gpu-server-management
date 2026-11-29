@@ -119,7 +119,7 @@ export function SshKeysPage() {
   );
 }
 
-function AddKeyDialog({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
+export function AddKeyDialog({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
   const t = useT();
   const toast = useToast();
   const [name, setName] = useState('');

@@ -104,7 +104,13 @@ export function refreshAccessToken(): Promise<boolean> {
   if (!refreshing) {
     refreshing = (async () => {
       try {
-        const res = await send('POST', '/api/v1/auth/refresh', { noRefresh: true });
+        let res = await send('POST', '/api/v1/auth/refresh', { noRefresh: true });
+        if (res.status === 401) {
+          // Refresh tokens are single-use. Another tab of the same browser may have just used the
+          // cookie we sent; its response has put the new cookie in the shared jar, so try once more.
+          await new Promise((r) => setTimeout(r, 400));
+          res = await send('POST', '/api/v1/auth/refresh', { noRefresh: true });
+        }
         if (!res.ok) {
           accessToken = null;
           return false;

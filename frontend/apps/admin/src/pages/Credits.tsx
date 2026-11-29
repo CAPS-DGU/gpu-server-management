@@ -97,7 +97,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
   const save = async () => {
     const ok = await run(
       () => api.post('/api/v1/admin/credits/grants', { userIds: picked.map((u) => u.id), type, amount: n, memo: memo.trim() }),
-      t('Credits updated for {n} user(s).', { n: picked.length }),
+      fmt.plural(picked.length, 'Credits updated for {n} user.', 'Credits updated for {n} users.'),
       ['credits', 'users', 'labs'],
     );
     if (ok !== undefined) onClose();

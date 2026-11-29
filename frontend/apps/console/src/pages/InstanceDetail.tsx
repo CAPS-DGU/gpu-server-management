@@ -5,6 +5,7 @@ import {
   Alert,
   Card,
   ConfirmDialog,
+  GpuMemoryUse,
   CopyBox,
   ErrorAlert,
   Loading,
@@ -97,6 +98,19 @@ export function InstanceDetailPage() {
               </dd>
               <dt>{t('GPU memory')}</dt>
               <dd>{fmt.mib(i.usableMib)}</dd>
+              {i.status === 'RUNNING' && (
+                <>
+                  <dt>{t('In use now')}</dt>
+                  <dd>
+                    <GpuMemoryUse usage={i.gpuMemory} limitMib={i.usableMib} />
+                    <div className="small subtle" style={{ marginTop: 4 }}>
+                      {i.gpuMemory?.reportedAt
+                        ? t('Measured on the GPU server {when}. Includes CUDA’s own working memory, so it can read a little above your share. Very short spikes between measurements are not seen.', { when: fmt.relative(i.gpuMemory.reportedAt) })
+                        : t('Shown after your first program uses the GPU.')}
+                    </div>
+                  </dd>
+                </>
+              )}
               <dt>{t('Home')}</dt>
               <dd>
                 <span className="mono">{i.sshUsername}</span> · {fmt.gb(i.diskQuotaGb)} ·{' '}

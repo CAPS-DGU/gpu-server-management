@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu as MenuIcon, UserRound } from 'lucide-react';
 import { useT } from '../i18n';
 
@@ -10,13 +10,13 @@ export const PRODUCT_NAME = 'DGU GPU Cloud';
 
 export function Brand({ sub }: { sub?: string }) {
   return (
-    <a className="brand" href="/">
+    <Link className="brand" to="/">
       <span className="brand-mark" aria-hidden="true">GPU</span>
       <span>
         {PRODUCT_NAME}
         {sub && <span className="brand-sub">{sub}</span>}
       </span>
-    </a>
+    </Link>
   );
 }
 

@@ -105,8 +105,10 @@ export function InstancesPage() {
             <div className="value">{credits.data ? fmt.credits(credits.data.balance) : '—'}</div>
             <div className="hint">
               {credits.data?.burnRatePerHour
-                ? t('Using {rate} credits per hour now', { rate: fmt.credits(credits.data.burnRatePerHour) })
-                : t('Nothing is being charged now')}
+                ? t('Using {rate} now', { rate: fmt.creditsPerHour(credits.data.burnRatePerHour) })
+                : (credits.data?.balance ?? 0) < 0 && !credits.data?.enforced
+                  ? t('Below zero: usage is recorded, instances keep running')
+                  : t('Nothing is being charged now')}
             </div>
           </div>
           <div className="card stat">
@@ -171,7 +173,7 @@ export function InstancesPage() {
                     <th>{t('Status')}</th>
                     <th>{t('Size')}</th>
                     <th>{t('GPU memory')}</th>
-                    <th>{t('Running for')}</th>
+                    <th>{t('Run time')}</th>
                     <th>{t('Connect')}</th>
                     <th className="actions">
                       <span className="sr-only">{t('Actions')}</span>
@@ -194,13 +196,15 @@ export function InstancesPage() {
                       <td className="num" data-label={t('GPU memory')}>
                         {fmt.mib(i.usableMib)}
                       </td>
-                      <td className="num" data-label={t('Running for')}>
+                      <td className="num" data-label={t('Run time')}>
                         {i.startedAt ? fmt.duration(i.startedAt, i.endedAt) : '—'}
                         {i.endedAt && <div className="small subtle">{t('ended {when}', { when: fmt.relative(i.endedAt) })}</div>}
                       </td>
                       <td data-label={t('Connect')} style={{ minWidth: 220 }}>
                         {i.status === 'RUNNING' && i.sshCommand ? (
                           <CopyBox text={i.sshCommand} label={t('SSH command')} />
+                        ) : i.status === 'STOPPED' || i.status === 'FAILED' || i.status === 'LOST' ? (
+                          <span className="small muted">{t('GPU released · files kept in home')}</span>
                         ) : (
                           <span className="subtle">—</span>
                         )}
