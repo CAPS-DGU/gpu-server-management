@@ -103,7 +103,7 @@ export function UserMenu({ name, detail, children, onSignOut }: { name: string; 
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <button type="button" className="btn btn-ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu">
+      <button type="button" className="btn btn-ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label={t('Account menu: {name}', { name })}>
         <UserRound size={16} aria-hidden="true" />
         <span className="nowrap hide-sm">{name}</span>
         <ChevronDown size={14} aria-hidden="true" className="hide-sm" />

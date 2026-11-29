@@ -12,7 +12,7 @@
   --border-strong: #cdd2d9;
   --text: #16191d;
   --text-muted: #5a6370;
-  --text-subtle: #808894;
+  --text-subtle: #666e7a; /* 4.7:1 on --bg, 5.2:1 on --surface (WCAG AA) */
   --link: #1f5fd6;
 
   --accent: #1f5fd6;
@@ -20,9 +20,9 @@
   --accent-soft: #e8effc;
   --accent-text: #ffffff;
 
-  --ok: #13803d;
+  --ok: #0f6e34; /* 5.6:1 on --ok-soft */
   --ok-soft: #e5f4ea;
-  --warn: #a35f00;
+  --warn: #8f5200; /* 5.6:1 on --warn-soft */
   --warn-soft: #fdf1dc;
   --danger: #c62828;
   --danger-hover: #a91f1f;

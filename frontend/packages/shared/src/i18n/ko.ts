@@ -96,6 +96,7 @@ registerLocale('ko', {
   "Account": "계정",
   "Account deleted.": "계정을 삭제했습니다.",
   "Account ID": "계정 ID",
+  "Account menu: {name}": "계정 메뉴: {name}",
   "Account name: DGU GPU Cloud. Time-based, 6 digits.": "계정 이름: DGU GPU Cloud. 시간 기반, 6자리.",
   "Account settings": "계정 설정",
   "Accounts are for students and researchers of the department. If your course or lab gave the administrators a list, your account is ready at once; otherwise an administrator approves the request.": "학과 학생과 연구자가 가입할 수 있습니다. 수업이나 연구실에서 관리자에게 명단을 전달했다면 바로 계정이 만들어지고, 그렇지 않으면 관리자가 신청을 승인한 뒤 가입됩니다.",

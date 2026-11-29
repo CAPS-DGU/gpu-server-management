@@ -53,7 +53,7 @@ export function StoragePage() {
                       <td data-label={t('Used')} style={{ minWidth: 140 }}>
                         {h.usedMib !== undefined && h.usedMib !== null && h.totalMib ? (
                           <>
-                            <Meter value={h.usedMib} max={h.totalMib} />
+                            <Meter value={h.usedMib} max={h.totalMib} label={t('Space used')} />
                             <div className="meter-label"><span>{fmt.mib(h.usedMib)}</span></div>
                           </>
                         ) : <span className="subtle">—</span>}

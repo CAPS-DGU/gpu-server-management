@@ -270,6 +270,7 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .auth-card .brand { border: 0; padding: 0; height: auto; margin-bottom: 20px; justify-content: center; font-size: 17px; }
 .auth-card .card-body { padding: 24px; }
 .auth-foot { text-align: center; margin-top: 16px; color: var(--text-muted); }
+.auth-foot a, p a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Misc ── */
 .spinner { width: 18px; height: 18px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
@@ -283,6 +284,12 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .slice-bar > span { display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; font-weight: 600; border-right: 1px solid rgba(255,255,255,.6); overflow: hidden; white-space: nowrap; }
 .slice-bar > span.BLUE { background: var(--tier-blue); } .slice-bar > span.GREEN { background: var(--tier-green); }
 .slice-bar > span.ORANGE { background: var(--tier-orange); } .slice-bar > span.BLACK { background: var(--tier-black); }
+/* A free seat: a light wash of the tier colour with ordinary text (fading the whole seat also faded its label below 4.5:1) */
+.slice-bar > span.vacant { color: var(--text); border: 1px dashed currentColor; }
+.slice-bar > span.vacant.BLUE { background: color-mix(in srgb, var(--tier-blue) 18%, var(--surface)); }
+.slice-bar > span.vacant.GREEN { background: color-mix(in srgb, var(--tier-green) 18%, var(--surface)); }
+.slice-bar > span.vacant.ORANGE { background: color-mix(in srgb, var(--tier-orange) 18%, var(--surface)); }
+.slice-bar > span.vacant.BLACK, .slice-bar > span.vacant.GRAY { background: color-mix(in srgb, var(--tier-gray) 18%, var(--surface)); }
 .slice-bar > span.GRAY { background: var(--tier-gray); }
 .slice-bar > span.free { background: transparent; color: var(--text-subtle); border: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--text-muted); }
