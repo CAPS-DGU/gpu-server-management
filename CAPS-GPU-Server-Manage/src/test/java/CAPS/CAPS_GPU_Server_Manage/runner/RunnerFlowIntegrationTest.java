@@ -177,6 +177,10 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 		heartbeat(token, nodeId, ", \"instances\": [{\"instanceId\": %d, \"usedMib\": 1500, \"peakMib\": 1700, \"homeUsedMib\": 120, \"homeTotalMib\": 50000}]"
 				.formatted(instanceId)).andExpect(status().isNoContent());
 		call(user, get("/api/v1/users/me/homes")).andExpect(jsonPath("$[0].usedMib").value(120));
+		call(user, get(INSTANCES + "/{id}", instanceId))
+				.andExpect(jsonPath("$.gpuMemory.usedMib").value(1500))
+				.andExpect(jsonPath("$.gpuMemory.peakMib").value(1700));
+		call(admin, get("/api/v1/admin/instances")).andExpect(jsonPath("$.content[0].gpuMemory.usedMib").value(1500));
 		assertThat(jdbcTemplate.queryForObject("SELECT vram_used_mib FROM instance WHERE id = ?", Integer.class,
 				instanceId)).isEqualTo(1500);
 
