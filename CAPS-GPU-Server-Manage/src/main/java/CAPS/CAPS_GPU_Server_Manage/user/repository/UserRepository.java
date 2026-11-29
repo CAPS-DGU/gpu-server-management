@@ -25,6 +25,9 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
 	/** 가입 명단과 맞춰 볼 승인 대기 계정 */
 	List<User> findByStatusAndStudentNoIn(UserStatus status, Collection<String> studentNos);
 
+	/** 가입 명단의 반 보기: 학번으로 계정 찾기 */
+	List<User> findByStudentNoIn(Collection<String> studentNos);
+
 	/**
 	 * 사용자의 행을 잠그고 조회한다. 트랜잭션이 끝날 때까지 같은 사용자의 행을 잠그려는 다른 요청은 여기서 기다린다.
 	 * "지금 몇 개인지 세고 하나 추가한다" 같은 처리가 한 번에 하나씩만 실행되도록 할 때 사용한다.

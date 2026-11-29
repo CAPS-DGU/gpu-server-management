@@ -356,8 +356,10 @@ function EntriesDialog({ roster, onClose }: { roster: Roster; onClose: () => voi
                   <td className="mono">{e.studentNo}</td>
                   <td>{e.name ?? <span className="subtle">—</span>}</td>
                   <td>
-                    {e.usedBy ? (
+                    {e.account === 'VIA_ROSTER' ? (
                       <span><Badge tone="ok">{t('Signed up')}</Badge> <span className="small muted">{fmt.dateTime(e.usedAt)}</span></span>
+                    ) : e.account === 'EXISTING' ? (
+                      <span><Badge tone="info">{t('Had an account')}</Badge> <span className="small muted">{t('approved before this roster')}</span></span>
                     ) : (
                       <span className="subtle">{t('Not yet')}</span>
                     )}
