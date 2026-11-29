@@ -41,6 +41,9 @@ export function GettingStartedPage() {
         <Card title={t('5. Stop when you are done')}>
           <p>{t('Stopping ends charging and frees the GPU for others. Your home keeps your files for next time.')}</p>
         </Card>
+        <p className="small muted" style={{ margin: 0 }}>
+          {t('Teaching a course with it?')} <Link to="/instructors">{t('For instructors')}</Link>
+        </p>
       </div>
     </>
   );

@@ -15,6 +15,7 @@ import { AccountPage } from './pages/Account';
 import { GettingStartedPage } from './pages/GettingStarted';
 import { StatusPage } from './pages/Status';
 import { UsagePage } from './pages/Usage';
+import { InstructorsPage } from './pages/Instructors';
 import { NotFoundPage } from './pages/NotFound';
 
 function RequireAuth() {
@@ -55,6 +56,7 @@ export function App() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/getting-started" element={<GettingStartedPage />} />
           <Route path="/status" element={<StatusPage />} />
+          <Route path="/instructors" element={<InstructorsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
