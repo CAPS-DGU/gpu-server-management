@@ -13,7 +13,10 @@ import {
   PageHeader,
   Pagination,
   api,
+  downloadFile,
+  errorMessage,
   fmt,
+  useToast,
   role as roleLabel,
   type Page,
   type Role,
@@ -315,6 +318,11 @@ function NewRosterDialog({ onClose }: { onClose: () => void }) {
 
 function EntriesDialog({ roster, onClose }: { roster: Roster; onClose: () => void }) {
   const t = useT();
+  const toast = useToast();
+  const exportCsv = () =>
+    downloadFile(`/api/v1/admin/rosters/${roster.id}/export.csv`, `${(roster.name ?? 'roster').replace(/[^\p{L}\p{N} ._-]+/gu, '_')}.csv`).catch((e) =>
+      toast.show(errorMessage(e), 'danger'),
+    );
   const [page, setPage] = useState(0);
   const entries = useQuery({
     queryKey: ['rosters', roster.id, 'entries', page],
@@ -322,13 +330,26 @@ function EntriesDialog({ roster, onClose }: { roster: Roster; onClose: () => voi
   });
   const rows = entries.data?.content ?? [];
   return (
-    <Modal title={roster.name ?? ''} wide onClose={onClose}>
+    <Modal
+      title={roster.name ?? ''}
+      wide
+      onClose={onClose}
+      footer={
+        <button type="button" className="btn" onClick={exportCsv}>
+          <FileSpreadsheet size={14} aria-hidden="true" />
+          {t('Download CSV')}
+        </button>
+      }
+    >
+      <p className="small muted" style={{ marginBottom: 8 }}>
+        {t('Usage counts from when the roster was created ({date}). The CSV opens in Excel with Korean names intact.', { date: fmt.date(roster.createdAt) })}
+      </p>
       {entries.isLoading ? (
         <Loading />
       ) : (
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>{t('Student ID')}</th><th>{t('Name on roster')}</th><th>{t('Account')}</th></tr></thead>
+            <thead><tr><th>{t('Student ID')}</th><th>{t('Name on roster')}</th><th>{t('Account')}</th><th>{t('Running now')}</th><th>{t('Hours')}</th><th>{t('Credits used')}</th></tr></thead>
             <tbody>
               {rows.map((e) => (
                 <tr key={e.id}>
@@ -341,6 +362,9 @@ function EntriesDialog({ roster, onClose }: { roster: Roster; onClose: () => voi
                       <span className="subtle">{t('Not yet')}</span>
                     )}
                   </td>
+                  <td className="num">{e.usage ? e.usage.activeInstances : '—'}</td>
+                  <td className="num">{e.usage ? fmt.number(e.usage.hours, 1) : '—'}</td>
+                  <td className="num">{e.usage ? fmt.credits(e.usage.credits) : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -348,9 +372,7 @@ function EntriesDialog({ roster, onClose }: { roster: Roster; onClose: () => voi
           <Pagination page={page} totalPages={entries.data?.totalPages ?? 0} total={entries.data?.totalElements ?? 0} onPage={setPage} />
         </div>
       )}
-      <p className="small muted" style={{ marginTop: 8 }}>
-        <FileSpreadsheet size={13} aria-hidden="true" /> {t('To change a roster, delete it and upload the corrected list.')}
-      </p>
+      <p className="small muted" style={{ marginTop: 8 }}>{t('To change a roster, delete it and upload the corrected list.')}</p>
     </Modal>
   );
 }

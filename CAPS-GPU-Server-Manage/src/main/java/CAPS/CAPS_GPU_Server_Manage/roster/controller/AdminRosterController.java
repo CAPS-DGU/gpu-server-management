@@ -64,6 +64,16 @@ public class AdminRosterController {
 		return rosterService.entries(rosterId, PageQuery.of(page, size));
 	}
 
+	@Operation(operationId = "exportRoster", summary = "가입 명단의 반 보기(CSV)", description = """
+			학번, 명단의 이름, 가입 여부, 계정 이름, 활성 인스턴스, 명단을 만든 뒤의 사용 시간과 쓴 크레딧. 엑셀에서 바로 열리도록 UTF-8 BOM이 붙어 있다.""")
+	@ApiErrors({ ErrorCode.NOT_FOUND })
+	@GetMapping(value = "/{rosterId}/export.csv", produces = "text/csv;charset=UTF-8")
+	public ResponseEntity<String> export(@PathVariable Long rosterId) {
+		return ResponseEntity.ok()
+				.header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"roster-" + rosterId + ".csv\"")
+				.body(rosterService.exportCsv(rosterId));
+	}
+
 	@Operation(operationId = "approveWaitingOnRoster", summary = "명단에 있는 대기 계정 승인", description = """
 			명단을 올리기 전에 가입해 승인을 기다리는 계정 중 이 명단과 맞는(학번, 이름) 계정을 모두 명단의 조건으로 승인한다.
 			기한이 지난 명단이면 `400`.""")
