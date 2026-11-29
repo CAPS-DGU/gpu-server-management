@@ -22,6 +22,17 @@ function detail(e: AdminEvent) {
   }
 }
 
+/** A sign-up request has no account link (declining deletes the account); the name and student ID are in the payload. */
+function applicant(e: AdminEvent): { name?: string; studentNo?: string } | null {
+  if (e.type !== 'USER_SIGNUP_REQUESTED' || !e.payload) return null;
+  try {
+    const p = JSON.parse(e.payload);
+    return p.studentNo ? { name: p.name, studentNo: p.studentNo } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function EventsPage() {
   const t = useT();
   const [type, setType] = useState('');
@@ -81,6 +92,12 @@ export function EventsPage() {
                       {e.node && <div><Link to={`/servers/${e.node.id}`}>{e.node.name}</Link></div>}
                       {e.instance && <div className="mono">{e.instance.sshUsername}</div>}
                       {e.user && <div>{e.user.name} <span className="muted">{e.user.studentNo}</span></div>}
+                      {!e.user && applicant(e) && (
+                        <div>
+                          <Link to={`/users?q=${encodeURIComponent(applicant(e)!.studentNo ?? '')}`}>{applicant(e)!.name}</Link>{' '}
+                          <span className="muted">{applicant(e)!.studentNo}</span>
+                        </div>
+                      )}
                     </td>
                     <td data-label={t('Details')} className="small muted" style={{ maxWidth: 420, overflowWrap: 'anywhere' }}>{detail(e) ?? '—'}</td>
                   </tr>

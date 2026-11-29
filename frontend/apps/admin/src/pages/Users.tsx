@@ -9,7 +9,8 @@ export function UsersPage() {
   const t = useT();
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
-  const [q, setQ] = useState('');
+  // ?q= opens the page searched (links from the activity log)
+  const [q, setQ] = useState(() => params.get('q') ?? '');
   const [page, setPage] = useState(0);
   const users = useUsers({ q: q || undefined, status: status || undefined, page });
   const [editing, setEditing] = useState<AdminUser | null>(null);
