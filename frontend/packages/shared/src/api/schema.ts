@@ -443,6 +443,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 공지 목록
+         * @description 최근 100개. 시작 시각이 늦은 것부터.
+         */
+        get: operations["adminListNotices"];
+        put?: never;
+        /**
+         * 공지 쓰기
+         * @description 점검은 끝 시각이 필요하다. 시작 시각이 없으면 지금 게시한다.
+         */
+        post: operations["adminCreateNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 공지 삭제 */
+        delete: operations["adminDeleteNotice"];
+        options?: never;
+        head?: never;
+        /**
+         * 공지 수정
+         * @description 제목, 내용, 시작·끝 시각을 바꾼다. 종류는 바꿀 수 없다.
+         */
+        patch: operations["adminUpdateNotice"];
+        trace?: never;
+    };
+    "/api/v1/admin/notices/{noticeId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 장애 해결 표시
+         * @description `resolved=false`면 해결을 취소한다. 장애 공지만 된다.
+         */
+        post: operations["adminResolveNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports/usage": {
         parameters: {
             query?: never;
@@ -1016,6 +1081,26 @@ export interface paths {
          * @description 지금까지 생성된 알림을 모두 읽은 것으로 처리한다. 읽음 여부는 알림마다 저장하지 않고, 이 API를 마지막으로 호출한 시각 이후의 알림을 읽지 않은 알림으로 본다.
          */
         post: operations["readAllNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 서비스 상태와 공지
+         * @description GPU 서버가 몇 대 응답하는지와 지금 보이는 공지(장애, 점검, 안내)를 돌려준다. 로그인 화면에서도 쓰므로 토큰 없이 호출한다.
+         */
+        get: operations["getServiceStatus"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2458,6 +2543,52 @@ export interface components {
             expiresAt?: string;
         };
         /**
+         * @description 공지의 종류.
+         *     - `INCIDENT`: 장애. 해결할 때까지 보이고, 해결한 뒤 12시간 동안 '해결됨'으로 남는다
+         *     - `MAINTENANCE`: 점검. 시작 7일 전부터 끝날 때까지 보인다(끝 시각 필수)
+         *     - `INFO`: 안내. 시작부터 끝 시각(없으면 내릴 때)까지 보인다
+         * @enum {string}
+         */
+        NoticeKind: "INCIDENT" | "MAINTENANCE" | "INFO";
+        /**
+         * @description 공지 작성·수정. `kind`는 작성할 때만 쓰고 수정할 때는 무시한다. `startsAt`이 없으면 지금이다.
+         *     점검은 `endsAt`이 필요하고, `endsAt`은 `startsAt`보다 뒤여야 한다.
+         */
+        NoticeRequest: {
+            kind?: components["schemas"]["NoticeKind"];
+            title: string;
+            body?: string;
+            /** Format: date-time */
+            startsAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+        };
+        /** @description 공지. `stage`는 지금의 단계이고, `visible`은 지금 사용자에게 보이는지다(관리자 목록에서만 의미가 있다). */
+        NoticeResponse: {
+            /** Format: int64 */
+            id?: number;
+            kind?: components["schemas"]["NoticeKind"];
+            stage?: components["schemas"]["NoticeStage"];
+            visible?: boolean;
+            title?: string;
+            body?: string;
+            /** Format: date-time */
+            startsAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** @description 작성한 관리자 이름(관리자 목록에서만) */
+            createdBy?: string;
+        };
+        /**
+         * @description 공지의 지금 단계. `SCHEDULED`: 예정된 점검, `ONGOING`: 진행 중인 장애·점검이나 게시 중인 안내, `RESOLVED`: 해결된 장애
+         * @enum {string}
+         */
+        NoticeStage: "SCHEDULED" | "ONGOING" | "RESOLVED";
+        /**
          * @description 내 알림 목록. 페이지 단위로 조회하는 목록의 형식에 읽지 않은 알림 수(`unreadCount`)를 추가한 것이다.
          *     `unreadCount`는 `unreadOnly`와 관계없이 읽지 않은 알림 전체의 수다.
          */
@@ -2699,6 +2830,30 @@ export interface components {
             createdBy?: string;
             /** Format: date-time */
             createdAt?: string;
+        };
+        /**
+         * @description `total`: 운영 중이거나 점검 모드인 서버, `online`: 그중 보고가 들어오는 서버, `maintenance`: 점검 모드(새 인스턴스를 받지 않음),
+         *     `offlineSince`: 보고가 끊긴 서버 중 가장 먼저 끊긴 서버의 마지막 보고 시각(모두 온라인이면 null)
+         */
+        Servers: {
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            online?: number;
+            /** Format: int32 */
+            maintenance?: number;
+            /** Format: date-time */
+            offlineSince?: string;
+        };
+        /**
+         * @description 서비스 상태. 로그인하지 않아도 볼 수 있다. `servers`는 인스턴스를 받는(운영 중, 점검 모드) GPU 서버의 수로,
+         *     서버 이름이나 주소는 담지 않는다. `notices`는 지금 보이는 공지(진행 중인 장애, 7일 안의 점검, 게시 중인 안내).
+         */
+        ServiceStatus: {
+            /** Format: date-time */
+            generatedAt?: string;
+            servers?: components["schemas"]["Servers"];
+            notices?: components["schemas"]["NoticeResponse"][];
         };
         /**
          * @description 가입 신청 요청.
@@ -4793,6 +4948,308 @@ export interface operations {
             };
         };
     };
+    adminListNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResponse"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminCreateNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminDeleteNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminUpdateNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminResolveNotice: {
+        parameters: {
+            query?: {
+                resolved?: boolean;
+            };
+            header?: never;
+            path: {
+                noticeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     getUsageReport: {
         parameters: {
             query: {
@@ -6613,6 +7070,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getServiceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceStatus"];
+                };
             };
             /**
              * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.

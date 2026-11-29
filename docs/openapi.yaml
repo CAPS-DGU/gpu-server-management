@@ -42,6 +42,8 @@ tags:
   description: 내 알림 목록과 읽음 처리.
 - name: 화면 설정
   description: 화면에서 사용하는 서버 설정값.
+- name: 서비스 상태
+  description: GPU 서버 응답 현황과 공지. 로그인하지 않아도 볼 수 있다.
 - name: "관리자: 사용자"
   description: "가입 승인, 역할과 소속 변경, 비활성화, 삭제, 비밀번호 초기화."
 - name: "관리자: 연구실"
@@ -62,6 +64,8 @@ tags:
   description: 이벤트 피드.
 - name: "관리자: 홈"
   description: 모든 사용자의 홈과 삭제.
+- name: "관리자: 공지"
+  description: "장애, 점검, 안내 공지의 작성, 수정, 해결 표시, 삭제."
 - name: "관리자: 보고서"
   description: "기간 사용 보고서(연구실, 반, 사용자, 장비별 사용 시간과 카드별 용량)."
 - name: Runner 연동
@@ -1389,6 +1393,237 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NodeResponse"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/notices:
+    get:
+      tags:
+      - "관리자: 공지"
+      summary: 공지 목록
+      description: 최근 100개. 시작 시각이 늦은 것부터.
+      operationId: adminListNotices
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NoticeResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    post:
+      tags:
+      - "관리자: 공지"
+      summary: 공지 쓰기
+      description: 점검은 끝 시각이 필요하다. 시작 시각이 없으면 지금 게시한다.
+      operationId: adminCreateNotice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoticeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoticeResponse"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/notices/{noticeId}:
+    delete:
+      tags:
+      - "관리자: 공지"
+      summary: 공지 삭제
+      operationId: adminDeleteNotice
+      parameters:
+      - name: noticeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    patch:
+      tags:
+      - "관리자: 공지"
+      summary: 공지 수정
+      description: "제목, 내용, 시작·끝 시각을 바꾼다. 종류는 바꿀 수 없다."
+      operationId: adminUpdateNotice
+      parameters:
+      - name: noticeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoticeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoticeResponse"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/notices/{noticeId}/resolve:
+    post:
+      tags:
+      - "관리자: 공지"
+      summary: 장애 해결 표시
+      description: '`resolved=false`면 해결을 취소한다. 장애 공지만 된다.'
+      operationId: adminResolveNotice
+      parameters:
+      - name: noticeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: resolved
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoticeResponse"
         "400":
           description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
           content:
@@ -2959,6 +3194,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/status:
+    get:
+      tags:
+      - 서비스 상태
+      summary: 서비스 상태와 공지
+      description: "GPU 서버가 몇 대 응답하는지와 지금 보이는 공지(장애, 점검, 안내)를 돌려준다. 로그인 화면에서도 쓰므로\
+        \ 토큰 없이 호출한다."
+      operationId: getServiceStatus
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceStatus"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+      security: []
   /api/v1/tiers:
     get:
       tags:
@@ -5554,6 +5821,82 @@ components:
         expiresAt:
           type: string
           format: date-time
+    NoticeKind:
+      type: string
+      description: |-
+        공지의 종류.
+        - `INCIDENT`: 장애. 해결할 때까지 보이고, 해결한 뒤 12시간 동안 '해결됨'으로 남는다
+        - `MAINTENANCE`: 점검. 시작 7일 전부터 끝날 때까지 보인다(끝 시각 필수)
+        - `INFO`: 안내. 시작부터 끝 시각(없으면 내릴 때)까지 보인다
+      enum:
+      - INCIDENT
+      - MAINTENANCE
+      - INFO
+    NoticeRequest:
+      type: object
+      description: |-
+        공지 작성·수정. `kind`는 작성할 때만 쓰고 수정할 때는 무시한다. `startsAt`이 없으면 지금이다.
+        점검은 `endsAt`이 필요하고, `endsAt`은 `startsAt`보다 뒤여야 한다.
+      properties:
+        kind:
+          $ref: "#/components/schemas/NoticeKind"
+        title:
+          type: string
+          maxLength: 120
+          minLength: 0
+        body:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - title
+    NoticeResponse:
+      type: object
+      description: "공지. `stage`는 지금의 단계이고, `visible`은 지금 사용자에게 보이는지다(관리자 목록에서만 의미가\
+        \ 있다)."
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          $ref: "#/components/schemas/NoticeKind"
+        stage:
+          $ref: "#/components/schemas/NoticeStage"
+        visible:
+          type: boolean
+        title:
+          type: string
+        body:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          description: 작성한 관리자 이름(관리자 목록에서만)
+    NoticeStage:
+      type: string
+      description: "공지의 지금 단계. `SCHEDULED`: 예정된 점검, `ONGOING`: 진행 중인 장애·점검이나 게시 중인\
+        \ 안내, `RESOLVED`: 해결된 장애"
+      enum:
+      - SCHEDULED
+      - ONGOING
+      - RESOLVED
     NotificationPage:
       type: object
       description: |-
@@ -5966,6 +6309,39 @@ components:
         createdAt:
           type: string
           format: date-time
+    Servers:
+      type: object
+      description: |-
+        `total`: 운영 중이거나 점검 모드인 서버, `online`: 그중 보고가 들어오는 서버, `maintenance`: 점검 모드(새 인스턴스를 받지 않음),
+        `offlineSince`: 보고가 끊긴 서버 중 가장 먼저 끊긴 서버의 마지막 보고 시각(모두 온라인이면 null)
+      properties:
+        total:
+          type: integer
+          format: int32
+        online:
+          type: integer
+          format: int32
+        maintenance:
+          type: integer
+          format: int32
+        offlineSince:
+          type: string
+          format: date-time
+    ServiceStatus:
+      type: object
+      description: |-
+        서비스 상태. 로그인하지 않아도 볼 수 있다. `servers`는 인스턴스를 받는(운영 중, 점검 모드) GPU 서버의 수로,
+        서버 이름이나 주소는 담지 않는다. `notices`는 지금 보이는 공지(진행 중인 장애, 7일 안의 점검, 게시 중인 안내).
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        servers:
+          $ref: "#/components/schemas/Servers"
+        notices:
+          type: array
+          items:
+            $ref: "#/components/schemas/NoticeResponse"
     SignupRequest:
       type: object
       description: |-

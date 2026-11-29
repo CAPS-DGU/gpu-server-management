@@ -56,3 +56,7 @@ export type Lab = S['LabResponse'];
 export type Page<T> = { content?: T[]; page?: number; size?: number; totalElements?: number; totalPages?: number };
 export type UsageReport = S['UsageReport'];
 export type InstanceUsage = S['InstanceUsage'];
+export type ServiceStatus = S['ServiceStatus'];
+export type Notice = S['NoticeResponse'];
+export type NoticeKind = S['NoticeKind'];
+export type NoticeStage = S['NoticeStage'];

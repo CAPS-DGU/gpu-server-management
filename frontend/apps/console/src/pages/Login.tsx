@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Brand, Field, SecondStepForm, checkStudentNo, errorCode, errorMessage, useAuth, LanguageSwitch, useT } from '@caps/shared';
+import { Alert, Brand, Field, NoticeBanners, SecondStepForm, checkStudentNo, errorCode, errorMessage, useAuth, LanguageSwitch, useServiceStatus, useT } from '@caps/shared';
 
 export function LoginPage() {
   const t = useT();
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  const status = useServiceStatus();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/instances';
   const [studentNo, setStudentNo] = useState('');
@@ -42,6 +43,7 @@ export function LoginPage() {
     <div className="auth">
       <div className="auth-card">
         <Brand />
+        <NoticeBanners status={status.data} />
         <div className="card">
           {challenge ? (
             <SecondStepForm challenge={challenge} onDone={() => navigate(from, { replace: true })} onRestart={() => setChallenge(null)} />
