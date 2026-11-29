@@ -13,6 +13,7 @@ import { CreditsPage } from './pages/Credits';
 import { NotificationsPage } from './pages/Notifications';
 import { AccountPage } from './pages/Account';
 import { GettingStartedPage } from './pages/GettingStarted';
+import { StatusPage } from './pages/Status';
 import { NotFoundPage } from './pages/NotFound';
 
 function RequireAuth() {
@@ -51,6 +52,7 @@ export function App() {
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/getting-started" element={<GettingStartedPage />} />
+          <Route path="/status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

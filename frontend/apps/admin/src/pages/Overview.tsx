@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Badge, Card, Loading, PageHeader, Stat, eventType, fmt, nodeStatus, useT } from '@caps/shared';
+import { Badge, Card, Loading, PageHeader, Stat, eventType, fmt, nodeStatus, useServiceStatus, useT } from '@caps/shared';
 import { useEvents, useInstances, useNodes, useUsers } from '../queries';
 
 export function OverviewPage() {
@@ -8,6 +8,7 @@ export function OverviewPage() {
   const running = useInstances({ status: 'RUNNING', page: 0 });
   const pending = useUsers({ status: 'PENDING', page: 0 });
   const events = useEvents({ page: 0 });
+  const status = useServiceStatus();
 
   const list = nodes.data ?? [];
   const online = list.filter((n) => n.online).length;
@@ -20,6 +21,12 @@ export function OverviewPage() {
     ...list.filter((n) => n.status === 'CALIBRATION_FAILED').map((n) => ({ key: `c${n.id}`, text: t('Calibration of {name} failed', { name: n.name }), to: `/servers/${n.id}`, tone: 'danger' as const })),
     ...list.filter((n) => n.status === 'READY').map((n) => ({ key: `r${n.id}`, text: t('{name} is calibrated but not in service', { name: n.name }), to: `/servers/${n.id}`, tone: 'warn' as const })),
     ...list.flatMap((n) => (n.gpus ?? []).filter((g) => g.unavailableReason).map((g) => ({ key: `g${g.id}`, text: t('{name} GPU {index} is unavailable: {reason}', { name: n.name, index: g.deviceIndex ?? 0, reason: g.unavailableReason ?? '' }), to: `/servers/${n.id}`, tone: 'warn' as const }))),
+    // Users already see an automatic warning; an operator's notice says what is being done
+    ...(list.some((n) => !n.online && ['ACTIVE', 'DRAINING'].includes(n.status ?? '')) &&
+    status.data &&
+    !(status.data.notices ?? []).some((x) => x.kind === 'INCIDENT' && x.stage === 'ONGOING')
+      ? [{ key: 'notice', text: t('Users see an automatic warning about the silent servers. Post a notice saying what is being done'), to: '/notices?new=incident', tone: 'warn' as const }]
+      : []),
     ...((pending.data?.totalElements ?? 0) > 0 ? [{ key: 'u', text: fmt.plural(pending.data?.totalElements ?? 0, '{n} sign-up request is waiting for approval', '{n} sign-up requests are waiting for approval'), to: '/users?status=PENDING', tone: 'accent' as const }] : []),
   ];
 

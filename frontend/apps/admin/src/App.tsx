@@ -14,6 +14,7 @@ import { LabsPage } from './pages/Labs';
 import { CreditsPage } from './pages/Credits';
 import { StoragePage } from './pages/Storage';
 import { UsagePage } from './pages/Usage';
+import { NoticesPage } from './pages/Notices';
 import { EventsPage } from './pages/Events';
 
 function RequireAdmin() {
@@ -152,6 +153,7 @@ export function App() {
           <Route path="/storage" element={<StoragePage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/usage" element={<UsagePage />} />
+          <Route path="/notices" element={<NoticesPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

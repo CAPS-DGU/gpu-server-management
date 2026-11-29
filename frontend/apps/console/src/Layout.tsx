@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
-import { Shell, UserMenu, fmt, role, useAuth, useT } from '@caps/shared';
+import { Activity, Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
+import { NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
 import { HelpButton } from './help';
 
@@ -11,6 +11,7 @@ export function ConsoleLayout() {
   const credits = useCredits();
   const notifications = useNotifications(0, true);
   const unread = notifications.data?.unreadCount ?? 0;
+  const status = useServiceStatus();
 
   const sections = [
     {
@@ -23,7 +24,10 @@ export function ConsoleLayout() {
     },
     {
       title: t('Help'),
-      items: [{ to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> }],
+      items: [
+        { to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> },
+        { to: '/status', label: t('Service status'), icon: <Activity size={17} aria-hidden="true" /> },
+      ],
     },
   ];
 
@@ -69,6 +73,7 @@ export function ConsoleLayout() {
         </>
       }
     >
+      <NoticeBanners status={status.data} />
       <Outlet />
     </Shell>
   );

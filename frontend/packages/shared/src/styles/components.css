@@ -315,6 +315,27 @@ kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 5px; border: 
 .menu-lang { padding: 6px 10px; border-top: 1px solid var(--border); }
 .auth-foot:empty { display: none; }
 
+/* Service notices above the page and on the sign-in page */
+.notices { display: grid; gap: 8px; margin-bottom: 16px; }
+.notices .alert .title { display: flex; flex-direction: column; gap: 1px; }
+.notice-kind { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.auth .notices { width: 100%; max-width: 440px; margin: 0 auto 16px; }
+
+/* Service status page */
+.status-overall { display: flex; align-items: center; gap: 12px; padding: 16px 18px; }
+.status-overall .title { font-weight: 650; font-size: 16px; }
+.status-overall.ok svg { color: var(--ok); }
+.status-overall.warn svg { color: var(--warn); }
+.status-overall.danger svg { color: var(--danger); }
+.status-overall.neutral svg { color: var(--neutral); }
+.notice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.notice-item { padding-left: 12px; border-left: 3px solid var(--border-strong); }
+.notice-item.danger { border-left-color: var(--danger); }
+.notice-item.warn { border-left-color: var(--warn); }
+.notice-item.info { border-left-color: var(--info); }
+.notice-item.ok { border-left-color: var(--ok); }
+.notice-item .title { font-weight: 600; }
+
 /* Usage report */
 .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 14px; }
 .filter-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }

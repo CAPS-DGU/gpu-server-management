@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Building2, Coins, HardDrive, Layers, LayoutDashboard, Package, Server, ServerCog, Users, ListChecks } from 'lucide-react';
+import { Activity, BarChart3, Megaphone, Building2, Coins, HardDrive, Layers, LayoutDashboard, Package, Server, ServerCog, Users, ListChecks } from 'lucide-react';
 import { Shell, UserMenu, useAuth, useT } from '@caps/shared';
 import { useNodes, useUsers } from './queries';
 
@@ -36,6 +36,7 @@ export function AdminLayout() {
       title: t('Monitoring'),
       items: [
         { to: '/usage', label: t('Usage report'), icon: <BarChart3 size={17} aria-hidden="true" /> },
+        { to: '/notices', label: t('Notices'), icon: <Megaphone size={17} aria-hidden="true" /> },
         { to: '/events', label: t('Events'), icon: <Activity size={17} aria-hidden="true" /> },
       ],
     },
