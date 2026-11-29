@@ -59,6 +59,8 @@ app:
     max-per-ip-per-hour: 10
   auth:
     refresh-cookie-secure: true
+    # 켜면 2단계 로그인을 설정하지 않은 관리자는 설정할 때까지 관리자 API를 쓸 수 없다
+    require-two-factor-for-admins: ${REQUIRE_2FA_FOR_ADMINS:false}
     password-attempts:
       # 이 시간 안에 비밀번호를 한도만큼 틀리면, 이 시간이 지날 때까지 로그인과 비밀번호 변경을 거절한다(429)
       window: 15m
