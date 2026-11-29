@@ -210,7 +210,13 @@ function EndedNotice({ instance: i }: { instance: InstanceDetail }) {
   return (
     <Alert tone={bad ? 'warn' : 'info'} title={reason || t('This instance has ended')}>
       <div className="stack-sm">
-        {i.endMessage && <p>{i.endMessage}</p>}
+        {/* Only an administrator's own words are shown; for other reasons the label above says it in the user's language */}
+        {i.endReason === 'ADMIN_STOP' && i.endMessage && (
+          <p>
+            <b>{t('Message from the administrator:')}</b> {i.endMessage}
+          </p>
+        )}
+        {i.endReason === 'RUNNER_TIMEOUT' && <p>{t('Nothing was charged. Try again; another GPU server may take it.')}</p>}
         {i.status === 'FAILED' && i.endReason === 'INIT_FAILED' && <p>{t('Nothing was charged. Try again; if it fails again, tell an administrator the instance name.')}</p>}
         {i.status === 'LOST' && <p>{t('Files in your home were saved up to the moment the server went away.')}</p>}
         <p className="muted">{t('Your files are kept in the home {home}. Launch again with the same name to continue.', { home: i.sshUsername })}</p>

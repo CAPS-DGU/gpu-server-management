@@ -295,6 +295,7 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .drawer > .body { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 .drawer h3 { font-size: 14px; margin: 0 0 6px; }
 .drawer p, .drawer li { font-size: 13.5px; line-height: 1.55; }
+.drawer section > p + p { margin-top: 8px; }
 
 /* ── Questions and answers ── */
 .faq { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
