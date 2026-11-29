@@ -12,7 +12,6 @@ import (
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/api"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/spec"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/state"
-	"github.com/CAPS-DGU/gpu-server-management/runner/internal/tunnel"
 )
 
 const pullTimeout = 30 * time.Minute
@@ -61,15 +60,13 @@ func (r *Runner) start(ctx context.Context, j startJob) {
 	}
 	r.log.Warn("start failed", "session", c.SessionID, "reason", reason, "err", err)
 	if s != nil {
-		r.d.Tunnels.Stop(c.SessionID)
+		r.stopTunnels(c.SessionID)
 		if s.containerID != "" {
 			_ = r.d.Docker.Remove(context.WithoutCancel(ctx), s.containerID)
 		}
 		r.mu.Lock()
 		delete(r.sessions, c.SessionID)
-		if s.localPort > 0 {
-			delete(r.ports, s.localPort)
-		}
+		r.releasePorts(s)
 		r.mu.Unlock()
 	}
 	r.ledger.Release(c.SessionID)
@@ -133,6 +130,9 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 		id: c.SessionID, requestID: j.requestID, kind: c.Kind, create: &c,
 		remotePort: c.TunnelRemotePort, rateMbps: cfg.Session.RateLimitMbps, state: api.StateStarting,
 	}
+	if c.Notebook != nil {
+		s.nbRemotePort = c.Notebook.TunnelRemotePort
+	}
 	s.init()
 	for _, sh := range j.shares {
 		s.devices = append(s.devices, sh.UUID)
@@ -164,6 +164,13 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 			return nil, fail(api.EndStartFailed, err)
 		}
 		s.localPort = port
+		if c.Notebook != nil {
+			nbPort, err := r.allocPort(c.SessionID)
+			if err != nil {
+				return nil, fail(api.EndStartFailed, err)
+			}
+			s.nbLocalPort = nbPort
+		}
 	}
 
 	r.mu.Lock()
@@ -171,7 +178,7 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 	r.mu.Unlock()
 
 	name, body, err := spec.Build(cfg, spec.Input{
-		RequestID: j.requestID, Create: c, Shares: j.shares, BootID: r.bootID, LocalPort: s.localPort,
+		RequestID: j.requestID, Create: c, Shares: j.shares, BootID: r.bootID, LocalPort: s.localPort, NotebookLocalPort: s.nbLocalPort,
 		PreloadFile: r.preloadPath(), HomeDir: home, AuthKeysFile: authKeys, StorageDir: storageDir, Now: r.now(),
 		DatasetsDir: cfg.Storage.DatasetsRoot,
 		PasswdFile:  passwdFile, GroupFile: groupFile,
@@ -222,7 +229,7 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 		if err := r.waitPort(ctx, s); err != nil {
 			return s, err
 		}
-		r.d.Tunnels.Ensure(s.id, tunnel.Spec{Reverse: true, RemotePort: s.remotePort, LocalPort: s.localPort})
+		r.ensureTunnels(s)
 	}
 	detail := ""
 	if c.Kind == api.KindInteractive {

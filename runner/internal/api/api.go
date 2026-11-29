@@ -182,6 +182,19 @@ type CreateSpec struct {
 	// home directory (internal/homes). Without it the home is a scratch
 	// directory on the node that is removed with the session.
 	Home *HomeSpec `json:"home,omitempty"`
+
+	// Notebook, if set on an interactive session, also starts JupyterLab in
+	// the container (the image does it when TFX_NB_PORT is set; the token is
+	// Env["JUPYTER_TOKEN"]) and opens a second reverse tunnel for it.
+	Notebook *NotebookSpec `json:"notebook,omitempty"`
+}
+
+// NotebookSpec places the session's JupyterLab behind central's notebook proxy.
+type NotebookSpec struct {
+	// BasePath is the URL path the proxy serves this notebook under, e.g. "/i/42/".
+	BasePath string `json:"base_path"`
+	// TunnelRemotePort is the EC2 loopback port for the notebook tunnel.
+	TunnelRemotePort int `json:"tunnel_remote_port"`
 }
 
 type HomeSpec struct {

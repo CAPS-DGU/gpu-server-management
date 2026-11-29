@@ -13,7 +13,6 @@ import (
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/ledger"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/spec"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/state"
-	"github.com/CAPS-DGU/gpu-server-management/runner/internal/tunnel"
 )
 
 // reconcile adopts running session containers, classifies and cleans up
@@ -75,7 +74,7 @@ func (r *Runner) sessionFromLabels(p spec.Parsed, ins *dockerapi.ContainerJSON) 
 	s := &session{
 		id: p.SessionID, requestID: p.RequestID, kind: p.Kind, containerID: ins.ID, pid: ins.State.Pid,
 		devices: p.Devices, limits: p.Limits, margins: p.Margins, lossWarm: p.LossWarm,
-		localPort: p.LocalPort, remotePort: p.RemotePort, deadline: p.Deadline,
+		localPort: p.LocalPort, remotePort: p.RemotePort, nbLocalPort: p.NbLocalPort, nbRemotePort: p.NbRemotePort, deadline: p.Deadline,
 		startedAt: ins.State.StartedAt, rateMbps: r.cfg.Session.RateLimitMbps,
 	}
 	s.init()
@@ -109,6 +108,9 @@ func (r *Runner) adopt(ctx context.Context, s *session) {
 	if s.localPort > 0 {
 		r.ports[s.localPort] = s.id
 	}
+	if s.nbLocalPort > 0 {
+		r.ports[s.nbLocalPort] = s.id
+	}
 	r.mu.Unlock()
 
 	var needReady bool
@@ -132,7 +134,7 @@ func (r *Runner) adopt(ctx context.Context, s *session) {
 			Detail: "adopted after runner restart", Usable: r.usable(s)})
 	}
 	if s.kind == api.KindInteractive && s.remotePort > 0 && !s.stopping {
-		r.d.Tunnels.Ensure(s.id, tunnel.Spec{Reverse: true, RemotePort: s.remotePort, LocalPort: s.localPort})
+		r.ensureTunnels(s)
 	}
 	if s.pid > 0 && s.rateMbps > 0 {
 		if _, err := r.d.Shaper.Apply(ctx, s.pid, s.rateMbps); err != nil {
@@ -160,7 +162,7 @@ func (r *Runner) usable(s *session) []api.SessionGPU {
 // two containers starting at the same instant were once seen to fail
 // context creation, and a retry is a cheap guard against that.
 func (r *Runner) finish(ctx context.Context, s *session, ins *dockerapi.ContainerJSON, lastHB time.Time) {
-	r.d.Tunnels.Stop(s.id)
+	r.stopTunnels(s.id)
 	var stopReason string
 	var retries int
 	r.d.State.View(func(st *state.State) {
@@ -186,9 +188,7 @@ func (r *Runner) finish(ctx context.Context, s *session, ins *dockerapi.Containe
 	}
 	r.mu.Lock()
 	delete(r.sessions, s.id)
-	if s.localPort > 0 {
-		delete(r.ports, s.localPort)
-	}
+	r.releasePorts(s)
 	r.mu.Unlock()
 	r.ledger.Release(s.id)
 
