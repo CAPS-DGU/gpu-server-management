@@ -78,6 +78,10 @@ var (
 	envKeyRe    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
+// hamiSharedCache is HAMi-core's default shared region file (MULTIPROCESS_SHARED_REGION_CACHE_DEFAULT),
+// inside the container's own /tmp.
+const hamiSharedCache = "/tmp/cudevshr.cache"
+
 // forbiddenEnv are variables a user may not set because they control the
 // limit, the injection or the allocator.
 var forbiddenEnvPrefixes = []string{
@@ -332,6 +336,12 @@ func Build(cfg *config.Config, in Input) (string, *dockerapi.CreateBody, error) 
 	}
 	b := base(cfg, c.Image, c.User.UID, c.User.GID, in.Shares, in.PreloadFile, hostMem, shm)
 	b.Env = append(b.Env, "HOME="+cfg.Session.HomeTarget, "USER="+cfg.Session.LoginName, "TFX_SESSION_ID="+c.SessionID)
+	// HAMi-core prints warn/msg lines (initializing, shared cache path, exit cleanup) into the
+	// user's terminal for every CUDA program. Level 1 keeps only errors; HAMi prints errors such as
+	// the OOM line at any level. A user may still raise it with their own env.
+	// The shared cache path is HAMi's own default, set explicitly only so that NVML-only programs
+	// (nvidia-smi), which never read LIBCUDA_LOG_LEVEL, do not warn that it is unset.
+	b.Env = append(b.Env, "LIBCUDA_LOG_LEVEL=1", "CUDA_DEVICE_MEMORY_SHARED_CACHE="+hamiSharedCache)
 	if c.SMLimitPercent > 0 && c.SMLimitPercent < 100 {
 		b.Env = append(b.Env, fmt.Sprintf("CUDA_DEVICE_SM_LIMIT=%d", c.SMLimitPercent))
 	}
