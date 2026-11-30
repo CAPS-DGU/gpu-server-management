@@ -136,6 +136,10 @@ type StatusReport struct {
 	NodeID     int64       `json:"nodeId,omitempty"`
 	GPUIndex   *int        `json:"gpuIndex,omitempty"`
 	GPUUUID    string      `json:"gpuUuid,omitempty"`
+	// GPUIndexes and GPUUUIDs list every card of a multi-card claim (the first
+	// is GPUIndex); empty for one card.
+	GPUIndexes []int       `json:"gpuIndexes,omitempty"`
+	GPUUUIDs   []string    `json:"gpuUuids,omitempty"`
 	AccessInfo *AccessInfo `json:"accessInfo,omitempty"`
 	EndReason  string      `json:"endReason,omitempty"`
 	Message    string      `json:"message,omitempty"`
@@ -213,6 +217,18 @@ type Placement struct {
 	NodeID   int64  `json:"nodeId"`
 	GPUIndex int    `json:"gpuIndex"`
 	GPUUUID  string `json:"gpuUuid,omitempty"`
+	// GPUIndexes lists every card of a multi-card instance, the first being
+	// GPUIndex; empty for one card.
+	GPUIndexes []int    `json:"gpuIndexes,omitempty"`
+	GPUUUIDs   []string `json:"gpuUuids,omitempty"`
+}
+
+// Indexes returns the instance's cards, first card first.
+func (p *Placement) Indexes() []int {
+	if len(p.GPUIndexes) > 0 {
+		return p.GPUIndexes
+	}
+	return []int{p.GPUIndex}
 }
 
 type Spec struct {
@@ -221,6 +237,10 @@ type Spec struct {
 	Image           string            `json:"image"`
 	TierID          int64             `json:"tierId"`
 	UsableMiB       int64             `json:"usableMib"`
+	// Whole asks for whole cards (CardCount of them, on one node, same
+	// model); the memory limit then comes from the claim reply.
+	Whole     bool `json:"whole,omitempty"`
+	CardCount int  `json:"cardCount,omitempty"`
 	VRAMLimitMiB    int64             `json:"vramLimitMib,omitempty"`
 	ComputeLimitPct int               `json:"computeLimitPct,omitempty"`
 	DiskQuotaGB     int               `json:"diskQuotaGb"`

@@ -132,48 +132,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/gpu-grades": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 등급 목록
-         * @description 순위가 낮은 것부터. 등급의 카드 모델과 크기를 함께 돌려준다.
-         */
-        get: operations["adminListGpuGrades"];
-        put?: never;
-        /** 등급 만들기 */
-        post: operations["adminCreateGpuGrade"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/gpu-grades/{gradeId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * 등급 삭제
-         * @description 크기가 쓰는 등급은 지울 수 없다. 이 등급의 카드 모델은 등급 없음이 된다.
-         */
-        delete: operations["adminDeleteGpuGrade"];
-        options?: never;
-        head?: never;
-        /** 등급 수정 */
-        patch: operations["adminUpdateGpuGrade"];
-        trace?: never;
-    };
     "/api/v1/admin/gpu-models": {
         parameters: {
             query?: never;
@@ -183,7 +141,7 @@ export interface paths {
         };
         /**
          * 카드 모델 목록
-         * @description 등록된 카드가 보고한 모델과 등급, 카드 수.
+         * @description 등록된 카드가 보고한 모델과 티어, 규칙이 정하는 티어, 카드 수.
          */
         get: operations["adminListGpuModels"];
         put?: never;
@@ -194,7 +152,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/gpu-models/{modelId}/grade": {
+    "/api/v1/admin/gpu-models/{modelId}/tier": {
         parameters: {
             query?: never;
             header?: never;
@@ -203,10 +161,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * 카드 모델의 등급 바꾸기
-         * @description 새 등급에 둘 수 없는 크기의 자리가 이 모델의 카드에 있으면 409 GPU_GRADE_NOT_ALLOWED.
+         * 카드 모델의 티어 바꾸기
+         * @description `auto`가 `true`이면 이름 규칙을 따른다. 실행 중인 인스턴스는 그대로 두고 새로 배치할 때부터 새 티어를 따른다.
          */
-        put: operations["adminChangeGpuModelGrade"];
+        put: operations["adminChangeGpuModelTier"];
         post?: never;
         delete?: never;
         options?: never;
@@ -223,34 +181,10 @@ export interface paths {
         };
         /**
          * 그래픽카드 목록 조회
-         * @description 카드별로 지정한 자리와 사용 중인 양을 포함한다.
+         * @description 카드마다 쓰고 있는 인스턴스, 남은 양, 이 카드의 티어의 선택지마다 더 놓을 수 있는 수를 포함한다. 장비 이름순, 카드 번호순.
          */
         get: operations["adminListGpus"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/gpus/{gpuId}/tiers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * 카드 나누기
-         * @description 카드에 티어별 자리 수를 지정한다. 본문의 내용으로 카드의 자리 구성 전체를 덮어쓴다.
-         *
-         *     - 자리 하나의 필요량은 `티어의 가용 크기 + 카드 모델의 손실 + 여유분`이다. 필요량의 합계가 카드의 풀을 초과하면 `409 GPU_PLAN_TOO_LARGE`를 반환한다. 용량이 남는 구성은 그대로 저장한다.
-         *     - 사용 중인 자리 수보다 적게 줄일 수 없다(`409 GPU_TIER_IN_USE`).
-         *     - 자리의 연산 상한(`computeLimitPct`)은 입력하는 값이 아니다. 카드를 나눈 결과로 계산해 응답에 포함한다.
-         */
-        put: operations["adminAssignGpuTiers"];
         post?: never;
         delete?: never;
         options?: never;
@@ -382,6 +316,51 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/instance-tiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 인스턴스 티어 목록
+         * @description 순위가 낮은 것부터. 티어의 카드 모델, VRAM 선택지(지금 상태 포함), 카드 수를 함께 돌려준다.
+         */
+        get: operations["adminListInstanceTiers"];
+        put?: never;
+        /** 인스턴스 티어 만들기 */
+        post: operations["adminCreateInstanceTier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/instance-tiers/{gradeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 인스턴스 티어 삭제
+         * @description VRAM 선택지가 있는 티어는 지울 수 없다(`409 INSTANCE_TIER_IN_USE`). 이 티어의 카드 모델은 이름 규칙을 다시 따른다.
+         */
+        delete: operations["adminDeleteInstanceTier"];
+        options?: never;
+        head?: never;
+        /**
+         * 인스턴스 티어 수정
+         * @description 이름과 요율을 바꾸면 선택지의 이름과 요율이 따라 바뀐다(이미 만든 인스턴스는 그대로). 규칙을 바꾸면 직접 정하지 않은 카드 모델의 티어를 다시 정한다.
+         */
+        patch: operations["adminUpdateInstanceTier"];
         trace?: never;
     };
     "/api/v1/admin/instances": {
@@ -836,14 +815,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 티어 목록 조회
-         * @description 비활성화된 티어도 포함한다.
+         * VRAM 선택지 목록
+         * @description 티어 순위, VRAM, 카드 수 순서. 꺼진 선택지와 이전 크기(티어 없음)도 포함한다.
          */
         get: operations["adminListTiers"];
         put?: never;
         /**
-         * 티어 추가
-         * @description `gpuId`를 지정하면 티어를 만들면서 그 카드에 자리를 `slots`개(생략하면 1개) 추가한다. 자리가 카드에 들어가지 않으면 티어도 만들지 않는다.
+         * VRAM 선택지 추가
+         * @description 이름과 요율은 티어에서 정한다. 같은 선택지가 있으면 `409 TIER_NAME_DUPLICATED`.
          */
         post: operations["adminCreateTier"];
         delete?: never;
@@ -862,13 +841,16 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * VRAM 선택지 삭제
+         * @description 인스턴스가 쓴 적이 없는 선택지만 지울 수 있다. 쓴 적이 있으면 `409 TIER_IN_USE`(끄면 새로 만들 수 없게 된다).
+         */
+        delete: operations["adminDeleteTier"];
         options?: never;
         head?: never;
         /**
-         * 티어 수정
-         * @description 본문에 넣은 필드만 변경한다. 이미 생성한 인스턴스의 크기와 요율은 바뀌지 않는다.
-         *     가용 크기를 키워 자리가 들어가지 않게 되는 카드가 있으면 `409 GPU_PLAN_TOO_LARGE`를 반환한다.
+         * VRAM 선택지 수정
+         * @description 본문에 넣은 필드만 바꾼다. 이미 만든 인스턴스의 값은 바뀌지 않는다.
          */
         patch: operations["adminUpdateTier"];
         trace?: never;
@@ -1328,8 +1310,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 선택할 수 있는 티어 목록 조회
-         * @description 활성화된 티어와 현재 자리 수(`totalSlots`, `availableSlots`)를 반환한다. 수강생(`STUDENT`)에게는 실습 티어만 반환한다.
+         * 인스턴스 티어와 VRAM 선택지 조회
+         * @description 인스턴스 티어마다 켜진 VRAM 선택지와 지금 상태(`AVAILABLE`, `FULL`, `UNAVAILABLE`), 놓일 카드의 안내를 반환한다.
+         *     수강생(`STUDENT`)에게는 실습 선택지만 반환한다.
          */
         get: operations["listTiers"];
         put?: never;
@@ -1865,7 +1848,7 @@ export interface components {
             endReason?: components["schemas"]["EndReason"];
             endMessage?: string;
             user?: components["schemas"]["Owner"];
-            tier?: components["schemas"]["TierRef"];
+            tier?: components["schemas"]["InstanceTierRef"];
             node?: components["schemas"]["PlacedNode"];
             gpu?: components["schemas"]["PlacedGpu"];
             /** Format: int32 */
@@ -1895,19 +1878,31 @@ export interface components {
             runTimeWarningMinutes: number;
         };
         /**
-         * @description 관리자 API의 티어 응답. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율, `activeInstances`는 이 티어의 활성 인스턴스 수다.
-         *     `practice`가 `true`이면 수강생이 선택할 수 있는 실습 티어다.
-         *     `gpus`는 이 티어의 자리를 지정한 카드를 모델별로 묶은 것이다. `match`는 목록을 조회할 때 `gpuId`를 지정한 경우에만 포함한다.
-         *     `grades`는 이 크기를 둘 수 있는 카드 등급이며 빈 배열이면 어느 카드에나 둘 수 있다.
+         * @description 관리자 API의 VRAM 선택지. `gradeId`는 인스턴스 티어이며 이전 크기는 `null`이다(꺼져 있다).
+         *     `vramGib`, `kind`, `cardCount`는 만든 뒤 바뀌지 않는다. `creditPerHour`는 티어 요율 × VRAM × 카드 수다.
+         *     `activeInstances`는 이 선택지의 활성 인스턴스 수, `everUsed`는 인스턴스가 한 번이라도 쓴 선택지인지(쓴 선택지는 지울 수 없다),
+         *     `room`은 지금 더 만들 수 있는 수, `state`와 `hint`는 사용자 화면과 같은 값이다.
          */
         AdminTierResponse: {
             /** Format: int64 */
             id?: number;
             name?: string;
-            /** @enum {string} */
-            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
+            /** Format: int64 */
+            gradeId?: number;
+            /**
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @enum {string}
+             */
+            kind?: "SLICE" | "WHOLE";
+            /** Format: int32 */
+            vramGib?: number;
+            /** Format: int32 */
+            cardCount?: number;
             /** Format: int32 */
             usableMib?: number;
+            /** @enum {string} */
+            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
             computeMode?: components["schemas"]["ComputeMode"];
             /** Format: int32 */
             diskQuotaGb?: number;
@@ -1916,9 +1911,16 @@ export interface components {
             enabled?: boolean;
             /** Format: int64 */
             activeInstances?: number;
-            gpus?: components["schemas"]["TierGpuShare"][];
-            match?: components["schemas"]["TierMatch"];
-            grades?: components["schemas"]["GradeRef"][];
+            everUsed?: boolean;
+            /** Format: int32 */
+            room?: number;
+            /**
+             * @description VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+             *     `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
+             * @enum {string}
+             */
+            state?: "AVAILABLE" | "FULL" | "UNAVAILABLE";
+            hint?: components["schemas"]["CardHint"];
         };
         /**
          * @description 관리자 API의 사용자 응답. `creditBalance`는 정산된 크레딧 잔액, `activeInstances`는 활성 인스턴스 수다.
@@ -1956,7 +1958,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "GPU_GRADE_NOT_ALLOWED" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -2117,6 +2119,16 @@ export interface components {
             gpus?: components["schemas"]["CalibratedGpu"][];
             error?: string;
         };
+        /**
+         * @description 선택지가 놓일 카드의 안내. `model`은 카드 모델 이름(예: NVIDIA GeForce RTX 3060), `cards`는 카드 수,
+         *     `shared`는 카드를 다른 사람과 나눠 쓰는지다. 지금 자리가 있으면 놓일 카드, 없으면 이 선택지를 받는 가장 작은 카드다.
+         */
+        CardHint: {
+            model?: string;
+            /** Format: int32 */
+            cards?: number;
+            shared?: boolean;
+        };
         Challenge: {
             algorithm?: string;
             challenge?: string;
@@ -2222,28 +2234,28 @@ export interface components {
             name?: string;
         };
         /**
-         * @description 티어 추가 요청. 이름은 30자 이하이며 앞뒤 공백은 제거하고 저장한다.
-         *     생략하면 `color`는 `GRAY`, `computeMode`는 `SHARE`, `creditPerHour`는 0, `practice`는 `false`, `enabled`는 `true`로 처리한다.
-         *     `gpuId`를 지정하면 티어를 만들면서 그 카드에 자리를 `slots`개(생략하면 1개) 추가한다.
-         *     `gradeIds`는 이 크기를 둘 수 있는 카드 등급이다. 생략하거나 비우면 어느 카드에나 둘 수 있다.
+         * @description VRAM 선택지 추가. 이름("Entry 6 GB")과 요율(티어 요율 × VRAM × 카드 수)은 티어에서 정한다.
+         *     `kind`가 `SLICE`이면 카드를 나눠 쓰며 가용 크기가 `vramGib` GiB이고 `cardCount`는 1이다. `WHOLE`이면 카드에 적힌 메모리가 `vramGib` GB 이상인 카드를 `cardCount`장 쓴다.
+         *     생략하면 `cardCount`는 1, `computeMode`는 `UNLIMITED`, `practice`는 `false`, `enabled`는 `true`다.
          */
         CreateTierRequest: {
-            name: string;
-            /** @enum {string} */
-            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
+            /** Format: int64 */
+            gradeId: number;
+            /**
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @enum {string}
+             */
+            kind: "SLICE" | "WHOLE";
             /** Format: int32 */
-            usableMib: number;
-            computeMode?: components["schemas"]["ComputeMode"];
+            vramGib: number;
+            /** Format: int32 */
+            cardCount?: number;
             /** Format: int32 */
             diskQuotaGb: number;
-            creditPerHour?: number;
+            computeMode?: components["schemas"]["ComputeMode"];
             practice?: boolean;
             enabled?: boolean;
-            /** Format: int64 */
-            gpuId?: number;
-            /** Format: int32 */
-            slots?: number;
-            gradeIds?: number[];
         };
         /**
          * @description 내 크레딧. `balance`는 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 지금까지 사용분을 뺀 값), `settledBalance`는 정산된 잔액이다.
@@ -2383,9 +2395,10 @@ export interface components {
             offlineSeconds?: number;
         };
         /**
-         * @description 그래픽카드 한 장. 비율(%) 필드는 모두 이 카드의 풀(`poolMib`, 나눠 줄 수 있는 총량)을 100%로 계산한 값이다.
-         *     `plannedMib`는 지정한 자리 전체의 필요량 합계, `unplannedMib`는 자리로 지정하지 않고 남은 양, `allocatedMib`는 카드에 배치된 활성 인스턴스가 사용 중인 양의 합계다.
-         *     `tiers`가 빈 배열이면 자리를 지정하지 않은 카드다. `slices`는 이 카드에 배치된 활성 인스턴스다.
+         * @description 그래픽카드 한 장과 지금 쓰고 있는 양. 비율(%)은 이 카드의 풀(`poolMib`, 나눠 줄 수 있는 총량)을 100%로 계산한 값이다.
+         *     `usedMib`는 활성 인스턴스가 차지하는 양, `freeMib`는 남은 양이고, `leftoverMib`는 남았지만 이 티어의 어떤 나눠 쓰는 선택지도 들어가지 않는 양이다(단편화).
+         *     `accepting`은 지금 새 인스턴스를 받는 카드인지(운영 중이고 온라인인 장비, 쓸 수 있는 카드, 제공 중인 티어)다.
+         *     `slices`는 카드를 쓰고 있는 활성 인스턴스, `options`는 이 카드의 티어의 선택지마다 지금 이 카드에 더 놓을 수 있는 수다.
          */
         GpuCard: {
             /** Format: int64 */
@@ -2397,56 +2410,16 @@ export interface components {
             /** Format: int32 */
             poolMib?: number;
             /** Format: int64 */
-            plannedMib?: number;
-            plannedPct?: number;
+            usedMib?: number;
+            usedPct?: number;
             /** Format: int64 */
-            unplannedMib?: number;
+            freeMib?: number;
             /** Format: int64 */
-            allocatedMib?: number;
-            allocatedPct?: number;
-            tiers?: components["schemas"]["GpuCardTier"][];
+            leftoverMib?: number;
+            accepting?: boolean;
+            unavailableReason?: string;
             slices?: components["schemas"]["GpuSlice"][];
-        };
-        /**
-         * @description 카드에 지정한 한 티어의 자리. `slots`는 자리 수, `used`는 그중 사용 중인 수다.
-         *     `needMib`와 `sharePct`는 자리 하나의 필요량과 풀 대비 비율이다.
-         *     `computeLimitPct`는 자리에 적용되는 연산 상한(%)이고, `computeBonusSlots`는 그보다 1%를 더 받는 자리 수다. 연산 상한은 입력하는 값이 아니라 카드를 나눈 결과로 계산한 값이다.
-         */
-        GpuCardTier: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            /** @enum {string} */
-            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
-            /** Format: int32 */
-            slots?: number;
-            /** Format: int32 */
-            used?: number;
-            /** Format: int32 */
-            needMib?: number;
-            sharePct?: number;
-            /** Format: int32 */
-            computeLimitPct?: number;
-            /** Format: int32 */
-            computeBonusSlots?: number;
-        };
-        /** @description 등급 만들기와 수정. `rank`는 높을수록 좋은 카드다(예: Standard 1, High 2, Workstation 3). 정렬과 "작은 크기가 높은 등급에 있음" 경고에 쓴다. */
-        GpuGradeRequest: {
-            name: string;
-            /** Format: int32 */
-            rank: number;
-            note?: string;
-        };
-        /** @description 등급. `models`는 이 등급의 카드 모델, `sizes`는 이 등급에 둘 수 있는 크기의 이름이다. */
-        GpuGradeResponse: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            /** Format: int32 */
-            rank?: number;
-            note?: string;
-            models?: string[];
-            sizes?: string[];
+            options?: components["schemas"]["OptionRoom"][];
         };
         /**
          * @description 인스턴스의 GPU 메모리 사용량(MiB). 컨테이너 안의 값이 아니라 장비의 Runner가 호스트 NVML로 잰 값이고, 하트비트(5초)마다 갱신된다.
@@ -2469,11 +2442,6 @@ export interface components {
             /** Format: int32 */
             marginMib?: number;
         };
-        /** @description 카드 모델의 등급. `gradeId`가 `null`이면 등급을 없앤다. */
-        GpuModelGradeRequest: {
-            /** Format: int64 */
-            gradeId?: number;
-        };
         GpuModelRef: {
             /** Format: int64 */
             id?: number;
@@ -2486,7 +2454,10 @@ export interface components {
             marginMib?: number;
             grade?: components["schemas"]["GradeRef"];
         };
-        /** @description 카드 모델. `grade`가 `null`이면 등급을 정하지 않은 모델이다(등급을 정한 크기는 이 모델의 카드에 둘 수 없다). `cards`는 등록된 카드 수다. */
+        /**
+         * @description 카드 모델. `grade`는 인스턴스 티어이며 `null`이면 이 모델의 카드에는 인스턴스를 놓지 않는다. `manual`이면 관리자가 직접 정한 티어다.
+         *     `ruleGrade`는 이름 규칙이 정하는 티어다. `nominalGib`는 카드에 적힌 메모리(GB), `cards`는 등록된 카드 수다.
+         */
         GpuModelRow: {
             /** Format: int64 */
             id?: number;
@@ -2494,17 +2465,27 @@ export interface components {
             /** Format: int32 */
             vramMib?: number;
             /** Format: int32 */
+            nominalGib?: number;
+            /** Format: int32 */
             lossMib?: number;
             /** Format: int32 */
             marginMib?: number;
             grade?: components["schemas"]["GradeRef"];
+            manual?: boolean;
+            ruleGrade?: components["schemas"]["GradeRef"];
             /** Format: int64 */
             cards?: number;
         };
+        /** @description 카드 모델의 인스턴스 티어. `auto`가 `true`이면 이름 규칙을 따른다(`gradeId`는 무시). 아니면 `gradeId`로 정하고, `null`이면 티어 없음이다. */
+        GpuModelTierRequest: {
+            /** Format: int64 */
+            gradeId?: number;
+            auto?: boolean;
+        };
         /**
-         * @description 카드에 배치된 활성 인스턴스 하나. `name`은 인스턴스 이름이며 기본 인스턴스면 `null`이다.
-         *     `debitMib`는 이 인스턴스가 카드의 풀에서 차지하는 양(메모리 제한값 + 여유분), `sharePct`는 그 양의 풀 대비 비율, `vramLimitMib`는 인스턴스의 GPU 메모리 제한값이다.
-         *     `computeLimitPct`는 배치될 때 적용된 연산 상한이며, 연산 제한을 끈 티어면 `null`이다.
+         * @description 카드를 쓰고 있는 활성 인스턴스 하나. `name`은 인스턴스 이름이며 기본 인스턴스면 `null`이다.
+         *     `debitMib`는 이 인스턴스가 카드의 풀에서 차지하는 양(나눠 쓰면 메모리 제한값 + 여유분, 통째로 쓰면 풀 전체), `sharePct`는 그 양의 풀 대비 비율이다.
+         *     `whole`은 카드를 통째로 쓰는지, `cardCount`는 인스턴스가 쓰는 카드 수다. `computeLimitPct`는 연산 상한이며 없으면 `null`이다.
          */
         GpuSlice: {
             /** Format: int64 */
@@ -2523,6 +2504,9 @@ export interface components {
             vramLimitMib?: number;
             /** Format: int32 */
             computeLimitPct?: number;
+            whole?: boolean;
+            /** Format: int32 */
+            cardCount?: number;
         };
         GradeRef: {
             /** Format: int64 */
@@ -2722,7 +2706,7 @@ export interface components {
             status?: components["schemas"]["InstanceStatus"];
             endReason?: components["schemas"]["EndReason"];
             endMessage?: string;
-            tier?: components["schemas"]["TierRef"];
+            tier?: components["schemas"]["InstanceTierRef"];
             image?: components["schemas"]["ImageRef"];
             /** Format: int32 */
             usableMib?: number;
@@ -2775,7 +2759,7 @@ export interface components {
          *     `startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
          *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
          *     `lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
-         *     `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며, 상한이 없으면(카드 한 장 사양, 꺼짐, 실행 중이 아님) `null`이다.
+         *     `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며, 상한이 없으면(카드를 통째로 쓰는 선택지, 꺼짐, 실행 중이 아님) `null`이다.
          */
         InstanceSummary: {
             /** Format: int64 */
@@ -2784,7 +2768,7 @@ export interface components {
             sshUsername?: string;
             status?: components["schemas"]["InstanceStatus"];
             endReason?: components["schemas"]["EndReason"];
-            tier?: components["schemas"]["TierRef"];
+            tier?: components["schemas"]["InstanceTierRef"];
             /** Format: int32 */
             usableMib?: number;
             creditPerHour?: number;
@@ -2799,6 +2783,90 @@ export interface components {
             startedAt?: string;
             /** Format: date-time */
             endedAt?: string;
+        };
+        /**
+         * @description 생성 화면의 인스턴스 티어(예: Entry). `description`은 관리자가 쓴 설명, `creditPerGibHour`는 GiB·시간당 요율이다.
+         *     `state`는 선택지 중 가장 나은 상태다(`AVAILABLE` > `FULL` > `UNAVAILABLE`). 제공하지 않는 티어는 `UNAVAILABLE`이다.
+         *     `options`는 이 티어의 VRAM 선택지(VRAM, 카드 수 순서)다.
+         */
+        InstanceTierCard: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            rank?: number;
+            description?: string;
+            creditPerGibHour?: number;
+            /**
+             * @description VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+             *     `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
+             * @enum {string}
+             */
+            state?: "AVAILABLE" | "FULL" | "UNAVAILABLE";
+            options?: components["schemas"]["TierCard"][];
+        };
+        /** @description 티어에 든 카드 모델. `manual`이면 관리자가 직접 정한 것이고, 아니면 이름 규칙으로 정해진 것이다. */
+        InstanceTierModel: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            nominalGib?: number;
+            manual?: boolean;
+            /** Format: int64 */
+            cards?: number;
+        };
+        InstanceTierRef: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** @enum {string} */
+            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
+            instanceTier?: string;
+            /**
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @enum {string}
+             */
+            kind?: "SLICE" | "WHOLE";
+            /** Format: int32 */
+            cardCount?: number;
+        };
+        /**
+         * @description 인스턴스 티어 만들기와 수정. `rank`는 높을수록 좋은 카드이며 화면의 순서다. `description`은 사용자에게 보이는 설명이다.
+         *     `creditPerGibHour`는 GiB·시간당 요율이며 바꾸면 이 티어의 선택지 요율이 함께 바뀐다(이미 만든 인스턴스는 그대로).
+         *     `offered`가 `false`이면 생성 화면에서 흐리게 보이고 고를 수 없다.
+         *     `modelRules`는 카드 모델 이름 일부를 쉼표로 나눈 것이다(예: "RTX 30"). 관리자가 직접 정하지 않은 모델은 순위가 낮은 티어의 규칙부터 맞춰 티어가 정해진다.
+         */
+        InstanceTierRequest: {
+            name: string;
+            /** Format: int32 */
+            rank: number;
+            description?: string;
+            creditPerGibHour: number;
+            offered?: boolean;
+            modelRules?: string;
+        };
+        /**
+         * @description 인스턴스 티어. `models`는 이 티어에 든 카드 모델, `options`는 VRAM 선택지(꺼진 것 포함),
+         *     `cards`는 이 티어의 등록된 카드 수, `cardsInService`는 그중 운영 중인 장비의 카드 수다.
+         */
+        InstanceTierResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            rank?: number;
+            description?: string;
+            creditPerGibHour?: number;
+            offered?: boolean;
+            modelRules?: string;
+            models?: components["schemas"]["InstanceTierModel"][];
+            options?: components["schemas"]["AdminTierResponse"][];
+            /** Format: int32 */
+            cards?: number;
+            /** Format: int32 */
+            cardsInService?: number;
         };
         /**
          * @description 인스턴스 하나의 기간 안 사용량. `seconds`는 기간 안에서 실행된 시간, `credits`는 그 시간에 해당하는 크레딧(시간당 요금 × 시간, 소수 둘째 자리).
@@ -2918,7 +2986,10 @@ export interface components {
             /** Format: date-time */
             bootedAt?: string;
         };
-        /** @description 장비에 있는 한 티어의 자리. `total`은 지정한 자리 수(장비의 동시 인스턴스 상한 이내), `used`는 사용 중인 수, `available`은 빈 자리 수다. */
+        /**
+         * @description 장비에서 본 VRAM 선택지 하나. `used`는 이 장비에서 쓰고 있는 인스턴스 수, `available`은 지금 더 놓을 수 있는 수, `total`은 둘의 합이다.
+         *     더 놓을 수 있는 수는 카드의 빈 메모리로 구하며, 선택지끼리 같은 메모리를 두고 계산하므로 선택지마다 따로 본 값이다.
+         */
         NodeCapacity: {
             /** Format: int64 */
             tierId?: number;
@@ -2934,8 +3005,9 @@ export interface components {
         };
         /**
          * @description 장비 응답에 포함되는 그래픽카드. `poolMib`는 나눠 줄 수 있는 총량이고, `lossMib`(손실)와 `marginMib`(여유분)는 카드 모델마다 측정으로 정한 값이다.
-         *     `plannedMib`는 지정한 자리 전체의 필요량 합계, `allocatedMib`는 카드에 배치된 활성 인스턴스가 사용 중인 양의 합계다.
+         *     `allocatedMib`는 카드를 쓰고 있는 활성 인스턴스가 차지하는 양(통째로 쓰는 인스턴스는 풀 전체), `freeMib`는 남은 양이다.
          *     `uuid`는 NVML GPU UUID, `unavailableReason`은 Runner가 알린 배치 불가 사유이며 쓸 수 있는 카드는 `null`이다.
+         *     카드 모델의 `grade`는 인스턴스 티어이며 없으면 이 카드에는 인스턴스를 놓지 않는다.
          */
         NodeGpu: {
             /** Format: int64 */
@@ -2951,23 +3023,18 @@ export interface components {
             /** Format: int32 */
             marginMib?: number;
             /** Format: int64 */
-            plannedMib?: number;
-            plannedPct?: number;
-            /** Format: int64 */
             allocatedMib?: number;
             allocatedPct?: number;
+            /** Format: int64 */
+            freeMib?: number;
+            /** Format: int32 */
+            instances?: number;
             unavailableReason?: string;
-            tiers?: components["schemas"]["PlannedTier"][];
         };
-        /** @description 다른 응답에 포함되는 장비 요약 정보. `online`은 최근에 보고가 있었는지를 나타낸다. */
         NodeRef: {
             /** Format: int64 */
             id?: number;
             name?: string;
-            status?: components["schemas"]["NodeStatus"];
-            online?: boolean;
-            /** Format: date-time */
-            lastHeartbeatAt?: string;
         };
         /** @description 연결 보고와 측정 보고의 응답. 보고를 반영한 뒤의 장비 상태다. */
         NodeReply: {
@@ -3129,6 +3196,22 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
+        /** @description 이 카드에 놓을 수 있는 선택지 하나. `room`은 지금 이 카드에 더 놓을 수 있는 수다. */
+        OptionRoom: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** @enum {string} */
+            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
+            /**
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @enum {string}
+             */
+            kind?: "SLICE" | "WHOLE";
+            /** Format: int32 */
+            room?: number;
+        };
         /**
          * @description 보고 끊김의 원인(추정).
          *
@@ -3223,27 +3306,13 @@ export interface components {
             id?: number;
             /** Format: int32 */
             deviceIndex?: number;
+            /** Format: int32 */
+            cardCount?: number;
         };
         PlacedNode: {
             /** Format: int64 */
             id?: number;
             name?: string;
-        };
-        /** @description 카드에 지정한 한 티어의 자리. `computeLimitPct`는 자리에 적용되는 연산 상한(%)이고, `computeBonusSlots`개의 자리는 그보다 1%를 더 받는다. */
-        PlannedTier: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            /** @enum {string} */
-            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
-            /** Format: int32 */
-            slots?: number;
-            /** Format: int32 */
-            used?: number;
-            /** Format: int32 */
-            computeLimitPct?: number;
-            /** Format: int32 */
-            computeBonusSlots?: number;
         };
         /** @description 혜택을 받는 사람 */
         PrivilegeMemberRow: {
@@ -3280,10 +3349,6 @@ export interface components {
             createdBy?: string;
             /** Format: date-time */
             createdAt?: string;
-        };
-        /** @description 카드 나누기 요청. 목록에 없는 티어는 카드에서 빠지고, 빈 배열을 보내면 자리가 없는 카드가 된다. */
-        PutGpuTiersRequest: {
-            tiers: components["schemas"]["TierSlots"][];
         };
         /** @description 복구 코드. 이번 한 번만 보여 주며 서버에는 해시만 남는다. 각각 한 번씩 쓸 수 있다. */
         RecoveryCodes: {
@@ -3456,6 +3521,7 @@ export interface components {
          *     `status`에는 `PROVISIONING`, `RUNNING`, `STOPPED`, `REJECTED`, `FAILED`, `LOST` 중 하나를 보낸다.
          *     `occurredAt`은 상태가 실제로 바뀐 시각이며 과금 구간의 기준이 된다.
          *     `PROVISIONING`에는 `gpuIndex`(배치할 카드)가 있어야 하고, 가능하면 카드의 `gpuUuid`도 보낸다. `nodeId`는 생략할 수 있으며 보내면 보고하는 장비의 id여야 한다.
+         *     카드를 여러 장 쓰는 인스턴스는 `gpuIndexes`와 `gpuUuids`에 모든 카드를 보낸다(첫 카드가 `gpuIndex`와 같다).
          *     `RUNNING`에는 `accessInfo`, 끝난 상태에는 `endReason`이 있어야 한다. `message`와 `exitCode`는 사유의 상세이며 생략할 수 있다.
          *     `REQUESTED`와 `STOPPING`은 백엔드가 정하는 상태라 보고할 수 없다(400).
          */
@@ -3466,6 +3532,8 @@ export interface components {
             /** Format: int32 */
             gpuIndex?: number;
             gpuUuid?: string;
+            gpuIndexes?: number[];
+            gpuUuids?: string[];
             accessInfo?: components["schemas"]["AccessInfo"];
             endReason?: components["schemas"]["EndReason"];
             message?: string;
@@ -3498,7 +3566,7 @@ export interface components {
         };
         /**
          * @description 동기화 응답의 활성 인스턴스. `desired`는 Runner가 맞춰야 할 상태다.
-         *     `placement`는 배치된 카드이며 배치 전(`REQUESTED`)에는 없다. `createdAt`은 요청 시각이고, Runner는 먼저 온 요청부터 배치한다.
+         *     `placement`는 배치된 카드이며 배치 전(`REQUESTED`)에는 없다. 카드를 여러 장 쓰면 `placement.gpuIndexes`와 `gpuUuids`에 모든 카드가 있다(첫 카드가 `gpuIndex`). `createdAt`은 요청 시각이고, Runner는 먼저 온 요청부터 배치한다.
          *     `tunnelPort`는 배치될 때 정해지는 역방향 터널 포트(EC2 루프백)다. `notebookTunnelPort`는 JupyterLab의 터널 포트이며 노트북이 있는 인스턴스에만 있다.
          *     `spec`은 생성 시점의 사양이라 바뀌지 않고, `tools`와 `sshPublicKeys`는 실행 중에도 바뀔 수 있다.
          *     `stopReason`은 종료 중인 인스턴스에만 있으며(`USER_STOP`, `ADMIN_STOP`), Runner는 `STOPPED` 보고의 `endReason`으로 이 값을 그대로 보낸다.
@@ -3550,6 +3618,8 @@ export interface components {
             /** Format: int32 */
             gpuIndex?: number;
             gpuUuid?: string;
+            gpuIndexes?: number[];
+            gpuUuids?: string[];
         };
         /**
          * @description Runner가 실제 상태와 비교해 맞출 기대 상태 전체. `nodes`는 등록 대기 장비를 제외한 모든 장비, `instances`는 모든 활성 인스턴스다.
@@ -3570,7 +3640,8 @@ export interface components {
             homesToDelete?: string[];
         };
         /**
-         * @description 인스턴스 사양. `image`는 이미지 주소, `usableMib`는 사용자에게 약속한 가용 크기다.
+         * @description 인스턴스 사양. `image`는 이미지 주소, `usableMib`는 사용자에게 약속한 가용 크기다(카드를 통째로 쓰면 카드 한 장에 적힌 메모리의 하한).
+         *     `whole`이면 카드를 통째로 쓰며 `cardCount`장의 빈 카드가 필요하다. 이때 메모리 제한값은 배치 보고의 응답(`vramLimitMib`)을 쓴다.
          *     `vramLimitMib`(GPU 메모리 제한값)와 `computeLimitPct`(연산 상한)는 배치 보고 때 백엔드가 기록한 값이며 배치 전에는 `null`이다. Runner가 컨테이너를 다시 만들 때는 두 값을 그대로 사용한다.
          *     `computeLimitPct`는 1~99일 때만 적용하고 `null`이나 100이면 적용하지 않는다. `env`에는 Jupyter 토큰(`JUPYTER_TOKEN`)이 들어 있다.
          *     `notebook`이 있으면 Runner는 컨테이너에서 JupyterLab을 `notebook.basePath` 경로로 띄우고, 노트북 터널 포트로 두 번째 역방향 터널을 연다.
@@ -3584,6 +3655,9 @@ export interface components {
             tierId?: number;
             /** Format: int32 */
             usableMib?: number;
+            whole?: boolean;
+            /** Format: int32 */
+            cardCount?: number;
             /** Format: int32 */
             vramLimitMib?: number;
             /** Format: int32 */
@@ -3605,10 +3679,10 @@ export interface components {
             used?: number;
         };
         /**
-         * @description 사용자가 선택할 수 있는 티어. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율이다.
-         *     `totalSlots`와 `availableSlots`는 온라인이고 운영 중인 장비에 이 티어로 지정한 자리 수와 그중 빈 자리 수다.
-         *     `gpuModels`는 이 크기의 자리가 있는 그래픽카드 모델의 이름이다(예: NVIDIA GeForce RTX 3060).
-         *     `runTimeLimitHours`는 카드를 나눠 쓰는 사양이라 한 번에 실행할 수 있는 시간(시간)이며, 상한이 없으면 `null`이다.
+         * @description 사용자가 고를 수 있는 VRAM 선택지. 인스턴스를 만들 때 `id`를 `tierId`로 보낸다.
+         *     `vramGib`는 메뉴의 VRAM(GB)이다. `SLICE`는 카드를 나눠 쓰며 가용 크기가 `usableMib`이고, `WHOLE`은 카드 `cardCount`장을 통째로 쓴다.
+         *     `creditPerHour`는 시간당 요율, `room`은 지금 더 만들 수 있는 수, `hint`는 놓일 카드의 안내이며 받는 서버가 없으면 `null`이다.
+         *     `runTimeLimitHours`는 한 번에 실행할 수 있는 시간이며 상한이 없으면(카드를 통째로 쓰는 선택지, 상한을 끈 경우) `null`이다.
          */
         TierCard: {
             /** Format: int64 */
@@ -3616,66 +3690,44 @@ export interface components {
             name?: string;
             /** @enum {string} */
             color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
+            /**
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @enum {string}
+             */
+            kind?: "SLICE" | "WHOLE";
+            /** Format: int32 */
+            vramGib?: number;
+            /** Format: int32 */
+            cardCount?: number;
             /** Format: int32 */
             usableMib?: number;
             /** Format: int32 */
             diskQuotaGb?: number;
             creditPerHour?: number;
             practice?: boolean;
+            /**
+             * @description VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+             *     `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
+             * @enum {string}
+             */
+            state?: "AVAILABLE" | "FULL" | "UNAVAILABLE";
             /** Format: int32 */
-            totalSlots?: number;
-            /** Format: int32 */
-            availableSlots?: number;
-            gpuModels?: string[];
+            room?: number;
+            hint?: components["schemas"]["CardHint"];
             /** Format: int32 */
             runTimeLimitHours?: number;
         };
         /**
-         * @description 한 티어의 자리를 지정한 카드를 모델별로 묶은 것. `gpuCount`는 이 모델의 카드 중 이 티어의 자리가 있는 카드 수, `slots`는 그 카드들에 지정한 자리 수의 합계다.
-         *     `sharePct`는 자리 하나가 카드 한 장에서 차지하는 비율이다(풀이 가장 작은 카드 기준).
+         * @description 생성 화면의 인스턴스 티어와 VRAM 선택지. `defaultTierId`는 화면에서 미리 고를 선택지다. 수강생이면 지금 만들 수 있는 첫 실습 선택지(없으면 `null`),
+         *     다른 역할이면 `null`이다. `runTimeLimitHours`는 카드를 나눠 쓰는 선택지의 실행 시간 상한이며 꺼져 있으면 `null`이다.
          */
-        TierGpuShare: {
-            gpuModel?: string;
-            /** Format: int32 */
-            gpuCount?: number;
-            sharePct?: number;
-            /** Format: int32 */
-            slots?: number;
-        };
-        /** @description 선택할 수 있는 티어 목록. `defaultTierId`는 화면에서 미리 선택해 둘 티어다. 수강생이면 빈 자리가 있는 첫 실습 티어(없으면 `null`), 다른 역할이면 `null`이다. */
         TierListResponse: {
             /** Format: int64 */
             defaultTierId?: number;
-            tiers?: components["schemas"]["TierCard"][];
-        };
-        /**
-         * @description 카드 한 장을 기준으로 계산한 한 티어의 값. `slots`는 이 카드에 지정한 자리 수(없으면 0), `used`는 그중 사용 중인 수다.
-         *     `needMib`와 `sharePct`는 이 카드에서 자리 하나의 필요량과 풀 대비 비율이다.
-         *     `maxSlots`는 이 카드를 이 티어로만 채울 때 들어가는 자리 수이며, 0이면 카드보다 큰 티어다.
-         */
-        TierMatch: {
             /** Format: int32 */
-            slots?: number;
-            /** Format: int32 */
-            used?: number;
-            /** Format: int32 */
-            needMib?: number;
-            sharePct?: number;
-            /** Format: int32 */
-            maxSlots?: number;
-        };
-        TierRef: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            /** @enum {string} */
-            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
-        };
-        TierSlots: {
-            /** Format: int64 */
-            tierId: number;
-            /** Format: int32 */
-            slots: number;
+            runTimeLimitHours?: number;
+            tiers?: components["schemas"]["InstanceTierCard"][];
         };
         /** @description 액세스 토큰 재발급 응답. `expiresIn`은 액세스 토큰의 유효 시간(초)이다. */
         TokenResponse: {
@@ -3742,23 +3794,15 @@ export interface components {
             maxInstances?: number;
         };
         /**
-         * @description 티어 수정 요청. 본문에 넣은 필드만 변경한다.
-         *     카드의 자리 수는 카드 나누기 API(`PUT /api/v1/admin/gpus/{gpuId}/tiers`)로 변경한다.
+         * @description VRAM 선택지 수정. 본문에 넣은 필드만 바꾼다. 이름, VRAM, 종류, 카드 수, 요율은 바꿀 수 없다(요율은 티어에서 바꾼다).
+         *     이미 만든 인스턴스의 값은 바뀌지 않는다.
          */
         UpdateTierRequest: {
-            name?: string;
-            /** @enum {string} */
-            color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
-            /** Format: int32 */
-            usableMib?: number;
-            computeMode?: components["schemas"]["ComputeMode"];
             /** Format: int32 */
             diskQuotaGb?: number;
-            creditPerHour?: number;
+            computeMode?: components["schemas"]["ComputeMode"];
             practice?: boolean;
             enabled?: boolean;
-            /** @description 이 크기를 둘 수 있는 카드 등급. 생략하면 그대로, 빈 배열이면 어느 카드에나. 등급에서 빠진 카드의 빈 자리는 지우고, 사용 중인 자리가 있으면 409다 */
-            gradeIds?: number[];
         };
         /**
          * @description 사용자 수정 요청. 본문에 넣은 필드만 변경한다.
@@ -4269,239 +4313,6 @@ export interface operations {
             };
         };
     };
-    adminListGpuGrades: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GpuGradeResponse"][];
-                };
-            };
-            /**
-             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
-             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
-             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
-             *     - `FORBIDDEN`: 권한이 없습니다.
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-        };
-    };
-    adminCreateGpuGrade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GpuGradeRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GpuGradeResponse"];
-                };
-            };
-            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
-             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
-             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
-             *     - `FORBIDDEN`: 권한이 없습니다.
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-        };
-    };
-    adminDeleteGpuGrade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                gradeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
-             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
-             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
-             *     - `FORBIDDEN`: 권한이 없습니다.
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-        };
-    };
-    adminUpdateGpuGrade: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                gradeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GpuGradeRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
-             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
-             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
-             *     - `FORBIDDEN`: 권한이 없습니다.
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-        };
-    };
     adminListGpuModels: {
         parameters: {
             query?: never;
@@ -4547,7 +4358,7 @@ export interface operations {
             };
         };
     };
-    adminChangeGpuModelGrade: {
+    adminChangeGpuModelTier: {
         parameters: {
             query?: never;
             header?: never;
@@ -4558,7 +4369,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GpuModelGradeRequest"];
+                "application/json": components["schemas"]["GpuModelTierRequest"];
             };
         };
         responses: {
@@ -4605,15 +4416,6 @@ export interface operations {
             };
             /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description `GPU_GRADE_NOT_ALLOWED`: 이 크기는 이 등급의 그래픽카드에 둘 수 없습니다. */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4671,88 +4473,6 @@ export interface operations {
              *     - `FORBIDDEN`: 권한이 없습니다.
              */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-        };
-    };
-    adminAssignGpuTiers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                gpuId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PutGpuTiersRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GpuCard"];
-                };
-            };
-            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
-             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
-             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
-             *     - `FORBIDDEN`: 권한이 없습니다.
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `INVALID_NODE_STATE`: 현재 장비 상태에서는 처리할 수 없는 요청입니다.
-             *     - `GPU_PLAN_TOO_LARGE`: 지정한 자리가 그래픽카드에 들어가지 않습니다.
-             *     - `GPU_TIER_IN_USE`: 사용 중인 자리 수보다 적게 줄일 수 없습니다.
-             */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5126,6 +4846,250 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminListInstanceTiers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceTierResponse"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminCreateInstanceTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceTierRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceTierResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminDeleteInstanceTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gradeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `INSTANCE_TIER_IN_USE`: VRAM 선택지가 있는 티어는 지울 수 없습니다. 선택지를 먼저 지우거나 티어 제공을 꺼 주세요. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminUpdateInstanceTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gradeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceTierRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceTierResponse"];
+                };
             };
             /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
             400: {
@@ -6987,10 +6951,7 @@ export interface operations {
     };
     adminListTiers: {
         parameters: {
-            query?: {
-                /** @description 지정하면 티어마다 이 카드를 기준으로 계산한 필요량과 최대 자리 수(`match`)를 포함한다 */
-                gpuId?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -7004,15 +6965,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminTierResponse"][];
-                };
-            };
-            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
             /**
@@ -7033,15 +6985,6 @@ export interface operations {
              *     - `FORBIDDEN`: 권한이 없습니다.
              */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7116,11 +7059,79 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
+            /** @description `TIER_NAME_DUPLICATED`: 같은 이름의 티어가 이미 있습니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminDeleteTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tierId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
             /**
-             * @description - `INVALID_NODE_STATE`: 현재 장비 상태에서는 처리할 수 없는 요청입니다.
-             *     - `TIER_NAME_DUPLICATED`: 같은 이름의 티어가 이미 있습니다.
-             *     - `GPU_PLAN_TOO_LARGE`: 지정한 자리가 그래픽카드에 들어가지 않습니다.
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
              */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `TIER_IN_USE`: 인스턴스가 쓴 적이 있는 VRAM 선택지는 지울 수 없습니다. 끄면 새로 만들 수 없게 됩니다. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7191,18 +7202,6 @@ export interface operations {
             };
             /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /**
-             * @description - `TIER_NAME_DUPLICATED`: 같은 이름의 티어가 이미 있습니다.
-             *     - `GPU_PLAN_TOO_LARGE`: 지정한 자리가 그래픽카드에 들어가지 않습니다.
-             */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8060,7 +8059,7 @@ export interface operations {
                 };
             };
             /**
-             * @description - `NO_CAPACITY`: 선택한 티어에 남은 자리가 없습니다.
+             * @description - `NO_CAPACITY`: 선택한 VRAM에 지금 남은 자리가 없습니다.
              *     - `INSTANCE_LIMIT_EXCEEDED`: 동시에 실행할 수 있는 인스턴스 수를 초과했습니다.
              *     - `INSTANCE_NAME_DUPLICATED`: 같은 이름의 인스턴스가 이미 있습니다.
              *     - `INSUFFICIENT_CREDIT`: 크레딧이 부족합니다.

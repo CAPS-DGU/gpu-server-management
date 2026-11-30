@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 그래픽카드(장치). 나눠 줄 수 있는 양(풀)은 장비가 아니라 카드 단위로 관리한다.
- * 카드를 어떻게 나눴는지는 tier 도메인의 GpuTier에 있다. 행은 측정 보고가 만든다(RunnerReportService.reportCalibration).
+ * 카드를 쓰고 있는 인스턴스는 instance의 gpu(첫 카드)와 instance_gpu(나머지 카드)에 있다. 행은 측정 보고가 만든다(RunnerReportService.reportCalibration).
  */
 @Entity
 @Table(name = "gpu")

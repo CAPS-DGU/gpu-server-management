@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.runner;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -82,10 +83,12 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 		List<Integer> maxInstances = JsonPath.read(nodes, "$[?(@.id == %d)].maxInstances".formatted(nodeId));
 		assertThat(maxInstances).containsExactly(9);
 
-		int tierId = idOf(call(admin, post(ADMIN_TIERS),
-				"{\"name\": \"flow.small\", \"usableMib\": 3600, \"diskQuotaGb\": 50, \"creditPerHour\": 2, \"gpuId\": %d, \"slots\": 2}"
-						.formatted(gpuId))
-				.andExpect(status().isCreated()));
+		// 처음 보고된 카드 모델은 이름 규칙으로 인스턴스 티어가 정해진다(RTX 30 → Entry)
+		call(admin, get("/api/v1/admin/gpu-models"))
+				.andExpect(jsonPath("$[?(@.name == 'NVIDIA GeForce RTX 3060')].ruleGrade.name").value(contains("Entry")));
+		// 시험용 티어와 선택지(연산 상한을 쓰는 3,600MiB). 카드 모델을 그 티어에 넣는다
+		int tierId = insertTestOption("flow.small", 3600, "2", gpuId);
+		jdbcTemplate.update("UPDATE tier SET disk_quota_gb = 50, compute_mode = 'SHARE' WHERE id = ?", tierId);
 		heartbeat(token, nodeId, "").andExpect(status().isNoContent());
 		call(admin, post(NODES + "/{id}/open", nodeId))
 				.andExpect(status().isOk())
@@ -116,8 +119,12 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				// 사용자가 키를 등록하지 않았으므로 게이트웨이의 키만 있다
 				.andExpect(jsonPath("$.instances[0].sshPublicKeys[0]").value(GATEWAY_PUBLIC_KEY))
 				.andExpect(jsonPath("$.nodes[0].gpus[0].uuid").value("GPU-flow-1-0"))
-				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].slots").value(2))
-				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].used").value(0));
+				// 자리는 카드의 빈 메모리로 정한 값이다: 풀 11,891 ÷ 필요량(3,600 + 손실 192 + 여유분 96) = 3
+				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].tierId").value(tierId))
+				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].slots").value(3))
+				.andExpect(jsonPath("$.nodes[0].gpus[0].tiers[0].used").value(0))
+				.andExpect(jsonPath("$.instances[0].spec.whole").value(false))
+				.andExpect(jsonPath("$.instances[0].spec.cardCount").value(1));
 		runner(other, get(SYNC)).andExpect(jsonPath("$.instances", hasSize(0)));
 		call(user, get("/api/v1/users/me/homes"))
 				.andExpect(jsonPath("$[0].name").value("flowuser1"))
@@ -138,7 +145,7 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.status").value("PROVISIONING"))
 				.andExpect(jsonPath("$.desired").value("RUNNING"))
 				.andExpect(jsonPath("$.vramLimitMib").value(3600 + 192))
-				.andExpect(jsonPath("$.computeLimitPct").exists())
+				.andExpect(jsonPath("$.computeLimitPct").value(3888 * 100 / 11891))
 				.andReturn().getResponse().getContentAsString();
 		int tunnelPort = JsonPath.read(placed, "$.tunnelPort");
 		assertThat(tunnelPort).isBetween(20000, 29999);

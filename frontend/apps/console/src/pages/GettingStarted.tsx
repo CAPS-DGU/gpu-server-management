@@ -24,7 +24,7 @@ export function GettingStartedPage() {
         </Card>
         <Card title={t('2. Create an instance')}>
           <p>
-            {t('Pick a size by the GPU memory your model needs.')} <Link to="/instances/new">{t('Create instance')}</Link>.
+            {t('Pick an instance tier and the GPU memory your model needs.')} <Link to="/instances/new">{t('Create instance')}</Link>.
           </p>
         </Card>
         <Card title={t('3. Connect')}>

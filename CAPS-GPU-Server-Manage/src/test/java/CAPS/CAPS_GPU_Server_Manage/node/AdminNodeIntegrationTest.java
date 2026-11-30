@@ -93,26 +93,16 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 				nodeId);
 		int gpuId = insertGpu(nodeId, insertGpuModel("시험 2060 SUPER (open)", 8191, 160, 64), 0, 7784);
 
-		// 조건 1: 자리를 지정한 카드가 없으면 시작할 수 없다
+		// 조건 1: 인스턴스 티어에 든 카드가 없으면 시작할 수 없다(시험 모델의 이름은 어느 규칙에도 맞지 않는다)
 		call(admin, post(NODES + "/{id}/open", nodeId))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("NODE_NOT_READY"))
-				.andExpect(jsonPath("$.message").value(containsString("자리를 지정한 그래픽카드가 없습니다")));
-		int small = createTier(admin, "open.small", 3648);
-		int micro = createTier(admin, "open.micro", 1664);
-		call(admin, put("/api/v1/admin/gpus/{id}/tiers", gpuId),
-				"{\"tiers\": [{\"tierId\": %d, \"slots\": 2}, {\"tierId\": %d, \"slots\": 1}]}".formatted(micro, small))
-				.andExpect(status().isOk());
+				.andExpect(jsonPath("$.message").value(containsString("인스턴스 티어에 든 그래픽카드가 없습니다")));
+		int grade = insertTestTier("open-tier", gpuId);
+		int small = insertTestOption(grade, "open.small", 3648, "4", false);
+		int micro = insertTestOption(grade, "open.micro", 1664, "2", false);
 
-		// 조건 2: 다시 측정해 풀이 줄어 지정한 자리가 풀을 초과하는 카드가 있으면 시작할 수 없다(계획 7,648MiB, 풀 7,000MiB)
-		jdbcTemplate.update("UPDATE gpu SET pool_mib = 7000 WHERE id = ?", gpuId);
-		call(admin, post(NODES + "/{id}/open", nodeId))
-				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.code").value("NODE_NOT_READY"))
-				.andExpect(jsonPath("$.message").value(containsString("GPU 0(648MiB 초과)")));
-		jdbcTemplate.update("UPDATE gpu SET pool_mib = 7784 WHERE id = ?", gpuId);
-
-		// 조건 3: 보고가 끊겨 있으면 시작할 수 없다
+		// 조건 2: 보고가 끊겨 있으면 시작할 수 없다
 		setHeartbeatSecondsAgo(nodeId, 60);
 		call(admin, post(NODES + "/{id}/open", nodeId))
 				.andExpect(status().isConflict())
@@ -121,7 +111,7 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 		assertThat(statusOf(nodeId)).isEqualTo("READY");
 		setHeartbeatSecondsAgo(nodeId, 0);
 
-		// 세 조건을 모두 만족하면 운영 중이 된다. 카드의 자리와 연산 상한, 장비의 자리가 응답에 포함된다
+		// 두 조건을 모두 만족하면 운영 중이 된다. 카드의 쓰고 있는 양과, 선택지마다 더 놓을 수 있는 수가 응답에 포함된다
 		call(admin, post(NODES + "/{id}/open", nodeId))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("ACTIVE"))
@@ -131,16 +121,13 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.gpus", hasSize(1)))
 				.andExpect(jsonPath("$.gpus[0].poolMib").value(7784))
 				.andExpect(jsonPath("$.gpus[0].lossMib").value(160))
-				.andExpect(jsonPath("$.gpus[0].plannedMib").value(7648))
-				.andExpect(jsonPath("$.gpus[0].plannedPct").value(98.3))
 				.andExpect(jsonPath("$.gpus[0].allocatedMib").value(0))
-				.andExpect(jsonPath("$.gpus[0].tiers[*].id").value(contains(small, micro)))
-				.andExpect(jsonPath("$.gpus[0].tiers[*].slots").value(contains(1, 2)))
-				.andExpect(jsonPath("$.gpus[0].tiers[*].computeLimitPct").value(contains(50, 25)))
-				.andExpect(jsonPath("$.gpus[0].tiers[*].computeBonusSlots").value(contains(0, 0)))
-				.andExpect(jsonPath("$.capacity[*].tierId").value(contains(small, micro)))
-				.andExpect(jsonPath("$.capacity[*].total").value(contains(1, 2)))
-				.andExpect(jsonPath("$.capacity[*].available").value(contains(1, 2)));
+				.andExpect(jsonPath("$.gpus[0].freeMib").value(7784))
+				.andExpect(jsonPath("$.gpus[0].model.grade.id").value(grade))
+				// 풀 7,784MiB에 micro(필요량 1,888)는 넷, small(3,872)은 둘이 들어간다
+				.andExpect(jsonPath("$.capacity[*].tierId").value(contains(micro, small)))
+				.andExpect(jsonPath("$.capacity[*].total").value(contains(4, 2)))
+				.andExpect(jsonPath("$.capacity[*].available").value(contains(4, 2)));
 		call(admin, post(NODES + "/{id}/open", nodeId))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_NODE_STATE"));
@@ -153,9 +140,7 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 		String admin = accessToken(login("nodeadmin2", PASSWORD));
 		int nodeId = insertNode("node-life", "ACTIVE", null, 8);
 		int gpuId = insertGpu(nodeId, insertGpuModel("시험 2060 SUPER (life)", 8191, 160, 64), 0, 7784);
-		int tier = createTier(admin, "life.small", 3648);
-		call(admin, put("/api/v1/admin/gpus/{id}/tiers", gpuId),
-				"{\"tiers\": [{\"tierId\": %d, \"slots\": 1}]}".formatted(tier)).andExpect(status().isOk());
+		int tier = insertTestOption("life.small", 3648, "6", gpuId);
 
 		// 비우기 ⇄ 해제. 현재 상태에서 할 수 없는 작업에는 409를 반환한다
 		call(admin, post(NODES + "/{id}/resume", nodeId))
@@ -178,16 +163,16 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.maxInstances").value(3));
 		call(admin, patch(NODES + "/{id}", nodeId), "{\"maxInstances\": 0}").andExpect(status().isBadRequest());
 
-		// 재측정을 접수하면 측정 중이 되고, 그동안에는 다시 접수할 수 없다. 카드에 지정한 자리는 그대로다
+		// 재측정을 접수하면 측정 중이 되고, 그동안에는 다시 접수할 수 없다. 측정 중인 장비에는 놓을 자리가 없다
 		call(admin, post(NODES + "/{id}/calibrate", nodeId))
 				.andExpect(status().isAccepted())
 				.andExpect(jsonPath("$.status").value("PENDING"))
-				.andExpect(jsonPath("$.gpus[0].tiers[0].slots").value(1));
+				.andExpect(jsonPath("$.capacity[0].available").value(0));
 		call(admin, post(NODES + "/{id}/calibrate", nodeId))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_NODE_STATE"));
 
-		// 삭제: 카드에 배치됐던 인스턴스가 있으면 삭제할 수 없다. 장비와 카드, 자리가 그대로 남는다
+		// 삭제: 카드에 배치됐던 인스턴스가 있으면 삭제할 수 없다. 장비와 카드가 그대로 남는다
 		insertUser("nodeowner2", "RESEARCHER", "ACTIVE", false);
 		int imageId = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) "
 				+ "VALUES ('장비 삭제 시험', 'RUNTIME', 'registry.test.example/n:1') RETURNING id", Integer.class);
@@ -201,14 +186,13 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 		call(admin, delete(NODES + "/{id}", nodeId))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("NODE_IN_USE"));
-		assertThat(count("SELECT count(*) FROM gpu_tier WHERE gpu_id = ?", gpuId)).isEqualTo(1);
+		assertThat(count("SELECT count(*) FROM gpu WHERE id = ?", gpuId)).isEqualTo(1);
 
-		// 이력이 없으면 삭제된다. 카드와 자리는 함께 삭제되고, 이벤트는 남고 장비 컬럼만 비워진다
+		// 이력이 없으면 삭제된다. 카드는 함께 삭제되고, 이벤트는 남고 장비 컬럼만 비워진다
 		jdbcTemplate.update("DELETE FROM instance WHERE id = ?", instanceId);
 		call(admin, delete(NODES + "/{id}", nodeId)).andExpect(status().isNoContent());
 		assertThat(count("SELECT count(*) FROM node WHERE id = ?", nodeId)).isZero();
 		assertThat(count("SELECT count(*) FROM gpu WHERE id = ?", gpuId)).isZero();
-		assertThat(count("SELECT count(*) FROM gpu_tier WHERE gpu_id = ?", gpuId)).isZero();
 		assertThat(count("SELECT count(*) FROM event WHERE id = ? AND node_id IS NULL", eventId)).isEqualTo(1);
 		call(admin, delete(NODES + "/{id}", nodeId)).andExpect(status().isNotFound());
 
@@ -223,15 +207,6 @@ class AdminNodeIntegrationTest extends IntegrationTestSupport {
 
 	private ResultActions call(String token, MockHttpServletRequestBuilder request, String body) throws Exception {
 		return call(token, request.contentType(MediaType.APPLICATION_JSON).content(body));
-	}
-
-	/** 티어를 API로 만들고 id를 반환한다. */
-	private int createTier(String token, String name, int usableMib) throws Exception {
-		String created = call(token, post("/api/v1/admin/tiers"),
-				"{\"name\": \"%s\", \"usableMib\": %d, \"diskQuotaGb\": 100}".formatted(name, usableMib))
-				.andExpect(status().isCreated())
-				.andReturn().getResponse().getContentAsString();
-		return JsonPath.read(created, "$.id");
 	}
 
 	private String statusOf(int nodeId) {

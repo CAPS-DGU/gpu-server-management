@@ -128,7 +128,7 @@ export function PrivilegesPage() {
               <input id="pv-name" className="input" maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus />
             </Field>
             <div className="grid-2">
-              <Field label={t('Credits a month')} htmlFor="pv-monthly" help={t('One credit is about one hour of the smallest size.')}>
+              <Field label={t('Credits a month')} htmlFor="pv-monthly" help={t('One credit is about one hour of Entry 4 GB.')}>
                 <input id="pv-monthly" type="number" min={1} step={1} inputMode="decimal" className="input" value={form.monthly} onChange={(e) => setForm({ ...form, monthly: e.target.value })} />
               </Field>
               <Field label={t('Last day (optional)')} htmlFor="pv-ends" help={t('E.g. the last day of the semester. Empty: until you delete it.')}>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Pencil, Play, RefreshCw, Trash2, PauseCircle } from 'lucide-react';
 import {
@@ -20,9 +20,11 @@ import {
   type NodeGpu,
   type NodeResponse,
   useT,
+  useTierLabel,
 } from '@caps/shared';
 import { useAction } from '../action';
-import { useGpus, useLabs, useNodes, useTiers } from '../queries';
+import { useGpus, useLabs, useNodes } from '../queries';
+import { CardBar } from '../fleet';
 
 export function ServerDetailPage() {
   const t = useT();
@@ -198,7 +200,7 @@ export function ServerDetailPage() {
           onConfirm={() => run(() => api.del(`/api/v1/admin/nodes/${nodeId}`), t('Server deleted.'), keys).then((r) => r !== undefined && navigate('/servers'))}
           onClose={() => setDialog(null)}
         >
-          <p>{t('Its GPUs and seat plans are removed. Events stay in the log.')}</p>
+          <p>{t('Its GPUs are removed. Events stay in the log.')}</p>
         </ConfirmDialog>
       )}
     </>
@@ -209,68 +211,38 @@ function StatusHelp({ node }: { node: NodeResponse }) {
   const t = useT();
   if (node.status === 'DISCOVERED') return <Alert tone="info" title={t('Waiting for registration')}>{t('Register the server to name it and choose its owner lab. Its runner then reports its calibration.')}</Alert>;
   if (node.status === 'PENDING') return <Alert tone="info" title={t('Calibrating')}>{t('Waiting for the runner to report its calibration. This takes a few seconds while the runner is online.')}</Alert>;
-  if (node.status === 'READY') return <Alert tone="warn" title={t('Not in service yet')}>{t('Give the GPUs seats below, then put the server in service.')}</Alert>;
+  if (node.status === 'READY') return <Alert tone="warn" title={t('Not in service yet')}>{t('Check that its GPUs have an instance tier (below), then put the server in service.')}</Alert>;
   if (node.status === 'CALIBRATION_FAILED') return <Alert tone="danger" title={t('Calibration failed')}>{t('See the event log for the runner’s message. Fix the cause on the server, then recalibrate.')}</Alert>;
   if (!node.online) return <Alert tone="danger" title={t('The server stopped reporting')}>{t('No new instances are placed on it. Running instances may still be up; check the runner service on the server.')}</Alert>;
   return null;
 }
 
-function GpuPanel({ gpu, card, node }: { gpu: NodeGpu; card?: GpuCard; node: NodeResponse }) {
+function GpuPanel({ gpu, card }: { gpu: NodeGpu; card?: GpuCard; node: NodeResponse }) {
   const t = useT();
-  const allTiers = useTiers();
-  const limited = new Set((allTiers.data ?? []).filter((x) => x.computeMode === 'SHARE').map((x) => x.id));
-  const [editing, setEditing] = useState(false);
+  const tierLabel = useTierLabel();
   const pool = gpu.poolMib ?? 0;
-  const tiers = card?.tiers ?? [];
-  const editable = node.status !== 'PENDING' && node.status !== 'DISCOVERED';
+  const grade = gpu.model?.grade;
   return (
     <Card
       title={
-        <div className="row">
+        <div className="row" style={{ flexWrap: 'wrap' }}>
           <h2>{t('GPU {index}', { index: gpu.deviceIndex ?? 0 })}</h2>
           <span className="muted">{gpu.model?.name}</span>
+          {grade ? <Badge>{tierLabel(grade.name)}</Badge> : <Badge tone="warn">{t('No instance tier')}</Badge>}
           {gpu.unavailableReason ? <Badge tone="warn">{t('Unavailable: {reason}', { reason: gpu.unavailableReason })}</Badge> : <Badge tone="ok">{t('Available')}</Badge>}
         </div>
       }
-      actions={
-        editable && (
-          <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
-            {t('Edit seats')}
-          </button>
-        )
-      }
+      actions={<Link className="btn btn-sm" to="/tiers">{t('Instance tiers')}</Link>}
     >
       <div className="stack">
         <div className="grid-4">
           <div><div className="small muted">{t('Pool')}</div><b>{fmt.mib(pool)}</b></div>
-          <div><div className="small muted">{t('Planned')}</div><b>{fmt.mib(card?.plannedMib ?? gpu.plannedMib)}</b> <span className="muted small">({fmt.percent(card?.plannedPct ?? gpu.plannedPct, 1)})</span></div>
-          <div><div className="small muted">{t('In use')}</div><b>{fmt.mib(card?.allocatedMib ?? gpu.allocatedMib)}</b> <span className="muted small">({fmt.percent(card?.allocatedPct ?? gpu.allocatedPct, 1)})</span></div>
-          <div><div className="small muted">{t('Per-seat overhead')}</div><b>{fmt.mib((gpu.lossMib ?? 0) + (gpu.marginMib ?? 0))}</b> <span className="muted small">({t('loss {l} + margin {m}', { l: gpu.lossMib ?? 0, m: gpu.marginMib ?? 0 })})</span></div>
+          <div><div className="small muted">{t('In use')}</div><b>{fmt.mib(gpu.allocatedMib)}</b> <span className="muted small">({fmt.percent(gpu.allocatedPct, 1)})</span></div>
+          <div><div className="small muted">{t('Free')}</div><b>{fmt.mib(gpu.freeMib)}</b></div>
+          <div><div className="small muted">{t('Overhead per instance')}</div><b>{fmt.mib((gpu.lossMib ?? 0) + (gpu.marginMib ?? 0))}</b> <span className="muted small">({t('loss {l} + margin {m}', { l: gpu.lossMib ?? 0, m: gpu.marginMib ?? 0 })})</span></div>
         </div>
-        {tiers.length === 0 ? (
-          <p className="muted">{t('No seats on this GPU yet. Edit seats to offer tiers on it.')}</p>
-        ) : (
-          <>
-            <div className="slice-bar" aria-label={t('Seat plan')}>
-              {tiers.flatMap((tr) =>
-                Array.from({ length: tr.slots ?? 0 }, (_, i) => (
-                  <span key={`${tr.id}-${i}`} className={`${tr.color}${i < (tr.used ?? 0) ? '' : ' vacant'}`} style={{ width: `${((tr.needMib ?? 0) / pool) * 100}%` }} title={`${tr.name}${i < (tr.used ?? 0) ? ' · ' + t('in use') : ''}`}>
-                    {tr.name}
-                  </span>
-                )),
-              )}
-              <span className="free" style={{ flex: 1 }} />
-            </div>
-            <div className="legend">
-              {tiers.map((tr) => (
-                <span key={tr.id}>
-                  <TierName name={tr.name} color={tr.color} /> × {tr.slots} · {t('{used} in use', { used: tr.used ?? 0 })} · {t('{need} per seat', { need: fmt.mib(tr.needMib) })}
-                  {tr.computeLimitPct && limited.has(tr.id) ? ` · ${t('time-slice limit {pct}', { pct: fmt.percent(tr.computeLimitPct) })}` : ''}
-                </span>
-              ))}
-            </div>
-          </>
-        )}
+        {!grade && <Alert tone="warn">{t('This card model has no instance tier, so the card takes no instances. Give the model a tier on the Instance tiers page.')}</Alert>}
+        {card && <CardBar card={card} label={t('GPU {index}', { index: gpu.deviceIndex ?? 0 })} />}
         {(card?.slices ?? []).length > 0 && (
           <div className="table-wrap">
             <table className="table responsive">
@@ -278,7 +250,7 @@ function GpuPanel({ gpu, card, node }: { gpu: NodeGpu; card?: GpuCard; node: Nod
                 <tr>
                   <th>{t('Instance')}</th>
                   <th>{t('User')}</th>
-                  <th>{t('Tier')}</th>
+                  <th>{t('Choice')}</th>
                   <th>{t('Memory limit')}</th>
                   <th>{t('Status')}</th>
                 </tr>
@@ -288,8 +260,11 @@ function GpuPanel({ gpu, card, node }: { gpu: NodeGpu; card?: GpuCard; node: Nod
                   <tr key={sl.instanceId}>
                     <td className="mono" data-label={t('Instance')}>{sl.sshUsername}</td>
                     <td data-label={t('User')}>{sl.user?.name} <span className="muted small">{sl.user?.studentNo}</span></td>
-                    <td data-label={t('Tier')}><TierName name={sl.tierName} color={sl.color} /></td>
-                    <td className="num" data-label={t('Memory limit')}>{fmt.mib(sl.vramLimitMib)}</td>
+                    <td data-label={t('Choice')}>
+                      <TierName name={sl.tierName} color={sl.color} />
+                      {sl.whole && (sl.cardCount ?? 1) > 1 && <span className="muted small"> · {t('{n} cards', { n: sl.cardCount ?? 1 })}</span>}
+                    </td>
+                    <td className="num" data-label={t('Memory limit')}>{fmt.mib(sl.vramLimitMib)}{sl.computeLimitPct ? ` · ${t('time-slice limit {pct}', { pct: fmt.percent(sl.computeLimitPct) })}` : ''}</td>
                     <td data-label={t('Status')}>
                       <Badge tone={instanceStatus(sl.status).tone} pulse={instanceStatus(sl.status).busy}>{instanceStatus(sl.status).label}</Badge>
                     </td>
@@ -300,90 +275,7 @@ function GpuPanel({ gpu, card, node }: { gpu: NodeGpu; card?: GpuCard; node: Nod
           </div>
         )}
       </div>
-      {editing && <SeatEditor gpu={gpu} card={card} onClose={() => setEditing(false)} />}
     </Card>
-  );
-}
-
-function SeatEditor({ gpu, card, onClose }: { gpu: NodeGpu; card?: GpuCard; onClose: () => void }) {
-  const t = useT();
-  const tiers = useTiers();
-  const { run, busy } = useAction();
-  const overhead = (gpu.lossMib ?? 0) + (gpu.marginMib ?? 0);
-  const pool = gpu.poolMib ?? 0;
-  const [slots, setSlots] = useState<Record<number, number>>(() =>
-    Object.fromEntries((card?.tiers ?? []).map((tr) => [tr.id ?? 0, tr.slots ?? 0])),
-  );
-  const used = useMemo(() => Object.fromEntries((card?.tiers ?? []).map((tr) => [tr.id ?? 0, tr.used ?? 0])), [card]);
-  const rows = (tiers.data ?? []).filter((tr) => tr.enabled || (slots[tr.id ?? 0] ?? 0) > 0);
-  const planned = rows.reduce((s, tr) => s + (slots[tr.id ?? 0] ?? 0) * ((tr.usableMib ?? 0) + overhead), 0);
-  const fits = planned <= pool;
-
-  const save = async () => {
-    const body = { tiers: rows.filter((tr) => (slots[tr.id ?? 0] ?? 0) > 0).map((tr) => ({ tierId: tr.id, slots: slots[tr.id ?? 0] })) };
-    const ok = await run(() => api.put(`/api/v1/admin/gpus/${gpu.id}/tiers`, body), t('Seats saved.'), ['nodes', 'gpus', 'tiers']);
-    if (ok !== undefined) onClose();
-  };
-
-  return (
-    <Modal
-      title={t('Seats on GPU {index} ({model})', { index: gpu.deviceIndex ?? 0, model: gpu.model?.name ?? '' })}
-      wide
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button>
-          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || !fits}>{t('Save seats')}</button>
-        </>
-      }
-    >
-      <div className="stack">
-        <p className="muted small">{t('Each seat takes the tier’s usable memory plus this GPU’s overhead of {o}. Users get exactly the tier’s usable memory.', { o: fmt.mib(overhead) })}</p>
-        {tiers.isLoading ? (
-          <Loading />
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>{t('Tier')}</th>
-                <th>{t('Per seat')}</th>
-                <th>{t('In use')}</th>
-                <th>{t('Seats')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((tr) => (
-                <tr key={tr.id}>
-                  <td><TierName name={tr.name} color={tr.color} /> <span className="muted small">{fmt.mib(tr.usableMib)}</span></td>
-                  <td className="num">{fmt.mib((tr.usableMib ?? 0) + overhead)}</td>
-                  <td className="num">{used[tr.id ?? 0] ?? 0}</td>
-                  <td style={{ width: 120 }}>
-                    <input
-                      type="number"
-                      className="input"
-                      min={used[tr.id ?? 0] ?? 0}
-                      max={64}
-                      value={slots[tr.id ?? 0] ?? 0}
-                      onChange={(e) => setSlots({ ...slots, [tr.id ?? 0]: Math.max(0, Number(e.target.value)) })}
-                      aria-label={t('Seats of {tier}', { tier: tr.name })}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <div>
-          <div className="meter" style={{ height: 10 }}>
-            <span style={{ width: `${Math.min(100, (planned / Math.max(pool, 1)) * 100)}%`, background: fits ? 'var(--accent)' : 'var(--danger)' }} />
-          </div>
-          <div className="meter-label">
-            <span>{t('{planned} of {pool} planned', { planned: fmt.mib(planned), pool: fmt.mib(pool) })}</span>
-            <span style={{ color: fits ? undefined : 'var(--danger)' }}>{fits ? t('{free} left', { free: fmt.mib(pool - planned) }) : t('Does not fit')}</span>
-          </div>
-        </div>
-      </div>
-    </Modal>
   );
 }
 

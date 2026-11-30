@@ -2,25 +2,18 @@ package CAPS.CAPS_GPU_Server_Manage.tier.dto;
 
 import java.math.BigDecimal;
 
-import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
-import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierColor;
+import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * 생성 화면에 표시되는 티어. 이름의 Card는 화면의 카드 UI이고 그래픽카드가 아니다.
- * 크기는 등급으로 카드가 정해지므로 어떤 그래픽카드인지(gpuModels) 보인다(클라우드의 인스턴스 유형처럼). 카드에서 차지하는 비율과 연산 상한은 포함하지 않는다.
+ * 생성 화면의 VRAM 선택지 하나. 클래스 이름은 이전 이름(티어 카드)에서 왔다.
  */
 @Schema(description = """
-		사용자가 선택할 수 있는 티어. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율이다.
-		`totalSlots`와 `availableSlots`는 온라인이고 운영 중인 장비에 이 티어로 지정한 자리 수와 그중 빈 자리 수다.
-		`gpuModels`는 이 크기의 자리가 있는 그래픽카드 모델의 이름이다(예: NVIDIA GeForce RTX 3060).
-		`runTimeLimitHours`는 카드를 나눠 쓰는 사양이라 한 번에 실행할 수 있는 시간(시간)이며, 상한이 없으면 `null`이다.""")
-public record TierCard(Long id, String name, TierColor color, int usableMib, int diskQuotaGb, BigDecimal creditPerHour,
-		boolean practice, int totalSlots, int availableSlots, java.util.List<String> gpuModels, Integer runTimeLimitHours) {
-
-	public static TierCard of(Tier tier, int totalSlots, int availableSlots, java.util.List<String> gpuModels,
-			Integer runTimeLimitHours) {
-		return new TierCard(tier.getId(), tier.getName(), tier.getColor(), tier.getUsableMib(), tier.getDiskQuotaGb(),
-				tier.getCreditPerHour(), tier.isPractice(), totalSlots, availableSlots, gpuModels, runTimeLimitHours);
-	}
+		사용자가 고를 수 있는 VRAM 선택지. 인스턴스를 만들 때 `id`를 `tierId`로 보낸다.
+		`vramGib`는 메뉴의 VRAM(GB)이다. `SLICE`는 카드를 나눠 쓰며 가용 크기가 `usableMib`이고, `WHOLE`은 카드 `cardCount`장을 통째로 쓴다.
+		`creditPerHour`는 시간당 요율, `room`은 지금 더 만들 수 있는 수, `hint`는 놓일 카드의 안내이며 받는 서버가 없으면 `null`이다.
+		`runTimeLimitHours`는 한 번에 실행할 수 있는 시간이며 상한이 없으면(카드를 통째로 쓰는 선택지, 상한을 끈 경우) `null`이다.""")
+public record TierCard(Long id, String name, CAPS.CAPS_GPU_Server_Manage.tier.domain.TierColor color, TierKind kind, int vramGib, int cardCount, int usableMib, int diskQuotaGb,
+		BigDecimal creditPerHour, boolean practice, OptionState state, int room, CardHint hint,
+		Integer runTimeLimitHours) {
 }

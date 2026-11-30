@@ -471,3 +471,70 @@ func TestPassesTheNotebookOnlyWithPathPortAndToken(t *testing.T) {
 		t.Fatalf("notebook without a token: %+v", out.Commands)
 	}
 }
+
+// twoCardFixture is the fixture with a second card of the same model.
+func twoCardFixture(t *testing.T) (*fixture, api.Snapshot) {
+	f := newFixture(t)
+	const uuid1 = "GPU-11111111-1111-1111-1111-111111111111"
+	f.be.sync.Nodes[0].GPUs = []SyncGPU{
+		{Index: 0, UUID: uuid0, Tiers: []TierSlots{{TierID: 3, Slots: 2, Used: 0}, {TierID: 9, Slots: 1, Used: 0}}},
+		{Index: 1, UUID: uuid1, Tiers: []TierSlots{{TierID: 3, Slots: 2, Used: 0}, {TierID: 9, Slots: 1, Used: 0}}},
+	}
+	snap := f.snapshot()
+	snap.Devices = append(snap.Devices, api.Device{UUID: uuid1, Index: 1, Model: model3060, PoolMiB: 11891, FreeMiB: 11891})
+	return f, snap
+}
+
+func TestClaimsTwoWholeCardsInOneReport(t *testing.T) {
+	f, snap := twoCardFixture(t)
+	in := waitingInstance(51)
+	in.Spec.TierID, in.Spec.Whole, in.Spec.CardCount, in.Spec.UsableMiB = 9, true, 2, 12288
+	f.be.sync.Instances = []SyncInstance{in}
+	f.be.statusFn = func(id int64, r StatusReport) (*StatusReply, error) {
+		return &StatusReply{InstanceID: id, Status: r.Status, VRAMLimitMiB: 11891 - 96, TunnelPort: 20051}, nil
+	}
+	out := f.round(snap)
+	if len(f.be.statuses) != 1 {
+		t.Fatalf("reports = %+v", f.be.statuses)
+	}
+	r := f.be.statuses[0].r
+	if *r.GPUIndex != 0 || len(r.GPUIndexes) != 2 || r.GPUIndexes[1] != 1 || len(r.GPUUUIDs) != 2 || r.GPUUUIDs[0] != uuid0 {
+		t.Fatalf("claim = %+v", r)
+	}
+	if len(out.Commands) != 1 || len(out.Commands[0].Create.Devices) != 2 || out.Commands[0].Create.Devices[1].LimitMiB != 11891-96 ||
+		out.Commands[0].Create.SMLimitPercent != 0 {
+		t.Fatalf("create = %+v", out.Commands)
+	}
+}
+
+func TestWholeNeedsEmptyCardsAndSlicesFillTheFullestCard(t *testing.T) {
+	f, snap := twoCardFixture(t)
+	// Card 0 already holds someone's slice: a two-card instance does not fit, one card does not either for want=2.
+	snap.Devices[0].FreeMiB = 11891 - 3888
+	in := waitingInstance(52)
+	in.Spec.TierID, in.Spec.Whole, in.Spec.CardCount = 9, true, 2
+	f.be.sync.Instances = []SyncInstance{in}
+	f.round(snap)
+	if len(f.be.statuses) != 0 {
+		t.Fatalf("claimed whole cards that are not empty: %+v", f.be.statuses)
+	}
+	// A slice goes on the fuller card 0, keeping card 1 whole.
+	f.be.sync.Instances = []SyncInstance{waitingInstance(53)}
+	f.round(snap)
+	if len(f.be.statuses) != 1 || *f.be.statuses[0].r.GPUIndex != 0 || len(f.be.statuses[0].r.GPUIndexes) != 0 {
+		t.Fatalf("slice claim = %+v", f.be.statuses)
+	}
+}
+
+func TestRecreatesAMultiCardClaimOnAllItsCards(t *testing.T) {
+	f, snap := twoCardFixture(t)
+	in := waitingInstance(54)
+	in.Status, in.TunnelPort = StatusProvisioning, 20054
+	in.Placement = &Placement{NodeID: 7, GPUIndex: 0, GPUIndexes: []int{0, 1}}
+	in.Spec.Whole, in.Spec.CardCount, in.Spec.VRAMLimitMiB = true, 2, 11795
+	f.be.sync.Instances = []SyncInstance{in}
+	out := f.round(snap)
+	if len(out.Commands) != 1 || len(out.Commands[0].Create.Devices) != 2 {
+		t.Fatalf("commands = %+v", out.Commands)
+	}
+}

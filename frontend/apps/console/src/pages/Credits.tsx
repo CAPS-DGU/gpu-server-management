@@ -18,7 +18,7 @@ export function CreditsPage() {
 
   return (
     <>
-      <PageHeader title={t('Credits')} description={t('Instances use credits while they run, at the hourly price of their size. Monthly credits from a class or project are used first; then your own balance.')} />
+      <PageHeader title={t('Credits')} description={t('Instances use credits while they run, at the hourly price of their tier and GPU memory. Monthly credits from a class or project are used first; then your own balance.')} />
       <div className="stack">
         <ErrorAlert error={credits.error} />
         {/* Below zero only matters when the monthly credits left do not cover it */}

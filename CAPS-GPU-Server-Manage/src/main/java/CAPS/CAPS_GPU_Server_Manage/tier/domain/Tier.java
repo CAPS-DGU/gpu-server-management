@@ -18,8 +18,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 티어. 사용자가 인스턴스를 만들 때 선택하는 상품이고 관리자가 원하는 대로 만든다.
- * 어느 그래픽카드에 자리를 몇 개 지정했는지는 GpuTier에 저장한다. 같은 티어는 어느 카드에 지정해도 가용 크기가 같다.
+ * VRAM 선택지. 사용자가 인스턴스를 만들 때 인스턴스 티어(GpuGrade)와 함께 고르는 상품이다(예: Entry 6 GB, Pro 2 × 48 GB).
+ * SLICE는 카드를 나눠 쓰고(가용 크기 = vramGib GiB), WHOLE은 카드를 cardCount장 통째로 쓴다(카드에 적힌 메모리가 vramGib 이상).
+ * 같은 티어의 카드에 빈 메모리가 있으면 배치한다(PlacementService). 클래스와 테이블 이름(tier)은 이전 이름에서 왔다.
+ * 종류, VRAM, 카드 수는 만든 뒤에 바꾸지 않는다(바꾸려면 새 선택지를 만들고 이전 것을 끈다). 이전 크기(grade가 없는 행)는 꺼져 있다.
  */
 @Entity
 @Table(name = "tier")
@@ -34,8 +36,8 @@ public class Tier {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	/** 관리자가 붙인 상품명(예: v2.micro). 중복될 수 없고, 백엔드는 이름의 의미를 해석하지 않는다 */
-	@Column(nullable = false, unique = true, length = 30)
+	/** 상품명. 선택지는 "티어 VRAM"(예: Entry 6 GB)으로 정해지고 티어 이름을 바꾸면 함께 바뀐다. 중복될 수 없다 */
+	@Column(nullable = false, unique = true, length = 60)
 	private String name;
 
 	@Enumerated(EnumType.STRING)
@@ -65,11 +67,22 @@ public class Tier {
 	@Column(nullable = false)
 	private boolean enabled;
 
-	/** 이 크기를 둘 수 있는 카드 등급. 비어 있으면 어느 카드에나 둘 수 있다 */
-	@jakarta.persistence.ManyToMany
-	@jakarta.persistence.JoinTable(name = "tier_grade", joinColumns = @jakarta.persistence.JoinColumn(name = "tier_id"),
-			inverseJoinColumns = @jakarta.persistence.JoinColumn(name = "grade_id"))
-	private java.util.Set<GpuGrade> grades = new java.util.LinkedHashSet<>();
+	/** 인스턴스 티어. 이전 크기는 null이다 */
+	@jakarta.persistence.ManyToOne(fetch = jakarta.persistence.FetchType.LAZY)
+	@jakarta.persistence.JoinColumn(name = "grade_id")
+	private GpuGrade grade;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 10)
+	private TierKind kind;
+
+	/** 카드 수. SLICE는 1이다 */
+	@Column(name = "card_count", nullable = false)
+	private int cardCount;
+
+	/** 메뉴의 VRAM(GiB): SLICE는 가용 크기, WHOLE은 카드 한 장에 적힌 메모리의 하한. 이전 크기는 null이다 */
+	@Column(name = "vram_gib")
+	private Integer vramGib;
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
@@ -88,7 +101,58 @@ public class Tier {
 		tier.creditPerHour = creditPerHour;
 		tier.practice = practice;
 		tier.enabled = enabled;
+		tier.kind = TierKind.SLICE;
+		tier.cardCount = 1;
 		return tier;
+	}
+
+	/** 티어의 VRAM 선택지. 이름과 요율은 티어에서 정한다 */
+	public static Tier option(GpuGrade grade, TierKind kind, int vramGib, int cardCount, int diskQuotaGb,
+			ComputeMode computeMode, boolean practice, boolean enabled) {
+		Tier tier = of(nameOf(grade.getName(), vramGib, cardCount), colorOf(grade.getRank()), vramGib * 1024,
+				computeMode, diskQuotaGb, priceOf(grade.getCreditPerGibHour(), vramGib, cardCount), practice, enabled);
+		tier.grade = grade;
+		tier.kind = kind;
+		tier.vramGib = vramGib;
+		tier.cardCount = kind == TierKind.SLICE ? 1 : cardCount;
+		return tier;
+	}
+
+	/** 예: Entry 6 GB, Pro 2 × 48 GB */
+	public static String nameOf(String gradeName, int vramGib, int cardCount) {
+		return cardCount > 1 ? "%s %d × %d GB".formatted(gradeName, cardCount, vramGib)
+				: "%s %d GB".formatted(gradeName, vramGib);
+	}
+
+	/** 티어 요율 × GiB × 카드 수(소수 둘째 자리) */
+	public static BigDecimal priceOf(BigDecimal creditPerGibHour, int vramGib, int cardCount) {
+		return creditPerGibHour.multiply(BigDecimal.valueOf((long) vramGib * cardCount))
+				.setScale(2, java.math.RoundingMode.HALF_UP);
+	}
+
+	/** 화면의 색: 티어 순위에 따라 정한다 */
+	static TierColor colorOf(int rank) {
+		return switch (rank) {
+			case 1 -> TierColor.GRAY;
+			case 2 -> TierColor.GREEN;
+			case 3 -> TierColor.BLUE;
+			case 4 -> TierColor.ORANGE;
+			default -> TierColor.BLACK;
+		};
+	}
+
+	/** 티어의 이름이나 요율이 바뀌었을 때 이름과 요율을 다시 정한다 */
+	public void followGrade() {
+		if (grade == null || vramGib == null) {
+			return;
+		}
+		this.name = nameOf(grade.getName(), vramGib, cardCount);
+		this.creditPerHour = priceOf(grade.getCreditPerGibHour(), vramGib, cardCount);
+		this.color = colorOf(grade.getRank());
+	}
+
+	public boolean isWhole() {
+		return kind == TierKind.WHOLE;
 	}
 
 	public void rename(String name) {
@@ -136,13 +200,8 @@ public class Tier {
 		updatedAt = Instant.now();
 	}
 
-	/** 등급이 grade인 카드에 둘 수 있는지. 등급을 정하지 않은 크기는 어디에나 둘 수 있다 */
+	/** 티어가 grade인 카드에 둘 수 있는지 */
 	public boolean allowsGrade(GpuGrade grade) {
-		return grades.isEmpty() || (grade != null && grades.stream().anyMatch(g -> g.getId().equals(grade.getId())));
-	}
-
-	public void changeGrades(java.util.Collection<GpuGrade> grades) {
-		this.grades.clear();
-		this.grades.addAll(grades);
+		return this.grade != null && grade != null && this.grade.getId().equals(grade.getId());
 	}
 }

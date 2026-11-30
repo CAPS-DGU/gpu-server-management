@@ -109,7 +109,7 @@ export function HomesPage() {
         )}
       </section>
       <p className="small muted" style={{ marginTop: 12 }}>
-        {t('A home that is not used for 90 days is deleted automatically. The home size is the disk quota of the largest size you used it with.')}
+        {t('A home that is not used for 90 days is deleted automatically. The home size is the largest home quota of the choices you used it with.')}
       </p>
       {target && (
         <ConfirmDialog title={t('Delete the home {name}?', { name: target.name })} confirmLabel={t('Delete home')} danger busy={busy} onConfirm={remove} onClose={() => setTarget(null)}>

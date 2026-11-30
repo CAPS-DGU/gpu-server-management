@@ -71,7 +71,7 @@ class RunTimeLimitIntegrationTest extends IntegrationTestSupport {
 		int gpu = insertGpu(node, model, 0, 12000);
 		int small = jdbcTemplate.queryForObject("INSERT INTO tier (name, usable_mib, disk_quota_gb, credit_per_hour) VALUES (?, 4096, 20, 1) RETURNING id",
 				Integer.class, key + ".small");
-		int whole = jdbcTemplate.queryForObject("INSERT INTO tier (name, usable_mib, disk_quota_gb, credit_per_hour) VALUES (?, 11000, 20, 3) RETURNING id",
+		int whole = jdbcTemplate.queryForObject("INSERT INTO tier (name, usable_mib, disk_quota_gb, credit_per_hour, kind) VALUES (?, 11000, 20, 3, 'WHOLE') RETURNING id",
 				Integer.class, key + ".whole");
 		int image = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) VALUES (?, 'RUNTIME', 'r.example/rtl:1') RETURNING id",
 				Integer.class, "rtl " + key);

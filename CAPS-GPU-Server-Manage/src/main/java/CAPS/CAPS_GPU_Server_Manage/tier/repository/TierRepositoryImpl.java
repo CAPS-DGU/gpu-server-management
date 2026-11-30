@@ -1,9 +1,9 @@
 package CAPS.CAPS_GPU_Server_Manage.tier.repository;
 
 import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
+import static CAPS.CAPS_GPU_Server_Manage.tier.domain.QGpuGrade.gpuGrade;
 import static CAPS.CAPS_GPU_Server_Manage.tier.domain.QTier.tier;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -13,7 +13,6 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
-import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
@@ -26,22 +25,19 @@ public class TierRepositoryImpl implements TierRepositoryCustom {
 	public List<Tier> findAllInListOrder(boolean enabledOnly, boolean practiceOnly) {
 		return queryFactory
 				.selectFrom(tier)
+				.leftJoin(tier.grade, gpuGrade).fetchJoin()
 				.where(enabledOnly ? tier.enabled.isTrue() : null, practiceOnly ? tier.practice.isTrue() : null)
-				.orderBy(tier.usableMib.desc(), tier.name.asc(), tier.id.asc())
+				.orderBy(gpuGrade.rank.asc().nullsLast(), tier.vramGib.asc(), tier.cardCount.asc(), tier.usableMib.asc(),
+						tier.id.asc())
 				.fetch();
 	}
 
-	/** 데드락을 피하려고 항상 id가 작은 행부터 잠근다 */
 	@Override
-	public List<Tier> findAllWithShareLock(Collection<Long> tierIds) {
-		if (tierIds.isEmpty()) {
-			return List.of();
-		}
+	public List<Tier> findAllOptions() {
 		return queryFactory
 				.selectFrom(tier)
-				.where(tier.id.in(tierIds))
-				.orderBy(tier.id.asc())
-				.setLockMode(LockModeType.PESSIMISTIC_READ)
+				.join(tier.grade, gpuGrade).fetchJoin()
+				.orderBy(gpuGrade.rank.asc(), tier.vramGib.asc(), tier.cardCount.asc(), tier.id.asc())
 				.fetch();
 	}
 
@@ -57,5 +53,10 @@ public class TierRepositoryImpl implements TierRepositoryCustom {
 				.fetch()
 				.stream()
 				.collect(Collectors.toMap(row -> row.get(instance.tier.id), row -> row.get(count)));
+	}
+
+	@Override
+	public java.util.Set<Long> findUsedTierIds() {
+		return new java.util.HashSet<>(queryFactory.select(instance.tier.id).distinct().from(instance).fetch());
 	}
 }
