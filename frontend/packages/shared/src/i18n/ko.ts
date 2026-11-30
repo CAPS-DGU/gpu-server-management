@@ -1010,6 +1010,7 @@ registerLocale('ko', {
   "The user’s programs end now. Their home is kept.": "사용자가 실행 중인 프로그램이 지금 바로 끝납니다. 홈은 그대로 보관됩니다.",
   "These instances were not charged for this time.": "이 시간 동안 이 인스턴스들에는 크레딧이 차감되지 않았습니다.",
   "These seats do not fit on the GPU.": "이 자리 구성은 GPU에 다 들어가지 않습니다.",
+  "They stopped at the same moment, so a shared connection (the lab network) is likely.": "같은 때 함께 끊겼습니다. 함께 쓰는 연결(연구실 네트워크) 문제일 가능성이 큽니다.",
   "Things that happened to your instances and credits.": "내 인스턴스와 크레딧에 생긴 일을 알려 드립니다.",
   "This account has been disabled. Contact an administrator.": "비활성화된 계정입니다. 관리자에게 문의하세요.",
   "This account has instances or credit history and cannot be deleted. Disable it instead.": "인스턴스나 크레딧 내역이 있는 계정은 삭제할 수 없습니다. 대신 비활성화하세요.",

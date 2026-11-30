@@ -45,8 +45,8 @@ export function StatusPage() {
 
   const components = history.data?.components ?? [];
   const nameOf = (key?: string) => (key === 'website' ? t('Website and sign-in') : key === 'gpu' ? t('GPU servers') : key ?? '');
-  // Notices that are over: past incidents and maintenance (current ones are listed above)
-  const currentIds = new Set(notices.filter((n) => n.stage !== 'RESOLVED').map((n) => n.id));
+  // Notices that are over: past incidents and maintenance (the ones still shown under "Now" are not repeated)
+  const currentIds = new Set(notices.map((n) => n.id));
   const past = (history.data?.incidents ?? []).filter((n) => !currentIds.has(n.id));
 
   return (
