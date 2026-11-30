@@ -117,7 +117,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/api/v1/auth/**").permitAll()
 						// 서비스 상태와 공지는 로그인 화면에서도 보인다(서버 수와 공지만 담는다)
-						.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/status").permitAll()
+						.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/status", "/api/v1/status/history").permitAll()
 						.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 						.requestMatchers("/api/v1/**").authenticated()
 						// /internal/runner/**는 위의 runnerFilterChain이 처리한다. 그 밖의 /internal/** 경로는 아직 없으므로 모두 거절한다

@@ -3333,6 +3333,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
       security: []
+  /api/v1/status/history:
+    get:
+      tags:
+      - 서비스 상태
+      summary: 지난 90일 상태
+      description: |-
+        웹사이트와 GPU 서버가 날마다 얼마나 멈췄는지와 기간 안의 장애·점검 공지. 토큰 없이 호출할 수 있고,
+        로그인한 사용자가 토큰을 보내면 서버별 기록(`servers`)도 돌려준다.
+      operationId: getStatusHistory
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusHistory"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+      security: []
   /api/v1/tiers:
     get:
       tags:
@@ -4973,6 +5006,16 @@ components:
       - GRANT
       - USAGE
       - ADJUST
+    DayLevel:
+      type: string
+      description: |-
+        하루의 상태. `NONE`: 기록 없음(그때는 아직 기록하지 않았거나 서버가 없었다), `OK`: 멈춘 적 없음,
+        `MINOR`: 30분 미만 멈춤, `MAJOR`: 30분 이상 멈춤
+      enum:
+      - NONE
+      - OK
+      - MINOR
+      - MAJOR
     EndReason:
       type: string
       description: |-
@@ -6756,6 +6799,59 @@ components:
         fingerprint:
           type: string
         createdAt:
+          type: string
+          format: date-time
+    StatusComponent:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        uptimePct:
+          type: number
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusDay"
+    StatusDay:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        downSeconds:
+          type: integer
+          format: int64
+        level:
+          $ref: "#/components/schemas/DayLevel"
+    StatusHistory:
+      type: object
+      description: |-
+        상태 페이지의 지난 기록(서울 기준 날짜). `components`는 웹사이트와 로그인(`website`), GPU 서버 전체(`gpu`)이고,
+        `servers`는 서버별 기록이며 로그인한 사용자에게만 있다(로그인하지 않았으면 `null`).
+        날마다 `downSeconds`(멈춘 시간, GPU 서버 전체는 서버 수로 나눈 값)와 `level`이 있다. `uptimePct`는 기록이 있는 기간의 정상 비율이다.
+        `incidents`는 기간 안에 시작한 장애와 점검 공지다(최신순).
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusComponent"
+        servers:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatusComponent"
+        incidents:
+          type: array
+          items:
+            $ref: "#/components/schemas/NoticeResponse"
+        generatedAt:
           type: string
           format: date-time
     StatusReply:

@@ -100,6 +100,9 @@ export function LoginPage() {
         <p className="auth-foot">
           {t('No account yet?')} <Link to="/signup">{t('Request an account')}</Link>
         </p>
+        <p className="auth-foot small">
+          <Link to="/status">{t('Service status')}</Link>
+        </p>
       </div>
     </div>
   );
