@@ -44,6 +44,11 @@ public class GpuModel {
 	@Column(name = "margin_mib", nullable = false)
 	private int marginMib;
 
+	/** 등급. 정하지 않은 모델의 카드에는 등급을 정한 크기를 둘 수 없다 */
+	@jakarta.persistence.ManyToOne
+	@jakarta.persistence.JoinColumn(name = "grade_id")
+	private CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade grade;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -76,5 +81,9 @@ public class GpuModel {
 	@PreUpdate
 	void onUpdate() {
 		updatedAt = Instant.now();
+	}
+
+	public void changeGrade(CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade grade) {
+		this.grade = grade;
 	}
 }

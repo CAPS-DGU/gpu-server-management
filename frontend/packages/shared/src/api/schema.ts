@@ -132,6 +132,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/gpu-grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 등급 목록
+         * @description 순위가 낮은 것부터. 등급의 카드 모델과 크기를 함께 돌려준다.
+         */
+        get: operations["adminListGpuGrades"];
+        put?: never;
+        /** 등급 만들기 */
+        post: operations["adminCreateGpuGrade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/gpu-grades/{gradeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 등급 삭제
+         * @description 크기가 쓰는 등급은 지울 수 없다. 이 등급의 카드 모델은 등급 없음이 된다.
+         */
+        delete: operations["adminDeleteGpuGrade"];
+        options?: never;
+        head?: never;
+        /** 등급 수정 */
+        patch: operations["adminUpdateGpuGrade"];
+        trace?: never;
+    };
+    "/api/v1/admin/gpu-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 카드 모델 목록
+         * @description 등록된 카드가 보고한 모델과 등급, 카드 수.
+         */
+        get: operations["adminListGpuModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/gpu-models/{modelId}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 카드 모델의 등급 바꾸기
+         * @description 새 등급에 둘 수 없는 크기의 자리가 이 모델의 카드에 있으면 409 GPU_GRADE_NOT_ALLOWED.
+         */
+        put: operations["adminChangeGpuModelGrade"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/gpus": {
         parameters: {
             query?: never;
@@ -1781,6 +1863,7 @@ export interface components {
          * @description 관리자 API의 티어 응답. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율, `activeInstances`는 이 티어의 활성 인스턴스 수다.
          *     `practice`가 `true`이면 수강생이 선택할 수 있는 실습 티어다.
          *     `gpus`는 이 티어의 자리를 지정한 카드를 모델별로 묶은 것이다. `match`는 목록을 조회할 때 `gpuId`를 지정한 경우에만 포함한다.
+         *     `grades`는 이 크기를 둘 수 있는 카드 등급이며 빈 배열이면 어느 카드에나 둘 수 있다.
          */
         AdminTierResponse: {
             /** Format: int64 */
@@ -1800,6 +1883,7 @@ export interface components {
             activeInstances?: number;
             gpus?: components["schemas"]["TierGpuShare"][];
             match?: components["schemas"]["TierMatch"];
+            grades?: components["schemas"]["GradeRef"][];
         };
         /**
          * @description 관리자 API의 사용자 응답. `creditBalance`는 정산된 크레딧 잔액, `activeInstances`는 활성 인스턴스 수다.
@@ -1837,7 +1921,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "GPU_GRADE_NOT_ALLOWED" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -2106,6 +2190,7 @@ export interface components {
          * @description 티어 추가 요청. 이름은 30자 이하이며 앞뒤 공백은 제거하고 저장한다.
          *     생략하면 `color`는 `GRAY`, `computeMode`는 `SHARE`, `creditPerHour`는 0, `practice`는 `false`, `enabled`는 `true`로 처리한다.
          *     `gpuId`를 지정하면 티어를 만들면서 그 카드에 자리를 `slots`개(생략하면 1개) 추가한다.
+         *     `gradeIds`는 이 크기를 둘 수 있는 카드 등급이다. 생략하거나 비우면 어느 카드에나 둘 수 있다.
          */
         CreateTierRequest: {
             name: string;
@@ -2123,6 +2208,7 @@ export interface components {
             gpuId?: number;
             /** Format: int32 */
             slots?: number;
+            gradeIds?: number[];
         };
         /**
          * @description 내 크레딧. `balance`는 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 지금까지 사용분을 뺀 값), `settledBalance`는 정산된 잔액이다.
@@ -2306,6 +2392,24 @@ export interface components {
             /** Format: int32 */
             computeBonusSlots?: number;
         };
+        /** @description 등급 만들기와 수정. `rank`는 높을수록 좋은 카드다(예: Standard 1, High 2, Workstation 3). 정렬과 "작은 크기가 높은 등급에 있음" 경고에 쓴다. */
+        GpuGradeRequest: {
+            name: string;
+            /** Format: int32 */
+            rank: number;
+            note?: string;
+        };
+        /** @description 등급. `models`는 이 등급의 카드 모델, `sizes`는 이 등급에 둘 수 있는 크기의 이름이다. */
+        GpuGradeResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            rank?: number;
+            note?: string;
+            models?: string[];
+            sizes?: string[];
+        };
         /**
          * @description 인스턴스의 GPU 메모리 사용량(MiB). 컨테이너 안의 값이 아니라 장비의 Runner가 호스트 NVML로 잰 값이고, 하트비트(5초)마다 갱신된다.
          *     `peakMib`는 실행을 시작한 뒤의 최댓값이다. `reportedAt`은 마지막으로 보고된 시각이다.
@@ -2327,10 +2431,37 @@ export interface components {
             /** Format: int32 */
             marginMib?: number;
         };
+        /** @description 카드 모델의 등급. `gradeId`가 `null`이면 등급을 없앤다. */
+        GpuModelGradeRequest: {
+            /** Format: int64 */
+            gradeId?: number;
+        };
         GpuModelRef: {
             /** Format: int64 */
             id?: number;
             name?: string;
+            /** Format: int32 */
+            vramMib?: number;
+            /** Format: int32 */
+            lossMib?: number;
+            /** Format: int32 */
+            marginMib?: number;
+            grade?: components["schemas"]["GradeRef"];
+        };
+        /** @description 카드 모델. `grade`가 `null`이면 등급을 정하지 않은 모델이다(등급을 정한 크기는 이 모델의 카드에 둘 수 없다). `cards`는 등록된 카드 수다. */
+        GpuModelRow: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            vramMib?: number;
+            /** Format: int32 */
+            lossMib?: number;
+            /** Format: int32 */
+            marginMib?: number;
+            grade?: components["schemas"]["GradeRef"];
+            /** Format: int64 */
+            cards?: number;
         };
         /**
          * @description 카드에 배치된 활성 인스턴스 하나. `name`은 인스턴스 이름이며 기본 인스턴스면 `null`이다.
@@ -2354,6 +2485,13 @@ export interface components {
             vramLimitMib?: number;
             /** Format: int32 */
             computeLimitPct?: number;
+        };
+        GradeRef: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int32 */
+            rank?: number;
         };
         /**
          * @description 크레딧 부여, 조정 요청. `amount`는 사용자 한 명에게 적용할 금액이다(소수 둘째 자리까지, 절댓값 1,000,000 이하).
@@ -3425,6 +3563,7 @@ export interface components {
         /**
          * @description 사용자가 선택할 수 있는 티어. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율이다.
          *     `totalSlots`와 `availableSlots`는 온라인이고 운영 중인 장비에 이 티어로 지정한 자리 수와 그중 빈 자리 수다.
+         *     `gpuModels`는 이 크기의 자리가 있는 그래픽카드 모델의 이름이다(예: NVIDIA GeForce RTX 3060).
          */
         TierCard: {
             /** Format: int64 */
@@ -3442,6 +3581,7 @@ export interface components {
             totalSlots?: number;
             /** Format: int32 */
             availableSlots?: number;
+            gpuModels?: string[];
         };
         /**
          * @description 한 티어의 자리를 지정한 카드를 모델별로 묶은 것. `gpuCount`는 이 모델의 카드 중 이 티어의 자리가 있는 카드 수, `slots`는 그 카드들에 지정한 자리 수의 합계다.
@@ -3570,6 +3710,8 @@ export interface components {
             creditPerHour?: number;
             practice?: boolean;
             enabled?: boolean;
+            /** @description 이 크기를 둘 수 있는 카드 등급. 생략하면 그대로, 빈 배열이면 어느 카드에나. 등급에서 빠진 카드의 빈 자리는 지우고, 사용 중인 자리가 있으면 409다 */
+            gradeIds?: number[];
         };
         /**
          * @description 사용자 수정 요청. 본문에 넣은 필드만 변경한다.
@@ -4071,6 +4213,360 @@ export interface operations {
              *     - `FORBIDDEN`: 권한이 없습니다.
              */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminListGpuGrades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GpuGradeResponse"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminCreateGpuGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GpuGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GpuGradeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminDeleteGpuGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gradeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminUpdateGpuGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gradeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GpuGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminListGpuModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GpuModelRow"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminChangeGpuModelGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                modelId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GpuModelGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `GPU_GRADE_NOT_ALLOWED`: 이 크기는 이 등급의 그래픽카드에 둘 수 없습니다. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

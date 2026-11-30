@@ -472,6 +472,267 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/gpu-grades:
+    get:
+      tags:
+      - "관리자: 티어"
+      summary: 등급 목록
+      description: 순위가 낮은 것부터. 등급의 카드 모델과 크기를 함께 돌려준다.
+      operationId: adminListGpuGrades
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GpuGradeResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    post:
+      tags:
+      - "관리자: 티어"
+      summary: 등급 만들기
+      operationId: adminCreateGpuGrade
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GpuGradeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GpuGradeResponse"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/gpu-grades/{gradeId}:
+    delete:
+      tags:
+      - "관리자: 티어"
+      summary: 등급 삭제
+      description: 크기가 쓰는 등급은 지울 수 없다. 이 등급의 카드 모델은 등급 없음이 된다.
+      operationId: adminDeleteGpuGrade
+      parameters:
+      - name: gradeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    patch:
+      tags:
+      - "관리자: 티어"
+      summary: 등급 수정
+      operationId: adminUpdateGpuGrade
+      parameters:
+      - name: gradeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GpuGradeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/gpu-models:
+    get:
+      tags:
+      - "관리자: 티어"
+      summary: 카드 모델 목록
+      description: "등록된 카드가 보고한 모델과 등급, 카드 수."
+      operationId: adminListGpuModels
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GpuModelRow"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/gpu-models/{modelId}/grade:
+    put:
+      tags:
+      - "관리자: 티어"
+      summary: 카드 모델의 등급 바꾸기
+      description: 새 등급에 둘 수 없는 크기의 자리가 이 모델의 카드에 있으면 409 GPU_GRADE_NOT_ALLOWED.
+      operationId: adminChangeGpuModelGrade
+      parameters:
+      - name: modelId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GpuModelGradeRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: "`NOT_FOUND`: 대상을 찾을 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "409":
+          description: "`GPU_GRADE_NOT_ALLOWED`: 이 크기는 이 등급의 그래픽카드에 둘 수 없습니다."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
   /api/v1/admin/gpus:
     get:
       tags:
@@ -4626,6 +4887,7 @@ components:
         관리자 API의 티어 응답. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율, `activeInstances`는 이 티어의 활성 인스턴스 수다.
         `practice`가 `true`이면 수강생이 선택할 수 있는 실습 티어다.
         `gpus`는 이 티어의 자리를 지정한 카드를 모델별로 묶은 것이다. `match`는 목록을 조회할 때 `gpuId`를 지정한 경우에만 포함한다.
+        `grades`는 이 크기를 둘 수 있는 카드 등급이며 빈 배열이면 어느 카드에나 둘 수 있다.
       properties:
         id:
           type: integer
@@ -4663,6 +4925,10 @@ components:
             $ref: "#/components/schemas/TierGpuShare"
         match:
           $ref: "#/components/schemas/TierMatch"
+        grades:
+          type: array
+          items:
+            $ref: "#/components/schemas/GradeRef"
     AdminUserResponse:
       type: object
       description: |-
@@ -4748,6 +5014,7 @@ components:
           - TIER_NAME_DUPLICATED
           - GPU_PLAN_TOO_LARGE
           - GPU_TIER_IN_USE
+          - GPU_GRADE_NOT_ALLOWED
           - NO_CAPACITY
           - INSTANCE_LIMIT_EXCEEDED
           - INSTANCE_NAME_DUPLICATED
@@ -5247,6 +5514,7 @@ components:
         티어 추가 요청. 이름은 30자 이하이며 앞뒤 공백은 제거하고 저장한다.
         생략하면 `color`는 `GRAY`, `computeMode`는 `SHARE`, `creditPerHour`는 0, `practice`는 `false`, `enabled`는 `true`로 처리한다.
         `gpuId`를 지정하면 티어를 만들면서 그 카드에 자리를 `slots`개(생략하면 1개) 추가한다.
+        `gradeIds`는 이 크기를 둘 수 있는 카드 등급이다. 생략하거나 비우면 어느 카드에나 둘 수 있다.
       properties:
         name:
           type: string
@@ -5285,6 +5553,11 @@ components:
           type: integer
           format: int32
           minimum: 1
+        gradeIds:
+          type: array
+          items:
+            type: integer
+            format: int64
       required:
       - diskQuotaGb
       - name
@@ -5584,6 +5857,49 @@ components:
         computeBonusSlots:
           type: integer
           format: int32
+    GpuGradeRequest:
+      type: object
+      description: "등급 만들기와 수정. `rank`는 높을수록 좋은 카드다(예: Standard 1, High 2, Workstation\
+        \ 3). 정렬과 \"작은 크기가 높은 등급에 있음\" 경고에 쓴다."
+      properties:
+        name:
+          type: string
+          maxLength: 50
+          minLength: 0
+        rank:
+          type: integer
+          format: int32
+          maximum: 100
+          minimum: 0
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - name
+      - rank
+    GpuGradeResponse:
+      type: object
+      description: "등급. `models`는 이 등급의 카드 모델, `sizes`는 이 등급에 둘 수 있는 크기의 이름이다."
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        rank:
+          type: integer
+          format: int32
+        note:
+          type: string
+        models:
+          type: array
+          items:
+            type: string
+        sizes:
+          type: array
+          items:
+            type: string
     GpuMemoryUsage:
       type: object
       description: |-
@@ -5613,6 +5929,13 @@ components:
         marginMib:
           type: integer
           format: int32
+    GpuModelGradeRequest:
+      type: object
+      description: 카드 모델의 등급. `gradeId`가 `null`이면 등급을 없앤다.
+      properties:
+        gradeId:
+          type: integer
+          format: int64
     GpuModelRef:
       type: object
       properties:
@@ -5621,6 +5944,41 @@ components:
           format: int64
         name:
           type: string
+        vramMib:
+          type: integer
+          format: int32
+        lossMib:
+          type: integer
+          format: int32
+        marginMib:
+          type: integer
+          format: int32
+        grade:
+          $ref: "#/components/schemas/GradeRef"
+    GpuModelRow:
+      type: object
+      description: 카드 모델. `grade`가 `null`이면 등급을 정하지 않은 모델이다(등급을 정한 크기는 이 모델의 카드에 둘
+        수 없다). `cards`는 등록된 카드 수다.
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        vramMib:
+          type: integer
+          format: int32
+        lossMib:
+          type: integer
+          format: int32
+        marginMib:
+          type: integer
+          format: int32
+        grade:
+          $ref: "#/components/schemas/GradeRef"
+        cards:
+          type: integer
+          format: int64
     GpuSlice:
       type: object
       description: |-
@@ -5658,6 +6016,17 @@ components:
           type: integer
           format: int32
         computeLimitPct:
+          type: integer
+          format: int32
+    GradeRef:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        rank:
           type: integer
           format: int32
     GrantRequest:
@@ -7393,6 +7762,7 @@ components:
       description: |-
         사용자가 선택할 수 있는 티어. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율이다.
         `totalSlots`와 `availableSlots`는 온라인이고 운영 중인 장비에 이 티어로 지정한 자리 수와 그중 빈 자리 수다.
+        `gpuModels`는 이 크기의 자리가 있는 그래픽카드 모델의 이름이다(예: NVIDIA GeForce RTX 3060).
       properties:
         id:
           type: integer
@@ -7423,6 +7793,10 @@ components:
         availableSlots:
           type: integer
           format: int32
+        gpuModels:
+          type: array
+          items:
+            type: string
     TierGpuShare:
       type: object
       description: |-
@@ -7645,6 +8019,13 @@ components:
           type: boolean
         enabled:
           type: boolean
+        gradeIds:
+          type: array
+          description: "이 크기를 둘 수 있는 카드 등급. 생략하면 그대로, 빈 배열이면 어느 카드에나. 등급에서 빠진 카드의\
+            \ 빈 자리는 지우고, 사용 중인 자리가 있으면 409다"
+          items:
+            type: integer
+            format: int64
     UpdateUserRequest:
       type: object
       description: |-

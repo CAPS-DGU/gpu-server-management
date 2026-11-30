@@ -49,6 +49,7 @@ public enum ErrorCode {
 	TIER_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 티어가 이미 있습니다."),
 	GPU_PLAN_TOO_LARGE(HttpStatus.CONFLICT, "지정한 자리가 그래픽카드에 들어가지 않습니다."),
 	GPU_TIER_IN_USE(HttpStatus.CONFLICT, "사용 중인 자리 수보다 적게 줄일 수 없습니다."),
+	GPU_GRADE_NOT_ALLOWED(HttpStatus.CONFLICT, "이 크기는 이 등급의 그래픽카드에 둘 수 없습니다."),
 	NO_CAPACITY(HttpStatus.CONFLICT, "선택한 티어에 남은 자리가 없습니다."),
 	INSTANCE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "동시에 실행할 수 있는 인스턴스 수를 초과했습니다."),
 	INSTANCE_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 인스턴스가 이미 있습니다."),

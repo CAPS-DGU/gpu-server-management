@@ -54,6 +54,7 @@ public class TierService {
 	private final SeatService seatService;
 	private final NodeService nodeService;
 	private final AppProperties properties;
+	private final CAPS.CAPS_GPU_Server_Manage.tier.repository.GpuGradeRepository gradeRepository;
 
 	/**
 	 * 생성 화면에 표시할 티어. 활성화된 티어만, 수강생에게는 실습 티어만 반환한다.
@@ -63,10 +64,20 @@ public class TierService {
 	public TierListResponse listForUser(Role role) {
 		boolean student = role == Role.STUDENT;
 		Map<Long, SeatService.Seats> seats = seatService.countByTier();
+		// 크기마다 자리가 있는 카드 모델(운영 중인 장비의 카드)
+		Map<Long, java.util.Set<String>> models = new java.util.HashMap<>();
+		for (CardSnapshot card : nodeService.findCards(null)) {
+			if (card.gpu().getNode().getStatus() != CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus.ACTIVE) {
+				continue;
+			}
+			card.plan().lines().forEach(line -> models.computeIfAbsent(line.tierId(), id -> new java.util.TreeSet<>())
+					.add(card.gpu().getModel().getName()));
+		}
 		List<TierCard> tiers = tierRepository.findAllInListOrder(true, student).stream()
 				.map(tier -> {
 					SeatService.Seats tierSeats = seats.getOrDefault(tier.getId(), SeatService.Seats.NONE);
-					return TierCard.of(tier, tierSeats.total(), tierSeats.available());
+					return TierCard.of(tier, tierSeats.total(), tierSeats.available(),
+							List.copyOf(models.getOrDefault(tier.getId(), java.util.Set.of())));
 				})
 				.toList();
 		// 수강생에게는 빈 자리가 있는 첫 실습 티어를 미리 선택해 준다. 그 밖에는 화면이 선택한다
@@ -112,6 +123,9 @@ public class TierService {
 				scaled(request.creditPerHour() == null ? BigDecimal.ZERO : request.creditPerHour()),
 				Boolean.TRUE.equals(request.practice()),
 				request.enabled() == null || request.enabled()));
+		if (request.gradeIds() != null && !request.gradeIds().isEmpty()) {
+			tier.changeGrades(grades(request.gradeIds()));
+		}
 		if (card != null) {
 			gpuPlanService.addSeats(card, tier, request.slots() == null ? 1 : request.slots());
 		}
@@ -173,6 +187,11 @@ public class TierService {
 			tier.changeEnabled(request.enabled());
 			changed.add("enabled");
 		}
+		if (request.gradeIds() != null && !sameGrades(tier, request.gradeIds())) {
+			tier.changeGrades(grades(request.gradeIds()));
+			removeSeatsOutsideGrades(tier);
+			changed.add("grades");
+		}
 		if (!changed.isEmpty()) {
 			saveUniqueName(tier);
 			log.info("티어 수정 tierId={} changed={} usableMib={} computeMode={} enabled={} adminId={}", tierId, changed,
@@ -202,6 +221,44 @@ public class TierService {
 		if (!overflowing.isEmpty()) {
 			throw new ApiException(ErrorCode.GPU_PLAN_TOO_LARGE, "이 크기로는 지정한 자리가 들어가지 않는 그래픽카드가 있습니다: "
 					+ String.join(", ", overflowing) + ". 해당 카드의 자리를 먼저 줄여 주세요.");
+		}
+	}
+
+	private List<CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade> grades(List<Long> ids) {
+		List<CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade> found = gradeRepository.findAllById(ids);
+		if (found.size() != new java.util.HashSet<>(ids).size()) {
+			throw new ApiException(ErrorCode.NOT_FOUND, "등급을 찾을 수 없습니다.");
+		}
+		return found;
+	}
+
+	private static boolean sameGrades(Tier tier, List<Long> ids) {
+		return tier.getGrades().stream().map(CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade::getId)
+				.collect(java.util.stream.Collectors.toSet()).equals(new java.util.HashSet<>(ids));
+	}
+
+	/**
+	 * 등급이 바뀌어 이제 둘 수 없는 카드에서 이 크기의 자리를 지운다. 그 자리에 실행 중인 인스턴스가 있으면 아무것도 바꾸지 않고 409를 던진다
+	 * (인스턴스가 끝난 뒤에 바꾸도록). 위 등급으로 넘기지 않으므로 지운 만큼 자리가 줄어든다.
+	 */
+	private void removeSeatsOutsideGrades(Tier tier) {
+		List<String> busy = new ArrayList<>();
+		for (CardSnapshot card : nodeService.lockCards(gpuTierRepository.findGpuIdsByTierId(tier.getId()))) {
+			if (tier.allowsGrade(card.gpu().getModel().getGrade())) {
+				continue;
+			}
+			int used = card.plan().lineOf(tier.getId()).map(CardPlan.Line::used).orElse(0);
+			if (used > 0) {
+				busy.add("%s(%d개 사용 중)".formatted(card.label(), used));
+			} else {
+				gpuTierRepository.findByIdGpuId(card.gpu().getId()).stream()
+						.filter(row -> row.getTierId().equals(tier.getId()))
+						.forEach(gpuTierRepository::delete);
+			}
+		}
+		if (!busy.isEmpty()) {
+			throw new ApiException(ErrorCode.GPU_TIER_IN_USE, "이 등급에 들지 않는 카드에서 이 크기의 인스턴스가 실행 중입니다: "
+					+ String.join(", ", busy) + ". 끝난 뒤에 바꿔 주세요.");
 		}
 	}
 
