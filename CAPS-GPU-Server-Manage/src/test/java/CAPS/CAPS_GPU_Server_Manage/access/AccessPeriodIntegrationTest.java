@@ -75,6 +75,9 @@ class AccessPeriodIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.totalElements").value(1));
 		call(admin, get(USERS).param("accessEndsFrom", today().plusDays(31).toString()).param("q", "accuser"))
 				.andExpect(jsonPath("$.totalElements").value(0));
+		// 관리자는 자기 계정의 이용 기한을 지난 날로 정할 수 없다(스스로 막히지 않게)
+		call(admin, patch(USERS + "/" + userId("accadmin")), "{\"accessUntil\": \"" + today().minusDays(1) + "\"}")
+				.andExpect(status().isForbidden());
 		// 다른 필드만 바꾸면 기간은 그대로
 		call(admin, patch(USERS + "/" + id), "{\"accessUntil\": \"" + today().plusDays(30) + "\"}").andExpect(status().isOk());
 		call(admin, patch(USERS + "/" + id), "{\"name\": \"이름 바꿈\"}")
@@ -121,6 +124,12 @@ class AccessPeriodIntegrationTest extends IntegrationTestSupport {
 				+ "status, usable_mib, vram_limit_mib, credit_per_hour, disk_quota_gb, image_reference, started_at) "
 				+ "VALUES (?, ?, ?, ?, 'run', 'accgone-run', 'RUNNING', 1664, 1824, 1, 100, 'registry.test.example/acc:1', now()) "
 				+ "RETURNING id", Integer.class, userId("accgone"), tier, imageId, gpuId);
+
+		// 작업이 멈추기 전이라도 끝난 계정의 SSH 경로는 게이트웨이에 내주지 않는다
+		jdbcTemplate.update("UPDATE instance SET tunnel_port = 31999 WHERE id = ?", running);
+		String routes = mockMvc.perform(get("/internal/gateway/routes").header(HttpHeaders.AUTHORIZATION, bearer(GATEWAY_TOKEN)))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat(routes).doesNotContain("accgone-run");
 
 		job.run();
 		job.run();

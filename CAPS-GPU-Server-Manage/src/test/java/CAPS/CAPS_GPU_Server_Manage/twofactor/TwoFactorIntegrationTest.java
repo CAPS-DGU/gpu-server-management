@@ -87,6 +87,30 @@ class TwoFactorIntegrationTest extends IntegrationTestSupport {
 		me(token, get("/api/v1/users/me/2fa")).andExpect(jsonPath("$.enabled").value(false));
 	}
 
+	@Test
+	@DisplayName("challenge를 새로 받아도 사용자별로 10번 틀리면 15분 동안 2단계 로그인을 멈추고 계정 주인에게 알린다")
+	void codeGuessingIsCappedPerUser() throws Exception {
+		insertUser("tfuser9", "RESEARCHER", "ACTIVE", false);
+		String token = accessToken(login("tfuser9", PASSWORD));
+		String secret = JsonPath.read(me(token, post("/api/v1/users/me/2fa/setup")).andReturn().getResponse().getContentAsString(), "$.secret");
+		long now = Totp.stepAt(Instant.now().getEpochSecond());
+		me(token, json(post("/api/v1/users/me/2fa/enable"), Map.of("code", Totp.code(secret, now)))).andExpect(status().isOk());
+
+		// 비밀번호를 아는 사람이 challenge를 두 번 받아 5번씩 틀린다
+		for (int round = 0; round < 2; round++) {
+			String challenge = JsonPath.read(passwordStep("tfuser9").getResponse().getContentAsString(), "$.twoFactorChallenge");
+			for (int i = 0; i < 5; i++) {
+				secondStep(challenge, wrong(secret, now)).andExpect(jsonPath("$.code").value("TWO_FACTOR_CODE_INVALID"));
+			}
+		}
+		// 세 번째 challenge는 받지 못한다(맞는 비밀번호여도)
+		mockMvc.perform(json(post("/api/v1/auth/login"), Map.of("studentNo", "tfuser9", "password", PASSWORD)))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"));
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM event WHERE type = 'SIGNIN_PAUSED' AND user_id = ?",
+				Integer.class, userId("tfuser9"))).isEqualTo(1);
+	}
+
 	private ResultActions me(String token, org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder builder)
 			throws Exception {
 		return mockMvc.perform(builder.header(HttpHeaders.AUTHORIZATION, bearer(token)));

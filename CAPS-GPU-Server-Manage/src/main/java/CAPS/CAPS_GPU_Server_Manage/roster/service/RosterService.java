@@ -191,7 +191,8 @@ public class RosterService {
 		if (value == null) {
 			return "";
 		}
-		String v = value.matches("^[=+\\-@].*") ? "'" + value : value;
+		// 첫 글자로 판단한다(정규식의 .는 줄바꿈을 넘지 못해 '=…\n…'을 놓쳤다). 탭과 CR로 시작하는 값도 수식이 될 수 있다
+		String v = !value.isEmpty() && "=+-@\t\r".indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
 		return v.matches(".*[,\"\r\n].*") ? '"' + v.replace("\"", "\"\"") + '"' : v;
 	}
 

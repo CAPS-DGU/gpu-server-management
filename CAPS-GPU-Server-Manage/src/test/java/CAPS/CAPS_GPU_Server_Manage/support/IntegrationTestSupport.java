@@ -35,7 +35,9 @@ import tools.jackson.databind.ObjectMapper;
  */
 // 사람 확인은 CaptchaIntegrationTest에서만 켠다(다른 테스트는 가입과 로그인 실패를 그대로 시험한다). 하위 클래스의 @TestPropertySource가 이 값을 덮는다
 @TestPropertySource(properties = { "app.captcha.signup=false", "app.captcha.failures-before-login=1000",
-		"app.captcha.failures-before-login-per-ip=1000" })
+		"app.captcha.failures-before-login-per-ip=1000",
+		// 서비스 상태를 담아 두지 않는다(시험은 공지와 장비를 바꾸고 바로 읽는다)
+		"app.status.cache-seconds=0" })
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class IntegrationTestSupport {
