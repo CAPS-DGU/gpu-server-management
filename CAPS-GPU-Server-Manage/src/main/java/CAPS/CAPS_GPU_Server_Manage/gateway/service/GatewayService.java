@@ -29,10 +29,9 @@ public class GatewayService {
 
 	@Transactional(readOnly = true)
 	public GatewayRoutes routes() {
-		java.time.LocalDate today = java.time.LocalDate.now(clock.withZone(CAPS.CAPS_GPU_Server_Manage.user.service.UserService.SEOUL));
-		// 이용 기간이 끝난 계정의 인스턴스는 멈추기 전이라도 SSH 경로를 내주지 않는다
+		// 쓸 수 있는 계정(ACTIVE)의 인스턴스만. 휴면이나 비활성으로 바뀐 계정은 인스턴스가 멈추기 전이라도 SSH 경로를 내주지 않는다
 		List<Instance> running = instanceRepository.findRunningWithTunnel().stream()
-				.filter(instance -> !instance.getUser().accessEndedOn(today))
+				.filter(instance -> instance.getUser().getStatus() == CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus.ACTIVE)
 				.toList();
 		Map<Long, List<String>> keys = sshKeyRepository
 				.findByUserIdInOrderByUserIdAscIdAsc(running.stream().map(i -> i.getUser().getId()).distinct().toList())

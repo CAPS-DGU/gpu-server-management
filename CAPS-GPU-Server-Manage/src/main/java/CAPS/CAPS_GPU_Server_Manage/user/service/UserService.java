@@ -81,10 +81,8 @@ public class UserService {
 	/** 인증 필터와 토큰 재발급에서 사용하는 계정의 현재 상태 */
 	@Transactional(readOnly = true)
 	public Optional<AuthInfo> findAuthInfo(Long userId) {
-		LocalDate today = LocalDate.now(clock.withZone(SEOUL));
 		return userRepository.findById(userId).map(user -> new AuthInfo(user.getId(), user.getStudentNo(),
-				user.getRole(), user.getStatus(), user.isMustChangePassword(), user.isTwoFactorEnabled(),
-				user.accessEndedOn(today)));
+				user.getRole(), user.getStatus(), user.isMustChangePassword(), user.isTwoFactorEnabled()));
 	}
 
 	/**
@@ -172,6 +170,13 @@ public class UserService {
 			throw new ApiException(ErrorCode.PASSWORD_MISMATCH);
 		}
 		passwordAttemptLimiter.succeeded(user.getStudentNo(), null);
+		// 관리자가 명단으로 만든 계정은 가입 화면을 거치지 않았다. 첫 비밀번호 변경에서 개인정보 수집·이용에 동의받는다
+		if (user.getConsentVersion() == null) {
+			if (!Boolean.TRUE.equals(request.consent())) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "개인정보 수집·이용 안내에 동의해 주세요.");
+			}
+			user.recordConsent(CAPS.CAPS_GPU_Server_Manage.auth.service.Consent.VERSION, clock.instant());
+		}
 		user.changePassword(passwordEncoder.encode(request.newPassword()));
 		loginSessionService.revokeOthers(userId, sessionId);
 		log.info("비밀번호 변경 userId={}", userId);

@@ -103,6 +103,8 @@ export function userStatus(s: UserStatus | undefined): { label: string; tone: To
       return { label: t('Active'), tone: 'ok' };
     case 'DISABLED':
       return { label: t('Disabled'), tone: 'neutral' };
+    case 'DORMANT':
+      return { label: t('Dormant'), tone: 'neutral' };
     default:
       return { label: '—', tone: 'neutral' };
   }
@@ -153,7 +155,8 @@ const ERRORS: Record<string, string> = {
   TOKEN_INVALID: 'Your session has ended. Sign in again.',
   ACCOUNT_PENDING: 'Your account is waiting for an administrator to approve it.',
   ACCOUNT_DISABLED: 'This account has been disabled. Contact an administrator.',
-  ACCESS_ENDED: 'The access period of this account has ended. Ask your instructor or an administrator to extend it; your home is kept for 90 days.',
+  ACCOUNT_DORMANT: 'This account is dormant (for example after graduation or a leave of absence). Ask an administrator to reactivate it; your files are kept.',
+  INITIAL_PASSWORD_EXPIRED: 'The initial password from the department has expired. Ask an administrator for a new one.',
   PASSWORD_CHANGE_REQUIRED: 'Change your password to continue.',
   FORBIDDEN: 'You do not have permission to do that.',
   TIER_NOT_ALLOWED: 'You cannot use this size.',

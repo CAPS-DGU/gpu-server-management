@@ -1,6 +1,5 @@
 package CAPS.CAPS_GPU_Server_Manage.user.dto;
 
-import java.time.LocalDate;
 
 import CAPS.CAPS_GPU_Server_Manage.global.request.TextRules;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
@@ -19,14 +18,14 @@ import lombok.Setter;
  */
 @Schema(description = """
 		사용자 수정 요청. 본문에 넣은 필드만 변경한다.
-		`labId`를 `null`로 보내면 소속이 해제된다. `status`는 `ACTIVE` 또는 `DISABLED`만 지정할 수 있다.
-		`accessUntil`은 이용 기간이 끝나는 날(서울 날짜, 그날까지)이며 `null`로 보내면 기간을 없앤다.""")
+		`labId`를 `null`로 보내면 소속이 해제된다. `status`는 `ACTIVE`, `DISABLED`, `DORMANT`를 지정할 수 있다.
+		`DORMANT`(휴면)로 바꾸면 실행 중인 인스턴스가 중지되고 로그인이 끊긴다. `dormantReason`은 휴면 사유(예: 졸업)다.""")
 @Getter
 @Setter
 @NoArgsConstructor
 public class UpdateUserRequest {
 
-	/** ACTIVE 또는 DISABLED. 승인(PENDING → ACTIVE)은 승인 API로 한다 */
+	/** ACTIVE, DISABLED 또는 DORMANT. 승인(PENDING → ACTIVE)은 승인 API로 한다 */
 	private UserStatus status;
 
 	private Role role;
@@ -56,22 +55,7 @@ public class UpdateUserRequest {
 		return labIdGiven;
 	}
 
-	/** 이용 기간이 끝나는 날. null이면 끝이 없다 */
-	@Setter(AccessLevel.NONE)
-	private LocalDate accessUntil;
-
-	@Getter(AccessLevel.NONE)
-	@Setter(AccessLevel.NONE)
-	private boolean accessUntilGiven;
-
-	/** 요청에 accessUntil 필드가 있을 때만 호출된다. */
-	public void setAccessUntil(LocalDate accessUntil) {
-		this.accessUntil = accessUntil;
-		this.accessUntilGiven = true;
-	}
-
-	/** 이용 기간을 바꾸려는 요청인지 */
-	public boolean changesAccessUntil() {
-		return accessUntilGiven;
-	}
+	/** 휴면 사유(status가 DORMANT일 때). 앞뒤 공백은 제거한다 */
+	@Size(max = 100, message = "사유는 100자까지 입력할 수 있습니다.")
+	private String dormantReason;
 }

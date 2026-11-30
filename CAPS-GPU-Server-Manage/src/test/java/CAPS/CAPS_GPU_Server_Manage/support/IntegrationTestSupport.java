@@ -122,10 +122,11 @@ public abstract class IntegrationTestSupport {
 	@Autowired
 	protected ObjectMapper objectMapper;
 
-	/** 가입과 승인을 거치지 않고 계정을 직접 넣는다. 비밀번호는 PASSWORD다. */
+	/** 가입과 승인을 거치지 않고 계정을 직접 넣는다. 비밀번호는 PASSWORD다. 가입한 계정처럼 개인정보 동의 기록이 있다. */
 	protected void insertUser(String studentNo, String role, String status, boolean mustChangePassword) {
 		jdbcTemplate.update(
-				"INSERT INTO users (student_no, password_hash, name, role, status, must_change_password) VALUES (?, ?, ?, ?, ?, ?)",
+				"INSERT INTO users (student_no, password_hash, name, role, status, must_change_password, consent_version, consent_at) "
+						+ "VALUES (?, ?, ?, ?, ?, ?, '2026-11-29', now())",
 				studentNo, passwordEncoder.encode(PASSWORD), "시험 계정", role, status, mustChangePassword);
 	}
 
