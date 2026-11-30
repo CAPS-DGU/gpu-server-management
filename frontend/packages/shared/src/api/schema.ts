@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/api/v1/admin/account-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 일괄 처리 기록
+         * @description 최근 100개. 최신순.
+         */
+        get: operations["adminListAccountBatches"];
+        put?: never;
+        /**
+         * 명단 적용
+         * @description 미리 보기와 같은 판정을 다시 해서 적용하고 기록을 남긴다. 건너뛴 줄도 기록에 남는다.
+         */
+        post: operations["adminApplyAccountBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/account-batches/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 명단 미리 보기
+         * @description 아무것도 바꾸지 않고 줄마다 결과를 돌려준다.
+         */
+        post: operations["adminPreviewAccountBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/account-batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 일괄 처리 기록 하나
+         * @description 줄마다의 결과를 포함한다.
+         */
+        get: operations["adminGetAccountBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/credits/grants": {
         parameters: {
             query?: never;
@@ -1761,7 +1825,8 @@ export interface components {
          *     `approval`은 승인 기록이다(이 기능 전에 승인된 계정은 `null`). 명단으로 자동 승인했으면 `via`에 명단의 이름이 있고 `by`는 없다.
          *     `rosterHint`는 승인 대기 계정에만 있으며, 이 학번이 가입 명단에 있는데 자동 승인되지 않은 이유를 알려 준다
          *     (`MATCH`: 지금 승인할 수 있음, `NAME_MISMATCH`: 이름이 다름, `EXPIRED`: 명단 기간이 지남, `USED`: 그 항목을 이미 다른 계정이 씀).
-         *     `twoFactorEnabled`는 2단계 로그인을 켰는지다.
+         *     `twoFactorEnabled`는 2단계 로그인을 켰는지다. `dormantSince`와 `dormantReason`은 휴면 계정에만 있다.
+         *     `initialPasswordExpiresAt`은 관리자가 준 초기 비밀번호를 아직 바꾸지 않은 계정에서 그 비밀번호를 쓸 수 있는 마지막 시각이다.
          */
         AdminUserResponse: {
             /** Format: int64 */
@@ -1781,11 +1846,11 @@ export interface components {
             approval?: components["schemas"]["Approval"];
             rosterHint?: components["schemas"]["RosterHint"];
             twoFactorEnabled?: boolean;
-            /**
-             * Format: date
-             * @description 이용 기간이 끝나는 날(서울 날짜, 그날까지). null이면 끝이 없다
-             */
-            accessUntil?: string;
+            /** Format: date-time */
+            dormantSince?: string;
+            dormantReason?: string;
+            /** Format: date-time */
+            initialPasswordExpiresAt?: string;
         };
         /**
          * @description 오류 응답. `code`는 오류 코드, `message`는 사용자에게 보여 줄 수 있는 문장이다.
@@ -1793,7 +1858,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCESS_ENDED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "GPU_PLAN_TOO_LARGE" | "GPU_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -1808,6 +1873,104 @@ export interface components {
             role?: components["schemas"]["Role"];
             /** Format: int64 */
             labId?: number;
+        };
+        BatchItem: {
+            /** Format: int32 */
+            row?: number;
+            studentNo?: string;
+            name?: string;
+            outcome?: components["schemas"]["BatchOutcome"];
+            /** Format: int64 */
+            userId?: number;
+        };
+        /**
+         * @description 명단 일괄 처리의 종류.
+         *
+         *     - `CREATE`: 계정 만들기(예: 신입생). 초기 비밀번호는 행마다 또는 모두 같게
+         *     - `DORMANT`: 휴면으로 바꾸기(졸업, 휴학, 졸업유예·수료 등)
+         *     - `ACTIVATE`: 휴면 해제(복학 등)
+         *     - `PRIVILEGE`: 혜택 주기(수업, 연구과제 등)
+         * @enum {string}
+         */
+        BatchOperation: "CREATE" | "DORMANT" | "ACTIVATE" | "PRIVILEGE";
+        /**
+         * @description 명단 한 줄의 결과. 앞의 넷은 적용(된) 결과이고, 나머지는 건너뛴(건너뛸) 이유다.
+         *
+         *     - `CREATED`, `MADE_DORMANT`, `ACTIVATED`, `PRIVILEGED`: 계정을 만듦, 휴면으로 바꿈, 활성화함, 혜택을 줌
+         *     - `EXISTS`: 이미 있는 학번(만들지 않음)
+         *     - `UNKNOWN`: 없는 학번
+         *     - `NAME_MISMATCH`: 학번은 있지만 이름이 다름(파일이나 계정을 확인)
+         *     - `ALREADY`: 이미 그 상태(이미 휴면, 이미 활성, 이미 혜택 대상)
+         *     - `NOT_DORMANT`: 휴면이 아닌 계정(승인 대기나 관리자가 비활성화한 계정은 활성화하지 않음)
+         *     - `NOT_ACTIVE`: 쓰고 있는 계정이 아님(승인 대기나 비활성 계정은 휴면으로 바꾸거나 혜택을 주지 않음)
+         *     - `ADMIN`: 관리자 계정(일괄 처리로 바꾸지 않음)
+         *     - `INVALID_STUDENT_NO`: 학번 형식이 아님(영소문자와 숫자 4~20자)
+         *     - `MISSING_NAME`, `INVALID_NAME`: 이름이 없거나 쓸 수 없는 글자가 있음
+         *     - `MISSING_PASSWORD`, `WEAK_PASSWORD`: 초기 비밀번호가 없거나 규칙(영문과 숫자를 포함한 8~72자)에 맞지 않음
+         *     - `DUPLICATE`: 파일 안에서 같은 학번이 앞에 이미 있음
+         * @enum {string}
+         */
+        BatchOutcome: "CREATED" | "MADE_DORMANT" | "ACTIVATED" | "PRIVILEGED" | "EXISTS" | "UNKNOWN" | "NAME_MISMATCH" | "ALREADY" | "NOT_DORMANT" | "NOT_ACTIVE" | "ADMIN" | "INVALID_STUDENT_NO" | "MISSING_NAME" | "INVALID_NAME" | "MISSING_PASSWORD" | "WEAK_PASSWORD" | "DUPLICATE";
+        /**
+         * @description 미리 보기(아무것도 바꾸지 않음). 줄마다 적용하면 어떻게 되는지와, 이미 있는 계정이면 지금 이름과 상태를 보인다.
+         *     `counts`는 결과별 줄 수, `applicable`은 적용될 줄 수다.
+         */
+        BatchPreview: {
+            rows?: components["schemas"]["BatchPreviewRow"][];
+            counts?: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            applicable?: number;
+        };
+        BatchPreviewRow: {
+            /** Format: int32 */
+            row?: number;
+            studentNo?: string;
+            name?: string;
+            outcome?: components["schemas"]["BatchOutcome"];
+            currentName?: string;
+            currentStatus?: components["schemas"]["UserStatus"];
+        };
+        /**
+         * @description 명단 일괄 처리. 화면이 엑셀이나 CSV에서 읽은 줄을 `rows`로 보낸다(파일은 보내지 않는다).
+         *     `label`은 무엇 때문인지를 적는 이름이다(예: 2027 신입생, 2026 전기 졸업, 2027-1 휴학). 기록에 남는다.
+         *     `CREATE`(계정 만들기)는 `role`(기본 `STUDENT`)과 초기 비밀번호가 필요하다: `sharedPassword`가 있으면 모두 같게, 없으면 줄마다 `password`.
+         *     초기 비밀번호는 첫 로그인에서 바꿔야 하고 14일 안에 쓰지 않으면 관리자가 다시 정해야 한다. 비밀번호는 기록에 남지 않는다.
+         *     `row`는 파일의 줄 번호(메시지에 씀)이며 생략할 수 있다. 계정 만들기는 한 번에 1,000줄, 그 밖에는 5,000줄까지다.
+         */
+        BatchRequest: {
+            operation: components["schemas"]["BatchOperation"];
+            label: string;
+            fileName?: string;
+            role?: components["schemas"]["Role"];
+            sharedPassword?: string;
+            /** Format: int64 */
+            privilegeId?: number;
+            rows: components["schemas"]["BatchRow"][];
+        };
+        /** @description 일괄 처리 기록. `items`는 기록 하나를 조회할 때만 있다(목록에서는 `null`). */
+        BatchResponse: {
+            /** Format: int64 */
+            id?: number;
+            operation?: components["schemas"]["BatchOperation"];
+            label?: string;
+            fileName?: string;
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            applied?: number;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            items?: components["schemas"]["BatchItem"][];
+        };
+        BatchRow: {
+            /** Format: int32 */
+            row?: number;
+            studentNo: string;
+            name?: string;
+            password?: string;
         };
         /**
          * @description 측정한 카드 하나. `index`는 장비 안의 카드 번호, `totalMib`는 카드의 전체 메모리, `poolMib`는 인스턴스에 나눠 줄 수 있는 양이다.
@@ -1863,10 +2026,14 @@ export interface components {
             expires?: number;
             signature?: string;
         };
-        /** @description 비밀번호 변경 요청. 새 비밀번호는 8~72자이며 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수 없다. */
+        /**
+         * @description 비밀번호 변경 요청. 새 비밀번호는 8~72자이며 영문과 숫자를 모두 포함해야 하고, 공백과 한글은 사용할 수 없다.
+         *     `consent`는 개인정보 수집·이용 동의다. 아직 동의하지 않은 계정(관리자가 명단으로 만든 계정, 내 정보의 `consentNeeded`)은 `true`로 보내야 한다.
+         */
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+            consent?: boolean;
         };
         /**
          * @description 화면에서 사용하는 서버 설정값. `accessHost`는 접속 주소, `sshCommandTemplate`은 `{username}`과 `{host}`를 채우기 전의 접속 명령 템플릿이다.
@@ -2059,7 +2226,7 @@ export interface components {
          *     - `CREDIT_LOW`: 크레딧이 곧 소진됨
          *     - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
          *     - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
-         *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(14일, 3일 전. 대상 사용자의 알림으로도 표시)
+         *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
          * @enum {string}
          */
         EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING";
@@ -2550,7 +2717,8 @@ export interface components {
          * @description 내 정보. `lab`은 소속 연구실이며 없으면 `null`이다.
          *     `mustChangePassword`가 `true`이면 비밀번호를 변경하기 전에는 내 정보 조회와 비밀번호 변경만 호출할 수 있다.
          *     `sshKeyCount`는 등록한 SSH 키 수, `unreadNotifications`는 읽지 않은 알림 수다.
-         *     `accessUntil`은 이용 기간이 끝나는 날(서울 날짜, 그날까지)이며 없으면 `null`이다.
+         *     `consentNeeded`가 `true`이면 개인정보 수집·이용에 아직 동의하지 않은 계정이다(관리자가 명단으로 만든 계정). 비밀번호를 바꿀 때 함께 동의한다.
+         *     `initialPasswordExpiresAt`은 관리자가 준 초기 비밀번호를 쓸 수 있는 마지막 시각이며 없으면 `null`이다.
          */
         MeResponse: {
             /** Format: int64 */
@@ -2566,8 +2734,9 @@ export interface components {
             unreadNotifications?: number;
             /** Format: date-time */
             createdAt?: string;
-            /** Format: date */
-            accessUntil?: string;
+            consentNeeded?: boolean;
+            /** Format: date-time */
+            initialPasswordExpiresAt?: string;
         };
         NodeBeat: {
             /** Format: int64 */
@@ -2974,7 +3143,6 @@ export interface components {
          *     `studentNo`는 영문 소문자와 숫자 4~20자이며 대문자는 소문자로 바꿔 저장한다. 같은 학번이 여러 번 있으면 처음 것만 쓴다.
          *     `name`이 있으면 가입할 때 이름도 맞아야 한다(공백과 대소문자 무시). `role`은 `STUDENT` 또는 `RESEARCHER`다.
          *     `validUntil`은 그날까지(서울 시간) 자동 승인에 쓰며, 없으면 기한이 없다. `startingCredits`는 승인할 때 주는 크레딧이다.
-         *     `accessUntil`이 있으면 이 명단으로 승인한 계정의 이용 기간이 그날(서울 시간)까지가 된다(예: 수업 계정은 학기 끝).
          */
         RosterRequest: {
             name: string;
@@ -2985,8 +3153,6 @@ export interface components {
             startingCredits?: number;
             /** Format: date */
             validUntil?: string;
-            /** Format: date */
-            accessUntil?: string;
             entries: components["schemas"]["Entry"][];
         };
         /**
@@ -3004,8 +3170,6 @@ export interface components {
             startingCredits?: number;
             /** Format: date */
             validUntil?: string;
-            /** Format: date */
-            accessUntil?: string;
             active?: boolean;
             /** Format: int64 */
             entries?: number;
@@ -3464,8 +3628,8 @@ export interface components {
         };
         /**
          * @description 사용자 수정 요청. 본문에 넣은 필드만 변경한다.
-         *     `labId`를 `null`로 보내면 소속이 해제된다. `status`는 `ACTIVE` 또는 `DISABLED`만 지정할 수 있다.
-         *     `accessUntil`은 이용 기간이 끝나는 날(서울 날짜, 그날까지)이며 `null`로 보내면 기간을 없앤다.
+         *     `labId`를 `null`로 보내면 소속이 해제된다. `status`는 `ACTIVE`, `DISABLED`, `DORMANT`를 지정할 수 있다.
+         *     `DORMANT`(휴면)로 바꾸면 실행 중인 인스턴스가 중지되고 로그인이 끊긴다. `dormantReason`은 휴면 사유(예: 졸업)다.
          */
         UpdateUserRequest: {
             status?: components["schemas"]["UserStatus"];
@@ -3473,8 +3637,7 @@ export interface components {
             name?: string;
             /** Format: int64 */
             labId?: number;
-            /** Format: date */
-            accessUntil?: string;
+            dormantReason?: string;
         };
         Usage: {
             /** Format: int32 */
@@ -3535,9 +3698,10 @@ export interface components {
          *     - `PENDING`: 승인 대기. 로그인할 수 없다
          *     - `ACTIVE`: 사용 중
          *     - `DISABLED`: 관리자가 비활성화한 계정. 로그인할 수 없다
+         *     - `DORMANT`: 휴면 계정(졸업, 휴학, 졸업유예·수료 등). 로그인할 수 없고 파일은 남는다. 관리자가 다시 활성화할 수 있다
          * @enum {string}
          */
-        UserStatus: "PENDING" | "ACTIVE" | "DISABLED";
+        UserStatus: "PENDING" | "ACTIVE" | "DISABLED" | "DORMANT";
         /** @description 로그인 응답에 포함되는 사용자 정보. `lab`은 소속 연구실이며 없으면 `null`이다. */
         UserSummary: {
             /** Format: int64 */
@@ -3557,6 +3721,232 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminListAccountBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminApplyAccountBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminPreviewAccountBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchPreview"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminGetAccountBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     adminGrantCredits: {
         parameters: {
             query?: never;
@@ -6266,10 +6656,6 @@ export interface operations {
                 /** @description 소속 연구실 id */
                 labId?: number;
                 status?: components["schemas"]["UserStatus"];
-                /** @description 이용 기한이 이날 이전(포함)인 계정만. 예: 오늘부터 14일 뒤를 주면 곧 끝나거나 이미 끝난 계정 */
-                accessEndsBy?: string;
-                /** @description 이용 기한이 이날 이후(포함)인 계정만. accessEndsBy와 함께 주면 그 사이에 끝나는 계정 */
-                accessEndsFrom?: string;
                 /** @description 페이지 번호. 0부터 시작한다 */
                 page?: number;
                 /** @description 한 페이지의 항목 수. 1~100 */

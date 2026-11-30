@@ -98,7 +98,6 @@ export function RostersPage() {
                     </td>
                     <td data-label={t('Valid until')}>
                       {r.active ? <Badge tone="ok">{r.validUntil ? fmt.date(r.validUntil) : t('No end date')}</Badge> : <Badge tone="neutral">{t('Ended {date}', { date: fmt.date(r.validUntil) })}</Badge>}
-                      {r.accessUntil && <div className="small muted">{t('Accounts usable until {date}', { date: fmt.date(r.accessUntil) })}</div>}
                     </td>
                     <td data-label={t('Waiting')}>
                       {(r.waiting ?? 0) > 0 ? (
@@ -157,7 +156,6 @@ function NewRosterDialog({ onClose }: { onClose: () => void }) {
   const [labId, setLabId] = useState('');
   const [credits, setCredits] = useState('');
   const [until, setUntil] = useState('');
-  const [accessUntil, setAccessUntil] = useState('');
 
   const load = (s: Sheet[]) => {
     setSheets(s);
@@ -196,7 +194,6 @@ function NewRosterDialog({ onClose }: { onClose: () => void }) {
           labId: labId ? Number(labId) : null,
           startingCredits: n,
           validUntil: until || null,
-          accessUntil: accessUntil || null,
           entries: result.entries,
         }),
       t('Roster saved with {n} people.', { n: result.entries.length }),
@@ -312,9 +309,6 @@ function NewRosterDialog({ onClose }: { onClose: () => void }) {
           </Field>
           <Field label={t('Valid until (optional)')} htmlFor="ro-until" help={t('After this day the roster no longer approves anyone, e.g. the end of the semester.')}>
             <input id="ro-until" type="date" className="input" value={until} onChange={(e) => setUntil(e.target.value)} />
-          </Field>
-          <Field label={t('Accounts usable until (optional)')} htmlFor="ro-access" help={t('Accounts approved by this roster can be used until this day, e.g. the end of the semester for a course. Leave empty for no end.')}>
-            <input id="ro-access" type="date" className="input" value={accessUntil} onChange={(e) => setAccessUntil(e.target.value)} />
           </Field>
         </div>
       </div>

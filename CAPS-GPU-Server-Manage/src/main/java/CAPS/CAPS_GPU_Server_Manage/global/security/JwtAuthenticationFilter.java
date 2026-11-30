@@ -87,8 +87,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		if (user.status() == UserStatus.DISABLED) {
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
 		}
-		if (user.accessEnded()) {
-			throw new ApiException(ErrorCode.ACCESS_ENDED);
+		if (user.status() == UserStatus.DORMANT) {
+			throw new ApiException(ErrorCode.ACCOUNT_DORMANT);
 		}
 		// 로그인 세션이 삭제됐으면 토큰이 만료 전이어도 거절한다
 		if (!loginSessionService.isActive(claims.sessionId(), claims.userId())) {

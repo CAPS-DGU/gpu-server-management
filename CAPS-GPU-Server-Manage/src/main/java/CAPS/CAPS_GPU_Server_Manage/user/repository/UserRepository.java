@@ -43,4 +43,7 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
 	List<User> findWithLockByIdInOrderByIdAsc(Collection<Long> ids);
 
 	boolean existsByStudentNo(String studentNo);
+
+	/** 명단 일괄 처리: 학번들의 계정 */
+	java.util.List<User> findAllByStudentNoIn(java.util.Collection<String> studentNos);
 }

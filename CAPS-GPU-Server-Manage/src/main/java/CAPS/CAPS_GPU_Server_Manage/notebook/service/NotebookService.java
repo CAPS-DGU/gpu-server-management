@@ -153,8 +153,6 @@ public class NotebookService {
 		return instanceRepository.findById(instanceId)
 				.filter(instance -> instance.getUser().getId() == userId)
 				.filter(instance -> instance.getUser().getStatus() == UserStatus.ACTIVE)
-				// 이용 기간이 끝난 계정은 이미 열린 노트북 쿠키로도 들어오지 못한다(인스턴스가 멈추기 전이라도)
-				.filter(instance -> !instance.getUser().accessEndedOn(java.time.LocalDate.now(clock.withZone(CAPS.CAPS_GPU_Server_Manage.user.service.UserService.SEOUL))))
 				.filter(NotebookService::open);
 	}
 

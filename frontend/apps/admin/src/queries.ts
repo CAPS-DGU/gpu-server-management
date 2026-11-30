@@ -39,7 +39,7 @@ export const useInstances = (f: InstanceFilter) =>
     refetchInterval: 5000,
   });
 
-export type UserFilter = { q?: string; status?: string; role?: string; labId?: number; accessEndsBy?: string; accessEndsFrom?: string; page: number };
+export type UserFilter = { q?: string; status?: string; role?: string; labId?: number; page: number };
 export const useUsers = (f: UserFilter) =>
   useQuery({ queryKey: ['users', f], queryFn: () => api.get<Page<AdminUser>>('/api/v1/admin/users', { ...f, size: 25 }), refetchInterval: 20000 });
 

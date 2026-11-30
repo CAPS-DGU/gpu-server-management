@@ -139,9 +139,13 @@ public class AuthService {
 			log.info("로그인 거절(비활성 계정) userId={}", user.getId());
 			throw new ApiException(ErrorCode.ACCOUNT_DISABLED);
 		}
-		if (user.accessEndedOn(LocalDate.now(clock.withZone(UserService.SEOUL)))) {
-			log.info("로그인 거절(이용 기간 끝) userId={} accessUntil={}", user.getId(), user.getAccessUntil());
-			throw new ApiException(ErrorCode.ACCESS_ENDED);
+		if (user.isDormant()) {
+			log.info("로그인 거절(휴면 계정) userId={}", user.getId());
+			throw new ApiException(ErrorCode.ACCOUNT_DORMANT);
+		}
+		if (user.initialPasswordExpiredAt(clock.instant())) {
+			log.info("로그인 거절(초기 비밀번호 기간 지남) userId={}", user.getId());
+			throw new ApiException(ErrorCode.INITIAL_PASSWORD_EXPIRED);
 		}
 		if (user.isTwoFactorEnabled()) {
 			log.info("로그인 2단계 요청 userId={}", user.getId());
@@ -160,10 +164,11 @@ public class AuthService {
 		Long userId = twoFactorService.completeChallenge(challenge, code);
 		User user = userService.findById(userId);
 		if (user.getStatus() != UserStatus.ACTIVE) {
-			throw new ApiException(user.getStatus() == UserStatus.PENDING ? ErrorCode.ACCOUNT_PENDING : ErrorCode.ACCOUNT_DISABLED);
-		}
-		if (user.accessEndedOn(LocalDate.now(clock.withZone(UserService.SEOUL)))) {
-			throw new ApiException(ErrorCode.ACCESS_ENDED);
+			throw new ApiException(switch (user.getStatus()) {
+				case PENDING -> ErrorCode.ACCOUNT_PENDING;
+				case DORMANT -> ErrorCode.ACCOUNT_DORMANT;
+				default -> ErrorCode.ACCOUNT_DISABLED;
+			});
 		}
 		return issue(user);
 	}
@@ -202,7 +207,7 @@ public class AuthService {
 		LoginSession current = loginSessionService.find(rawRefreshToken)
 				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
 		AuthInfo user = userService.findAuthInfo(current.userId())
-				.filter(info -> info.status() == UserStatus.ACTIVE && !info.accessEnded())
+				.filter(info -> info.status() == UserStatus.ACTIVE)
 				.orElseThrow(() -> new ApiException(ErrorCode.TOKEN_INVALID));
 		IssuedRefreshToken next = loginSessionService.rotate(rawRefreshToken);
 		String accessToken = jwtProvider.createAccessToken(user.id(), next.id());

@@ -22,7 +22,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		- `CREDIT_LOW`: 크레딧이 곧 소진됨
 		- `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
 		- `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
-		- `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(14일, 3일 전. 대상 사용자의 알림으로도 표시)""")
+		- `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)""")
 public enum EventType {
 
 	/** 자리가 없어 거절됨 */

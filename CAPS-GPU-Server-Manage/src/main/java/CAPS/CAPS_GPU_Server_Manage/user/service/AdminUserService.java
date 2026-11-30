@@ -51,6 +51,7 @@ public class AdminUserService {
 	private final PasswordEncoder passwordEncoder;
 	private final RosterService rosterService;
 	private final Clock clock;
+	private final AccountStatusService accountStatusService;
 	private final SecureRandom secureRandom = new SecureRandom();
 
 	/** 사용자 목록. 승인 대기 계정이 맨 위에 오고 그다음은 최근 가입순이다. */
@@ -91,7 +92,7 @@ public class AdminUserService {
 		UserStatus status = request.getStatus();
 		Role role = request.getRole();
 		if (status == UserStatus.PENDING) {
-			throw new ApiException(ErrorCode.VALIDATION_FAILED, "상태는 ACTIVE 또는 DISABLED로만 바꿀 수 있습니다.");
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "상태는 ACTIVE, DISABLED, DORMANT로만 바꿀 수 있습니다.");
 		}
 		if (status != null && user.isPending()) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "승인 대기 계정은 승인하거나 삭제해 주세요.");
@@ -100,11 +101,6 @@ public class AdminUserService {
 		boolean changesStatus = status != null && status != user.getStatus();
 		if (adminId.equals(userId) && (changesRole || changesStatus)) {
 			throw new ApiException(ErrorCode.FORBIDDEN, "자기 계정의 역할과 상태는 바꿀 수 없습니다.");
-		}
-		// 관리자가 자기 계정의 이용 기한을 지난 날로 정하면 스스로 막혀 관리자가 없어질 수 있다
-		if (adminId.equals(userId) && request.changesAccessUntil() && request.getAccessUntil() != null
-				&& request.getAccessUntil().isBefore(java.time.LocalDate.now(clock.withZone(UserService.SEOUL)))) {
-			throw new ApiException(ErrorCode.FORBIDDEN, "자기 계정의 이용 기한을 지난 날로 정할 수 없습니다.");
 		}
 		// 없는 연구실이면 아무것도 바꾸지 않고 404 예외를 던진다
 		Lab lab = request.changesLab() && request.getLabId() != null ? labService.getById(request.getLabId()) : null;
@@ -125,20 +121,24 @@ public class AdminUserService {
 			changed.add("lab");
 		}
 		if (changesStatus) {
-			user.changeStatus(status);
+			if (status == UserStatus.DORMANT) {
+				String reason = request.getDormantReason() == null || request.getDormantReason().isBlank() ? "관리자 지정"
+						: request.getDormantReason().strip();
+				accountStatusService.makeDormant(user, reason);
+			} else if (status == UserStatus.ACTIVE) {
+				accountStatusService.activate(user);
+			} else {
+				user.changeStatus(status);
+			}
 			changed.add("status");
-		}
-		if (request.changesAccessUntil() && !Objects.equals(request.getAccessUntil(), user.getAccessUntil())) {
-			user.changeAccessUntil(request.getAccessUntil());
-			changed.add("accessUntil");
 		}
 		if (status == UserStatus.DISABLED) {
 			// 비활성화한 계정의 로그인 세션을 모두 삭제한다. 실행 중인 인스턴스는 그대로 둔다
 			loginSessionService.revokeOthers(userId, null);
 		}
 		if (!changed.isEmpty()) {
-			log.info("사용자 정보 변경 userId={} changed={} role={} labId={} status={} accessUntil={} adminId={}", userId, changed,
-					user.getRole(), idOf(user.getLab()), user.getStatus(), user.getAccessUntil(), adminId);
+			log.info("사용자 정보 변경 userId={} changed={} role={} labId={} status={} adminId={}", userId, changed,
+					user.getRole(), idOf(user.getLab()), user.getStatus(), adminId);
 		}
 		return AdminUserResponse.of(user,
 				userRepository.countActiveInstancesByUser(List.of(userId)).getOrDefault(userId, 0L).intValue());
