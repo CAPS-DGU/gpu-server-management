@@ -75,6 +75,9 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 	private CAPS.CAPS_GPU_Server_Manage.outage.service.OutageService outageService;
 
 	@Autowired
+	private CAPS.CAPS_GPU_Server_Manage.privilege.service.AllowanceService allowanceService;
+
+	@Autowired
 	private InstanceService instanceService;
 
 	@Autowired
@@ -351,7 +354,8 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 		// 강제를 켠 설정으로 만든 서비스. 설정값은 애플리케이션이 시작될 때 정해지므로 테스트에서는 이렇게 바꿔서 확인한다
 		AppProperties enforcing = mock(AppProperties.class);
 		when(enforcing.credit()).thenReturn(new AppProperties.Credit(true));
-		CreditService strict = new CreditService(creditTransactionRepository, userService, enforcing, clock, outageService);
+		CreditService strict = new CreditService(creditTransactionRepository, userService, enforcing, clock, outageService,
+				allowanceService);
 
 		// 잔액 0: 거절
 		assertThatThrownBy(() -> strict.requireCredit(userRepository.findById(user).orElseThrow()))

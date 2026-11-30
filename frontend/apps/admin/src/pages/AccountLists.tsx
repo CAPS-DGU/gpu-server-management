@@ -3,7 +3,7 @@
 // situation: the situation is only the name written on the list. Every list is checked (preview) before it is applied,
 // and every applied list is kept in the history ("when did we deactivate the 2026 graduates?").
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileSpreadsheet, History } from 'lucide-react';
 import {
@@ -30,11 +30,12 @@ import {
   type Role,
 } from '@caps/shared';
 import { useAction } from '../action';
+import { usePrivileges } from './Privileges';
 import { detectListColumns, downloadTemplate, listRows, type Columns } from '../account-file';
-import { parseDelimited, readRosterFile, type Sheet } from '../roster-file';
+import { parseDelimited, readSheetFile, type Sheet } from '../sheet-file';
 
-type Op = Exclude<BatchOperation, 'PRIVILEGE'>;
-const OPS: Op[] = ['CREATE', 'DORMANT', 'ACTIVATE'];
+type Op = BatchOperation;
+const OPS: Op[] = ['CREATE', 'DORMANT', 'ACTIVATE', 'PRIVILEGE'];
 
 const useBatches = () => useQuery({ queryKey: ['account-batches'], queryFn: () => api.get<BatchResponse[]>('/api/v1/admin/account-batches') });
 
@@ -47,7 +48,7 @@ export function AccountListsPage() {
     <>
       <PageHeader
         title={t('Account lists')}
-        description={t('Work from the department’s Excel lists: create accounts for freshmen, make graduates and students on leave dormant, and reactivate those who return. Each list is checked before anything changes, and everything applied is kept below.')}
+        description={t('Work from the department’s Excel lists: create accounts for freshmen, make graduates and students on leave dormant, reactivate those who return, and give a class or project its monthly credits. Each list is checked before anything changes, and everything applied is kept below.')}
       />
       <div className="tabs" role="tablist" aria-label={t('What to do')}>
         {OPS.map((o) => (
@@ -132,6 +133,10 @@ function ListPanel({ op }: { op: Op }) {
   const [preview, setPreview] = useState<BatchPreview | null>(null);
   const [onlySkipped, setOnlySkipped] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [params] = useSearchParams();
+  const privileges = usePrivileges();
+  const [privilegeId, setPrivilegeId] = useState(() => params.get('privilege') ?? '');
+  const privilege = (privileges.data ?? []).find((p) => String(p.id) === privilegeId);
 
   const text = {
     CREATE: {
@@ -152,6 +157,12 @@ function ListPanel({ op }: { op: Op }) {
       chips: [t('Return from leave')],
       template: 'account-list-reactivate.xlsx',
     },
+    PRIVILEGE: {
+      intro: t('For a class or a research project: the people on the list get the privilege’s monthly credits until it ends. Create the privilege first on the Privileges page.'),
+      placeholder: '',
+      chips: [] as string[],
+      template: 'account-list-privilege.xlsx',
+    },
   }[op];
 
   const load = (s: Sheet[], name: string | null) => {
@@ -165,7 +176,7 @@ function ListPanel({ op }: { op: Op }) {
     setFileError(null);
     if (!file) return;
     try {
-      load(await readRosterFile(file), file.name);
+      load(await readSheetFile(file), file.name);
     } catch (e) {
       setFileError(
         e instanceof Error && e.message === 'xls'
@@ -182,13 +193,14 @@ function ListPanel({ op }: { op: Op }) {
 
   const request = () => ({
     operation: op,
-    label: label.trim(),
+    label: op === 'PRIVILEGE' ? privilege?.name ?? '' : label.trim(),
+    privilegeId: op === 'PRIVILEGE' && privilegeId ? Number(privilegeId) : undefined,
     fileName,
     role: op === 'CREATE' ? role : undefined,
     sharedPassword: op === 'CREATE' && passwordMode === 'shared' ? shared : undefined,
     rows: list.map((r) => ({ row: r.row, studentNo: r.studentNo, name: r.name, password: op === 'CREATE' && passwordMode === 'file' ? r.password : null })),
   });
-  const missing = !label.trim() ? t('Give the list a name first.') : list.length === 0 ? t('Choose a file with at least one student ID.') : op === 'CREATE' && passwordMode === 'shared' && !shared ? t('Enter the initial password for everyone.') : null;
+  const missing = op === 'PRIVILEGE' && !privilege ? t('Choose the privilege first.') : op !== 'PRIVILEGE' && !label.trim() ? t('Give the list a name first.') : list.length === 0 ? t('Choose a file with at least one student ID.') : op === 'CREATE' && passwordMode === 'shared' && !shared ? t('Enter the initial password for everyone.') : null;
 
   const check = async () => {
     const res = await run(() => api.post<BatchPreview>('/api/v1/admin/account-batches/preview', request()), t('List checked. Nothing has changed yet.'), []);
@@ -215,7 +227,9 @@ function ListPanel({ op }: { op: Op }) {
       ? fmt.plural(applicable, 'Create {n} account', 'Create {n} accounts')
       : op === 'DORMANT'
         ? fmt.plural(applicable, 'Make {n} account dormant', 'Make {n} accounts dormant')
-        : fmt.plural(applicable, 'Reactivate {n} account', 'Reactivate {n} accounts');
+        : op === 'PRIVILEGE'
+          ? fmt.plural(applicable, 'Give the privilege to {n} person', 'Give the privilege to {n} people')
+          : fmt.plural(applicable, 'Reactivate {n} account', 'Reactivate {n} accounts');
   const notes = [
     t('Fill one person per row under the header. Keep the header row; title rows above it are fine.'),
     t('Student ID: lowercase letters and digits. Name: as in the department’s records (rows whose name differs from the account are skipped).'),
@@ -239,6 +253,17 @@ function ListPanel({ op }: { op: Op }) {
           </button>
         </div>
 
+        {op === 'PRIVILEGE' ? (
+          <Field label={t('Privilege')} htmlFor="al-priv" help={privilege ? t('{credits} credits a month, {until}.', { credits: fmt.credits(privilege.monthlyCredits), until: privilege.endsOn ? t('until {date}', { date: fmt.date(privilege.endsOn) }) : t('until deleted') }) : undefined}>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <select id="al-priv" className="select" style={{ maxWidth: 420 }} value={privilegeId} onChange={(e) => { setPrivilegeId(e.target.value); setPreview(null); }}>
+                <option value="">{t('Choose…')}</option>
+                {(privileges.data ?? []).filter((p) => p.active).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <Link className="btn btn-sm" to="/privileges">{t('Privileges')}</Link>
+            </div>
+          </Field>
+        ) : (
         <div className="grid-2">
           <Field label={t('Name of this list')} htmlFor="al-label" help={t('What it is for. It is kept in the history and, for dormant accounts, shown as the reason.')}>
             <input id="al-label" className="input" maxLength={100} value={label} placeholder={text.placeholder} onChange={(e) => setLabel(e.target.value)} />
@@ -261,6 +286,7 @@ function ListPanel({ op }: { op: Op }) {
             </Field>
           )}
         </div>
+        )}
 
         {op === 'CREATE' && (
           <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>

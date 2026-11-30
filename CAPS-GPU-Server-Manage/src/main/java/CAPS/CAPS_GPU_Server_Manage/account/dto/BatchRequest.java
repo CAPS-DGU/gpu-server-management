@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Size;
 		`label`은 무엇 때문인지를 적는 이름이다(예: 2027 신입생, 2026 전기 졸업, 2027-1 휴학). 기록에 남는다.
 		`CREATE`(계정 만들기)는 `role`(기본 `STUDENT`)과 초기 비밀번호가 필요하다: `sharedPassword`가 있으면 모두 같게, 없으면 줄마다 `password`.
 		초기 비밀번호는 첫 로그인에서 바꿔야 하고 14일 안에 쓰지 않으면 관리자가 다시 정해야 한다. 비밀번호는 기록에 남지 않는다.
+		`PRIVILEGE`(혜택 주기)는 `privilegeId`가 필요하다(관리자의 혜택 화면에서 먼저 만든다).
 		`row`는 파일의 줄 번호(메시지에 씀)이며 생략할 수 있다. 계정 만들기는 한 번에 1,000줄, 그 밖에는 5,000줄까지다.""")
 public record BatchRequest(
 		@NotNull(message = "무엇을 할지 골라 주세요.") BatchOperation operation,

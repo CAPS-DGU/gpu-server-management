@@ -26,11 +26,9 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.security.JwtProvider;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
-import CAPS.CAPS_GPU_Server_Manage.roster.service.RosterService;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.captcha.CaptchaService;
 import CAPS.CAPS_GPU_Server_Manage.twofactor.service.TwoFactorService;
-import CAPS.CAPS_GPU_Server_Manage.roster.domain.Roster;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AuthInfo;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.UserSummary;
@@ -52,7 +50,6 @@ public class AuthService {
 	private final SignupRateLimiter signupRateLimiter;
 	private final PasswordAttemptLimiter passwordAttemptLimiter;
 	private final EventService eventService;
-	private final RosterService rosterService;
 	private final TwoFactorService twoFactorService;
 	private final CaptchaService captchaService;
 	private final StringRedisTemplate redis;
@@ -65,13 +62,12 @@ public class AuthService {
 
 	public AuthService(UserService userService, LoginSessionService loginSessionService,
 			SignupRateLimiter signupRateLimiter, PasswordAttemptLimiter passwordAttemptLimiter,
-			EventService eventService, RosterService rosterService, TwoFactorService twoFactorService, CaptchaService captchaService, StringRedisTemplate redis, AppProperties appProperties, Clock clock, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
+			EventService eventService, TwoFactorService twoFactorService, CaptchaService captchaService, StringRedisTemplate redis, AppProperties appProperties, Clock clock, JwtProvider jwtProvider, PasswordEncoder passwordEncoder) {
 		this.userService = userService;
 		this.loginSessionService = loginSessionService;
 		this.signupRateLimiter = signupRateLimiter;
 		this.passwordAttemptLimiter = passwordAttemptLimiter;
 		this.eventService = eventService;
-		this.rosterService = rosterService;
 		this.twoFactorService = twoFactorService;
 		this.captchaService = captchaService;
 		this.redis = redis;
@@ -99,9 +95,8 @@ public class AuthService {
 		User user = userService.registerPending(request.studentNo(), request.name(), request.password());
 		user.recordConsent(Consent.VERSION, clock.instant());
 		eventService.recordSignupRequested(user.getStudentNo(), user.getName());
-		Optional<Roster> roster = rosterService.approveOnSignup(user);
-		log.info("가입 신청 접수 userId={} roster={}", user.getId(), roster.map(Roster::getId).orElse(null));
-		return SignupResponse.from(user, roster.map(Roster::getName).orElse(null));
+		log.info("가입 신청 접수 userId={}", user.getId());
+		return SignupResponse.from(user);
 	}
 
 	/**

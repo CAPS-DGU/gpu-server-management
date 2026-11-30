@@ -44,6 +44,7 @@ public class CreditLowJob {
 	private final EventService eventService;
 	private final Clock clock;
 	private final OutageService outageService;
+	private final CAPS.CAPS_GPU_Server_Manage.credit.service.CreditService creditService;
 
 	/** 크레딧이 곧 소진되는 사용자 한 명과 판정에 사용한 값 */
 	private record Low(User user, BigDecimal balance, BigDecimal burnRate, BigDecimal hoursLeft) {
@@ -85,8 +86,8 @@ public class CreditLowJob {
 		Map<Long, Low> low = new LinkedHashMap<>();
 		charging.forEach((userId, mine) -> {
 			User user = users.get(userId);
-			BigDecimal balance = CreditMath.estimatedBalance(user.getCreditBalance(),
-					CreditMath.accrued(mine, now, outageService::unbilledSeconds));
+			// 남은 혜택과 잔액을 합해 더 쓸 수 있는 양
+			BigDecimal balance = creditService.estimate(userId, user.getCreditBalance(), now).available();
 			BigDecimal burnRate = CreditMath.burnRate(mine, now, outageService::unbilledSeconds);
 			// 감소 속도가 0이면(요율이 0인 티어뿐이면) 남은 시간이 없다(null). 줄어들지 않으므로 알리지 않는다
 			BigDecimal hoursLeft = CreditMath.hoursLeft(balance, burnRate);

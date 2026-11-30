@@ -11,7 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "일괄 처리 기록. `items`는 기록 하나를 조회할 때만 있다(목록에서는 `null`).")
 public record BatchResponse(Long id, BatchOperation operation, String label, String fileName, int total, int applied,
-		String createdBy, Instant createdAt, List<Item> items) {
+		String createdBy, Instant createdAt, Long privilegeId, List<Item> items) {
 
 	@Schema(name = "BatchItem")
 	public record Item(Integer row, String studentNo, String name, BatchOutcome outcome, Long userId) {
@@ -25,6 +25,6 @@ public record BatchResponse(Long id, BatchOperation operation, String label, Str
 	public static BatchResponse of(AccountBatch batch, boolean withItems) {
 		return new BatchResponse(batch.getId(), batch.getOperation(), batch.getLabel(), batch.getFileName(), batch.getTotal(),
 				batch.getApplied(), batch.getCreatedBy() == null ? null : batch.getCreatedBy().getName(), batch.getCreatedAt(),
-				withItems ? batch.getItems().stream().map(Item::of).toList() : null);
+				batch.getPrivilegeId(), withItems ? batch.getItems().stream().map(Item::of).toList() : null);
 	}
 }

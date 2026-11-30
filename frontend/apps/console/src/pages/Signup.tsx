@@ -45,28 +45,6 @@ export function SignupPage() {
     }
   };
 
-  if (done?.status === 'ACTIVE') {
-    return (
-      <div className="auth">
-        <div className="auth-card">
-          <Brand />
-          <div className="card">
-            <div className="card-body stack" style={{ alignItems: 'center', textAlign: 'center' }}>
-              <CheckCircle2 size={36} color="var(--ok)" aria-hidden="true" />
-              <h1 style={{ fontSize: 20 }}>{t('Your account is ready')}</h1>
-              <p className="muted">
-                {t('{id} is on the list “{list}”, so no approval was needed. Sign in to start.', { id: done.studentNo ?? '', list: done.approvedVia ?? '' })}
-              </p>
-              <Link to="/login" className="btn btn-primary btn-block">
-                {t('Sign in')}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (done) {
     return (
       <div className="auth">
@@ -101,7 +79,7 @@ export function SignupPage() {
           <form className="card-body stack" onSubmit={submit} noValidate>
             <div>
               <h1 style={{ fontSize: 20 }}>{t('Request an account')}</h1>
-              <p className="muted">{t('Accounts are for students and researchers of the department. If your course or lab gave the administrators a list, your account is ready at once; otherwise an administrator approves the request.')}</p>
+              <p className="muted">{t('Accounts are for students and researchers of the department. Freshmen get an account from the department and do not need to request one. Requests are approved by an administrator.')}</p>
             </div>
             {error && <Alert tone="danger">{error}</Alert>}
             <Field label={t('Student ID')} htmlFor="su-id" error={show('studentNo')} help={t('Lowercase letters and digits. It becomes your SSH user name.')}>

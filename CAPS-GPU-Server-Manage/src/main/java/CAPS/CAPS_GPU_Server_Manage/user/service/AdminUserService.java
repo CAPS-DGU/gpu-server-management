@@ -25,7 +25,6 @@ import CAPS.CAPS_GPU_Server_Manage.lab.service.LabService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.TemporaryPassword;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
-import CAPS.CAPS_GPU_Server_Manage.roster.service.RosterService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.AdminUserResponse;
 import CAPS.CAPS_GPU_Server_Manage.user.dto.ApproveUserRequest;
@@ -49,7 +48,6 @@ public class AdminUserService {
 	private final LabService labService;
 	private final LoginSessionService loginSessionService;
 	private final PasswordEncoder passwordEncoder;
-	private final RosterService rosterService;
 	private final Clock clock;
 	private final AccountStatusService accountStatusService;
 	private final SecureRandom secureRandom = new SecureRandom();
@@ -60,9 +58,8 @@ public class AdminUserService {
 		Page<User> users = userRepository.search(condition, pageable);
 		Map<Long, Long> activeInstances = userRepository
 				.countActiveInstancesByUser(users.getContent().stream().map(User::getId).toList());
-		Map<Long, AdminUserResponse.RosterHint> hints = rosterService.hintsFor(users.getContent());
 		return PageResponse.from(users.map(user -> AdminUserResponse.of(user,
-				activeInstances.getOrDefault(user.getId(), 0L).intValue(), hints.get(user.getId()))));
+				activeInstances.getOrDefault(user.getId(), 0L).intValue())));
 	}
 
 	/** 가입 신청을 승인한다. 역할과 소속을 함께 지정할 수 있다. adminId는 승인한 관리자다. */

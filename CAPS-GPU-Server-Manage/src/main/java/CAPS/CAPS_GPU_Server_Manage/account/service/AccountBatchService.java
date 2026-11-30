@@ -28,6 +28,8 @@ import CAPS.CAPS_GPU_Server_Manage.account.repository.AccountBatchRepository;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.request.TextRules;
+import CAPS.CAPS_GPU_Server_Manage.privilege.domain.Privilege;
+import CAPS.CAPS_GPU_Server_Manage.privilege.service.PrivilegeService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.PasswordPolicy;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
@@ -57,6 +59,7 @@ public class AccountBatchService {
 	private final UserRepository userRepository;
 	private final AccountBatchRepository batchRepository;
 	private final AccountStatusService accountStatusService;
+	private final PrivilegeService privilegeService;
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
 
@@ -80,7 +83,9 @@ public class AccountBatchService {
 		User admin = userRepository.getReferenceById(adminId);
 		Instant now = clock.instant();
 		String label = request.label().strip();
-		AccountBatch batch = AccountBatch.of(request.operation(), label, blankToNull(request.fileName()), admin);
+		Privilege privilege = request.operation() == BatchOperation.PRIVILEGE ? privilegeService.find(request.privilegeId()) : null;
+		AccountBatch batch = AccountBatch.of(request.operation(), label, blankToNull(request.fileName()), admin,
+				privilege == null ? null : privilege.getId());
 		// 모두 같은 초기 비밀번호면 한 번만 계산한다(BCrypt는 한 번에 수십 ms)
 		String sharedHash = request.operation() == BatchOperation.CREATE && hasText(request.sharedPassword())
 				&& rows.stream().anyMatch(e -> e.outcome() == BatchOutcome.CREATED)
@@ -95,6 +100,7 @@ public class AccountBatchService {
 				}
 				case MADE_DORMANT -> accountStatusService.makeDormant(user, label);
 				case ACTIVATED -> accountStatusService.activate(user);
+				case PRIVILEGED -> privilege.add(user);
 				default -> {
 				}
 			}
@@ -119,9 +125,15 @@ public class AccountBatchService {
 
 	List<Evaluated> evaluate(BatchRequest request) {
 		BatchOperation op = request.operation();
+		Privilege privilege = null;
 		if (op == BatchOperation.PRIVILEGE) {
-			throw new ApiException(ErrorCode.VALIDATION_FAILED, "혜택 주기는 아직 준비 중입니다.");
+			if (request.privilegeId() == null) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "어느 혜택을 줄지 골라 주세요.");
+			}
+			privilege = privilegeService.find(request.privilegeId());
 		}
+		Set<Long> members = privilege == null ? Set.of()
+				: privilege.getMembers().stream().map(User::getId).collect(Collectors.toSet());
 		if (op == BatchOperation.CREATE) {
 			if (request.rows().size() > BatchRequest.MAX_CREATE) {
 				throw new ApiException(ErrorCode.VALIDATION_FAILED, "계정 만들기는 한 번에 1,000줄까지 할 수 있습니다.");
@@ -153,7 +165,7 @@ public class AccountBatchService {
 					case CREATE -> create(request, row, name, user);
 					case DORMANT -> dormant(name, user);
 					case ACTIVATE -> activate(name, user);
-					default -> throw new IllegalStateException();
+					case PRIVILEGE -> privilege(name, user, members);
 				};
 			}
 			out.add(new Evaluated(row, id.length() > 20 ? id.substring(0, 20) : id, name, outcome, user));
@@ -203,6 +215,17 @@ public class AccountBatchService {
 			return BatchOutcome.ALREADY;
 		}
 		return user.getStatus() == UserStatus.DORMANT ? BatchOutcome.ACTIVATED : BatchOutcome.NOT_DORMANT;
+	}
+
+	private static BatchOutcome privilege(String name, User user, Set<Long> members) {
+		BatchOutcome mismatch = match(name, user);
+		if (mismatch != null) {
+			return mismatch;
+		}
+		if (members.contains(user.getId())) {
+			return BatchOutcome.ALREADY;
+		}
+		return user.getStatus() == UserStatus.ACTIVE ? BatchOutcome.PRIVILEGED : BatchOutcome.NOT_ACTIVE;
 	}
 
 	/** 없는 학번이면 UNKNOWN, 이름이 있는데 다르면 NAME_MISMATCH, 맞으면 null */
