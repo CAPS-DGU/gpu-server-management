@@ -157,6 +157,9 @@ jobs:
             echo
             echo "묶음에는 HAMi-core \`libvgpu.so\`(커밋 f01e9f23, 릴리스 hami-core-f01e9f23과 같은 파일, Apache-2.0: HAMi-core-LICENSE, HAMi-core-NOTICE)가 들어 있습니다."
           } > notes.md
-          gh release create "$VERSION" --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+          # v1.2.3-rc.1 같은 시험판은 pre-release로 만들어 최신 릴리스가 되지 않게 한다
+          pre=""
+          case "$VERSION" in *-*) pre="--prerelease" ;; esac
+          gh release create "$VERSION" --repo "${{ github.repository }}" --target "${{ github.sha }}" $pre \
             --title "$VERSION" --notes-file notes.md \
             out/runner/tfx-runner-*.tar.gz out/runner/tfx-runner-*.sha256
