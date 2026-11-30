@@ -20,8 +20,8 @@ public record GpuCard(Long id, NodeRef node, int deviceIndex, GpuModelRef model,
 		BigDecimal usedPct, long freeMib, long leftoverMib, boolean accepting, String unavailableReason,
 		List<GpuSlice> slices, List<OptionRoom> options) {
 
-	@Schema(description = "이 카드에 놓을 수 있는 선택지 하나. `room`은 지금 이 카드에 더 놓을 수 있는 수다.")
-	public record OptionRoom(Long id, String name, TierColor color, TierKind kind, int room) {
+	@Schema(description = "이 카드에 놓을 수 있는 선택지 하나. `room`은 지금 이 카드에 더 놓을 수 있는 수다(카드 여러 장 선택지는 이 카드가 그중 한 장이 될 수 있는지).")
+	public record OptionRoom(Long id, String name, TierColor color, TierKind kind, int cardCount, int room) {
 	}
 
 	public static GpuCard of(CardUse card, NodeRef node, long leftoverMib, List<OptionRoom> options) {

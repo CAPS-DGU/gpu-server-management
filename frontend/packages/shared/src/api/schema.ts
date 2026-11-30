@@ -3196,7 +3196,7 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        /** @description 이 카드에 놓을 수 있는 선택지 하나. `room`은 지금 이 카드에 더 놓을 수 있는 수다. */
+        /** @description 이 카드에 놓을 수 있는 선택지 하나. `room`은 지금 이 카드에 더 놓을 수 있는 수다(카드 여러 장 선택지는 이 카드가 그중 한 장이 될 수 있는지). */
         OptionRoom: {
             /** Format: int64 */
             id?: number;
@@ -3209,6 +3209,8 @@ export interface components {
              * @enum {string}
              */
             kind?: "SLICE" | "WHOLE";
+            /** Format: int32 */
+            cardCount?: number;
             /** Format: int32 */
             room?: number;
         };

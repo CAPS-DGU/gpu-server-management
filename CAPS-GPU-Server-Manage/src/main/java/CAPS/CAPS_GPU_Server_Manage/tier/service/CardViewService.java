@@ -36,7 +36,7 @@ public class CardViewService {
 		long leftover = !card.empty() && !wholeTaken && card.freeMib() > 0 && card.freeMib() < smallest ? card.freeMib() : 0;
 		List<GpuCard.OptionRoom> rooms = mine.stream()
 				.map(option -> new GpuCard.OptionRoom(option.getId(), option.getName(), option.getColor(), option.getKind(),
-						card.room(option, bands.get(option.getId()))))
+						option.getCardCount(), card.room(option, bands.get(option.getId()))))
 				.toList();
 		return GpuCard.of(card, NodeRef.of(card.gpu().getNode(), card.nodeOnline()), leftover, rooms);
 	}

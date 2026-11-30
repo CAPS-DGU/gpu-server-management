@@ -122,14 +122,10 @@ func (m *Manager) Attach(ctx context.Context, name string, sizeGB, uid, gid int,
 			return fmt.Errorf("grow home %s: %w", name, err)
 		}
 	}
-	// Direct I/O: the loop device writes straight to the SMB file instead of
-	// through its page cache. Measured on gpu1 it is faster (line rate) and
-	// avoids the CIFS cache invalidation errors seen right after a detach.
-	out, err := m.Run(ctx, "losetup", "--find", "--show", "--direct-io=on", img)
+	loop, err := m.attachLoop(ctx, img)
 	if err != nil {
 		return err
 	}
-	loop := strings.TrimSpace(string(out))
 	if err := os.MkdirAll(mountpoint, 0o700); err != nil {
 		m.Run(context.WithoutCancel(ctx), "losetup", "-d", loop)
 		return err
@@ -139,6 +135,29 @@ func (m *Manager) Attach(ctx context.Context, name string, sizeGB, uid, gid int,
 		return fmt.Errorf("mount home %s: %w", name, err)
 	}
 	return nil
+}
+
+// attachLoop puts the image on a loop device. Direct I/O first: the loop
+// device writes straight to the SMB file instead of through its page cache;
+// measured on gpu1 (kernel 6.8) it is faster (line rate) and avoids the CIFS
+// cache invalidation errors seen right after a detach. Older kernels' CIFS
+// client (5.15 on the A6000 server) fails every direct read, so the first block
+// is read back and, if that fails, the image is attached with buffered I/O.
+func (m *Manager) attachLoop(ctx context.Context, img string) (string, error) {
+	out, err := m.Run(ctx, "losetup", "--find", "--show", "--direct-io=on", img)
+	if err != nil {
+		return "", err
+	}
+	loop := strings.TrimSpace(string(out))
+	if _, err := m.Run(ctx, "dd", "if="+loop, "of=/dev/null", "bs=4096", "count=1", "status=none"); err == nil {
+		return loop, nil
+	}
+	m.Run(context.WithoutCancel(ctx), "losetup", "-d", loop)
+	out, err = m.Run(ctx, "losetup", "--find", "--show", "--direct-io=off", img)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 func errWithOut(err error, out []byte) error {
