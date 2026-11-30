@@ -86,12 +86,16 @@ app:
       # 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생 / 그 밖의 역할
       student: 1
       default: 3
+    # 서버의 보고가 이만큼 끊긴 인스턴스는 "연락 끊김"으로 표시하고 동시 인스턴스 수에 세지 않는다
+    lost-after: 10m
   tier:
     # 카드를 나눈 자리의 필요량 합계가 풀에 들어가는지 검사할 때 자리마다 적용하는 허용치(MiB). 메모리 부족을 막으려고 작게 둔다
     smaller-tolerance-mib: 1
   node:
     # 장비의 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다
     offline-seconds: 30
+    # 백엔드가 시작한 뒤 이 시간 동안은 끊김을 판정하지 않는다(runner들이 다시 연결하는 시간)
+    startup-grace: 40s
   runner:
     # Runner가 이 시간(초) 안에 가져가지 않은 인스턴스 요청은 시작 실패(RUNNER_TIMEOUT)로 처리한다
     request-timeout-seconds: 120

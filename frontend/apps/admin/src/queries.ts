@@ -9,6 +9,7 @@ import {
   type AdminUser,
   type GpuCard,
   type Home,
+  type Incident,
   type ImageResponse,
   type Lab,
   type Notice,
@@ -56,3 +57,11 @@ export function useInvalidate() {
 }
 
 export const useNotices = () => useQuery({ queryKey: ['notices'], queryFn: () => api.get<Notice[]>('/api/v1/admin/notices'), refetchInterval: 30000 });
+
+/** Server outages and backend restarts. attention: unacknowledged or ongoing only (the overview) */
+export const useIncidents = (attention: boolean) =>
+  useQuery({
+    queryKey: ['incidents', attention],
+    queryFn: () => api.get<Incident[]>('/api/v1/admin/incidents', { attention }),
+    refetchInterval: 15000,
+  });

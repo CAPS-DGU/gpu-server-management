@@ -75,8 +75,11 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 		}
 	}
 
-	/** 인스턴스 제한 */
-	public record Instance(@NotNull @Valid MaxActive maxActive) {
+	/**
+	 * 인스턴스 제한. 서버의 보고가 lostAfter보다 오래 끊긴 활성 인스턴스는 "연락 끊김(lost)"으로 표시하고,
+	 * 사용자의 동시 인스턴스 수에 세지 않는다(그동안 과금도 하지 않는다). 상태는 바꾸지 않으며, 서버가 돌아오면 runner가 실제 상태를 알린다.
+	 */
+	public record Instance(@NotNull @Valid MaxActive maxActive, @DefaultValue("10m") Duration lostAfter) {
 
 		/** 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생과 그 밖의 역할이 다르다. */
 		public record MaxActive(@Min(1) int student, @Name("default") @Min(1) int defaultLimit) {
@@ -94,8 +97,12 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	public record Tier(@Min(0) int smallerToleranceMib) {
 	}
 
-	/** 장비. 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다. */
-	public record Node(@Min(1) int offlineSeconds) {
+	/**
+	 * 장비. 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다.
+	 * 백엔드가 시작한 뒤 startupGrace 동안은 끊김을 판정하지 않는다(그동안 runner들이 다시 연결한다). 백엔드가 멈춰 있던 시간은
+	 * 다시 온 첫 보고가 BACKEND_RESTART 끊김으로 남긴다.
+	 */
+	public record Node(@Min(1) int offlineSeconds, @DefaultValue("40s") Duration startupGrace) {
 	}
 
 	/**

@@ -2,6 +2,7 @@ package CAPS.CAPS_GPU_Server_Manage.event.repository;
 
 import static CAPS.CAPS_GPU_Server_Manage.event.domain.QEvent.event;
 import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
+import static CAPS.CAPS_GPU_Server_Manage.node.domain.QGpu.gpu;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QNode.node;
 import static CAPS.CAPS_GPU_Server_Manage.user.domain.QUser.user;
 
@@ -123,14 +124,16 @@ public class EventRepositoryImpl implements EventRepositoryCustom {
 	@Override
 	public List<ChargingUser> findCharging() {
 		return queryFactory
-				.select(user, instance.creditPerHour, instance.startedAt)
+				.select(user, instance.creditPerHour, instance.startedAt, node.id)
 				.from(instance)
 				.join(instance.user, user)
+				.leftJoin(instance.gpu, gpu)
+				.leftJoin(gpu.node, node)
 				.where(instance.startedAt.isNotNull(), instance.endedAt.isNull())
 				.fetch()
 				.stream()
 				.map(row -> new ChargingUser(row.get(user),
-						new Charging(row.get(instance.creditPerHour), row.get(instance.startedAt))))
+						new Charging(row.get(instance.creditPerHour), row.get(instance.startedAt), row.get(node.id))))
 				.toList();
 	}
 

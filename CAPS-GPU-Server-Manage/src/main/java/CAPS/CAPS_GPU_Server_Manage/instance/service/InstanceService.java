@@ -91,7 +91,7 @@ public class InstanceService {
 		Image image = imageOf(request.imageId());
 
 		int limit = properties.instance().maxActive().forRole(user.getRole());
-		if (instanceRepository.countActiveByUserId(userId) >= limit) {
+		if (instanceRepository.countActiveByUserId(userId, clock.instant().minus(properties.instance().lostAfter())) >= limit) {
 			throw new ApiException(ErrorCode.INSTANCE_LIMIT_EXCEEDED,
 					"동시에 실행할 수 있는 인스턴스는 %d개까지입니다. 먼저 다른 인스턴스를 종료해 주세요.".formatted(limit));
 		}

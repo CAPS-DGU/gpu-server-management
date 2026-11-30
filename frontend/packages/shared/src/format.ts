@@ -73,6 +73,12 @@ export function duration(fromIso: string | null | undefined, toIso?: string | nu
   return t('{s}s', { s });
 }
 
+/** A length of time given in seconds: "10h 40m", "42s". */
+export function seconds(total: number | null | undefined): string {
+  if (total === null || total === undefined) return '—';
+  return duration(new Date(0).toISOString(), new Date(Math.max(0, total) * 1000).toISOString());
+}
+
 /** "1 credit/hour", "2.5 credits/hour". */
 export function creditsPerHour(value: number | null | undefined, short = false): string {
   if (value === null || value === undefined) return '—';

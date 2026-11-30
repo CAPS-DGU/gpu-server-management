@@ -35,6 +35,7 @@ import CAPS.CAPS_GPU_Server_Manage.node.dto.CardSnapshot;
 import CAPS.CAPS_GPU_Server_Manage.node.repository.GpuModelRepository;
 import CAPS.CAPS_GPU_Server_Manage.node.repository.GpuRepository;
 import CAPS.CAPS_GPU_Server_Manage.node.repository.NodeRepository;
+import CAPS.CAPS_GPU_Server_Manage.outage.service.OutageService;
 import CAPS.CAPS_GPU_Server_Manage.node.service.NodeService;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.CalibrationReport;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.ConnectReply;
@@ -77,6 +78,7 @@ public class RunnerReportService {
 	private final NodeService nodeService;
 	private final EventService eventService;
 	private final HomeService homeService;
+	private final OutageService outageService;
 	private final AppProperties properties;
 	private final ObjectMapper objectMapper;
 	private final Clock clock;
@@ -312,6 +314,10 @@ public class RunnerReportService {
 		return new ApiException(ErrorCode.NOT_FOUND, "인스턴스를 찾을 수 없습니다.");
 	}
 
+	private static ApiException noNode() {
+		return new ApiException(ErrorCode.NOT_FOUND, "장비를 찾을 수 없습니다.");
+	}
+
 	// ── 하트비트 ──
 
 	/**
@@ -330,7 +336,10 @@ public class RunnerReportService {
 			if (!beat.reachable()) {
 				continue;
 			}
-			nodeRepository.touchHeartbeat(runner.nodeId(), now);
+			Node node = nodeRepository.findById(runner.nodeId()).orElseThrow(RunnerReportService::noNode);
+			// 끊김을 닫거나 남기는 판정은 이번 보고를 반영하기 전의 값(마지막 보고 시각, runner 시작, 부팅 시각)으로 한다
+			outageService.heartbeat(node, beat.runnerStartedAt(), beat.bootedAt(), now);
+			node.heartbeat(now, beat.runnerStartedAt(), beat.bootedAt());
 			if (beat.cards() != null && !beat.cards().isEmpty()) {
 				Map<Integer, Gpu> byIndex = gpuRepository.findAllWithNodeAndModel(runner.nodeId()).stream()
 						.collect(Collectors.toMap(Gpu::getDeviceIndex, Function.identity()));

@@ -408,3 +408,12 @@ main.content:focus { outline: none; }
   .chart-table { display: none; }
   tr { break-inside: avoid; }
 }
+
+/* Outage summaries on the admin overview */
+.incident-lines {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.incident-lines li + li {
+  margin-top: 2px;
+}

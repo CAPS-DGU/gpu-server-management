@@ -39,7 +39,9 @@ import tools.jackson.databind.ObjectMapper;
 		// 서비스 상태를 담아 두지 않는다(시험은 공지와 장비를 바꾸고 바로 읽는다)
 		"app.status.cache-seconds=0",
 		// 리프레시 토큰 재사용 허용 시간은 RefreshReuseWindowIntegrationTest에서만 켠다(다른 테스트는 재사용 즉시 차단을 시험한다)
-		"app.auth.refresh-reuse-window=0s" })
+		"app.auth.refresh-reuse-window=0s",
+		// 시험은 장비의 보고 시각을 직접 바꾸고 바로 감시를 돌린다
+		"app.node.startup-grace=0s" })
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class IntegrationTestSupport {

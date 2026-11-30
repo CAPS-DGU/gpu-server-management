@@ -60,3 +60,5 @@ export type ServiceStatus = S['ServiceStatus'];
 export type Notice = S['NoticeResponse'];
 export type NoticeKind = S['NoticeKind'];
 export type NoticeStage = S['NoticeStage'];
+export type Incident = S['IncidentResponse'];
+export type OutageCause = S['OutageCause'];

@@ -198,6 +198,46 @@ export interface paths {
         patch: operations["adminUpdateImage"];
         trace?: never;
     };
+    "/api/v1/admin/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 끊김 기록
+         * @description `attention=true`면 확인하지 않았거나 진행 중인 것만. 아니면 최근 것. 시작이 늦은 것부터.
+         */
+        get: operations["adminListIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/incidents/{incidentId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 확인 표시
+         * @description 관리자 개요의 맨 위에서 내린다. 진행 중인 서버 끊김은 끝날 때까지 계속 보인다.
+         */
+        post: operations["adminAcknowledgeIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/instances": {
         parameters: {
             query?: never;
@@ -1641,6 +1681,7 @@ export interface components {
          * @description 관리자 API의 인스턴스 응답. 소유자(`user`)와 인스턴스가 배치된 장비(`node`), 카드(`gpu`)를 포함한다.
          *     `node`, `gpu`, `vramLimitMib`(GPU 메모리 제한값)는 배치 전에는 `null`이다. `computeLimitPct`(연산 상한)는 배치 전이거나 연산 제한을 끈 티어면 `null`이다.
          *     `endMessage`는 종료 사유의 상세다. `gpuMemory`는 Runner가 잰 GPU 메모리 사용량이며 보고된 적이 없으면 `null`이다.
+         *     `lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스인지다(끝났거나 배치 전이면 `null`). `unbilledSeconds`는 보고가 끊겨 과금하지 않은 시간(초, 정산 후)이다.
          */
         AdminInstanceRow: {
             /** Format: int64 */
@@ -1659,6 +1700,9 @@ export interface components {
             /** Format: int32 */
             computeLimitPct?: number;
             gpuMemory?: components["schemas"]["GpuMemoryUsage"];
+            lost?: boolean;
+            /** Format: int64 */
+            unbilledSeconds?: number;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -2244,6 +2288,51 @@ export interface components {
             libraries?: string;
             isDefault?: boolean;
         };
+        IncidentInstance: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            sshUsername?: string;
+            user?: components["schemas"]["IncidentOwner"];
+            status?: components["schemas"]["InstanceStatus"];
+            survived?: boolean;
+        };
+        /**
+         * @description `SERVER`: GPU 서버의 보고 끊김, `BACKEND`: 백엔드가 멈춰 있던 시간
+         * @enum {string}
+         */
+        IncidentKind: "SERVER" | "BACKEND";
+        IncidentOwner: {
+            /** Format: int64 */
+            id?: number;
+            studentNo?: string;
+            name?: string;
+        };
+        /**
+         * @description 사용자가 서비스를 쓸 수 없었던 일 하나. `kind`가 `SERVER`면 GPU 서버 한 대의 보고 끊김, `BACKEND`면 백엔드가 멈춰 있던 시간(배포, 재시작, 장애)이다.
+         *     `id`는 `server-<번호>` 또는 `backend-<번호>`다. `endedAt`이 `null`이면 진행 중이다. `cause`는 끝날 때 정해지며 진행 중이면 `null`이다.
+         *     `alsoSilent`는 같은 때(1분 안)에 보고가 끊긴 다른 서버의 이름이다(여럿이면 공용 연결 문제일 가능성이 크다).
+         *     `instances`는 끊길 때 그 서버에 있던 인스턴스이고, `survived`는 서버가 돌아온 뒤에도 계속 실행됐는지다(진행 중이면 `null`).
+         *     `chargingPaused`는 그동안 과금하지 않았는지, `cleanShutdown`은 백엔드가 정상 종료한 뒤의 재시작인지다(`BACKEND`만).
+         */
+        IncidentResponse: {
+            id?: string;
+            kind?: components["schemas"]["IncidentKind"];
+            node?: components["schemas"]["NodeRef"];
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            durationSeconds?: number;
+            cause?: components["schemas"]["OutageCause"];
+            alsoSilent?: string[];
+            instances?: components["schemas"]["IncidentInstance"][];
+            chargingPaused?: boolean;
+            cleanShutdown?: boolean;
+            /** Format: date-time */
+            acknowledgedAt?: string;
+        };
         /**
          * @description 실행 중인 인스턴스에 접속하는 방법. `sshCommand`는 접속 명령, `sshConfig`는 `~/.ssh/config`에 추가할 설정 예시, `scpExample`은 파일 복사 명령 예시다.
          *     `jupyterUrl`은 노트북 프록시에서 이 인스턴스의 JupyterLab 주소, `tensorboardUrl`은 그 안의 TensorBoard 주소(`proxy/6006/`)다.
@@ -2265,6 +2354,7 @@ export interface components {
          *     `endMessage`는 관리자에게는 항상 반환한다. 소유자에게는 관리자가 입력한 강제 종료 사유(`ADMIN_STOP`)와 시간 초과 안내(`RUNNER_TIMEOUT`)만 반환하고 그 밖의 사유에서는 `null`이다.
          *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지다(장비 화면의 online과 같은 기준). 배치 전이거나 끝난 인스턴스는 `null`이다.
          *     `false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
+         *     `lost`는 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. `unbilledSeconds`는 보고가 끊겨 과금하지 않은 시간(초)이다.
          */
         InstanceDetail: {
             /** Format: int64 */
@@ -2289,6 +2379,9 @@ export interface components {
             serverResponding?: boolean;
             /** Format: date-time */
             serverLastSeenAt?: string;
+            lost?: boolean;
+            /** Format: int64 */
+            unbilledSeconds?: number;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -2321,6 +2414,7 @@ export interface components {
          *     `endReason`은 종료를 요청하기 전에는 `null`이다. `sshCommand`는 실행 중(`RUNNING`)일 때만 있다.
          *     `startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
          *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
+         *     `lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
          */
         InstanceSummary: {
             /** Format: int64 */
@@ -2335,6 +2429,7 @@ export interface components {
             creditPerHour?: number;
             sshCommand?: string;
             serverResponding?: boolean;
+            lost?: boolean;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -2453,6 +2548,10 @@ export interface components {
             reachable: boolean;
             cards?: components["schemas"]["HeartbeatCard"][];
             instances?: components["schemas"]["HeartbeatInstance"][];
+            /** Format: date-time */
+            runnerStartedAt?: string;
+            /** Format: date-time */
+            bootedAt?: string;
         };
         /** @description 장비에 있는 한 티어의 자리. `total`은 지정한 자리 수(장비의 동시 인스턴스 상한 이내), `used`는 사용 중인 수, `available`은 빈 자리 수다. */
         NodeCapacity: {
@@ -2665,6 +2764,17 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
+        /**
+         * @description 보고 끊김의 원인(추정).
+         *
+         *     - `NETWORK`: 서버와 runner는 계속 실행 중이었고 연결만 끊겼다
+         *     - `RUNNER_RESTART`: runner 프로그램이 다시 시작됐다
+         *     - `REBOOT`: GPU 서버가 다시 시작됐다(꺼졌거나 재부팅)
+         *     - `BACKEND_RESTART`: 백엔드가 멈춰 있었다(배포, 재시작). GPU 서버는 정상이었다
+         *     - `UNKNOWN`: 판단할 값이 없다(예전 runner)
+         * @enum {string}
+         */
+        OutageCause: "NETWORK" | "RUNNER_RESTART" | "REBOOT" | "BACKEND_RESTART" | "UNKNOWN";
         Owner: {
             /** Format: int64 */
             id?: number;
@@ -3975,6 +4085,125 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ImageResponse"];
                 };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminListIncidents: {
+        parameters: {
+            query?: {
+                attention?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentResponse"][];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminAcknowledgeIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incidentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
             400: {

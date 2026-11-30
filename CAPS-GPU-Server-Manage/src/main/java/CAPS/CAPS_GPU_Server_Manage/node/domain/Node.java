@@ -91,6 +91,13 @@ public class Node {
 	@Column(name = "last_heartbeat_at")
 	private Instant lastHeartbeatAt;
 
+	/** 하트비트가 함께 보내는 runner 프로그램의 시작 시각과 서버의 부팅 시각(최근 값). 보고 끊김의 원인을 가리는 데 사용한다 */
+	@Column(name = "runner_started_at")
+	private Instant runnerStartedAt;
+
+	@Column(name = "booted_at")
+	private Instant bootedAt;
+
 	/** 장비별 토큰의 SHA-256(16진수). 원문은 저장하지 않는다. 비어 있으면 다음 연결 보고가 새 토큰을 발급한다 */
 	@Column(name = "token_hash", unique = true, length = 64)
 	private String tokenHash;
@@ -218,6 +225,17 @@ public class Node {
 
 	public void changeMaxInstances(int maxInstances) {
 		this.maxInstances = maxInstances;
+	}
+
+	/** 하트비트를 받았다. runner가 보내지 않은 값(예전 runner)은 그대로 둔다 */
+	public void heartbeat(Instant now, Instant runnerStartedAt, Instant bootedAt) {
+		this.lastHeartbeatAt = now;
+		if (runnerStartedAt != null) {
+			this.runnerStartedAt = runnerStartedAt;
+		}
+		if (bootedAt != null) {
+			this.bootedAt = bootedAt;
+		}
 	}
 
 	/** 마지막 보고가 offlineSeconds초 안에 있었는지. 응답의 online, 운영 시작, 빈 자리 계산이 같은 판정을 사용한다 */

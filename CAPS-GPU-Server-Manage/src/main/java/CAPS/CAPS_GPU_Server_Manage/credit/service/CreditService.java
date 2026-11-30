@@ -2,6 +2,7 @@ package CAPS.CAPS_GPU_Server_Manage.credit.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,6 +22,7 @@ import CAPS.CAPS_GPU_Server_Manage.credit.dto.GrantRequest;
 import CAPS.CAPS_GPU_Server_Manage.credit.dto.GrantResult;
 import CAPS.CAPS_GPU_Server_Manage.credit.repository.CreditTransactionRepository;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
+import CAPS.CAPS_GPU_Server_Manage.outage.service.OutageService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.response.PageResponse;
@@ -48,6 +50,7 @@ public class CreditService {
 	private final UserService userService;
 	private final AppProperties properties;
 	private final Clock clock;
+	private final OutageService outageService;
 
 	/**
 	 * 내 크레딧: 추정 잔액, 정산된 잔액, 감소 속도, 남은 시간. 과금 중인 인스턴스가 지금까지 사용한 크레딧을 빼서 계산한다.
@@ -57,8 +60,9 @@ public class CreditService {
 	public CreditSummary summary(Long userId) {
 		BigDecimal settled = userService.creditBalance(userId);
 		List<Charging> charging = creditTransactionRepository.findChargingByUserId(userId);
-		BigDecimal balance = CreditMath.estimatedBalance(settled, CreditMath.accrued(charging, clock.instant()));
-		BigDecimal burnRate = CreditMath.burnRate(charging);
+		Instant now = clock.instant();
+		BigDecimal balance = CreditMath.estimatedBalance(settled, CreditMath.accrued(charging, now, outageService::unbilledSeconds));
+		BigDecimal burnRate = CreditMath.burnRate(charging, now, outageService::unbilledSeconds);
 		return new CreditSummary(balance, settled, burnRate, CreditMath.hoursLeft(balance, burnRate),
 				properties.credit().enforce());
 	}
@@ -140,7 +144,11 @@ public class CreditService {
 		if (instance.getStartedAt() == null || instance.getEndedAt() == null) {
 			return;
 		}
-		BigDecimal used = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(), instance.getEndedAt());
+		// 장비의 보고가 끊겨 서버를 쓸 수 없던 시간은 과금하지 않는다(정상원 결정, 2026-11-30)
+		long unbilled = outageService.unbilledSeconds(instance.getGpu() == null ? null : instance.getGpu().getNode().getId(),
+				instance.getStartedAt(), instance.getEndedAt());
+		instance.recordUnbilledSeconds(unbilled);
+		BigDecimal used = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(), instance.getEndedAt(), unbilled);
 		// 같은 사용자의 부여나 조정, 다른 인스턴스의 정산과 겹쳐도 잔액 변경이 유실되지 않게, 사용자의 행을 잠그고 수정한다
 		User user = userService.lock(instance.getUser().getId());
 		BigDecimal balanceAfter = userService.addCredit(user, used.negate());
@@ -159,7 +167,7 @@ public class CreditService {
 		}
 		List<Charging> charging = creditTransactionRepository.findChargingByUserId(user.getId());
 		BigDecimal balance = CreditMath.estimatedBalance(user.getCreditBalance(),
-				CreditMath.accrued(charging, clock.instant()));
+				CreditMath.accrued(charging, clock.instant(), outageService::unbilledSeconds));
 		if (balance.signum() <= 0) {
 			throw new ApiException(ErrorCode.INSUFFICIENT_CREDIT);
 		}
