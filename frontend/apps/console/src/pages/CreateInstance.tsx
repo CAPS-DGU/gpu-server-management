@@ -320,6 +320,7 @@ function TierChoice({ tier, selected, onSelect }: { tier: TierCard; selected: bo
       </div>
       <div className="big">{fmt.mib(tier.usableMib)}</div>
       {(tier.gpuModels ?? []).length > 0 && <div className="small muted">{gpuShortName(tier.gpuModels ?? [])}</div>}
+      {tier.runTimeLimitHours && <div className="small muted">{t('Runs up to {h} h at a time', { h: tier.runTimeLimitHours })}</div>}
       <div className="specs">
         <span>{t('GPU memory')}</span>
         <b>{fmt.mib(tier.usableMib)}</b>
