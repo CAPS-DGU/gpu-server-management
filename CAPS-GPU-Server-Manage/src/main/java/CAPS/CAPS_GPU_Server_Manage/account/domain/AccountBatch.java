@@ -45,6 +45,10 @@ public class AccountBatch {
 	@Column(name = "file_name", length = 200)
 	private String fileName;
 
+	/** 혜택 주기였으면 그 혜택(삭제되면 null) */
+	@Column(name = "privilege_id")
+	private Long privilegeId;
+
 	@Column(nullable = false)
 	private int total;
 
@@ -62,8 +66,9 @@ public class AccountBatch {
 	@OrderBy("id")
 	private List<AccountBatchItem> items = new ArrayList<>();
 
-	public static AccountBatch of(BatchOperation operation, String label, String fileName, User createdBy) {
+	public static AccountBatch of(BatchOperation operation, String label, String fileName, User createdBy, Long privilegeId) {
 		AccountBatch batch = new AccountBatch();
+		batch.privilegeId = privilegeId;
 		batch.operation = operation;
 		batch.label = label;
 		batch.fileName = fileName;

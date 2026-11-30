@@ -63,7 +63,7 @@ export function UsagePage() {
     'last-30': t('Last 30 days'),
     custom: t('Custom'),
   };
-  const groupLabel: Record<GroupBy, string> = { lab: t('Lab'), class: t('Class (roster)'), user: t('User'), server: t('GPU server'), size: t('Size') };
+  const groupLabel: Record<GroupBy, string> = { lab: t('Lab'), class: t('Privilege (class, project)'), user: t('User'), server: t('GPU server'), size: t('Size') };
   const chartTitle: Record<GroupBy, string> = {
     lab: t('GPU-hours by lab'),
     class: t('GPU-hours by class'),
@@ -72,7 +72,7 @@ export function UsagePage() {
     size: t('GPU-hours by size'),
   };
   const tableTitle: Record<GroupBy, string> = { lab: t('By lab'), class: t('By class'), user: t('By user'), server: t('By GPU server'), size: t('By size') };
-  const none: Record<GroupBy, string> = { lab: t('No lab'), class: t('Not from a roster'), user: '—', server: t('Not placed'), size: '—' };
+  const none: Record<GroupBy, string> = { lab: t('No lab'), class: t('No privilege'), user: '—', server: t('Not placed'), size: '—' };
 
   const data = report.data;
   const instances = useMemo(() => data?.instances ?? [], [data]);
@@ -105,13 +105,13 @@ export function UsagePage() {
     saveCsv(
       `${fileBase}-instances.csv`,
       toCsv([
-        [t('Instance'), t('Student ID'), t('Name'), t('Lab'), t('Class (roster)'), t('Size'), t('GPU server'), t('Owner lab'), t('Started'), t('Ended'), t('Hours in period'), t('GPU-hours'), t('Credits'), t('Status')],
+        [t('Instance'), t('Student ID'), t('Name'), t('Lab'), t('Privilege'), t('Size'), t('GPU server'), t('Owner lab'), t('Started'), t('Ended'), t('Hours in period'), t('GPU-hours'), t('Credits'), t('Status')],
         ...instances.map((i) => [
           i.sshUsername,
           i.user?.studentNo,
           i.user?.name,
           i.user?.lab?.name ?? '',
-          i.user?.roster?.name ?? '',
+          i.user?.privilege?.name ?? '',
           i.tier?.name,
           i.server?.name ?? '',
           i.serverLab?.name ?? '',
@@ -351,7 +351,7 @@ export function UsagePage() {
               <li>{t('GPU-hours: an instance counts as its share of the card (the GPU memory it takes from the card, including the card’s margin, divided by what the card can hand out) times its hours. A whole card for one hour is one GPU-hour, so different cards add up.')}</li>
               <li>{t('Instance-hours: how long instances ran inside the period, whatever their size.')}</li>
               <li>{t('Credits: each instance’s hourly price times its hours inside the period. Credits are settled when an instance ends, so a running instance shows what it has used so far.')}</li>
-              <li>{t('Class: the sign-up roster that approved the account. Lab: the account’s lab now.')}</li>
+              <li>{t('Privilege: the class or project whose monthly credits the person gets (the largest, if several). Lab: the account’s lab now.')}</li>
               <li>{t('Offline time starts at the server’s last report. Only servers open for instances now are counted as capacity; earlier status changes are not recorded.')}</li>
             </ul>
           </section>

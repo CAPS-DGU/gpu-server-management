@@ -9,8 +9,8 @@ import { InstancesPage } from './pages/Instances';
 import { TiersPage } from './pages/Tiers';
 import { ImagesPage } from './pages/Images';
 import { UsersPage } from './pages/Users';
-import { RostersPage } from './pages/Rosters';
 import { AccountListsPage } from './pages/AccountLists';
+import { PrivilegesPage } from './pages/Privileges';
 import { LabsPage } from './pages/Labs';
 import { CreditsPage } from './pages/Credits';
 import { StoragePage } from './pages/Storage';
@@ -149,7 +149,7 @@ export function App() {
           <Route path="/images" element={<ImagesPage />} />
           <Route path="/users" element={<UsersPage />} />
           <Route path="/account-lists" element={<AccountListsPage />} />
-          <Route path="/rosters" element={<RostersPage />} />
+          <Route path="/privileges" element={<PrivilegesPage />} />
           <Route path="/labs" element={<LabsPage />} />
           <Route path="/credits" element={<CreditsPage />} />
           <Route path="/storage" element={<StoragePage />} />

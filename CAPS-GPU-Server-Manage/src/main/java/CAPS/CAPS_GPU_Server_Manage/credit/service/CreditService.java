@@ -23,6 +23,7 @@ import CAPS.CAPS_GPU_Server_Manage.credit.dto.GrantResult;
 import CAPS.CAPS_GPU_Server_Manage.credit.repository.CreditTransactionRepository;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.outage.service.OutageService;
+import CAPS.CAPS_GPU_Server_Manage.privilege.service.AllowanceService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.response.PageResponse;
@@ -51,6 +52,7 @@ public class CreditService {
 	private final AppProperties properties;
 	private final Clock clock;
 	private final OutageService outageService;
+	private final AllowanceService allowanceService;
 
 	/**
 	 * 내 크레딧: 추정 잔액, 정산된 잔액, 감소 속도, 남은 시간. 과금 중인 인스턴스가 지금까지 사용한 크레딧을 빼서 계산한다.
@@ -59,12 +61,31 @@ public class CreditService {
 	@Transactional(readOnly = true)
 	public CreditSummary summary(Long userId) {
 		BigDecimal settled = userService.creditBalance(userId);
-		List<Charging> charging = creditTransactionRepository.findChargingByUserId(userId);
 		Instant now = clock.instant();
-		BigDecimal balance = CreditMath.estimatedBalance(settled, CreditMath.accrued(charging, now, outageService::unbilledSeconds));
-		BigDecimal burnRate = CreditMath.burnRate(charging, now, outageService::unbilledSeconds);
-		return new CreditSummary(balance, settled, burnRate, CreditMath.hoursLeft(balance, burnRate),
-				properties.credit().enforce());
+		Estimate e = estimate(userId, settled, now);
+		BigDecimal burnRate = CreditMath.burnRate(e.charging(), now, outageService::unbilledSeconds);
+		AllowanceService.Allowance a = e.allowance();
+		return new CreditSummary(e.balance(), settled, burnRate, CreditMath.hoursLeft(e.available(), burnRate),
+				properties.credit().enforce(), a.monthly(), e.allowanceLeft(), a.resetsOn(), a.privileges());
+	}
+
+	/**
+	 * 추정: 과금 중인 인스턴스의 지금까지 사용분이 먼저 이번 달 혜택에서, 모자라면 잔액에서 나간다고 보고 계산한다.
+	 * available은 지금 더 쓸 수 있는 양(남은 혜택 + 잔액)이다. 크레딧 부족 알림(CreditLowJob)과 생성 확인이 같은 값을 쓴다.
+	 */
+	public record Estimate(List<Charging> charging, AllowanceService.Allowance allowance, BigDecimal balance,
+			BigDecimal allowanceLeft, BigDecimal available) {
+	}
+
+	@Transactional(readOnly = true)
+	public Estimate estimate(Long userId, BigDecimal settled, Instant now) {
+		List<Charging> charging = creditTransactionRepository.findChargingByUserId(userId);
+		BigDecimal accrued = CreditMath.accrued(charging, now, outageService::unbilledSeconds);
+		AllowanceService.Allowance a = allowanceService.of(userId, now);
+		BigDecimal fromAllowance = accrued.min(a.remaining());
+		BigDecimal balance = CreditMath.estimatedBalance(settled, accrued.subtract(fromAllowance));
+		BigDecimal allowanceLeft = a.remaining().subtract(fromAllowance).setScale(2);
+		return new Estimate(charging, a, balance, allowanceLeft, balance.add(allowanceLeft));
 	}
 
 	/** 내 크레딧 내역. 최신순이다. */
@@ -151,9 +172,14 @@ public class CreditService {
 		BigDecimal used = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(), instance.getEndedAt(), unbilled);
 		// 같은 사용자의 부여나 조정, 다른 인스턴스의 정산과 겹쳐도 잔액 변경이 유실되지 않게, 사용자의 행을 잠그고 수정한다
 		User user = userService.lock(instance.getUser().getId());
-		BigDecimal balanceAfter = userService.addCredit(user, used.negate());
-		creditTransactionRepository.save(CreditTransaction.usage(user, instance, used.negate(), balanceAfter));
-		log.info("크레딧 정산 instanceId={} userId={} amount={}", instance.getId(), user.getId(), used.negate());
+		// 이번 달 혜택에서 먼저 쓰고, 모자란 만큼 잔액에서 뺀다(혜택은 매달 1일에 다시 채워진다)
+		BigDecimal fromAllowance = used.min(allowanceService.of(user.getId(), clock.instant()).remaining());
+		BigDecimal fromBalance = used.subtract(fromAllowance);
+		BigDecimal balanceAfter = userService.addCredit(user, fromBalance.negate());
+		creditTransactionRepository.save(CreditTransaction.usage(user, instance, fromBalance.negate(), balanceAfter,
+				fromAllowance.negate()));
+		log.info("크레딧 정산 instanceId={} userId={} amount={} allowance={}", instance.getId(), user.getId(), fromBalance.negate(),
+				fromAllowance.negate());
 	}
 
 	/**
@@ -165,10 +191,8 @@ public class CreditService {
 		if (!properties.credit().enforce()) {
 			return;
 		}
-		List<Charging> charging = creditTransactionRepository.findChargingByUserId(user.getId());
-		BigDecimal balance = CreditMath.estimatedBalance(user.getCreditBalance(),
-				CreditMath.accrued(charging, clock.instant(), outageService::unbilledSeconds));
-		if (balance.signum() <= 0) {
+		// 남은 혜택과 잔액을 합해 0 이하이면 거절한다
+		if (estimate(user.getId(), user.getCreditBalance(), clock.instant()).available().signum() <= 0) {
 			throw new ApiException(ErrorCode.INSUFFICIENT_CREDIT);
 		}
 	}

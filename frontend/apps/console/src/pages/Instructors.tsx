@@ -25,11 +25,11 @@ export function InstructorsPage() {
       <div className="stack">
         <Card title={t('What a class gets')}>
           <ul className="guide-list">
-            <li>{t('Students sign up with their student ID and are approved at once from your roster (an Excel or CSV list of student IDs and names). Nobody waits for a manual approval.')}</li>
+            <li>{t('Monthly credits for every student on your list (a “privilege” of the class), until the end date you choose. They refill on the 1st of each month; students use them before their own credits.')}</li>
             <li>{t('Course sizes: small GPU slices meant for exercises. Students see only course sizes.')}</li>
-            <li>{t('Starting credits for each student, and an end date for the accounts — usually the last day of the semester.')}</li>
+            <li>{t('Freshmen already have accounts from the department; anyone else requests one on the sign-up page.')}</li>
             <li>{t('JupyterLab in the browser, so the first session needs no SSH setup. SSH and VS Code work too.')}</li>
-            <li>{t('A class view for the administrators — who signed up, who is running something, hours and credits used — with a CSV for the department.')}</li>
+            <li>{t('A usage report for the administrators by class — hours and credits per student — with a CSV for the department.')}</li>
           </ul>
         </Card>
 
@@ -50,9 +50,9 @@ export function InstructorsPage() {
           <ol className="guide-list">
             <li>{t('Course name and semester, e.g. “Deep Learning 2027-1”.')}</li>
             <li>{t('Number of students and the dates and times of lab sessions.')}</li>
-            <li>{t('The roster: an Excel or CSV file with student ID and name. The file is read on the administrator’s computer; only student IDs and names are stored.')}</li>
-            <li>{t('How much GPU memory one exercise needs, and roughly how many hours each student will run in the semester (to set starting credits).')}</li>
-            <li>{t('The last day students need access.')}</li>
+            <li>{t('The class list: an Excel file with student ID and name (the administrators have a template). The file is read on the administrator’s computer; only student IDs and names are stored.')}</li>
+            <li>{t('How much GPU memory one exercise needs, and roughly how many hours a month each student will run (to set the monthly credits).')}</li>
+            <li>{t('The last day the class needs the credits, usually the end of the semester.')}</li>
           </ol>
           <p className="small muted" style={{ marginBottom: 0 }}>
             {t('Contact: {contact}', { contact: contact || t('[to be announced]') })}
@@ -61,7 +61,7 @@ export function InstructorsPage() {
 
         <Card title={t('What students do')}>
           <ol className="guide-list">
-            <li>{t('Sign up with the same student ID and name as on the roster — the account is ready at once.')}</li>
+            <li>{t('Sign in with their account (freshmen got one from the department; others request one). The class’s monthly credits appear on their Credits page.')}</li>
             <li>
               {t('Create an instance of the course size and open JupyterLab.')} (<Link to="/getting-started">{t('Getting started')}</Link>)
             </li>
@@ -71,7 +71,7 @@ export function InstructorsPage() {
 
         <Card title={t('At the end of the semester')}>
           <ul className="guide-list">
-            <li>{t('Accounts end on the date you gave. Students are told 14 and 3 days before; afterwards they cannot sign in, and their home is kept for 90 days in case the access is extended.')}</li>
+            <li>{t('The class’s monthly credits end on the date you gave. The accounts stay, with their files; students who graduate or take a leave become dormant from the department’s lists.')}</li>
             <li>{t('The administrators can give you the course’s usage report (GPU-hours, credits, per student) as a CSV.')}</li>
             <li>
               {t('Each student can print their own usage statement.')} (<Link to="/usage">{t('Usage statement')}</Link>)

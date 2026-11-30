@@ -1,4 +1,4 @@
-// Reading a roster from what a university office actually sends: an .xlsx export of the 학사 system (often with
+// Reading a list from what a university office actually sends: an .xlsx export of the 학사 system (often with
 // title rows above the header) or a .csv saved by Korean Excel (often CP949, not UTF-8). Only rows leave the browser.
 import readXlsxFile from 'read-excel-file/browser';
 
@@ -57,7 +57,7 @@ export function parseDelimited(text: string): string[][] {
   return rows;
 }
 
-export async function readRosterFile(file: File): Promise<Sheet[]> {
+export async function readSheetFile(file: File): Promise<Sheet[]> {
   if (/\.xlsx$/i.test(file.name)) {
     const sheets = await readXlsxFile(file);
     // Empty rows are kept so that row numbers in messages match what the administrator sees in Excel

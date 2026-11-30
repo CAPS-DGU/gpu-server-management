@@ -38,7 +38,7 @@ export function groupOf(i: InstanceUsage, by: GroupBy, none: string): Group {
     case 'lab':
       return i.user?.lab ? { key: `lab:${i.user.lab.id}`, label: i.user.lab.name ?? '' } : { key: 'lab:none', label: none };
     case 'class':
-      return i.user?.roster ? { key: `class:${i.user.roster.id}`, label: i.user.roster.name ?? '' } : { key: 'class:none', label: none };
+      return i.user?.privilege ? { key: `class:${i.user.privilege.id}`, label: i.user.privilege.name ?? '' } : { key: 'class:none', label: none };
     case 'user':
       return { key: `user:${i.user?.id}`, label: i.user?.name ?? '', sub: i.user?.studentNo };
     case 'server':

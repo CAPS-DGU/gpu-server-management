@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('read-excel-file/browser', () => ({ default: vi.fn() }));
-const { detectColumns, extract, parseDelimited } = await import('./roster-file');
+const { detectColumns, extract, parseDelimited } = await import('./sheet-file');
 
 describe('parseDelimited', () => {
   it('reads CSV with quotes, escaped quotes and CRLF, and keeps empty lines so row numbers match the file', () => {

@@ -1,7 +1,7 @@
 // The department's Excel lists for the account operations (create, make dormant, activate, grant a privilege):
-// read in the browser (only the rows are sent), and the templates to download. Reading reuses the roster reader
+// read in the browser (only the rows are sent), and the templates to download. Reading uses the sheet reader
 // (title rows above the header, CP949 CSV from Korean Excel, Google Forms exports with a timestamp column).
-import { detectColumns } from './roster-file';
+import { detectColumns } from './sheet-file';
 
 export type Columns = { headerRow: number; idCol: number; nameCol: number; passwordCol: number };
 export type ListRow = { row: number; studentNo: string; name: string | null; password: string | null };

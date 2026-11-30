@@ -5,8 +5,6 @@ import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QGpu.gpu;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QGpuModel.gpuModel;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QNode.node;
-import static CAPS.CAPS_GPU_Server_Manage.roster.domain.QRoster.roster;
-import static CAPS.CAPS_GPU_Server_Manage.roster.domain.QRosterEntry.rosterEntry;
 import static CAPS.CAPS_GPU_Server_Manage.tier.domain.QTier.tier;
 import static CAPS.CAPS_GPU_Server_Manage.user.domain.QUser.user;
 
@@ -26,7 +24,6 @@ import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import CAPS.CAPS_GPU_Server_Manage.lab.domain.QLab;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
-import CAPS.CAPS_GPU_Server_Manage.roster.domain.RosterEntry;
 import lombok.RequiredArgsConstructor;
 
 /** 사용 보고서용 읽기 전용 조회. 여러 도메인의 테이블을 읽기만 한다. */
@@ -56,18 +53,6 @@ public class UsageReportQuery {
 						instance.endedAt.isNull().or(instance.endedAt.gt(start)),
 						userId == null ? null : instance.user.id.eq(userId))
 				.orderBy(instance.id.asc())
-				.fetch();
-	}
-
-	/** 계정을 승인한 가입 명단(반). 한 계정은 명단 항목 하나로만 승인된다. */
-	public List<RosterEntry> rosterEntriesOf(Collection<Long> userIds) {
-		if (userIds.isEmpty()) {
-			return List.of();
-		}
-		return queryFactory
-				.selectFrom(rosterEntry)
-				.join(rosterEntry.roster, roster).fetchJoin()
-				.where(rosterEntry.usedBy.id.in(userIds))
 				.fetch();
 	}
 
