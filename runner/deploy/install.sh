@@ -4,6 +4,10 @@
 #   sudo ./install.sh --binary ./tfx-runner --libvgpu ./libvgpu.so --config ./config.json \
 #        [--nas //server/share/folder --nas-credentials ./nas.cred [--datasets datasets]]
 #
+# The release bundle (tfx-runner-<version>-linux-amd64.tar.gz) contains the
+# binary and the validated libvgpu.so, so inside the unpacked bundle
+# --binary and --libvgpu may be left out.
+#
 # With --nas it also mounts the NAS folder for homes at storage.root
 # (default /mnt/tfx-nas; root only: users never see the raw share, only the
 # home image mounted for their session), and with --datasets the folder's
@@ -40,6 +44,9 @@ while [ $# -gt 0 ]; do
 	*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 done
+HERE=$(cd "$(dirname "$0")" && pwd)
+[ -n "$BIN" ] || { [ -f "$HERE/tfx-runner" ] && BIN=$HERE/tfx-runner; } || true
+[ -n "$LIB" ] || { [ -f "$HERE/libvgpu.so" ] && LIB=$HERE/libvgpu.so; } || true
 [ -n "$BIN" ] && [ -n "$LIB" ] && [ -n "$CONF" ] || {
 	echo "usage: $0 --binary FILE --libvgpu FILE --config FILE [--start]" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
@@ -48,12 +55,10 @@ if [ -n "$NAS" ]; then
 	command -v mount.cifs >/dev/null || { echo "mount.cifs missing (package cifs-utils)" >&2; exit 1; }
 fi
 
-PINNED=d75afe70
+# The whole digest, not a prefix: the library is downloaded from a public release
+PINNED=d75afe70931948bebe59674260489425ef9a4bb01e9e12f0273dd4e36af8555f
 SUM=$(sha256sum "$LIB" | cut -d' ' -f1)
-case "$SUM" in
-$PINNED*) ;;
-*) echo "libvgpu.so sha256 $SUM is not the validated HAMi-core f01e9f23 build ($PINNED…)" >&2; exit 1 ;;
-esac
+[ "$SUM" = "$PINNED" ] || { echo "libvgpu.so sha256 $SUM is not the validated HAMi-core f01e9f23 build ($PINNED)" >&2; exit 1; }
 grep -q "\"$SUM\"" "$CONF" || { echo "config hami.sha256 does not match $LIB ($SUM)" >&2; exit 1; }
 
 TS=$(date -u +%Y%m%dT%H%M%SZ)
