@@ -62,7 +62,7 @@ app:
     # 켜면 2단계 로그인을 설정하지 않은 관리자는 설정할 때까지 관리자 API를 쓸 수 없다
     require-two-factor-for-admins: ${REQUIRE_2FA_FOR_ADMINS:false}
     # 방금 바꾼 리프레시 토큰을 이 시간 안에 한 번 더 받는다(응답 유실·탭 두 개 동시 갱신 대비). 0s면 끈다
-    refresh-reuse-window: ${REFRESH_REUSE_WINDOW:0s}
+    refresh-reuse-window: ${REFRESH_REUSE_WINDOW:20s}
     password-attempts:
       # 이 시간 안에 비밀번호를 한도만큼 틀리면, 이 시간이 지날 때까지 로그인과 비밀번호 변경을 거절한다(429)
       window: 15m
