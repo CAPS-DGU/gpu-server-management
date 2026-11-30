@@ -41,6 +41,8 @@ public class LoginSessionService {
 	private static final String SESSION = "auth:session:";
 	private static final String REFRESH = "auth:refresh:";
 	private static final String USER_SESSIONS = "auth:user-sessions:";
+	/** 방금 바꾼 리프레시 토큰의 해시 → 세션 id. app.auth.refresh-reuse-window 동안 한 번만 쓴다 */
+	private static final String RECENT = "auth:refresh-recent:";
 	private static final String FIELD_USER = "userId";
 	private static final String FIELD_REFRESH = "refresh";
 
@@ -70,17 +72,33 @@ public class LoginSessionService {
 		if (rawToken == null || rawToken.isBlank()) {
 			return Optional.empty();
 		}
-		String sessionId = redis.opsForValue().get(REFRESH + sha256(rawToken));
+		String hash = sha256(rawToken);
+		String sessionId = redis.opsForValue().get(REFRESH + hash);
+		Duration reuse = appProperties.auth().refreshReuseWindow();
+		if (sessionId == null && reuse != null && !reuse.isZero() && !reuse.isNegative()) {
+			// 방금 바꾼 토큰(재사용 허용 시간 안). 실제로 받을지는 rotate가 한 번만 정한다
+			sessionId = redis.opsForValue().get(RECENT + hash);
+		}
 		return sessionId == null ? Optional.empty() : load(sessionId);
 	}
 
 	/**
 	 * 리프레시 토큰을 새 값으로 교체한다. 세션 id는 바뀌지 않는다.
 	 * 사용한 토큰은 조회와 동시에 삭제하므로(GETDEL), 같은 토큰으로 동시에 들어온 요청은 하나만 통과한다.
+	 * app.auth.refresh-reuse-window가 0보다 크면 바꾼 토큰을 그 시간 동안 한 번 더 받아 새 토큰을 준다(응답 유실 대비).
 	 */
 	public IssuedRefreshToken rotate(String rawToken) {
-		String sessionId = rawToken == null || rawToken.isBlank() ? null
-				: redis.opsForValue().getAndDelete(REFRESH + sha256(rawToken));
+		String usedHash = rawToken == null || rawToken.isBlank() ? null : sha256(rawToken);
+		String sessionId = usedHash == null ? null : redis.opsForValue().getAndDelete(REFRESH + usedHash);
+		Duration reuse = appProperties.auth().refreshReuseWindow();
+		boolean reuseWindow = reuse != null && !reuse.isZero() && !reuse.isNegative();
+		if (sessionId != null && reuseWindow) {
+			// 이 응답이 사라져도 같은 토큰으로 한 번 더 바꿀 수 있게 잠시 기억한다
+			redis.opsForValue().set(RECENT + usedHash, sessionId, reuse);
+		} else if (sessionId == null && usedHash != null && reuseWindow) {
+			// 방금 바꾼 토큰이 다시 왔다: 응답이 사라졌거나 다른 탭이 먼저 바꿨다. 한 번만 받는다
+			sessionId = redis.opsForValue().getAndDelete(RECENT + usedHash);
+		}
 		LoginSession session = sessionId == null ? null : load(sessionId).orElse(null);
 		if (session == null) {
 			throw new ApiException(ErrorCode.TOKEN_INVALID);

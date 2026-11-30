@@ -39,11 +39,13 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	}
 
 	/**
-	 * 리프레시 쿠키 설정과 비밀번호 시도 제한. requireTwoFactorForAdmins를 켜면 2단계 로그인을 설정하지 않은 관리자는
+	 * 리프레시 쿠키 설정과 비밀번호 시도 제한. refreshReuseWindow가 0보다 크면 방금 바꾼 리프레시 토큰을 그 시간 안에 한 번 더 받는다
+	 * (응답이 네트워크에서 사라졌거나 탭 둘이 동시에 갱신해도 로그아웃되지 않게). 0이면 바꾼 토큰은 바로 쓸 수 없다.
+	 * requireTwoFactorForAdmins를 켜면 2단계 로그인을 설정하지 않은 관리자는
 	 * 설정하기 전까지 관리자 API를 쓸 수 없다(설정 화면과 내 정보만 쓸 수 있다).
 	 */
 	public record Auth(boolean refreshCookieSecure, @NotNull @Valid PasswordAttempts passwordAttempts,
-			@DefaultValue("false") boolean requireTwoFactorForAdmins) {
+			@DefaultValue("false") boolean requireTwoFactorForAdmins, @DefaultValue("20s") Duration refreshReuseWindow) {
 
 		/**
 		 * 비밀번호를 틀린 횟수의 한도. 최근 window 동안 틀린 횟수가 한도에 도달해 있으면 계정(또는 IP)의 로그인과

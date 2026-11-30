@@ -37,7 +37,9 @@ import tools.jackson.databind.ObjectMapper;
 @TestPropertySource(properties = { "app.captcha.signup=false", "app.captcha.failures-before-login=1000",
 		"app.captcha.failures-before-login-per-ip=1000",
 		// 서비스 상태를 담아 두지 않는다(시험은 공지와 장비를 바꾸고 바로 읽는다)
-		"app.status.cache-seconds=0" })
+		"app.status.cache-seconds=0",
+		// 리프레시 토큰 재사용 허용 시간은 RefreshReuseWindowIntegrationTest에서만 켠다(다른 테스트는 재사용 즉시 차단을 시험한다)
+		"app.auth.refresh-reuse-window=0s" })
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class IntegrationTestSupport {
