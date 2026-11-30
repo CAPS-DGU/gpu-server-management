@@ -115,6 +115,25 @@ cd /opt/caps-gpu && sudo ./deploy.sh "$V"
 | `JWT_SECRET` | `.env`를 고치고 `docker compose up -d backend` | 모두 로그아웃, **2단계 인증 설정이 모두 무효**(사용자가 다시 설정해야 함) |
 | `DB_PASSWORD` | `docker compose exec db psql -U gpu -c "alter user gpu password '…'"` 후 `.env`를 고치고 `docker compose up -d backend` | 백엔드 재시작 동안 중단 |
 
+## 7-1. 사람 확인(캡차)
+
+가입할 때와 로그인을 여러 번 틀린 뒤에 사람인지 확인합니다. 방식은 `.env`의 `CAPTCHA_PROVIDER`로 정합니다.
+
+| 값 | 동작 |
+|---|---|
+| `POW` (기본) | 브라우저가 1~2초 동안 작은 계산 문제를 스스로 풉니다. 사용자는 아무것도 입력하지 않고, 외부 서비스로 보내는 정보가 없습니다 |
+| `OFF` | 확인하지 않습니다 |
+
+바꾼 뒤 `docker compose up -d backend`.
+
+**Google reCAPTCHA로 바꾸려면** (지금은 자리만 있고 만들지 않았습니다. MVP라서 정상원 결정으로 미룸, 2026-11-30)
+
+1. Google 계정으로 reCAPTCHA 키를 만듭니다(유형: 체크박스 v2, 도메인: 콘솔과 관리자 콘솔 주소). 사이트 키와 비밀 키가 나옵니다.
+2. 백엔드: `CaptchaProvider`에 `RECAPTCHA`를 더하고, `CaptchaService.verify`에서 화면이 보낸 토큰을 `https://www.google.com/recaptcha/api/siteverify`(비밀 키 + 토큰)로 확인합니다. 비밀 키는 `.env`에만 둡니다.
+3. 화면: `frontend/packages/shared/src/captcha.ts`의 `solveCaptcha()` 자리에서 위젯을 띄우고 받은 토큰을 같은 `captcha` 필드로 보냅니다.
+4. 웹 서버(Caddyfile)의 CSP에 `https://www.google.com/recaptcha/`와 `https://www.gstatic.com/recaptcha/`를 `script-src`와 `frame-src`에 더합니다.
+5. 개인정보 동의문에 "사람 확인을 위해 브라우저 정보가 Google(국외)로 전송됨" 한 줄을 더합니다.
+
 ## 8. 비용
 
 AWS(서울 리전): EC2 t3.small 약 19 USD, EBS gp3 20 GB 약 2 USD, 공인 IPv4(탄력적 IP) 약 4 USD, 스냅숏 약간 — 한 달 약 25 USD입니다. 관리 화면 Billing → Bills에서 확인합니다. RDS, ElastiCache, 로드 밸런서, NAT 게이트웨이처럼 비용이 큰 것은 쓰지 않습니다. 도메인은 Namecheap에서 1년마다 갱신합니다.

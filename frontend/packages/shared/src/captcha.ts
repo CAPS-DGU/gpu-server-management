@@ -1,5 +1,7 @@
 // Proof-of-work "are you a person" check: the server sends SHA-256(salt + n) for an unknown n below maxNumber,
 // the browser tries numbers until it finds n (about a second). No third party, nothing tracked.
+// This is the one place a widget check (e.g. Google reCAPTCHA) would plug in: return the widget's token in the same
+// `captcha` field instead (backend CaptchaProvider; steps in docs/operations.md, 사람 확인).
 import { request } from './api/client';
 
 type Challenge = { algorithm?: string; challenge?: string; salt?: string; maxNumber?: number; expires?: number; signature?: string };

@@ -81,11 +81,14 @@ public class CaptchaService {
 	}
 
 	public boolean requiredForSignup() {
-		return settings.signup();
+		return settings.provider() != CaptchaProvider.OFF && settings.signup();
 	}
 
 	/** 로그인에 사람 확인이 필요한지: 학번의 최근 실패가 한도 이상이거나 IP의 최근 실패가 IP 한도 이상 */
 	public boolean requiredForLogin(int accountFailures, int ipFailures) {
+		if (settings.provider() == CaptchaProvider.OFF) {
+			return false;
+		}
 		return accountFailures >= settings.failuresBeforeLogin() || ipFailures >= settings.failuresBeforeLoginPerIp();
 	}
 

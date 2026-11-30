@@ -55,7 +55,7 @@ export function InstructorsPage() {
             <li>{t('The last day students need access.')}</li>
           </ol>
           <p className="small muted" style={{ marginBottom: 0 }}>
-            {contact ? t('Contact: {contact}', { contact }) : t('Send it to the platform administrators.')}
+            {t('Contact: {contact}', { contact: contact || t('[to be announced]') })}
           </p>
         </Card>
 

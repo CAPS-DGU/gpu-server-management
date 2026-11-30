@@ -4,6 +4,7 @@
 import { registerLocale } from './index';
 
 registerLocale('ko', {
+  "[to be announced]": "[추후 안내]",
   "{change} vs the {days} days before": "직전 {days}일 대비 {change}",
   "{count} running": "{count}개 실행 중",
   "{cpu} CPU cores · {ram} RAM · {disk} disk": "CPU {cpu}코어 · RAM {ram} · 디스크 {disk}",
@@ -302,7 +303,7 @@ registerLocale('ko', {
   "Dismiss": "닫기",
   "Does not fit": "메모리 풀 초과",
   "Don’t have a key?": "SSH 키가 없으신가요?",
-  "Dongguk University · CSE GPU sharing": "동국대학교 · 컴퓨터공학과 GPU 공동 사용",
+  "Dongguk University · Computer Science and AI · GPU Cloud": "동국대 컴퓨터AI학부 GPU Cloud",
   "Download as a text file": "텍스트 파일로 다운로드",
   "Download CSV": "CSV 다운로드",
   "Drain": "점검 모드로 전환",
@@ -795,7 +796,6 @@ registerLocale('ko', {
   "Seats saved.": "자리를 저장했습니다.",
   "Seats used": "사용 중인 자리",
   "See the event log for the runner’s message. Fix the cause on the server, then recalibrate.": "활동 기록에서 Runner의 메시지를 확인하세요. 서버에서 원인을 해결한 다음 재보정하세요.",
-  "Send it to the platform administrators.": "플랫폼 관리자에게 보내 주세요.",
   "Send request": "신청",
   "Server": "서버",
   "Server back online": "서버 온라인 복귀",
