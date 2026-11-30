@@ -39,7 +39,8 @@ export function CardBar({ card, label }: { card: GpuCard; label?: string }) {
   const total = Math.max(p.poolMib, 1);
   const pct = (mib: number) => `${(mib / total) * 100}%`;
   const name = label ?? `${card.node?.name ?? ''} · GPU ${card.deviceIndex ?? 0}`;
-  const rooms = (card.options ?? []).filter((o) => (o.room ?? 0) > 0);
+  // Per card only choices that fit on one card; a choice of n cards needs n empty cards (see the tier's table)
+  const rooms = (card.options ?? []).filter((o) => (o.room ?? 0) > 0 && (o.cardCount ?? 1) === 1);
   return (
     <div className="fleet-card">
       <div className="row-between small" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -125,6 +126,7 @@ export function FleetPicture({ cards, only }: { cards: GpuCard[]; only?: number 
 
 /** "4 GB" or "2 × 48 GB" */
 export function vramLabel(o: { vramGib?: number; cardCount?: number }) {
-  return (o.cardCount ?? 1) > 1 ? `${o.cardCount} × ${o.vramGib} GB` : `${o.vramGib ?? '?'} GB`;
+  // No-break spaces keep "12 GB" and "2 × 48 GB" on one line
+  return (o.cardCount ?? 1) > 1 ? `${o.cardCount}\u00a0×\u00a0${o.vramGib}\u00a0GB` : `${o.vramGib ?? '?'}\u00a0GB`;
 }
 

@@ -345,7 +345,8 @@ function hintText(t: T, o: TierCard) {
 
 /** "6 GB" or "2 × 48 GB": the menu label of a choice inside its tier */
 function vramLabel(o: TierCard) {
-  return (o.cardCount ?? 1) > 1 ? `${o.cardCount} × ${o.vramGib} GB` : `${o.vramGib} GB`;
+  // No-break spaces keep "12 GB" and "2 × 48 GB" on one line
+  return (o.cardCount ?? 1) > 1 ? `${o.cardCount}\u00a0×\u00a0${o.vramGib}\u00a0GB` : `${o.vramGib}\u00a0GB`;
 }
 
 function stateText(t: T, state?: string) {

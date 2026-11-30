@@ -43,6 +43,8 @@ export function InstanceDetailPage() {
       </>
     );
   const i = instance.data;
+  const whole = i.tier?.kind === 'WHOLE';
+  const cards = i.tier?.cardCount ?? 1;
   const canStop = i.status === 'REQUESTED' || i.status === 'PROVISIONING' || i.status === 'RUNNING';
   const ended = !isActive(i.status);
 
@@ -125,7 +127,13 @@ export function InstanceDetailPage() {
                 <TierName name={i.tier?.name} color={i.tier?.color} />
               </dd>
               <dt>{t('GPU memory')}</dt>
-              <dd>{fmt.mib(i.usableMib)}</dd>
+              <dd>
+                {whole
+                  ? cards > 1
+                    ? t('{n} whole cards, {mem} each', { n: cards, mem: fmt.mib(i.usableMib) })
+                    : t('Whole card ({mem})', { mem: fmt.mib(i.usableMib) })
+                  : t('{mem} on a shared card', { mem: fmt.mib(i.usableMib) })}
+              </dd>
               {i.status === 'RUNNING' && (
                 <>
                   <dt>{t('In use now')}</dt>
@@ -181,9 +189,23 @@ export function InstanceDetailPage() {
 
         <Card title={t('What to expect')}>
           <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
-            <li>{t('Inside the instance, nvidia-smi shows a GPU with about {mem} of memory: that is your share, not the whole card.', { mem: fmt.mib(i.usableMib) })}</li>
-            <li>{t('Asking for more GPU memory than your share gives a normal out-of-memory error. Lower the batch size or free memory, and continue.')}</li>
-            <li>{t('Other people may use the same GPU at the same time. Their programs cannot see yours, but the GPU’s speed is shared.')}</li>
+            {whole ? (
+              <>
+                <li>
+                  {cards > 1
+                    ? t('Inside the instance, nvidia-smi shows {n} GPUs. They are yours alone; nobody else runs on them while the instance runs.', { n: cards })
+                    : t('Inside the instance, nvidia-smi shows the whole GPU. It is yours alone; nobody else runs on it while the instance runs.')}
+                </li>
+                {cards > 1 && <li>{t('Use them together with PyTorch DDP or torchrun (e.g. torchrun --nproc_per_node={n} train.py), or one per program with CUDA_VISIBLE_DEVICES.', { n: cards })}</li>}
+                <li>{t('Whole-card instances have no run-time limit, but they cost more per hour: stop the instance when you are done.')}</li>
+              </>
+            ) : (
+              <>
+                <li>{t('Inside the instance, nvidia-smi shows a GPU with about {mem} of memory: that is your share, not the whole card.', { mem: fmt.mib(i.usableMib) })}</li>
+                <li>{t('Asking for more GPU memory than your share gives a normal out-of-memory error. Lower the batch size or free memory, and continue.')}</li>
+                <li>{t('Other people may use the same GPU at the same time. Their programs cannot see yours, but the GPU’s speed is shared.')}</li>
+              </>
+            )}
             <li>{t('Only your home ({home}) is kept after the instance stops. /tmp and anything outside your home are discarded.', { home: '~' })}</li>
             <li>{t('JupyterLab runs inside the same instance: same GPU share, same home, same files as your SSH sessions.')}</li>
           </ul>
