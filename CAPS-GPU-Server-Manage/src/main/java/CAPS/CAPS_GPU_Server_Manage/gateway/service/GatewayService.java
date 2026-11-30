@@ -25,10 +25,15 @@ public class GatewayService {
 
 	private final InstanceRepository instanceRepository;
 	private final SshKeyRepository sshKeyRepository;
+	private final java.time.Clock clock;
 
 	@Transactional(readOnly = true)
 	public GatewayRoutes routes() {
-		List<Instance> running = instanceRepository.findRunningWithTunnel();
+		java.time.LocalDate today = java.time.LocalDate.now(clock.withZone(CAPS.CAPS_GPU_Server_Manage.user.service.UserService.SEOUL));
+		// 이용 기간이 끝난 계정의 인스턴스는 멈추기 전이라도 SSH 경로를 내주지 않는다
+		List<Instance> running = instanceRepository.findRunningWithTunnel().stream()
+				.filter(instance -> !instance.getUser().accessEndedOn(today))
+				.toList();
 		Map<Long, List<String>> keys = sshKeyRepository
 				.findByUserIdInOrderByUserIdAscIdAsc(running.stream().map(i -> i.getUser().getId()).distinct().toList())
 				.stream()

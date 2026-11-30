@@ -101,6 +101,11 @@ public class AdminUserService {
 		if (adminId.equals(userId) && (changesRole || changesStatus)) {
 			throw new ApiException(ErrorCode.FORBIDDEN, "자기 계정의 역할과 상태는 바꿀 수 없습니다.");
 		}
+		// 관리자가 자기 계정의 이용 기한을 지난 날로 정하면 스스로 막혀 관리자가 없어질 수 있다
+		if (adminId.equals(userId) && request.changesAccessUntil() && request.getAccessUntil() != null
+				&& request.getAccessUntil().isBefore(java.time.LocalDate.now(clock.withZone(UserService.SEOUL)))) {
+			throw new ApiException(ErrorCode.FORBIDDEN, "자기 계정의 이용 기한을 지난 날로 정할 수 없습니다.");
+		}
 		// 없는 연구실이면 아무것도 바꾸지 않고 404 예외를 던진다
 		Lab lab = request.changesLab() && request.getLabId() != null ? labService.getById(request.getLabId()) : null;
 

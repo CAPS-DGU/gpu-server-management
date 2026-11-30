@@ -35,7 +35,8 @@ export function useNoticeText() {
   const { locale } = useI18n();
   return (n: Notice) => ({
     title: locale === 'en' && n.titleEn ? n.titleEn : n.title,
-    body: locale === 'en' && n.titleEn ? n.bodyEn : n.body,
+    // English body when there is one; an English title without a body still shows the default body
+    body: locale === 'en' && n.bodyEn ? n.bodyEn : n.body,
   });
 }
 

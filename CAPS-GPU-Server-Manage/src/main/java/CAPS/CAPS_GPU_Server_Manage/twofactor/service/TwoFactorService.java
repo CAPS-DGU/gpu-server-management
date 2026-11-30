@@ -49,6 +49,10 @@ public class TwoFactorService {
 	private static final String LAST_STEP = "2fa:last:";
 	private static final String CHALLENGE = "2fa:challenge:";
 	private static final String TRIES = "2fa:tries:";
+	/** 사용자별 틀린 코드 수(challenge를 새로 받아도 이어서 센다). 이만큼 틀리면 FAIL_WINDOW 동안 2단계 로그인을 멈춘다 */
+	private static final String FAILS = "2fa:fails:";
+	static final int MAX_FAILS_PER_USER = 10;
+	static final Duration FAIL_WINDOW = Duration.ofMinutes(15);
 	private static final String CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -56,6 +60,7 @@ public class TwoFactorService {
 	private final RecoveryCodeRepository recoveryCodes;
 	private final SecretBox secretBox;
 	private final StringRedisTemplate redis;
+	private final CAPS.CAPS_GPU_Server_Manage.event.service.EventService eventService;
 	private final PasswordEncoder passwordEncoder;
 	private final AppProperties properties;
 	private final Clock clock;
@@ -147,6 +152,7 @@ public class TwoFactorService {
 
 	/** 비밀번호가 맞은 계정에 일회용 challenge를 준다 */
 	public String createChallenge(Long userId) {
+		requireNotPaused(userId);
 		String challenge = randomToken();
 		redis.opsForValue().set(CHALLENGE + sha256(challenge), String.valueOf(userId), CHALLENGE_TTL);
 		return challenge;
@@ -167,11 +173,13 @@ public class TwoFactorService {
 			throw new ApiException(ErrorCode.TWO_FACTOR_CHALLENGE_EXPIRED);
 		}
 		User user = user(Long.valueOf(userId));
+		requireNotPaused(user.getId());
 		if (!user.isTwoFactorEnabled() || !verify(user, code)) {
 			log.info("2단계 로그인 코드 틀림 userId={} tries={}", userId, tries);
+			countFailure(user);
 			throw new ApiException(ErrorCode.TWO_FACTOR_CODE_INVALID);
 		}
-		redis.delete(List.of(CHALLENGE + key, TRIES + key));
+		redis.delete(List.of(CHALLENGE + key, TRIES + key, FAILS + user.getId()));
 		return user.getId();
 	}
 
@@ -250,5 +258,25 @@ public class TwoFactorService {
 	/** 지금 시각(테스트용) */
 	Instant now() {
 		return clock.instant();
+	}
+
+	/** 비밀번호를 아는 사람이 challenge를 계속 새로 받아 코드를 맞히지 못하도록, 사용자별로 틀린 수를 센다 */
+	private void countFailure(User user) {
+		Long fails = redis.opsForValue().increment(FAILS + user.getId());
+		if (fails != null && fails == 1) {
+			redis.expire(FAILS + user.getId(), FAIL_WINDOW);
+		}
+		if (fails != null && fails == MAX_FAILS_PER_USER) {
+			log.warn("2단계 로그인 코드를 여러 번 틀려 멈춤 userId={}", user.getId());
+			// 비밀번호가 맞은 뒤의 실패이므로 비밀번호가 새었을 수 있다. 계정 주인에게 알린다
+			eventService.recordSigninPaused(user, FAIL_WINDOW.toMinutes());
+		}
+	}
+
+	private void requireNotPaused(Long userId) {
+		String fails = redis.opsForValue().get(FAILS + userId);
+		if (fails != null && Long.parseLong(fails) >= MAX_FAILS_PER_USER) {
+			throw new ApiException(ErrorCode.TOO_MANY_REQUESTS, "인증 코드를 여러 번 틀려 2단계 로그인을 잠시 멈췄습니다. 15분 뒤에 다시 시도해 주세요.");
+		}
 	}
 }
