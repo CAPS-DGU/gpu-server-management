@@ -102,10 +102,25 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           make dist VERSION="$VERSION"
+      - name: HAMi-core libvgpu.so (검증한 빌드, 릴리스 hami-core-f01e9f23)
+        working-directory: runner/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download hami-core-f01e9f23 --repo "${{ github.repository }}" \
+            -p libvgpu.so -p HAMi-core-LICENSE -p HAMi-core-NOTICE
+          # install.sh가 받아들이는 값과 같아야 한다
+          echo "d75afe70931948bebe59674260489425ef9a4bb01e9e12f0273dd4e36af8555f  libvgpu.so" | sha256sum -c -
+      - name: bundle
+        working-directory: runner
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
           cd dist
-          tar -czf "../tfx-runner-$VERSION-linux-amd64.tar.gz" tfx-runner install.sh uninstall.sh tfx-runner.service config.example.json
+          tar -czf "../tfx-runner-$VERSION-linux-amd64.tar.gz" tfx-runner libvgpu.so HAMi-core-LICENSE HAMi-core-NOTICE \
+            install.sh uninstall.sh tfx-runner.service config.example.json
           cd ..
-          sha256sum "tfx-runner-$VERSION-linux-amd64.tar.gz" dist/tfx-runner > "tfx-runner-$VERSION.sha256"
+          sha256sum "tfx-runner-$VERSION-linux-amd64.tar.gz" dist/tfx-runner dist/libvgpu.so > "tfx-runner-$VERSION.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: runner
@@ -138,7 +153,9 @@ jobs:
             echo
             echo "## GPU 서버(runner)"
             echo
-            echo "tfx-runner-$VERSION-linux-amd64.tar.gz를 풀고 \`sudo ./install.sh\` (runner/docs, docs/operations.md). 체크섬: tfx-runner-$VERSION.sha256"
+            echo "tfx-runner-$VERSION-linux-amd64.tar.gz를 풀고 \`sudo ./install.sh --config config.json\` (runner/docs, docs/operations.md). 체크섬: tfx-runner-$VERSION.sha256"
+            echo
+            echo "묶음에는 HAMi-core \`libvgpu.so\`(커밋 f01e9f23, 릴리스 hami-core-f01e9f23과 같은 파일, Apache-2.0: HAMi-core-LICENSE, HAMi-core-NOTICE)가 들어 있습니다."
           } > notes.md
           gh release create "$VERSION" --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "$VERSION" --notes-file notes.md \

@@ -12,7 +12,7 @@ func valid() Config {
 	c.NodeID = "gpu1"
 	c.Central.URL = "https://central.example"
 	c.Tunnel.Host, c.Tunnel.User = "ec2.example", "tfx-node-gpu1"
-	c.HAMi.SHA256 = PinnedHAMiPrefix + strings.Repeat("a", 56)
+	c.HAMi.SHA256 = PinnedHAMiSHA256
 	return c
 }
 

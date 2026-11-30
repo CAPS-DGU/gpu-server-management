@@ -58,7 +58,7 @@ GitHub Actions의 **release** 워크플로가 만듭니다. 자동으로 배포�
 
 릴리스 노트에 이미지 다이제스트가 적힙니다. **처음 한 번**: GitHub의 조직 패키지 화면에서 세 패키지의 공개 범위를 Public으로 바꿉니다(저장소가 공개이므로 이미지도 공개해도 되고, 그래야 EC2가 토큰 없이 받습니다). 바꿀 권한이 없으면 EC2에서 `docker login ghcr.io`(패키지 읽기 권한만 있는 토큰)를 한 번 합니다.
 
-HAMi-core `libvgpu.so`는 릴리스에 넣지 않습니다. runner는 검증한 빌드(HAMi-core `f01e9f23`, sha256이 `d75afe70`으로 시작)만 받아들입니다(`runner/deploy/install.sh`). 검증한 사본은 TF가 따로 보관합니다.
+HAMi-core `libvgpu.so`는 릴리스 `hami-core-f01e9f23`에 따로 올라가 있고(Apache-2.0, LICENSE와 NOTICE 포함), 릴리스 워크플로가 받아서 runner 묶음에 넣습니다. runner와 `install.sh`는 검증한 빌드(HAMi-core `f01e9f23`, sha256 `d75afe70931948bebe59674260489425ef9a4bb01e9e12f0273dd4e36af8555f`)만 받아들입니다. 다른 빌드로 바꾸려면 다시 검증한 뒤 `runner/internal/config/config.go`의 `PinnedHAMiSHA256`, `runner/deploy/install.sh`의 `PINNED`, 릴리스 워크플로의 확인 값을 함께 바꿉니다.
 
 ## 4. 배포
 
@@ -98,8 +98,8 @@ cd /opt/caps-gpu && sudo ./deploy.sh "$V"
 ## 6. GPU 서버 등록
 
 1. 서버에 Docker, NVIDIA 드라이버, NVIDIA Container Toolkit, `cifs-utils`가 있어야 합니다.
-2. 릴리스의 `tfx-runner-<버전>-linux-amd64.tar.gz`를 풀고, 검증한 `libvgpu.so`와 설정 파일(`config.example.json`을 고쳐서)을 같은 폴더에 둡니다. 설정에는 중앙 서버 주소, 터널 주소, `RUNNER_API_TOKEN`, `hami.sha256`을 넣습니다.
-3. 설치: `sudo ./install.sh --binary tfx-runner --libvgpu libvgpu.so --config config.json --nas //<NAS>/<공유>/<폴더> --nas-credentials nas.cred`. 설치 전 서버 상태를 `/var/lib/tfx-runner-install/<시각>/`에 남기고, `uninstall.sh`로 되돌릴 수 있습니다. sshd, 사용자, 패키지, 방화벽은 건드리지 않습니다.
+2. 릴리스의 `tfx-runner-<버전>-linux-amd64.tar.gz`를 풀고(안에 `tfx-runner`, `libvgpu.so`, 설치 스크립트가 있음) 설정 파일을 `config.example.json`을 고쳐 만듭니다. 설정에는 중앙 서버 주소, 터널 주소, `RUNNER_API_TOKEN`을 넣습니다(`hami.sha256`은 예시에 이미 들어 있음).
+3. 설치: `sudo ./install.sh --config config.json --nas //<NAS>/<공유>/<폴더> --nas-credentials nas.cred`. 설치 전 서버 상태를 `/var/lib/tfx-runner-install/<시각>/`에 남기고, `uninstall.sh`로 되돌릴 수 있습니다. sshd, 사용자, 패키지, 방화벽은 건드리지 않습니다.
 4. 터널 키의 공개 키를 EC2 `/opt/caps-gpu/tunnel/keys/tfx-node-<이름>.pub`에 넣습니다.
 5. `sudo systemctl enable --now tfx-runner` → 관리자 콘솔 **GPU 서버**에 '등록 대기'로 나타납니다 → 이름과 소유 연구실을 정해 등록 → runner가 측정(1분 이내) → '운영 전'에서 카드마다 자리(티어별 개수)를 정하고 **운영 시작**.
 

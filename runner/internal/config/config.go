@@ -270,10 +270,12 @@ var (
 	digestRef = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
 )
 
-// PinnedHAMiPrefix is the sha256 prefix of the libvgpu.so built from HAMi-core
-// f01e9f23 that every measurement used. A different build has not been
-// validated and is refused.
-const PinnedHAMiPrefix = "d75afe70"
+// PinnedHAMiSHA256 is the sha256 of the libvgpu.so built from HAMi-core
+// f01e9f23 that every measurement used (release hami-core-f01e9f23). A
+// different build has not been validated and is refused. The whole digest is
+// compared, not a prefix, because the library is downloaded from a public
+// release.
+const PinnedHAMiSHA256 = "d75afe70931948bebe59674260489425ef9a4bb01e9e12f0273dd4e36af8555f"
 
 func Load(path string) (Config, error) {
 	c := Default()
@@ -309,8 +311,8 @@ func (c *Config) Validate() error {
 	}
 	if !sha256Re.MatchString(c.HAMi.SHA256) {
 		errs = append(errs, errors.New("hami.sha256 must be the full lowercase hex digest"))
-	} else if !strings.HasPrefix(c.HAMi.SHA256, PinnedHAMiPrefix) {
-		errs = append(errs, fmt.Errorf("hami.sha256 is not the validated build (%s…)", PinnedHAMiPrefix))
+	} else if c.HAMi.SHA256 != PinnedHAMiSHA256 {
+		errs = append(errs, fmt.Errorf("hami.sha256 is not the validated build (%s)", PinnedHAMiSHA256))
 	}
 	s := c.Session
 	if s.PortRangeStart < 1024 || s.PortRangeEnd > 65535 || s.PortRangeEnd < s.PortRangeStart {
