@@ -2516,6 +2516,79 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /api/v1/admin/settings:
+    get:
+      tags:
+      - "관리자: 티어"
+      summary: 설정 조회
+      description: 실행 시간 상한과 알림 시간.
+      operationId: adminGetSettings
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSettings"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    put:
+      tags:
+      - "관리자: 티어"
+      summary: 설정 바꾸기
+      description: 실행 중인 인스턴스에도 다음 확인(1분마다)부터 적용된다.
+      operationId: adminPutSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminSettings"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSettings"
+        "400":
+          description: "`VALIDATION_FAILED`: 입력값을 확인해 주세요."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: |-
+            - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+            - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: |-
+            - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+            - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+            - `FORBIDDEN`: 권한이 없습니다.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
   /api/v1/admin/tiers:
     get:
       tags:
@@ -4881,6 +4954,26 @@ components:
         endedAt:
           type: string
           format: date-time
+    AdminSettings:
+      type: object
+      description: |-
+        관리자 설정. `runTimeLimitHours`는 카드를 나눠 쓰는 사양의 인스턴스가 저절로 중지되기까지의 실행 시간(0이면 끔)이고,
+        `runTimeWarningMinutes`는 그보다 몇 분 전에 사용자에게 알리는지다. 카드 한 장을 다 쓰는 사양에는 상한이 없다.
+        실행 시간에는 서버의 보고가 끊겨 과금하지 않은 시간을 넣지 않는다.
+      properties:
+        runTimeLimitHours:
+          type: integer
+          format: int32
+          maximum: 720
+          minimum: 0
+        runTimeWarningMinutes:
+          type: integer
+          format: int32
+          maximum: 1440
+          minimum: 0
+      required:
+      - runTimeLimitHours
+      - runTimeWarningMinutes
     AdminTierResponse:
       type: object
       description: |-
@@ -5649,6 +5742,7 @@ components:
         - `INIT_FAILED`: 컨테이너 또는 CUDA 초기화 실패
         - `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
         - `NODE_LOST`: 장비 재부팅, 전원 차단, 회수
+        - `TIME_LIMIT`: 카드를 나눠 쓰는 사양의 실행 시간 상한에 닿아 저절로 종료됨
       enum:
       - USER_STOP
       - ADMIN_STOP
@@ -5659,6 +5753,7 @@ components:
       - INIT_FAILED
       - RUNNER_TIMEOUT
       - NODE_LOST
+      - TIME_LIMIT
     EventInstanceRef:
       type: object
       properties:
@@ -5696,6 +5791,8 @@ components:
         - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
         - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
         - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
+        - `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
+        - `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
       enum:
       - INSTANCE_REJECTED
       - INSTANCE_START_FAILED
@@ -5711,6 +5808,8 @@ components:
       - USER_SIGNUP_REQUESTED
       - SIGNIN_PAUSED
       - ACCESS_ENDING
+      - RUN_TIME_WARNING
+      - RUN_TIME_STOPPED
     FieldErrorDetail:
       type: object
       properties:
@@ -6323,6 +6422,7 @@ components:
         `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지다(장비 화면의 online과 같은 기준). 배치 전이거나 끝난 인스턴스는 `null`이다.
         `false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
         `lost`는 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. `unbilledSeconds`는 보고가 끊겨 과금하지 않은 시간(초)이다.
+        `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며 상한이 없으면 `null`이다.
       properties:
         id:
           type: integer
@@ -6369,6 +6469,9 @@ components:
         unbilledSeconds:
           type: integer
           format: int64
+        stopsAt:
+          type: string
+          format: date-time
         createdAt:
           type: string
           format: date-time
@@ -6417,6 +6520,7 @@ components:
         `startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
         `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
         `lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
+        `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며, 상한이 없으면(카드 한 장 사양, 꺼짐, 실행 중이 아님) `null`이다.
       properties:
         id:
           type: integer
@@ -6442,6 +6546,9 @@ components:
           type: boolean
         lost:
           type: boolean
+        stopsAt:
+          type: string
+          format: date-time
         createdAt:
           type: string
           format: date-time

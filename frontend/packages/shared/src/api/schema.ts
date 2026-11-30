@@ -804,6 +804,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 설정 조회
+         * @description 실행 시간 상한과 알림 시간.
+         */
+        get: operations["adminGetSettings"];
+        /**
+         * 설정 바꾸기
+         * @description 실행 중인 인스턴스에도 다음 확인(1분마다)부터 적용된다.
+         */
+        put: operations["adminPutSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tiers": {
         parameters: {
             query?: never;
@@ -1860,6 +1884,17 @@ export interface components {
             endedAt?: string;
         };
         /**
+         * @description 관리자 설정. `runTimeLimitHours`는 카드를 나눠 쓰는 사양의 인스턴스가 저절로 중지되기까지의 실행 시간(0이면 끔)이고,
+         *     `runTimeWarningMinutes`는 그보다 몇 분 전에 사용자에게 알리는지다. 카드 한 장을 다 쓰는 사양에는 상한이 없다.
+         *     실행 시간에는 서버의 보고가 끊겨 과금하지 않은 시간을 넣지 않는다.
+         */
+        AdminSettings: {
+            /** Format: int32 */
+            runTimeLimitHours: number;
+            /** Format: int32 */
+            runTimeWarningMinutes: number;
+        };
+        /**
          * @description 관리자 API의 티어 응답. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율, `activeInstances`는 이 티어의 활성 인스턴스 수다.
          *     `practice`가 `true`이면 수강생이 선택할 수 있는 실습 티어다.
          *     `gpus`는 이 티어의 자리를 지정한 카드를 모델별로 묶은 것이다. `match`는 목록을 조회할 때 `gpuId`를 지정한 경우에만 포함한다.
@@ -2269,9 +2304,10 @@ export interface components {
          *     - `INIT_FAILED`: 컨테이너 또는 CUDA 초기화 실패
          *     - `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
          *     - `NODE_LOST`: 장비 재부팅, 전원 차단, 회수
+         *     - `TIME_LIMIT`: 카드를 나눠 쓰는 사양의 실행 시간 상한에 닿아 저절로 종료됨
          * @enum {string}
          */
-        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST";
+        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT";
         EventInstanceRef: {
             /** Format: int64 */
             id?: number;
@@ -2300,9 +2336,11 @@ export interface components {
          *     - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
          *     - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
          *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
+         *     - `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
+         *     - `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -2674,6 +2712,7 @@ export interface components {
          *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지다(장비 화면의 online과 같은 기준). 배치 전이거나 끝난 인스턴스는 `null`이다.
          *     `false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
          *     `lost`는 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. `unbilledSeconds`는 보고가 끊겨 과금하지 않은 시간(초)이다.
+         *     `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며 상한이 없으면 `null`이다.
          */
         InstanceDetail: {
             /** Format: int64 */
@@ -2701,6 +2740,8 @@ export interface components {
             lost?: boolean;
             /** Format: int64 */
             unbilledSeconds?: number;
+            /** Format: date-time */
+            stopsAt?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -2734,6 +2775,7 @@ export interface components {
          *     `startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
          *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
          *     `lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
+         *     `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며, 상한이 없으면(카드 한 장 사양, 꺼짐, 실행 중이 아님) `null`이다.
          */
         InstanceSummary: {
             /** Format: int64 */
@@ -2749,6 +2791,8 @@ export interface components {
             sshCommand?: string;
             serverResponding?: boolean;
             lost?: boolean;
+            /** Format: date-time */
+            stopsAt?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -6797,6 +6841,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminGetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettings"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminPutSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettings"];
                 };
             };
             /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */

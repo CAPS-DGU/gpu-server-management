@@ -25,6 +25,8 @@ public interface InstanceRepository extends JpaRepository<Instance, Long>, Insta
 	@Query("select i from Instance i where i.gpu.node.id = :nodeId and i.status in :statuses")
 	List<Instance> findOnNodeWithStatus(Long nodeId, Collection<InstanceStatus> statuses);
 
+	List<Instance> findAllByStatus(InstanceStatus status);
+
 	List<Instance> findByUserIdAndStatusIn(Long userId, Collection<InstanceStatus> statuses);
 
 	/** 장비에 배치된 활성 인스턴스 */

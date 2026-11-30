@@ -51,6 +51,8 @@ export function endReason(r: EndReason | undefined | null): string {
       return t('No GPU server picked up the request in time');
     case 'NODE_LOST':
       return t('The GPU server restarted or went offline');
+    case 'TIME_LIMIT':
+      return t('Reached the run-time limit');
     default:
       return '';
   }
@@ -140,6 +142,10 @@ export function eventType(e: EventType | undefined): string {
       return t('Sign-in paused (wrong passwords)');
     case 'ACCESS_ENDING':
       return t('Access period ending');
+    case 'RUN_TIME_WARNING':
+      return t('Run-time limit soon');
+    case 'RUN_TIME_STOPPED':
+      return t('Stopped at the run-time limit');
     default:
       return '—';
   }
