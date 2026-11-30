@@ -558,7 +558,7 @@ func (a *Adapter) plan(ctx context.Context, snap api.Snapshot, self *SyncNode, d
 		case in.Status == StatusProvisioning && !isLive && !isKnown && !requests[sid]:
 			// Claimed but never handed to the runner (e.g. a restart in
 			// between): create it now with the values recorded at the claim.
-			if c, ok := a.createCommand(in, self, in.Placement.GPUIndex, in.Spec.VRAMLimitMiB, in.TunnelPort, in.NotebookTunnelPort, in.Spec.ComputeLimitPct, snap); ok {
+			if c, ok := a.createCommand(in, self, in.Placement.Indexes(), in.Spec.VRAMLimitMiB, in.TunnelPort, in.NotebookTunnelPort, in.Spec.ComputeLimitPct, snap); ok {
 				cmds = append(cmds, c)
 			}
 		case in.Status == StatusRunning && !isLive && !isKnown:
@@ -611,6 +611,12 @@ func (a *Adapter) reportNow(ctx context.Context, id int64, r StatusReport) {
 // first: check the card's free tier slots, the runner's own ledger view
 // and the image calibration, then claim with PROVISIONING. Only a claim the
 // backend accepts becomes a create_session command.
+// claim takes waiting instances, oldest first, for this node's cards. The
+// backend sends, per card, how many more of each option fit (from the cards'
+// free memory); the runner checks its own measured free memory too, picks the
+// best cards and asks the backend to confirm (PROVISIONING). A slice goes on
+// the fullest card it fits (keeping whole cards free); a whole-card option
+// takes empty cards, smallest first, CardCount of the same model.
 func (a *Adapter) claim(ctx context.Context, snap api.Snapshot, self *SyncNode, desired *SyncResponse,
 	waiting []SyncInstance, requests map[string]bool) []api.Command {
 	if len(waiting) == 0 {
@@ -630,6 +636,8 @@ func (a *Adapter) claim(ctx context.Context, snap api.Snapshot, self *SyncNode, 
 	for _, d := range snap.Devices {
 		freeMiB[d.Index] = d.FreeMiB
 	}
+	sliced := map[int]bool{}     // a slice was claimed on the card this round
+	wholeTaken := map[int]bool{} // the card was claimed whole this round
 	sessions := snap.Host.SessionCount
 	var cmds []api.Command
 	for _, in := range waiting {
@@ -640,9 +648,19 @@ func (a *Adapter) claim(ctx context.Context, snap api.Snapshot, self *SyncNode, 
 		if cap := snap.Host.HeadcountCap; cap > 0 && sessions >= cap {
 			break
 		}
+		want := in.Spec.CardCount
+		if want < 1 || !in.Spec.Whole {
+			want = 1
+		}
+		type candidate struct {
+			gpu  SyncGPU
+			dev  api.Device
+			need int64
+		}
+		var cands []candidate
 		for _, g := range self.GPUs {
 			d, ok := devByIndex[g.Index]
-			if !ok || g.UnavailableReason != "" || len(d.Drains) > 0 {
+			if !ok || g.UnavailableReason != "" || len(d.Drains) > 0 || wholeTaken[g.Index] {
 				continue
 			}
 			free := 0
@@ -656,6 +674,13 @@ func (a *Adapter) claim(ctx context.Context, snap api.Snapshot, self *SyncNode, 
 			}
 			m := models[d.Model]
 			need := in.Spec.UsableMiB + m.LossMiB + m.MarginMiB
+			if in.Spec.Whole {
+				// The whole card: nothing else on it, ours or anyone's.
+				need = d.PoolMiB - m.MarginMiB
+				if sliced[g.Index] {
+					continue
+				}
+			}
 			if freeMiB[g.Index] < need {
 				continue
 			}
@@ -664,38 +689,92 @@ func (a *Adapter) claim(ctx context.Context, snap api.Snapshot, self *SyncNode, 
 					"instance", in.InstanceID, "image", in.Spec.Image, "gpu", g.Index)
 				continue
 			}
-			idx := g.Index
-			reply, err := a.d.Backend.Status(ctx, in.InstanceID, StatusReport{Status: StatusProvisioning, NodeID: self.NodeID,
-				GPUIndex: &idx, GPUUUID: d.UUID, OccurredAt: a.d.Now()})
-			if err != nil {
-				a.d.Log.Info("claim not taken", "instance", in.InstanceID, "gpu", g.Index, "err", err)
-				break
-			}
-			c, ok := a.createCommand(in, self, g.Index, reply.VRAMLimitMiB, reply.TunnelPort, reply.NotebookTunnelPort, reply.ComputeLimitPct, snap)
-			if !ok {
-				break
-			}
-			cmds = append(cmds, c)
-			taken[[2]int64{int64(g.Index), in.Spec.TierID}]++
-			freeMiB[g.Index] -= need
-			sessions++
-			a.d.Log.Info("claimed", "instance", in.InstanceID, "gpu", g.Index, "limit_mib", reply.VRAMLimitMiB, "tunnel_port", reply.TunnelPort)
-			break
+			cands = append(cands, candidate{gpu: g, dev: d, need: need})
 		}
+		sort.SliceStable(cands, func(i, j int) bool {
+			if in.Spec.Whole {
+				return cands[i].dev.PoolMiB < cands[j].dev.PoolMiB
+			}
+			return freeMiB[cands[i].gpu.Index] < freeMiB[cands[j].gpu.Index]
+		})
+		picked := pickCards(cands, want, func(c candidate) string { return c.dev.Model })
+		if len(picked) < want {
+			continue
+		}
+		first := picked[0]
+		idx := first.gpu.Index
+		report := StatusReport{Status: StatusProvisioning, NodeID: self.NodeID, GPUIndex: &idx, GPUUUID: first.dev.UUID,
+			OccurredAt: a.d.Now()}
+		indexes := make([]int, 0, len(picked))
+		for _, c := range picked {
+			indexes = append(indexes, c.gpu.Index)
+			if want > 1 {
+				report.GPUIndexes = append(report.GPUIndexes, c.gpu.Index)
+				report.GPUUUIDs = append(report.GPUUUIDs, c.dev.UUID)
+			}
+		}
+		reply, err := a.d.Backend.Status(ctx, in.InstanceID, report)
+		if err != nil {
+			a.d.Log.Info("claim not taken", "instance", in.InstanceID, "gpus", indexes, "err", err)
+			continue
+		}
+		c, ok := a.createCommand(in, self, indexes, reply.VRAMLimitMiB, reply.TunnelPort, reply.NotebookTunnelPort, reply.ComputeLimitPct, snap)
+		if !ok {
+			continue
+		}
+		cmds = append(cmds, c)
+		for _, p := range picked {
+			taken[[2]int64{int64(p.gpu.Index), in.Spec.TierID}]++
+			if in.Spec.Whole {
+				wholeTaken[p.gpu.Index] = true
+				freeMiB[p.gpu.Index] = 0
+			} else {
+				sliced[p.gpu.Index] = true
+				freeMiB[p.gpu.Index] -= p.need
+			}
+		}
+		sessions++
+		a.d.Log.Info("claimed", "instance", in.InstanceID, "gpus", indexes, "limit_mib", reply.VRAMLimitMiB, "tunnel_port", reply.TunnelPort)
 	}
 	return cmds
 }
 
-func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndex int, limitMiB int64, tunnelPort, nbTunnelPort, computePct int,
-	snap api.Snapshot) (api.Command, bool) {
-	var uuid string
-	for _, d := range snap.Devices {
-		if d.Index == gpuIndex {
-			uuid = d.UUID
+// pickCards returns the first want candidates (in their order) that share a
+// model, or fewer if no model has enough.
+func pickCards[T any](cands []T, want int, model func(T) string) []T {
+	if want <= 1 {
+		if len(cands) == 0 {
+			return nil
+		}
+		return cands[:1]
+	}
+	byModel := map[string][]T{}
+	for _, c := range cands {
+		m := model(c)
+		byModel[m] = append(byModel[m], c)
+		if len(byModel[m]) == want {
+			return byModel[m]
 		}
 	}
-	if uuid == "" || limitMiB <= 0 || tunnelPort <= 0 {
-		a.d.Log.Warn("cannot build the session", "instance", in.InstanceID, "gpu", gpuIndex, "limit", limitMiB, "port", tunnelPort)
+	return nil
+}
+
+func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndexes []int, limitMiB int64, tunnelPort, nbTunnelPort, computePct int,
+	snap api.Snapshot) (api.Command, bool) {
+	uuids := map[int]string{}
+	for _, d := range snap.Devices {
+		uuids[d.Index] = d.UUID
+	}
+	var devices []api.DeviceReq
+	for _, i := range gpuIndexes {
+		if uuids[i] == "" {
+			devices = nil
+			break
+		}
+		devices = append(devices, api.DeviceReq{UUID: uuids[i], LimitMiB: limitMiB})
+	}
+	if len(devices) == 0 || limitMiB <= 0 || tunnelPort <= 0 {
+		a.d.Log.Warn("cannot build the session", "instance", in.InstanceID, "gpus", gpuIndexes, "limit", limitMiB, "port", tunnelPort)
 		return api.Command{}, false
 	}
 	sid := SessionID(in.InstanceID)
@@ -704,7 +783,7 @@ func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndex int, l
 		Kind:              api.KindInteractive,
 		User:              api.User{ID: strconv.FormatInt(in.Spec.User.UserID, 10), Name: in.Spec.SSHUsername, UID: in.Spec.User.UID, GID: in.Spec.User.UID},
 		Image:             in.Spec.Image,
-		Devices:           []api.DeviceReq{{UUID: uuid, LimitMiB: limitMiB}},
+		Devices:           devices,
 		SSHAuthorizedKeys: in.SSHPublicKeys,
 		TunnelRemotePort:  tunnelPort,
 		Env:               in.Spec.Env,
