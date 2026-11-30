@@ -37,7 +37,7 @@ export function ConsoleLayout() {
   return (
     <Shell
       sections={sections}
-      footer={t('Dongguk University · CSE GPU sharing')}
+      footer={t('Dongguk University · Computer Science and AI · GPU Cloud')}
       topbar={
         <>
           <Link

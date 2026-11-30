@@ -68,6 +68,8 @@ services:
       ACCESS_HOST: ${ACCESS_HOST:?ACCESS_HOST}
       # 화면에 보이는 문의처(이메일, 방 번호 등). 비우면 "관리자에게 문의"라고만 보인다
       SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
+      # 사람 확인 방식: POW(기본) 또는 OFF
+      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-POW}
       # 브라우저에서 여는 JupyterLab의 호스트. 비우면 노트북 기능이 꺼진다
       NOTEBOOK_HOST: ${NOTEBOOK_HOST:-}
       # true면 관리자는 2단계 로그인(인증 앱)을 설정해야 관리자 기능을 쓸 수 있다
