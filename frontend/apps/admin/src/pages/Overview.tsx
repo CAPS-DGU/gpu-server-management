@@ -23,6 +23,14 @@ export function OverviewPage() {
     ...list.filter((n) => n.status === 'CALIBRATION_FAILED').map((n) => ({ key: `c${n.id}`, text: t('Calibration of {name} failed', { name: n.name }), to: `/servers/${n.id}`, tone: 'danger' as const })),
     ...list.filter((n) => n.status === 'READY').map((n) => ({ key: `r${n.id}`, text: t('{name} is calibrated but not in service', { name: n.name }), to: `/servers/${n.id}`, tone: 'warn' as const })),
     ...list.flatMap((n) => (n.gpus ?? []).filter((g) => g.unavailableReason).map((g) => ({ key: `g${g.id}`, text: t('{name} GPU {index} is unavailable: {reason}', { name: n.name, index: g.deviceIndex ?? 0, reason: g.unavailableReason ?? '' }), to: `/servers/${n.id}`, tone: 'warn' as const }))),
+    // Instances still counted as running (and charged) on servers that stopped reporting
+    ...((() => {
+      const silentIds = new Set(list.filter((n) => !n.online).map((n) => n.id));
+      const stuck = (running.data?.content ?? []).filter((i) => i.node && silentIds.has(i.node.id)).length;
+      return stuck > 0
+        ? [{ key: 'stuck', text: fmt.plural(stuck, '{n} instance is still running and charged on a server that does not respond', '{n} instances are still running and charged on servers that do not respond'), to: '/instances?status=RUNNING', tone: 'warn' as const }]
+        : [];
+    })()),
     // Users already see an automatic warning; an operator's notice says what is being done
     ...(list.some((n) => !n.online && ['ACTIVE', 'DRAINING'].includes(n.status ?? '')) &&
     status.data &&

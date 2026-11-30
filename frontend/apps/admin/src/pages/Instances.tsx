@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Server } from 'lucide-react';
-import { Badge, EmptyState, GpuMemoryUse, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, TierName, api, endReasonAdmin, fmt, instanceStatus, type AdminInstance, type InstanceStatus, useT } from '@caps/shared';
+import { Badge, EmptyState, GpuMemoryUse, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, TierName, api, endReasonAdmin, fmt, instanceStatus, isActive, type AdminInstance, type InstanceStatus, useT } from '@caps/shared';
 import { useAction } from '../action';
 import { useInstances, useNodes } from '../queries';
 
@@ -9,11 +9,13 @@ const STATUSES: InstanceStatus[] = ['REQUESTED', 'PROVISIONING', 'RUNNING', 'STO
 
 export function InstancesPage() {
   const t = useT();
-  const [status, setStatus] = useState<string>('');
+  // ?status= opens the list filtered (links from the overview)
+  const [status, setStatus] = useState<string>(() => new URLSearchParams(window.location.search).get('status') ?? '');
   const [nodeId, setNodeId] = useState<string>('');
   const [page, setPage] = useState(0);
   const list = useInstances({ status: status || undefined, nodeId: nodeId ? Number(nodeId) : undefined, page });
   const nodes = useNodes();
+  const silent = new Set((nodes.data ?? []).filter((n) => !n.online).map((n) => n.id));
   const [stopping, setStopping] = useState<AdminInstance | null>(null);
   const rows = list.data?.content ?? [];
 
@@ -70,6 +72,11 @@ export function InstancesPage() {
                       <td data-label={t('User')}>{i.user?.name} <div className="small muted">{i.user?.studentNo}</div></td>
                       <td data-label={t('Status')}>
                         <Badge tone={s.tone} pulse={s.busy}>{s.label}</Badge>
+                        {isActive(i.status) && i.node && silent.has(i.node.id) && (
+                          <div className="small" style={{ color: 'var(--warn)', fontWeight: 600 }} title={t('The GPU server has stopped reporting. The instance may not be reachable; it is still counted as running and charged.')}>
+                            {t('Server not responding · still charged')}
+                          </div>
+                        )}
                         {i.endReason && <div className="small muted" title={i.endMessage ?? undefined}>{endReasonAdmin(i.endReason)}</div>}
                         {i.endMessage && <div className="small subtle" style={{ maxWidth: 260, overflowWrap: 'anywhere' }}>{i.endMessage}</div>}
                       </td>
