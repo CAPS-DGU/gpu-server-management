@@ -147,7 +147,7 @@ function TierCardView({
           <h2 className="card-title" id={`tier-${tier.id}`}>{tierLabel(tier.name)}</h2>
           {tier.offered ? <Badge tone="ok">{t('Offered')}</Badge> : <Badge>{t('Not offered')}</Badge>}
           {(tier.cardsInService ?? 0) === 0 && tier.offered && <Badge tone="warn">{t('No server yet: users see it greyed out')}</Badge>}
-          <span className="small muted">{t('{rate} per GB', { rate: fmt.creditsPerHour(tier.creditPerGibHour, true) })}</span>
+          <span className="small muted">{t('{n} credits per GB-hour', { n: Number(tier.creditPerGibHour ?? 0) })}</span>
         </div>
         <div className="row" style={{ gap: 4 }}>
           <button type="button" className="btn btn-sm" onClick={onAdd}><Plus size={15} aria-hidden="true" /> {t('Add GPU memory')}</button>
