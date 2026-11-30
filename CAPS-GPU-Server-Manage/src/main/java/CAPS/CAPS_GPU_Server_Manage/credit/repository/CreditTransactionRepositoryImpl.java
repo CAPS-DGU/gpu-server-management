@@ -2,6 +2,8 @@ package CAPS.CAPS_GPU_Server_Manage.credit.repository;
 
 import static CAPS.CAPS_GPU_Server_Manage.credit.domain.QCreditTransaction.creditTransaction;
 import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
+import static CAPS.CAPS_GPU_Server_Manage.node.domain.QGpu.gpu;
+import static CAPS.CAPS_GPU_Server_Manage.node.domain.QNode.node;
 import static CAPS.CAPS_GPU_Server_Manage.user.domain.QUser.user;
 
 import java.time.Instant;
@@ -80,8 +82,10 @@ public class CreditTransactionRepositoryImpl implements CreditTransactionReposit
 	@Override
 	public List<Charging> findChargingByUserId(Long userId) {
 		return queryFactory
-				.select(Projections.constructor(Charging.class, instance.creditPerHour, instance.startedAt))
+				.select(Projections.constructor(Charging.class, instance.creditPerHour, instance.startedAt, node.id))
 				.from(instance)
+				.leftJoin(instance.gpu, gpu)
+				.leftJoin(gpu.node, node)
 				.where(instance.user.id.eq(userId), instance.startedAt.isNotNull(), instance.endedAt.isNull())
 				.fetch();
 	}

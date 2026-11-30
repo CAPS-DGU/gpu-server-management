@@ -15,7 +15,10 @@ import (
 const (
 	maxResultsPerSync = 200
 	maxEventsPerSync  = 200
-	maxBackoff        = 30 * time.Second
+	// maxBackoff caps the wait between failed syncs. Short, so that after a
+	// backend restart the runner is back within seconds (users see a gap in
+	// heartbeats as their instance being down).
+	maxBackoff = 8 * time.Second
 )
 
 func (r *Runner) syncLoop(ctx context.Context) {

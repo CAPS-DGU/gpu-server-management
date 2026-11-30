@@ -17,15 +17,24 @@ public record HeartbeatReport(
 		@NotNull(message = "nodes를 보내 주세요.")
 		List<@NotNull(message = "빈 항목은 보낼 수 없습니다.") @Valid NodeBeat> nodes) {
 
-	/** 장비 하나의 응답 여부, 카드 상태, 인스턴스 사용량 */
+	/**
+	 * 장비 하나의 응답 여부, 카드 상태, 인스턴스 사용량. runnerStartedAt(runner 프로그램이 시작한 시각)과
+	 * bootedAt(서버가 부팅한 시각)은 생략할 수 있고, 보고가 끊겼다가 다시 올 때 원인(runner 재시작, 서버 재시작, 연결 끊김)을 가리는 데 쓴다.
+	 */
 	public record NodeBeat(
 			@NotNull(message = "nodeId를 보내 주세요.") Long nodeId,
 			@NotNull(message = "reachable을 보내 주세요.") Boolean reachable,
 			List<@NotNull(message = "빈 항목은 보낼 수 없습니다.") @Valid CardBeat> cards,
-			List<@NotNull(message = "빈 항목은 보낼 수 없습니다.") @Valid InstanceBeat> instances) {
+			List<@NotNull(message = "빈 항목은 보낼 수 없습니다.") @Valid InstanceBeat> instances,
+			Instant runnerStartedAt,
+			Instant bootedAt) {
 
 		public NodeBeat(Long nodeId, Boolean reachable) {
-			this(nodeId, reachable, null, null);
+			this(nodeId, reachable, null, null, null, null);
+		}
+
+		public NodeBeat(Long nodeId, Boolean reachable, List<CardBeat> cards, List<InstanceBeat> instances) {
+			this(nodeId, reachable, cards, instances, null, null);
 		}
 	}
 

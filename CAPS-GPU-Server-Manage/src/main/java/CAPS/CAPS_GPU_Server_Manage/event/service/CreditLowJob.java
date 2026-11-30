@@ -18,6 +18,7 @@ import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditMath.Charging;
 import CAPS.CAPS_GPU_Server_Manage.event.domain.EventType;
 import CAPS.CAPS_GPU_Server_Manage.event.repository.EventRepository;
 import CAPS.CAPS_GPU_Server_Manage.event.repository.EventRepositoryCustom.ChargingUser;
+import CAPS.CAPS_GPU_Server_Manage.outage.service.OutageService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +43,7 @@ public class CreditLowJob {
 	private final EventRepository eventRepository;
 	private final EventService eventService;
 	private final Clock clock;
+	private final OutageService outageService;
 
 	/** 크레딧이 곧 소진되는 사용자 한 명과 판정에 사용한 값 */
 	private record Low(User user, BigDecimal balance, BigDecimal burnRate, BigDecimal hoursLeft) {
@@ -83,8 +85,9 @@ public class CreditLowJob {
 		Map<Long, Low> low = new LinkedHashMap<>();
 		charging.forEach((userId, mine) -> {
 			User user = users.get(userId);
-			BigDecimal balance = CreditMath.estimatedBalance(user.getCreditBalance(), CreditMath.accrued(mine, now));
-			BigDecimal burnRate = CreditMath.burnRate(mine);
+			BigDecimal balance = CreditMath.estimatedBalance(user.getCreditBalance(),
+					CreditMath.accrued(mine, now, outageService::unbilledSeconds));
+			BigDecimal burnRate = CreditMath.burnRate(mine, now, outageService::unbilledSeconds);
 			// 감소 속도가 0이면(요율이 0인 티어뿐이면) 남은 시간이 없다(null). 줄어들지 않으므로 알리지 않는다
 			BigDecimal hoursLeft = CreditMath.hoursLeft(balance, burnRate);
 			if (hoursLeft != null && hoursLeft.compareTo(LOW_HOURS) < 0) {

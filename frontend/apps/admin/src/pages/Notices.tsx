@@ -24,7 +24,7 @@ import {
   type NoticeKind,
 } from '@caps/shared';
 import { useAction } from '../action';
-import { useNotices } from '../queries';
+import { useIncidents, useNotices } from '../queries';
 
 /** datetime-local works in the browser's time zone; the API in UTC instants. */
 function toInput(iso?: string | null) {
@@ -35,7 +35,18 @@ function toInput(iso?: string | null) {
 }
 const fromInput = (s: string) => (s ? new Date(s).toISOString() : null);
 
-type Form = { id?: number; kind: NoticeKind; title: string; body: string; titleEn: string; bodyEn: string; startsAt: string; endsAt: string };
+type Form = {
+  id?: number;
+  kind: NoticeKind;
+  title: string;
+  body: string;
+  titleEn: string;
+  bodyEn: string;
+  startsAt: string;
+  endsAt: string;
+  /** Posting a finished outage from the overview: mark the notice resolved right after posting it */
+  resolveAfter?: boolean;
+};
 
 export function NoticesPage() {
   const t = useT();
@@ -73,14 +84,27 @@ export function NoticesPage() {
     return { kind, ...templates[kind], startsAt: toInput(silentSince ?? now.toISOString()), endsAt: kind === 'MAINTENANCE' ? toInput(later.toISOString()) : '' };
   };
 
-  // ?new=incident opens the form (link from the overview when a server stops reporting)
+  // ?new=incident opens the form (link from the overview when a server stops reporting);
+  // &from=server-12 fills it from that outage's record (times, server, what users should know)
+  const from = params.get('from');
+  const incidents = useIncidents(false);
   useEffect(() => {
     const k = params.get('new')?.toUpperCase();
-    if ((k === 'INCIDENT' || k === 'MAINTENANCE' || k === 'INFO') && !status.isLoading) {
+    if (!(k === 'INCIDENT' || k === 'MAINTENANCE' || k === 'INFO') || status.isLoading || (from && incidents.isLoading)) return;
+    const source = from ? (incidents.data ?? []).find((i) => i.id === from) : undefined;
+    if (k === 'INCIDENT' && source) {
+      const name = source.node?.name ?? '';
+      const ended = !!source.endedAt;
+      const title = ended ? t('{name} was unreachable', { name }) : t('{name} is not responding', { name });
+      const body = ended
+        ? t('From {start} to {end} instances on {name} could not be reached. You were not charged for this time. Files in your home are kept.', { start: fmt.dateTime(source.startedAt), end: fmt.dateTime(source.endedAt), name })
+        : t('Since {start} instances on {name} cannot be reached and new ones may not start there. You are not charged while it is down. Files in your home are kept. We will update this notice.', { start: fmt.dateTime(source.startedAt), name });
+      setForm({ kind: 'INCIDENT', title, body, titleEn: '', bodyEn: '', startsAt: toInput(source.startedAt), endsAt: '', resolveAfter: ended });
+    } else {
       setForm(blank(k));
-      setParams({}, { replace: true });
     }
-  }, [status.isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+    setParams({}, { replace: true });
+  }, [status.isLoading, incidents.isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const kindLabel: Record<NoticeKind, string> = { INCIDENT: t('Incident'), MAINTENANCE: t('Maintenance'), INFO: t('Information') };
   const error = form
@@ -106,7 +130,17 @@ export function NoticesPage() {
     };
     const ok = form.id
       ? await run(() => api.patch(`/api/v1/admin/notices/${form.id}`, body), t('Notice updated.'), ['notices', 'service-status'])
-      : await run(() => api.post('/api/v1/admin/notices', body), t('Notice posted. Users see it now.'), ['notices', 'service-status']);
+      : form.resolveAfter
+        ? await run(
+            async () => {
+              const created = await api.post<Notice>('/api/v1/admin/notices', body);
+              await api.post(`/api/v1/admin/notices/${created.id}/resolve?resolved=true`);
+              return created;
+            },
+            t('Notice posted as resolved. Users see it for 12 hours and on the status page.'),
+            ['notices', 'service-status'],
+          )
+        : await run(() => api.post('/api/v1/admin/notices', body), t('Notice posted. Users see it now.'), ['notices', 'service-status']);
     if (ok !== undefined) setForm(null);
   };
 

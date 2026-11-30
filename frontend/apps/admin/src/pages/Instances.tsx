@@ -73,8 +73,8 @@ export function InstancesPage() {
                       <td data-label={t('Status')}>
                         <Badge tone={s.tone} pulse={s.busy}>{s.label}</Badge>
                         {isActive(i.status) && i.node && silent.has(i.node.id) && (
-                          <div className="small" style={{ color: 'var(--warn)', fontWeight: 600 }} title={t('The GPU server has stopped reporting. The instance may not be reachable; it is still counted as running and charged.')}>
-                            {t('Server not responding · still charged')}
+                          <div className="small" style={{ color: i.lost ? 'var(--danger)' : 'var(--warn)', fontWeight: 600 }} title={t('The GPU server has stopped reporting. The instance may not be reachable. It is not charged meanwhile; after 10 minutes it no longer counts toward the user’s instance limit.')}>
+                            {i.lost ? t('Lost contact · not charged') : t('Server not responding · not charged')}
                           </div>
                         )}
                         {i.endReason && <div className="small muted" title={i.endMessage ?? undefined}>{endReasonAdmin(i.endReason)}</div>}

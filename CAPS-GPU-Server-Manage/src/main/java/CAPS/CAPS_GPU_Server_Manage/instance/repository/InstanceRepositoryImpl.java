@@ -34,11 +34,15 @@ public class InstanceRepositoryImpl implements InstanceRepositoryCustom {
 	private final JPAQueryFactory queryFactory;
 
 	@Override
-	public long countActiveByUserId(Long userId) {
+	public long countActiveByUserId(Long userId, java.time.Instant lostBefore) {
 		Long count = queryFactory
 				.select(instance.count())
 				.from(instance)
-				.where(instance.user.id.eq(userId), instance.status.in(InstanceStatus.ACTIVE))
+				.leftJoin(instance.gpu, gpu)
+				.leftJoin(gpu.node, node)
+				.where(instance.user.id.eq(userId), instance.status.in(InstanceStatus.ACTIVE),
+						// 서버의 보고가 lostBefore 전에 끊긴 인스턴스(연락 끊김)는 세지 않는다
+						node.id.isNull().or(node.lastHeartbeatAt.isNull()).or(node.lastHeartbeatAt.goe(lostBefore)))
 				.fetchOne();
 		return count == null ? 0 : count;
 	}

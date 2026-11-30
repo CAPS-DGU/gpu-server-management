@@ -79,6 +79,11 @@ type NodeBeat struct {
 	Reachable bool           `json:"reachable"`
 	Cards     []CardBeat     `json:"cards,omitempty"`
 	Instances []InstanceBeat `json:"instances,omitempty"`
+	// RunnerStartedAt and BootedAt let the backend tell, after a gap in
+	// heartbeats, whether the runner restarted, the machine rebooted or only
+	// the connection was lost.
+	RunnerStartedAt *time.Time `json:"runnerStartedAt,omitempty"`
+	BootedAt        *time.Time `json:"bootedAt,omitempty"`
 }
 
 type CardBeat struct {

@@ -1,11 +1,14 @@
 package CAPS.CAPS_GPU_Server_Manage.instance.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import CAPS.CAPS_GPU_Server_Manage.credit.domain.CreditMath;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
@@ -19,6 +22,7 @@ import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceScope;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSearchCondition;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSummary;
 import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
+import CAPS.CAPS_GPU_Server_Manage.outage.service.OutageService;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -32,6 +36,7 @@ public class InstanceQueryService {
 	private final InstanceRepository instanceRepository;
 	private final AppProperties properties;
 	private final Clock clock;
+	private final OutageService outageService;
 
 	/** 내 인스턴스 목록. 최신순이다. */
 	@Transactional(readOnly = true)
@@ -55,13 +60,15 @@ public class InstanceQueryService {
 	/** 관리자의 인스턴스 목록. 최신순이고, 상태를 지정하지 않으면 끝난 인스턴스까지 모두 포함한다. */
 	@Transactional(readOnly = true)
 	public PageResponse<AdminInstanceRow> search(InstanceSearchCondition condition, Pageable pageable) {
-		return PageResponse.from(instanceRepository.search(condition, pageable).map(AdminInstanceRow::from));
+		Instant lostBefore = clock.instant().minus(properties.instance().lostAfter());
+		return PageResponse.from(instanceRepository.search(condition, pageable).map(row -> AdminInstanceRow.from(row, lostBefore)));
 	}
 
 	// ── 아래는 InstanceService가 방금 만들거나 바꾼 인스턴스를 응답으로 변환할 때도 호출한다 ──
 
 	public InstanceSummary toSummary(Instance instance) {
-		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null, serverResponding(instance));
+		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null, serverResponding(instance),
+				lost(instance));
 	}
 
 	/** 소유자에게 반환하는 상세. 실행 중이면 접속 방법도 포함한다. */
@@ -77,6 +84,23 @@ public class InstanceQueryService {
 		return instance.getGpu().getNode().isOnline(clock.instant(), properties.node().offlineSeconds());
 	}
 
+	/** 배치된 활성 인스턴스의 서버 보고가 lostAfter(기본 10분)보다 오래 끊겼는지(연락 끊김). 배치 전이거나 끝났으면 null */
+	private Boolean lost(Instance instance) {
+		if (!instance.isActive() || instance.getGpu() == null) {
+			return null;
+		}
+		Instant last = instance.getGpu().getNode().getLastHeartbeatAt();
+		return last != null && last.isBefore(clock.instant().minus(properties.instance().lostAfter()));
+	}
+
+	/** 보고가 끊겨 과금하지 않은 시간(초). 끝난 인스턴스는 정산 때 남긴 값, 과금 중이면 지금까지 */
+	private long unbilledSeconds(Instance instance) {
+		if (instance.getEndedAt() != null || instance.getStartedAt() == null || instance.getGpu() == null) {
+			return instance.getUnbilledSeconds();
+		}
+		return outageService.unbilledSeconds(instance.getGpu().getNode().getId(), instance.getStartedAt(), clock.instant());
+	}
+
 	/** 노트북 프록시에서 인스턴스의 JupyterLab 주소. 노트북 터널이 없으면 null */
 	private String notebookUrl(Instance instance) {
 		AppProperties.Notebook notebook = properties.notebook();
@@ -90,8 +114,11 @@ public class InstanceQueryService {
 		InstanceConnection connection = !withConnection || !isRunning(instance) ? null
 				: InstanceConnection.of(sshCommand(instance), properties.access().host(), instance.getSshUsername(),
 						notebookUrl(instance));
-		return InstanceDetail.of(instance, endMessage, instance.accruedCredit(clock.instant()), connection,
-				serverResponding(instance));
+		long unbilled = unbilledSeconds(instance);
+		BigDecimal accrued = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(),
+				instance.getEndedAt() != null ? instance.getEndedAt() : clock.instant(), unbilled);
+		return InstanceDetail.of(instance, endMessage, accrued, connection, serverResponding(instance), lost(instance),
+				unbilled);
 	}
 
 	static ApiException notFound() {
