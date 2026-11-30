@@ -55,6 +55,19 @@ public class EventService {
 				EventMessages.instanceEnded(type, instance.getEndReason()), payload);
 	}
 
+	/** 실행 시간 상한이 곧 닿는다고 소유자에게 알린다 */
+	@Transactional
+	public void recordRunTimeWarning(Instance instance, long minutes, long hours) {
+		save(EventType.RUN_TIME_WARNING, nodeOf(instance), instance, instance.getUser(), EventMessages.runTimeWarning(minutes, hours),
+				Map.of("minutes", minutes, "hours", hours));
+	}
+
+	@Transactional
+	public void recordRunTimeStopped(Instance instance, long hours) {
+		save(EventType.RUN_TIME_STOPPED, nodeOf(instance), instance, instance.getUser(), EventMessages.runTimeStopped(hours),
+				Map.of("hours", hours));
+	}
+
 	/** 관리자의 강제 종료 접수를 남기고 소유자에게 알린다. 관리자가 입력한 사유(end_message)는 소유자에게 표시되는 문장에 포함된다. */
 	@Transactional
 	public void recordInstanceForceStopped(Instance instance, Long adminId) {
@@ -138,15 +151,6 @@ public class EventService {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("minutes", minutes);
 		save(EventType.SIGNIN_PAUSED, null, null, user, EventMessages.signinPaused(user.getStudentNo(), minutes), payload);
-	}
-
-	/** 계정의 이용 기간이 곧 끝난다. 관리자 피드와 계정 주인의 알림에 남는다 */
-	@Transactional
-	public void recordAccessEnding(User user, java.time.LocalDate accessUntil, long daysLeft) {
-		Map<String, Object> payload = new LinkedHashMap<>();
-		payload.put("accessUntil", accessUntil.toString());
-		payload.put("daysLeft", daysLeft);
-		save(EventType.ACCESS_ENDING, null, null, user, EventMessages.accessEnding(accessUntil, daysLeft), payload);
 	}
 
 	/** 관리자의 이벤트 피드. 최신순이다. */

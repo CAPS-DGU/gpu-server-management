@@ -1,6 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Loading, useAuth } from '@caps/shared';
-import { ConsoleLayout } from './Layout';
+import { ConsoleLayout, PublicFrame } from './Layout';
 import { LoginPage } from './pages/Login';
 import { SignupPage } from './pages/Signup';
 import { ChangePasswordPage } from './pages/ChangePassword';
@@ -27,6 +27,13 @@ function RequireAuth() {
   return <Outlet />;
 }
 
+/** The service status page is public: signed out it has its own plain frame, signed in it is a console page. */
+function StatusFrame() {
+  const { status } = useAuth();
+  if (status === 'loading') return <Loading />;
+  return status === 'signedIn' ? <ConsoleLayout /> : <PublicFrame />;
+}
+
 function SignedOutOnly() {
   const { status } = useAuth();
   if (status === 'loading') return <Loading />;
@@ -40,6 +47,9 @@ export function App() {
       <Route element={<SignedOutOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
+      </Route>
+      <Route element={<StatusFrame />}>
+        <Route path="/status" element={<StatusPage />} />
       </Route>
       <Route element={<RequireAuth />}>
         <Route path="/change-password" element={<ChangePasswordPage />} />
@@ -55,7 +65,6 @@ export function App() {
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/getting-started" element={<GettingStartedPage />} />
-          <Route path="/status" element={<StatusPage />} />
           <Route path="/instructors" element={<InstructorsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

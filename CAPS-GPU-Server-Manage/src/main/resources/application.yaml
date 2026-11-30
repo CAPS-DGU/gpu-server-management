@@ -51,6 +51,9 @@ springdoc:
 
 # 운영하면서 조정할 수 있는 값. 바꾼 값은 애플리케이션을 다시 시작해야 적용된다
 app:
+  captcha:
+    # 사람 확인 방식: POW(브라우저가 1초쯤 푸는 문제, 외부 서비스 없음) 또는 OFF. Google reCAPTCHA는 나중에 더할 자리만 있다
+    provider: ${CAPTCHA_PROVIDER:POW}
   jwt:
     access-ttl: 30m
     refresh-ttl: 14d
@@ -61,6 +64,8 @@ app:
     refresh-cookie-secure: true
     # 켜면 2단계 로그인을 설정하지 않은 관리자는 설정할 때까지 관리자 API를 쓸 수 없다
     require-two-factor-for-admins: ${REQUIRE_2FA_FOR_ADMINS:false}
+    # 방금 바꾼 리프레시 토큰을 이 시간 안에 한 번 더 받는다(응답 유실·탭 두 개 동시 갱신 대비). 0s면 끈다
+    refresh-reuse-window: ${REFRESH_REUSE_WINDOW:20s}
     password-attempts:
       # 이 시간 안에 비밀번호를 한도만큼 틀리면, 이 시간이 지날 때까지 로그인과 비밀번호 변경을 거절한다(429)
       window: 15m
@@ -81,12 +86,16 @@ app:
       # 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생 / 그 밖의 역할
       student: 1
       default: 3
+    # 서버의 보고가 이만큼 끊긴 인스턴스는 "연락 끊김"으로 표시하고 동시 인스턴스 수에 세지 않는다
+    lost-after: 10m
   tier:
     # 카드를 나눈 자리의 필요량 합계가 풀에 들어가는지 검사할 때 자리마다 적용하는 허용치(MiB). 메모리 부족을 막으려고 작게 둔다
     smaller-tolerance-mib: 1
   node:
     # 장비의 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다
     offline-seconds: 30
+    # 백엔드가 시작한 뒤 이 시간 동안은 끊김을 판정하지 않는다(runner들이 다시 연결하는 시간)
+    startup-grace: 40s
   runner:
     # Runner가 이 시간(초) 안에 가져가지 않은 인스턴스 요청은 시작 실패(RUNNER_TIMEOUT)로 처리한다
     request-timeout-seconds: 120

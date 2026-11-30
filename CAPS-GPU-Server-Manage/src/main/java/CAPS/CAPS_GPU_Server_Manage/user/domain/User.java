@@ -105,9 +105,16 @@ public class User {
 	@Column(name = "totp_enabled_at")
 	private Instant totpEnabledAt;
 
-	/** 이용 기간이 끝나는 날(서울 날짜, 그날까지 이용). null이면 끝이 없다 */
-	@Column(name = "access_until")
-	private LocalDate accessUntil;
+	/** 휴면으로 바뀐 시각과 사유(예: 2026 전기 졸업). 휴면이 아니면 null */
+	@Column(name = "dormant_since")
+	private Instant dormantSince;
+
+	@Column(name = "dormant_reason", length = 100)
+	private String dormantReason;
+
+	/** 관리자가 만든 계정의 초기 비밀번호를 쓸 수 있는 마지막 시각. 비밀번호를 바꾸면 null */
+	@Column(name = "initial_password_expires_at")
+	private Instant initialPasswordExpiresAt;
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
@@ -183,25 +190,63 @@ public class User {
 		this.name = name;
 	}
 
-	/** 이용 기간을 정하거나(연장 포함) 없앤다(null) */
-	public void changeAccessUntil(LocalDate accessUntil) {
-		this.accessUntil = accessUntil;
+	/**
+	 * 관리자가 명단으로 만든 계정. 바로 쓸 수 있고(ACTIVE), 첫 로그인에서 비밀번호를 바꿔야 한다.
+	 * 초기 비밀번호는 initialPasswordExpiresAt까지만 쓸 수 있다(학번만 알면 남의 계정에 먼저 들어갈 수 있으므로).
+	 */
+	public static User created(String studentNo, String name, String passwordHash, Role role, Instant initialPasswordExpiresAt) {
+		User user = pending(studentNo, name, passwordHash);
+		user.role = role;
+		user.status = UserStatus.ACTIVE;
+		user.mustChangePassword = true;
+		user.initialPasswordExpiresAt = initialPasswordExpiresAt;
+		return user;
 	}
 
-	/** today(서울 날짜)에 이용 기간이 끝났는가. 끝나는 날 당일까지는 쓸 수 있다 */
-	public boolean accessEndedOn(LocalDate today) {
-		return accessUntil != null && today.isAfter(accessUntil);
+	public boolean isDormant() {
+		return status == UserStatus.DORMANT;
 	}
 
-	/** 계정을 비활성화하거나(DISABLED) 다시 활성화한다(ACTIVE). 승인은 approve로 한다. */
+	/** 휴면으로 바꾼다(졸업, 휴학 등). 실행 중인 인스턴스 중지와 로그인 세션 삭제는 호출하는 쪽이 한다 */
+	public void makeDormant(String reason, Instant now) {
+		this.status = UserStatus.DORMANT;
+		this.dormantSince = now;
+		this.dormantReason = reason;
+	}
+
+	/** 휴면이나 비활성 계정을 다시 쓸 수 있게 한다 */
+	public void activate() {
+		this.status = UserStatus.ACTIVE;
+		this.dormantSince = null;
+		this.dormantReason = null;
+	}
+
+	/** 초기 비밀번호를 쓸 수 있는 기간이 지났는가(비밀번호를 아직 바꾸지 않은 계정만) */
+	public boolean initialPasswordExpiredAt(Instant now) {
+		return mustChangePassword && initialPasswordExpiresAt != null && now.isAfter(initialPasswordExpiresAt);
+	}
+
+	/** 관리자가 초기 비밀번호를 다시 정했다(재발급) */
+	public void reissueInitialPassword(String passwordHash, Instant expiresAt) {
+		this.passwordHash = passwordHash;
+		this.mustChangePassword = true;
+		this.initialPasswordExpiresAt = expiresAt;
+	}
+
+	/** 계정을 비활성화한다(DISABLED). 다시 쓰게 하려면 activate, 휴면은 makeDormant, 승인은 approve로 한다. */
 	public void changeStatus(UserStatus status) {
-		this.status = status;
+		if (status == UserStatus.ACTIVE) {
+			activate();
+		} else {
+			this.status = status;
+		}
 	}
 
 	/** 비밀번호를 바꾸면 변경 강제도 해제된다. */
 	public void changePassword(String newPasswordHash) {
 		this.passwordHash = newPasswordHash;
 		this.mustChangePassword = false;
+		this.initialPasswordExpiresAt = null;
 	}
 
 	/** 관리자가 임시 비밀번호로 바꾼다. 다음 로그인 때 본인이 새 비밀번호로 변경해야 한다. */

@@ -44,10 +44,9 @@ class UsageReportIntegrationTest extends IntegrationTestSupport {
 
 		int ownerLab = insertLab("보고 시험 연구실");
 		jdbcTemplate.update("UPDATE users SET lab_id = ? WHERE student_no = 'repown'", ownerLab);
-		int roster = jdbcTemplate.queryForObject(
-				"INSERT INTO roster (name, role) VALUES ('딥러닝 시험 반', 'STUDENT') RETURNING id", Integer.class);
-		jdbcTemplate.update("INSERT INTO roster_entry (roster_id, student_no, used_by, used_at) VALUES (?, 'repstu', ?, now())",
-				roster, userId("repstu"));
+		int privilege = jdbcTemplate.queryForObject(
+				"INSERT INTO privilege (name, monthly_credits) VALUES ('딥러닝 시험 반', 100) RETURNING id", Integer.class);
+		jdbcTemplate.update("INSERT INTO privilege_member (privilege_id, user_id) VALUES (?, ?)", privilege, userId("repstu"));
 
 		int nodeId = insertNode("rep-a", "ACTIVE", ownerLab, 8);
 		int gpuId = insertGpu(nodeId, insertGpuModel("시험 3060 (rep)", 12288, 200, 64), 0, 11264);
@@ -97,7 +96,7 @@ class UsageReportIntegrationTest extends IntegrationTestSupport {
 		assertThat(first(body, in + ".debitMib")).isEqualTo(1888);
 		String edge = "$.instances[?(@.id == " + straddle + ")]";
 		assertThat(first(body, edge + ".seconds")).isEqualTo(3600);
-		assertThat(first(body, edge + ".user.roster.name")).isEqualTo("딥러닝 시험 반");
+		assertThat(first(body, edge + ".user.privilege.name")).isEqualTo("딥러닝 시험 반");
 		assertThat(first(body, edge + ".user.lab")).isNull();
 
 		String card = "$.gpus[?(@.id == " + gpuId + ")]";

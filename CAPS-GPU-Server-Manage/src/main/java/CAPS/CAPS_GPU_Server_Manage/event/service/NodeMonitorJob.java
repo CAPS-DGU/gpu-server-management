@@ -11,6 +11,8 @@ import CAPS.CAPS_GPU_Server_Manage.event.domain.EventType;
 import CAPS.CAPS_GPU_Server_Manage.event.repository.EventRepository;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
+import CAPS.CAPS_GPU_Server_Manage.outage.service.OutageService;
+import CAPS.CAPS_GPU_Server_Manage.outage.service.ServiceRunTracker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,15 +31,29 @@ public class NodeMonitorJob {
 	private final EventService eventService;
 	private final AppProperties properties;
 	private final Clock clock;
+	private final OutageService outageService;
+	private final ServiceRunTracker serviceRun;
 
 	/** 10초마다 */
 	@Scheduled(fixedDelay = 10 * 1000)
 	public void run() {
 		Instant now = clock.instant();
 		int offlineSeconds = properties.node().offlineSeconds();
+		// 백엔드가 막 시작했으면 runner들이 다시 연결할 때까지 판정하지 않는다. 멈춰 있던 시간은 다시 온 보고가 끊김으로 남긴다
+		if (now.isBefore(serviceRun.startedAt().plus(properties.node().startupGrace()))) {
+			return;
+		}
 		Map<Long, EventType> latest = eventRepository.findLatestHeartbeatEventTypes();
 		for (Node node : eventRepository.findWatchedNodes()) {
 			boolean online = node.isOnline(now, offlineSeconds);
+			if (!online) {
+				// 진행 중인 끊김이 없으면 연다(이미 있으면 아무것도 하지 않는다)
+				try {
+					outageService.silent(node, now);
+				} catch (RuntimeException e) {
+					log.error("장비 보고 끊김 기록 실패 nodeId={}", node.getId(), e);
+				}
+			}
 			boolean knownOffline = latest.get(node.getId()) == EventType.NODE_OFFLINE;
 			if (online != knownOffline) {
 				// 지금 상태가 마지막으로 남긴 이벤트와 같으면 건너뛴다(보고가 오고 있는데 마지막 이벤트가 끊김이 아니거나, 끊겼는데 이미 끊김을 남겼다)

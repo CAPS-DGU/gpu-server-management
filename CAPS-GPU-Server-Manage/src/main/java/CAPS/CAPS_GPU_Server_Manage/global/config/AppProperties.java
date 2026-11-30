@@ -39,11 +39,13 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	}
 
 	/**
-	 * 리프레시 쿠키 설정과 비밀번호 시도 제한. requireTwoFactorForAdmins를 켜면 2단계 로그인을 설정하지 않은 관리자는
+	 * 리프레시 쿠키 설정과 비밀번호 시도 제한. refreshReuseWindow가 0보다 크면 방금 바꾼 리프레시 토큰을 그 시간 안에 한 번 더 받는다
+	 * (응답이 네트워크에서 사라졌거나 탭 둘이 동시에 갱신해도 로그아웃되지 않게). 0이면 바꾼 토큰은 바로 쓸 수 없다.
+	 * requireTwoFactorForAdmins를 켜면 2단계 로그인을 설정하지 않은 관리자는
 	 * 설정하기 전까지 관리자 API를 쓸 수 없다(설정 화면과 내 정보만 쓸 수 있다).
 	 */
 	public record Auth(boolean refreshCookieSecure, @NotNull @Valid PasswordAttempts passwordAttempts,
-			@DefaultValue("false") boolean requireTwoFactorForAdmins) {
+			@DefaultValue("false") boolean requireTwoFactorForAdmins, @DefaultValue("20s") Duration refreshReuseWindow) {
 
 		/**
 		 * 비밀번호를 틀린 횟수의 한도. 최근 window 동안 틀린 횟수가 한도에 도달해 있으면 계정(또는 IP)의 로그인과
@@ -73,8 +75,11 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 		}
 	}
 
-	/** 인스턴스 제한 */
-	public record Instance(@NotNull @Valid MaxActive maxActive) {
+	/**
+	 * 인스턴스 제한. 서버의 보고가 lostAfter보다 오래 끊긴 활성 인스턴스는 "연락 끊김(lost)"으로 표시하고,
+	 * 사용자의 동시 인스턴스 수에 세지 않는다(그동안 과금도 하지 않는다). 상태는 바꾸지 않으며, 서버가 돌아오면 runner가 실제 상태를 알린다.
+	 */
+	public record Instance(@NotNull @Valid MaxActive maxActive, @DefaultValue("10m") Duration lostAfter) {
 
 		/** 한 사람이 동시에 실행할 수 있는 인스턴스 수. 수강생과 그 밖의 역할이 다르다. */
 		public record MaxActive(@Min(1) int student, @Name("default") @Min(1) int defaultLimit) {
@@ -92,8 +97,12 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	public record Tier(@Min(0) int smallerToleranceMib) {
 	}
 
-	/** 장비. 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다. */
-	public record Node(@Min(1) int offlineSeconds) {
+	/**
+	 * 장비. 마지막 보고가 이 시간(초)보다 오래되면 보고가 끊긴 것으로 본다.
+	 * 백엔드가 시작한 뒤 startupGrace 동안은 끊김을 판정하지 않는다(그동안 runner들이 다시 연결한다). 백엔드가 멈춰 있던 시간은
+	 * 다시 온 첫 보고가 BACKEND_RESTART 끊김으로 남긴다.
+	 */
+	public record Node(@Min(1) int offlineSeconds, @DefaultValue("40s") Duration startupGrace) {
 	}
 
 	/**
@@ -130,12 +139,14 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 	}
 
 	/**
-	 * 사람인지 확인(작업 증명). 브라우저가 1초쯤 계산해야 풀리는 문제를 내고 답을 확인한다. 외부 서비스를 쓰지 않는다.
+	 * 사람인지 확인. provider가 POW(기본)면 브라우저가 1초쯤 계산해야 풀리는 문제를 내고 답을 확인한다. 외부 서비스를 쓰지 않는다.
+	 * OFF면 확인하지 않는다. 다른 방식(예: Google reCAPTCHA)은 CaptchaProvider에 더할 자리를 두었다.
 	 * signup이 켜져 있으면 가입 신청마다 필요하고, 로그인은 같은 학번의 최근 실패가 failuresBeforeLogin번 이상이거나
 	 * 같은 IP의 최근 실패가 failuresBeforeLoginPerIp번 이상일 때만 필요하다. 교내망은 여러 사람이 공인 IP 하나를 쓰므로 IP 기준은 넉넉하게 둔다.
 	 * maxNumber가 클수록 풀기 오래 걸린다(평균 maxNumber/2번의 SHA-256).
 	 */
-	public record Captcha(@DefaultValue("true") boolean signup, @DefaultValue("3") @Min(1) int failuresBeforeLogin,
+	public record Captcha(@DefaultValue("POW") CAPS.CAPS_GPU_Server_Manage.captcha.CaptchaProvider provider,
+			@DefaultValue("true") boolean signup, @DefaultValue("3") @Min(1) int failuresBeforeLogin,
 			@DefaultValue("20") @Min(1) int failuresBeforeLoginPerIp,
 			@DefaultValue("150000") @Min(1) int maxNumber, @DefaultValue("5m") Duration ttl) {
 	}

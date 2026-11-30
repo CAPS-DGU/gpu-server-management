@@ -24,7 +24,8 @@ public enum ErrorCode {
 
 	ACCOUNT_PENDING(HttpStatus.FORBIDDEN, "관리자 승인을 기다리고 있는 계정입니다."),
 	ACCOUNT_DISABLED(HttpStatus.FORBIDDEN, "비활성화된 계정입니다."),
-	ACCESS_ENDED(HttpStatus.FORBIDDEN, "이용 기간이 끝난 계정입니다. 관리자에게 연장을 요청해 주세요."),
+	ACCOUNT_DORMANT(HttpStatus.FORBIDDEN, "휴면 계정입니다. 다시 쓰려면 관리자에게 활성화를 요청해 주세요."),
+	INITIAL_PASSWORD_EXPIRED(HttpStatus.FORBIDDEN, "초기 비밀번호를 쓸 수 있는 기간이 지났습니다. 관리자에게 다시 받아 주세요."),
 	PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "비밀번호를 먼저 변경해야 합니다."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
 	TIER_NOT_ALLOWED(HttpStatus.FORBIDDEN, "선택할 수 없는 티어입니다."),
@@ -48,6 +49,7 @@ public enum ErrorCode {
 	TIER_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 티어가 이미 있습니다."),
 	GPU_PLAN_TOO_LARGE(HttpStatus.CONFLICT, "지정한 자리가 그래픽카드에 들어가지 않습니다."),
 	GPU_TIER_IN_USE(HttpStatus.CONFLICT, "사용 중인 자리 수보다 적게 줄일 수 없습니다."),
+	GPU_GRADE_NOT_ALLOWED(HttpStatus.CONFLICT, "이 크기는 이 등급의 그래픽카드에 둘 수 없습니다."),
 	NO_CAPACITY(HttpStatus.CONFLICT, "선택한 티어에 남은 자리가 없습니다."),
 	INSTANCE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "동시에 실행할 수 있는 인스턴스 수를 초과했습니다."),
 	INSTANCE_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 인스턴스가 이미 있습니다."),

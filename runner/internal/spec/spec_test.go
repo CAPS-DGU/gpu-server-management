@@ -18,7 +18,7 @@ func testConfig() *config.Config {
 	c.NodeID = "gpu1"
 	c.Central.URL = "https://central.example"
 	c.Tunnel.Host, c.Tunnel.User = "ec2.example", "tfx-node"
-	c.HAMi.SHA256 = config.PinnedHAMiPrefix + strings.Repeat("0", 56)
+	c.HAMi.SHA256 = config.PinnedHAMiSHA256
 	c.Storage.Root = "/mnt/tfx-nas"
 	return &c
 }

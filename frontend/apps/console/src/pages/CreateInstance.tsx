@@ -231,6 +231,12 @@ export function CreateInstancePage() {
                   <TierName name={tier.name} color={tier.color} />
                   <span>·</span>
                   <span>{t('{mem} GPU memory', { mem: fmt.mib(tier.usableMib) })}</span>
+                  {(tier.gpuModels ?? []).length > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>{gpuShortName(tier.gpuModels ?? [])}</span>
+                    </>
+                  )}
                   <span>·</span>
                   <span>{t('{disk} home', { disk: fmt.gb(tier.diskQuotaGb) })}</span>
                   <span>·</span>
@@ -313,6 +319,8 @@ function TierChoice({ tier, selected, onSelect }: { tier: TierCard; selected: bo
         {tier.practice && <span className="badge accent" style={{ height: 20 }}>{t('Course')}</span>}
       </div>
       <div className="big">{fmt.mib(tier.usableMib)}</div>
+      {(tier.gpuModels ?? []).length > 0 && <div className="small muted">{gpuShortName(tier.gpuModels ?? [])}</div>}
+      {tier.runTimeLimitHours && <div className="small muted">{t('Runs up to {h} h at a time', { h: tier.runTimeLimitHours })}</div>}
       <div className="specs">
         <span>{t('GPU memory')}</span>
         <b>{fmt.mib(tier.usableMib)}</b>
@@ -332,4 +340,9 @@ function TierChoice({ tier, selected, onSelect }: { tier: TierCard; selected: bo
       </div>
     </button>
   );
+}
+
+/** "RTX 3060, RTX 2060 SUPER": the cards a size runs on, without the vendor prefix */
+function gpuShortName(models: string[]) {
+  return models.map((m) => m.replace(/^NVIDIA\s+(GeForce\s+)?/i, '')).join(', ');
 }

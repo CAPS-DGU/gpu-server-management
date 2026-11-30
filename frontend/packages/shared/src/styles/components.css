@@ -358,6 +358,9 @@ main.content:focus { outline: none; }
 /* Usage statement header (printed with the statement) */
 .statement-head { padding: 14px 18px; margin: 12px 0 16px; }
 
+.notice-en { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+.notice-en summary { cursor: pointer; font-weight: 600; }
+
 /* Guide pages: readable lists */
 .guide-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 
@@ -405,3 +408,52 @@ main.content:focus { outline: none; }
   .chart-table { display: none; }
   tr { break-inside: avoid; }
 }
+
+/* Outage summaries on the admin overview */
+.incident-lines {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.incident-lines li + li {
+  margin-top: 2px;
+}
+
+/* 90-day uptime bars on the service status page */
+.uptime-row + .uptime-row { margin-top: 16px; }
+.uptime-head { margin-bottom: 6px; }
+.uptime-name { font-weight: 600; }
+.uptime-bars { display: flex; gap: 2px; height: 30px; }
+.uptime-bar { flex: 1 1 0; min-width: 2px; border-radius: 2px; background: var(--neutral-soft); }
+.uptime-bar.ok, .uptime-key.ok { background: var(--ok); opacity: .85; }
+.uptime-bar.minor, .uptime-key.minor { background: var(--warn); }
+.uptime-bar.major, .uptime-key.major { background: var(--danger); }
+.uptime-bar:hover { opacity: 1; outline: 1px solid var(--text); }
+.uptime-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: -1px; }
+.uptime-axis { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.uptime-from-short { display: none; }
+/* Phones: the last 30 days, so a day stays wide enough to see */
+@media (max-width: 600px) {
+  .uptime-bars .uptime-bar:nth-child(-n + 60) { display: none; }
+  .uptime-from { display: none; }
+  .uptime-from-short { display: inline; }
+}
+.public-status { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; }
+.public-status-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.public-status-head .brand { border: 0; padding: 0; height: auto; }
+
+/* Fleet picture: each card's memory cut into seats (admin Sizes page) */
+.fleet-grade { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+.fleet-grade-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.fleet-card + .fleet-card { margin-top: 10px; }
+.fleet-bar { height: 28px; margin-top: 4px; }
+.fleet-bar > span { min-width: 0; padding: 0 4px; }
+.slice-bar > span.waste { background: repeating-linear-gradient(135deg, var(--neutral-soft) 0 5px, var(--border-strong) 5px 7px); border: 0; }
+.slice-bar > span.over { background: repeating-linear-gradient(135deg, var(--danger-soft) 0 5px, var(--danger) 5px 7px); border: 0; }
+.slice-bar > span.changed { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fleet-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; border: 1px solid var(--border-strong); }
+.fleet-key.used { background: var(--tier-blue); border-color: var(--tier-blue); }
+.fleet-key.vacant { background: color-mix(in srgb, var(--tier-blue) 18%, var(--surface)); border-style: dashed; }
+.fleet-key.free { background: var(--neutral-soft); }
+.fleet-key.waste { background: repeating-linear-gradient(135deg, var(--neutral-soft) 0 3px, var(--border-strong) 3px 5px); }
+.fleet-key.over { background: repeating-linear-gradient(135deg, var(--danger-soft) 0 3px, var(--danger) 3px 5px); }
+.grade-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }

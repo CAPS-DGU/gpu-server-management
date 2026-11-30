@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Megaphone, Building2, Coins, HardDrive, Layers, LayoutDashboard, Package, Server, ServerCog, Users, ListChecks } from 'lucide-react';
+import { Activity, BarChart3, Megaphone, Building2, Coins, HardDrive, Layers, LayoutDashboard, Package, Server, ServerCog, Users, Gift, FileSpreadsheet } from 'lucide-react';
 import { Shell, UserMenu, useAuth, useT } from '@caps/shared';
 import { useNodes, useUsers } from './queries';
 
@@ -18,7 +18,7 @@ export function AdminLayout() {
       items: [
         { to: '/servers', label: t('GPU servers'), icon: <ServerCog size={17} aria-hidden="true" />, count: waitingServers },
         { to: '/instances', label: t('Instances'), icon: <Server size={17} aria-hidden="true" /> },
-        { to: '/tiers', label: t('Tiers'), icon: <Layers size={17} aria-hidden="true" /> },
+        { to: '/tiers', label: t('Sizes'), icon: <Layers size={17} aria-hidden="true" /> },
         { to: '/images', label: t('Images'), icon: <Package size={17} aria-hidden="true" /> },
         { to: '/storage', label: t('Storage'), icon: <HardDrive size={17} aria-hidden="true" /> },
       ],
@@ -27,7 +27,8 @@ export function AdminLayout() {
       title: t('People'),
       items: [
         { to: '/users', label: t('Users'), icon: <Users size={17} aria-hidden="true" />, count: pending.data?.totalElements ?? 0 },
-        { to: '/rosters', label: t('Sign-up rosters'), icon: <ListChecks size={17} aria-hidden="true" /> },
+        { to: '/account-lists', label: t('Account lists'), icon: <FileSpreadsheet size={17} aria-hidden="true" /> },
+        { to: '/privileges', label: t('Privileges'), icon: <Gift size={17} aria-hidden="true" /> },
         { to: '/labs', label: t('Labs'), icon: <Building2 size={17} aria-hidden="true" /> },
         { to: '/credits', label: t('Credits'), icon: <Coins size={17} aria-hidden="true" /> },
       ],

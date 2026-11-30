@@ -58,7 +58,7 @@ export function LoginPage() {
                 {error.text}
                 {error.code === 'ACCOUNT_PENDING' && (
                   <div className="small" style={{ marginTop: 4 }}>
-                    {t('Approval is done by hand, so it can take a while. There is no e-mail: try signing in again later. If your class sent a roster, your student ID and name must match it exactly.')}
+                    {t('Approval is done by hand, so it can take a while. There is no e-mail: try signing in again later.')}
                   </div>
                 )}
               </Alert>
@@ -99,6 +99,9 @@ export function LoginPage() {
         <div className="auth-foot"><LanguageSwitch compact /></div>
         <p className="auth-foot">
           {t('No account yet?')} <Link to="/signup">{t('Request an account')}</Link>
+        </p>
+        <p className="auth-foot small">
+          <Link to="/status">{t('Service status')}</Link>
         </p>
       </div>
     </div>

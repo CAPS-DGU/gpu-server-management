@@ -24,7 +24,7 @@
 
   "hami": {
     "lib_path": "/usr/local/lib/tfx/libvgpu.so",
-    "sha256": "d75afe70<rest of the 64-hex digest>"
+    "sha256": "d75afe70931948bebe59674260489425ef9a4bb01e9e12f0273dd4e36af8555f"
   },
 
   "docker": {

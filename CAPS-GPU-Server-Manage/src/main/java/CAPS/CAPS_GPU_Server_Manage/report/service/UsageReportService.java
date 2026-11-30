@@ -31,7 +31,6 @@ import CAPS.CAPS_GPU_Server_Manage.report.dto.UsageReport.NotStarted;
 import CAPS.CAPS_GPU_Server_Manage.report.dto.UsageReport.Ref;
 import CAPS.CAPS_GPU_Server_Manage.report.dto.UsageReport.UserRef;
 import CAPS.CAPS_GPU_Server_Manage.report.repository.UsageReportQuery;
-import CAPS.CAPS_GPU_Server_Manage.roster.domain.RosterEntry;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.QTier;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
@@ -56,6 +55,7 @@ public class UsageReportService {
 	private final UsageReportQuery query;
 	private final ObjectMapper objectMapper;
 	private final Clock clock;
+	private final CAPS.CAPS_GPU_Server_Manage.privilege.repository.PrivilegeRepository privilegeRepository;
 
 	public UsageReport usage(LocalDate from, LocalDate to) {
 		return build(from, to, null);
@@ -81,13 +81,17 @@ public class UsageReportService {
 		}
 
 		List<Instance> instances = query.instancesOverlapping(start, end, userId);
-		Map<Long, Ref> rosterOf = new HashMap<>();
-		for (RosterEntry entry : query.rosterEntriesOf(instances.stream().map(i -> i.getUser().getId()).distinct().toList())) {
-			rosterOf.put(entry.getUsedBy().getId(), new Ref(entry.getRoster().getId(), entry.getRoster().getName()));
+		// 사용자의 혜택(수업, 연구과제 등). 여럿이면 월 크레딧이 가장 큰 것 하나(그 혜택이 크레딧을 준다)
+		Map<Long, Ref> privilegeOf = new HashMap<>();
+		List<Long> userIds = instances.stream().map(i -> i.getUser().getId()).distinct().toList();
+		if (!userIds.isEmpty()) {
+			for (Object[] row : privilegeRepository.findNamesOf(userIds)) {
+				privilegeOf.putIfAbsent((Long) row[2], new Ref((Long) row[0], (String) row[1]));
+			}
 		}
 		List<InstanceUsage> usages = new ArrayList<>();
 		for (Instance i : instances) {
-			usages.add(toUsage(i, rosterOf.get(i.getUser().getId()), start, end));
+			usages.add(toUsage(i, privilegeOf.get(i.getUser().getId()), start, end));
 		}
 
 		if (userId != null) {
@@ -116,7 +120,7 @@ public class UsageReportService {
 		return new UsageReport(from, to, start, end, now, usages, capacities, notStarted);
 	}
 
-	private InstanceUsage toUsage(Instance i, Ref roster, Instant start, Instant end) {
+	private InstanceUsage toUsage(Instance i, Ref privilege, Instant start, Instant end) {
 		Instant runEnd = i.getEndedAt() == null ? end : min(i.getEndedAt(), end);
 		long seconds = seconds(max(i.getStartedAt(), start), runEnd);
 		BigDecimal credits = i.getCreditPerHour()
@@ -135,7 +139,7 @@ public class UsageReportService {
 		}
 		Node n = g == null ? null : g.getNode();
 		return new InstanceUsage(i.getId(), i.getName(), i.getSshUsername(), i.getStatus(),
-				new UserRef(u.getId(), u.getStudentNo(), u.getName(), ref(u.getLab()), roster),
+				new UserRef(u.getId(), u.getStudentNo(), u.getName(), ref(u.getLab()), privilege),
 				new Ref(i.getTier().getId(), i.getTier().getName()),
 				n == null ? null : new Ref(n.getId(), n.getName()), n == null ? null : ref(n.getLab()),
 				g == null ? null : g.getId(), poolMib, debitMib, i.getUsableMib(), i.getStartedAt(), i.getEndedAt(),

@@ -18,18 +18,38 @@ export function CreditsPage() {
 
   return (
     <>
-      <PageHeader title={t('Credits')} description={t('Instances use credits while they run, at the hourly price of their size. Administrators grant credits.')} />
+      <PageHeader title={t('Credits')} description={t('Instances use credits while they run, at the hourly price of their size. Monthly credits from a class or project are used first; then your own balance.')} />
       <div className="stack">
         <ErrorAlert error={credits.error} />
-        {c && (c.balance ?? 0) < 0 && (
+        {/* Below zero only matters when the monthly credits left do not cover it */}
+        {c && (c.balance ?? 0) + (c.allowanceLeft ?? 0) < 0 && (
           <Alert tone={c.enforced ? 'warn' : 'info'} title={t('Your balance is below zero')}>
             {c.enforced
               ? t('You have used more than you were granted. Running instances continue, but new ones cannot start until an administrator grants credits.')
               : t('You have used more than you were granted. Nothing is stopped for this: usage is recorded, and administrators grant credits for courses and research.')}
           </Alert>
         )}
+        {c && (c.monthlyAllowance ?? 0) > 0 && (
+          <Card title={t('Monthly credits')}>
+            <div className="stack-sm">
+              <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <span>
+                  <b className="num" style={{ fontSize: 22 }}>{fmt.credits(c.allowanceLeft)}</b>{' '}
+                  <span className="muted">{t('of {total} left this month', { total: fmt.credits(c.monthlyAllowance) })}</span>
+                </span>
+                <span className="small muted">{t('Refills on {date}', { date: fmt.date(c.allowanceResetsOn) })}</span>
+              </div>
+              <div className="meter" role="img" aria-label={t('{left} of {total} monthly credits left', { left: fmt.credits(c.allowanceLeft), total: fmt.credits(c.monthlyAllowance) })}>
+                <span style={{ width: `${Math.max(0, Math.min(100, ((c.allowanceLeft ?? 0) / (c.monthlyAllowance || 1)) * 100))}%` }} />
+              </div>
+              <p className="small muted" style={{ margin: 0 }}>
+                {t('From {names}. Used before your own balance; what is left does not carry over to next month.', { names: (c.privileges ?? []).join(', ') })}
+              </p>
+            </div>
+          </Card>
+        )}
         <div className="grid-3">
-          <Stat label={t('Balance')} value={c ? fmt.credits(c.balance) : '—'} hint={c?.balance !== c?.settledBalance ? t('Includes what running instances have used so far') : undefined} />
+          <Stat label={(c?.monthlyAllowance ?? 0) > 0 ? t('Own balance') : t('Balance')} value={c ? fmt.credits(c.balance) : '—'} hint={c?.balance !== c?.settledBalance ? t('Includes what running instances have used so far') : undefined} />
           <Stat label={t('Using now')} value={c ? t('{rate}/h', { rate: fmt.credits(c.burnRatePerHour) }) : '—'} hint={t('Sum of the prices of your running instances')} />
           <Stat
             label={t('Lasts about')}
@@ -61,6 +81,9 @@ export function CreditsPage() {
                       <td data-label={t('Type')}>{creditTypeLabel(r.type, t)}</td>
                       <td data-label={t('Details')}>
                         {r.instance ? <Link to={`/instances/${r.instance.id}`} className="mono">{r.instance.sshUsername}</Link> : r.memo === 'Starting credits' ? t('Starting credits') : r.memo ?? '—'}
+                        {(r.allowanceAmount ?? 0) < 0 && (
+                          <div className="small muted">{t('{n} from the monthly credits', { n: fmt.credits(-(r.allowanceAmount ?? 0)) })}</div>
+                        )}
                       </td>
                       <td className="num" data-label={t('Amount')} style={{ textAlign: 'right', color: (r.amount ?? 0) < 0 ? 'var(--danger)' : 'var(--ok)' }}>
                         {(r.amount ?? 0) > 0 ? '+' : ''}

@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Activity, BarChart3, Bell, BookOpen, Coins, GraduationCap, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
-import { Alert, NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
+import { Brand, LanguageSwitch, NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
 import { HelpButton } from './help';
 
@@ -37,17 +37,23 @@ export function ConsoleLayout() {
   return (
     <Shell
       sections={sections}
-      footer={t('Dongguk University · CSE GPU sharing')}
+      footer={t('Dongguk University · Computer Science and AI · GPU Cloud')}
       topbar={
         <>
           <Link
             to="/credits"
             className="btn btn-ghost"
-            title={(credits.data?.balance ?? 0) < 0 ? t('Credit balance: below zero. See Credits for what this means.') : t('Credit balance')}
+            title={
+              (credits.data?.monthlyAllowance ?? 0) > 0
+                ? t('Monthly credits left plus your balance')
+                : (credits.data?.balance ?? 0) < 0
+                  ? t('Credit balance: below zero. See Credits for what this means.')
+                  : t('Credit balance')
+            }
           >
             <Coins size={16} aria-hidden="true" />
-            <span className="num" style={(credits.data?.balance ?? 0) < 0 ? { color: 'var(--warn)' } : undefined}>
-              {credits.data ? fmt.credits(credits.data.balance) : '—'}
+            <span className="num" style={(credits.data?.balance ?? 0) + (credits.data?.allowanceLeft ?? 0) < 0 ? { color: 'var(--warn)' } : undefined}>
+              {credits.data ? fmt.credits((credits.data.balance ?? 0) + (credits.data.allowanceLeft ?? 0)) : '—'}
             </span>
             <span className="muted hide-sm">{t('credits')}</span>
           </Link>
@@ -78,17 +84,31 @@ export function ConsoleLayout() {
     >
       {/* The status page lists the same things itself */}
       {location.pathname !== '/status' && <NoticeBanners status={status.data} />}
-      {me?.accessUntil && fmt.daysUntil(me.accessUntil) <= 14 && (
-        <div className="notices">
-          <Alert tone="warn" title={t('Your access ends on {date}', { date: fmt.date(me.accessUntil) })}>
-            {fmt.daysUntil(me.accessUntil) === 0
-              ? t('Today is the last day. ')
-              : fmt.plural(fmt.daysUntil(me.accessUntil), '{n} day left. ', '{n} days left. ')}
-            {t('Ask your instructor or an administrator if you need longer, and copy what you need from your home before then.')}
-          </Alert>
-        </div>
-      )}
       <Outlet />
     </Shell>
+  );
+}
+
+/** Frame for the public service status page (signed out): brand, language, sign-in link. */
+export function PublicFrame() {
+  const t = useT();
+  return (
+    <div className="public-status">
+      <header className="public-status-head">
+        <Brand />
+        <div className="row" style={{ gap: 8 }}>
+          <LanguageSwitch compact />
+          <Link to="/login" className="btn btn-sm">
+            {t('Sign in')}
+          </Link>
+        </div>
+      </header>
+      <main id="main">
+        <Outlet />
+      </main>
+      <footer className="small subtle" style={{ marginTop: 32, textAlign: 'center' }}>
+        {t('Dongguk University · Computer Science and AI · GPU Cloud')}
+      </footer>
+    </div>
   );
 }

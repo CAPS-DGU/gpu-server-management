@@ -18,7 +18,8 @@ import jakarta.validation.constraints.Size;
 @Schema(description = """
 		티어 추가 요청. 이름은 30자 이하이며 앞뒤 공백은 제거하고 저장한다.
 		생략하면 `color`는 `GRAY`, `computeMode`는 `SHARE`, `creditPerHour`는 0, `practice`는 `false`, `enabled`는 `true`로 처리한다.
-		`gpuId`를 지정하면 티어를 만들면서 그 카드에 자리를 `slots`개(생략하면 1개) 추가한다.""")
+		`gpuId`를 지정하면 티어를 만들면서 그 카드에 자리를 `slots`개(생략하면 1개) 추가한다.
+		`gradeIds`는 이 크기를 둘 수 있는 카드 등급이다. 생략하거나 비우면 어느 카드에나 둘 수 있다.""")
 public record CreateTierRequest(
 		@NotNull(message = "이름을 입력해 주세요.")
 		@Size(max = 30, message = "이름은 30자까지 입력할 수 있습니다.")
@@ -36,5 +37,6 @@ public record CreateTierRequest(
 		Boolean practice,
 		Boolean enabled,
 		Long gpuId,
-		@Min(value = 1, message = "자리 수는 1 이상이어야 합니다.") Integer slots) {
+		@Min(value = 1, message = "자리 수는 1 이상이어야 합니다.") Integer slots,
+		java.util.List<Long> gradeIds) {
 }

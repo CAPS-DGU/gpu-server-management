@@ -1,11 +1,15 @@
 package CAPS.CAPS_GPU_Server_Manage.instance.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
 import jakarta.persistence.LockModeType;
 
 /** 저장과 잠금은 Spring Data가, 목록과 조건이 붙는 조회는 InstanceRepositoryCustom이 담당한다. */
@@ -17,4 +21,20 @@ public interface InstanceRepository extends JpaRepository<Instance, Long>, Insta
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<Instance> findWithLockById(Long id);
+
+	@Query("select i from Instance i where i.gpu.node.id = :nodeId and i.status in :statuses")
+	List<Instance> findOnNodeWithStatus(Long nodeId, Collection<InstanceStatus> statuses);
+
+	List<Instance> findAllByStatus(InstanceStatus status);
+
+	List<Instance> findByUserIdAndStatusIn(Long userId, Collection<InstanceStatus> statuses);
+
+	/** 장비에 배치된 활성 인스턴스 */
+	default List<Instance> findActiveOnNode(Long nodeId) {
+		return findOnNodeWithStatus(nodeId, InstanceStatus.ACTIVE);
+	}
+
+	/** 사용자, 장비와 함께 조회한다(끊김 요약) */
+	@Query("select i from Instance i join fetch i.user left join fetch i.gpu g left join fetch g.node where i.id in :ids")
+	List<Instance> findWithUserByIdIn(Collection<Long> ids);
 }

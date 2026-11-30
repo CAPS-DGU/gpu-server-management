@@ -203,8 +203,13 @@ export function InstancesPage() {
                       </td>
                       <td data-label={t('Status')}>
                         <InstanceStatusBadge status={i.status} />
+                        {i.stopsAt && i.serverResponding !== false && (
+                          <div className="small muted" style={{ marginTop: 4 }}>{t('Stops at {time}', { time: fmt.dateTime(i.stopsAt) })}</div>
+                        )}
                         {i.serverResponding === false && (
-                          <div className="small" style={{ color: 'var(--warn)', marginTop: 4 }}>{t('Server not responding')}</div>
+                          <div className="small" style={{ color: i.lost ? 'var(--danger)' : 'var(--warn)', marginTop: 4 }}>
+                            {i.lost ? t('Lost contact · not charged') : t('Server not responding · not charged')}
+                          </div>
                         )}
                       </td>
                       <td data-label={t('Size')}>

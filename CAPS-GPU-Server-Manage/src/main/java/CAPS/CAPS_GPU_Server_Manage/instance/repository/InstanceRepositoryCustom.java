@@ -15,8 +15,11 @@ import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSearchCondition;
 /** QueryDSL로 작성하는 인스턴스 쿼리 */
 public interface InstanceRepositoryCustom {
 
-	/** userId 사용자의 활성 인스턴스 수. 사용자의 동시 인스턴스 상한을 확인할 때 사용한다 */
-	long countActiveByUserId(Long userId);
+	/**
+	 * userId 사용자의 활성 인스턴스 수. 사용자의 동시 인스턴스 상한을 확인할 때 사용한다.
+	 * 서버의 마지막 보고가 lostBefore보다 앞인 인스턴스(연락 끊김)는 세지 않는다. 사용자가 다른 서버에서 새로 시작할 수 있게 한다
+	 */
+	long countActiveByUserId(Long userId, java.time.Instant lostBefore);
 
 	/** sshUsername을 접속 이름으로 사용하는 활성 인스턴스가 있는지 */
 	boolean existsActiveBySshUsername(String sshUsername);

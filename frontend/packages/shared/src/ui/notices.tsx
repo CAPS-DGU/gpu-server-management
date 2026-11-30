@@ -8,7 +8,7 @@ import { X } from 'lucide-react';
 import { api } from '../api/client';
 import type { Notice, ServiceStatus } from '../api/types';
 import * as fmt from '../format';
-import { useT } from '../i18n';
+import { useI18n, useT } from '../i18n';
 import { Alert } from './core';
 
 export function useServiceStatus() {
@@ -28,6 +28,16 @@ function readDismissed(): string[] {
   } catch {
     return [];
   }
+}
+
+/** The notice's text in the viewer's language: English when the UI is English and an English version exists. */
+export function useNoticeText() {
+  const { locale } = useI18n();
+  return (n: Notice) => ({
+    title: locale === 'en' && n.titleEn ? n.titleEn : n.title,
+    // English body when there is one; an English title without a body still shows the default body
+    body: locale === 'en' && n.bodyEn ? n.bodyEn : n.body,
+  });
 }
 
 /** A notice is dismissed per version: an edited notice shows again. */
@@ -103,6 +113,7 @@ function ServerBanner({ status }: { status: ServiceStatus }) {
 export function NoticeBanners({ status, showServers = true }: { status?: ServiceStatus; showServers?: boolean }) {
   const t = useT();
   const heading = useNoticeHeading();
+  const text = useNoticeText();
   const [dismissed, setDismissed] = useState<string[]>(readDismissed);
   if (!status) return null;
   const notices = (status.notices ?? []).filter((n) => !(dismissible(n) && dismissed.includes(versionOf(n))));
@@ -127,7 +138,7 @@ export function NoticeBanners({ status, showServers = true }: { status?: Service
           title={
             <>
               <span className="notice-kind">{heading(n)}</span>
-              <span>{n.title}</span>
+              <span>{text(n).title}</span>
             </>
           }
           action={
@@ -138,7 +149,7 @@ export function NoticeBanners({ status, showServers = true }: { status?: Service
             ) : undefined
           }
         >
-          <NoticeBody text={n.body} />
+          <NoticeBody text={text(n).body} />
         </Alert>
       ))}
     </div>

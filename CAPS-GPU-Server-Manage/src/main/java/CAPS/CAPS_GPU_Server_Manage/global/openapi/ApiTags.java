@@ -33,6 +33,9 @@ public final class ApiTags {
 	public static final String ADMIN_STORAGE = "관리자: 홈";
 	public static final String ADMIN_REPORT = "관리자: 보고서";
 	public static final String ADMIN_NOTICE = "관리자: 공지";
+	public static final String ADMIN_INCIDENT = "관리자: 끊김";
+	public static final String ADMIN_ACCOUNT_BATCH = "관리자: 명단 일괄 처리";
+	public static final String ADMIN_PRIVILEGE = "관리자: 혜택";
 	public static final String RUNNER = "Runner 연동";
 	public static final String GATEWAY = "SSH 게이트웨이";
 
@@ -63,6 +66,9 @@ public final class ApiTags {
 				tag(ADMIN_EVENT, "이벤트 피드."),
 				tag(ADMIN_STORAGE, "모든 사용자의 홈과 삭제."),
 				tag(ADMIN_NOTICE, "장애, 점검, 안내 공지의 작성, 수정, 해결 표시, 삭제."),
+				tag(ADMIN_INCIDENT, "GPU 서버의 보고 끊김과 백엔드 재시작 기록, 확인 표시."),
+				tag(ADMIN_ACCOUNT_BATCH, "학과의 엑셀 명단으로 계정 만들기, 휴면, 활성화, 혜택 주기와 그 기록."),
+				tag(ADMIN_PRIVILEGE, "수업, 연구과제 등으로 매달 주는 크레딧(혜택)의 관리."),
 				tag(ADMIN_REPORT, "기간 사용 보고서(연구실, 반, 사용자, 장비별 사용 시간과 카드별 용량)."),
 				tag(RUNNER, "GPU 서버마다 도는 Runner가 호출하는 API. 연결 보고는 공용 토큰으로, 나머지는 장비별 토큰으로 인증한다."),
 				tag(GATEWAY, "EC2의 SSH 게이트웨이가 호출하는 API. 게이트웨이 토큰으로 인증한다."));

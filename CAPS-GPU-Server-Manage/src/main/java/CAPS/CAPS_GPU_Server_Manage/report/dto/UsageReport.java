@@ -26,8 +26,8 @@ public record UsageReport(
 	public record Ref(Long id, String name) {
 	}
 
-	@Schema(description = "인스턴스의 주인. `roster`는 이 계정을 승인한 가입 명단(반)")
-	public record UserRef(Long id, String studentNo, String name, Ref lab, Ref roster) {
+	@Schema(description = "인스턴스의 주인. `privilege`는 이 계정이 속한 혜택(수업, 연구과제 등, 여럿이면 월 크레딧이 가장 큰 것)")
+	public record UserRef(Long id, String studentNo, String name, Ref lab, Ref privilege) {
 	}
 
 	@Schema(description = """

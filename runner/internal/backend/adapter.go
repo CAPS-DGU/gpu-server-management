@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -95,6 +96,10 @@ type Adapter struct {
 	// it is deleted only on the second, so a home that a new instance takes
 	// in between is not removed on a stale list.
 	deleteSeen map[string]int
+	// startedAt is when this runner process started; bootedAt when the machine
+	// booted (zero if unknown). Both go with every heartbeat.
+	startedAt time.Time
+	bootedAt  time.Time
 }
 
 func NewAdapter(d Deps) *Adapter {
@@ -104,7 +109,25 @@ func NewAdapter(d Deps) *Adapter {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &Adapter{d: d, stopping: map[int64]bool{}, deleteSeen: map[string]int{}}
+	return &Adapter{d: d, stopping: map[int64]bool{}, deleteSeen: map[string]int{},
+		startedAt: d.Now().UTC().Truncate(time.Second), bootedAt: bootTime()}
+}
+
+// bootTime reads the machine's boot time (btime in /proc/stat). Zero if it
+// cannot be read.
+func bootTime() time.Time {
+	b, err := os.ReadFile("/proc/stat")
+	if err != nil {
+		return time.Time{}
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(line, "btime "); ok {
+			if secs, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
+				return time.Unix(secs, 0).UTC()
+			}
+		}
+	}
+	return time.Time{}
 }
 
 // NodeID is the backend's id of this node (0 before the first connect).
@@ -352,7 +375,10 @@ func (a *Adapter) heartbeat(ctx context.Context, snap api.Snapshot) error {
 	if !due {
 		return nil
 	}
-	beat := NodeBeat{NodeID: a.NodeID(), Reachable: true}
+	beat := NodeBeat{NodeID: a.NodeID(), Reachable: true, RunnerStartedAt: &a.startedAt}
+	if !a.bootedAt.IsZero() {
+		beat.BootedAt = &a.bootedAt
+	}
 	for _, d := range snap.Devices {
 		c := CardBeat{Index: d.Index, UUID: d.UUID, Available: len(d.Drains) == 0}
 		if !c.Available {

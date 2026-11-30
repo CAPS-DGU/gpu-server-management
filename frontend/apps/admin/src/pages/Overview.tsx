@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Badge, Card, Loading, PageHeader, Stat, eventType, fmt, nodeStatus, useServiceStatus, useT } from '@caps/shared';
+import { IncidentPanel } from '../incidents';
 import { useEvents, useInstances, useNodes, useUsers } from '../queries';
 
 export function OverviewPage() {
@@ -7,8 +8,6 @@ export function OverviewPage() {
   const nodes = useNodes();
   const running = useInstances({ status: 'RUNNING', page: 0 });
   const pending = useUsers({ status: 'PENDING', page: 0 });
-  // Only accounts still running that end within 14 days (ended accounts are not news on the overview)
-  const ending = useUsers({ accessEndsFrom: fmt.kstDateAfterDays(0), accessEndsBy: fmt.kstDateAfterDays(14), page: 0 });
   const events = useEvents({ page: 0 });
   const status = useServiceStatus();
 
@@ -29,9 +28,6 @@ export function OverviewPage() {
     !(status.data.notices ?? []).some((x) => x.kind === 'INCIDENT' && x.stage === 'ONGOING')
       ? [{ key: 'notice', text: t('Post a notice about the silent servers'), to: '/notices?new=incident', tone: 'warn' as const }]
       : []),
-    ...((ending.data?.totalElements ?? 0) > 0
-      ? [{ key: 'ending', text: fmt.plural(ending.data?.totalElements ?? 0, "{n} account's access ends within 14 days", "{n} accounts' access ends within 14 days"), to: '/users?ending=1', tone: 'warn' as const }]
-      : []),
     ...((pending.data?.totalElements ?? 0) > 0 ? [{ key: 'u', text: fmt.plural(pending.data?.totalElements ?? 0, '{n} sign-up request is waiting for approval', '{n} sign-up requests are waiting for approval'), to: '/users?status=PENDING', tone: 'accent' as const }] : []),
   ];
 
@@ -42,6 +38,7 @@ export function OverviewPage() {
         <Loading />
       ) : (
         <div className="stack">
+          <IncidentPanel />
           <div className="grid-4">
             <Stat label={t('GPU servers online')} value={`${online} / ${list.length}`} hint={t('{n} in service', { n: list.filter((n) => n.status === 'ACTIVE' && n.online).length })} />
             <Stat label={t('GPUs')} value={gpus.length} hint={fmt.mib(gpus.reduce((s, g) => s + (g.poolMib ?? 0), 0)) + ' ' + t('in total')} />

@@ -65,6 +65,12 @@ public class Tier {
 	@Column(nullable = false)
 	private boolean enabled;
 
+	/** 이 크기를 둘 수 있는 카드 등급. 비어 있으면 어느 카드에나 둘 수 있다 */
+	@jakarta.persistence.ManyToMany
+	@jakarta.persistence.JoinTable(name = "tier_grade", joinColumns = @jakarta.persistence.JoinColumn(name = "tier_id"),
+			inverseJoinColumns = @jakarta.persistence.JoinColumn(name = "grade_id"))
+	private java.util.Set<GpuGrade> grades = new java.util.LinkedHashSet<>();
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -128,5 +134,15 @@ public class Tier {
 	@PreUpdate
 	void onUpdate() {
 		updatedAt = Instant.now();
+	}
+
+	/** 등급이 grade인 카드에 둘 수 있는지. 등급을 정하지 않은 크기는 어디에나 둘 수 있다 */
+	public boolean allowsGrade(GpuGrade grade) {
+		return grades.isEmpty() || (grade != null && grades.stream().anyMatch(g -> g.getId().equals(grade.getId())));
+	}
+
+	public void changeGrades(java.util.Collection<GpuGrade> grades) {
+		this.grades.clear();
+		this.grades.addAll(grades);
 	}
 }

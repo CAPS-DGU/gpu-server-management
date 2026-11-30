@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { Alert, Brand, Field, NoticeBanners, api, checkPassword, checkPersonName, checkStudentNo, errorMessage, solveCaptcha, type SignupResponse, LanguageSwitch, useServiceStatus, useT } from '@caps/shared';
+import { ConsentCheck } from '../consent';
 
 export function SignupPage() {
   const t = useT();
@@ -44,28 +45,6 @@ export function SignupPage() {
     }
   };
 
-  if (done?.status === 'ACTIVE') {
-    return (
-      <div className="auth">
-        <div className="auth-card">
-          <Brand />
-          <div className="card">
-            <div className="card-body stack" style={{ alignItems: 'center', textAlign: 'center' }}>
-              <CheckCircle2 size={36} color="var(--ok)" aria-hidden="true" />
-              <h1 style={{ fontSize: 20 }}>{t('Your account is ready')}</h1>
-              <p className="muted">
-                {t('{id} is on the list “{list}”, so no approval was needed. Sign in to start.', { id: done.studentNo ?? '', list: done.approvedVia ?? '' })}
-              </p>
-              <Link to="/login" className="btn btn-primary btn-block">
-                {t('Sign in')}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (done) {
     return (
       <div className="auth">
@@ -100,7 +79,7 @@ export function SignupPage() {
           <form className="card-body stack" onSubmit={submit} noValidate>
             <div>
               <h1 style={{ fontSize: 20 }}>{t('Request an account')}</h1>
-              <p className="muted">{t('Accounts are for students and researchers of the department. If your course or lab gave the administrators a list, your account is ready at once; otherwise an administrator approves the request.')}</p>
+              <p className="muted">{t('Accounts are for students and researchers of the department. Freshmen get an account from the department and do not need to request one. Requests are approved by an administrator.')}</p>
             </div>
             {error && <Alert tone="danger">{error}</Alert>}
             <Field label={t('Student ID')} htmlFor="su-id" error={show('studentNo')} help={t('Lowercase letters and digits. It becomes your SSH user name.')}>
@@ -115,22 +94,7 @@ export function SignupPage() {
             <Field label={t('Confirm password')} htmlFor="su-pw2" error={show('confirm')}>
               <input id="su-pw2" type="password" className="input" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} aria-invalid={!!show('confirm')} />
             </Field>
-            <div className="field">
-              <label className="check">
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} aria-invalid={!!show('consent')} />
-                <span>{t('I agree to the collection and use of my personal information as described below.')}</span>
-              </label>
-              <details className="faq" style={{ marginTop: 6 }}>
-                <summary>{t('Collection and use of personal information')}</summary>
-                <div className="small">
-                  <p><b>{t('What')}</b>: {t('student ID, name, the SSH public keys you add, and records of your use (instances, their times, GPU memory use, credits).')}</p>
-                  <p><b>{t('Why')}</b>: {t('to run your account, share the GPUs fairly, and report usage to the department.')}</p>
-                  <p><b>{t('How long')}</b>: {t('until your account is deleted; usage records as long as the department’s rules require.')}</p>
-                  <p><b>{t('Your choice')}</b>: {t('you may refuse; without it no account can be created.')}</p>
-                </div>
-              </details>
-              {show('consent') && <div className="error" role="alert">{show('consent')}</div>}
-            </div>
+            <ConsentCheck checked={consent} onChange={setConsent} error={show('consent')} />
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
               {busy && <span className="spinner" style={{ width: 16, height: 16 }} aria-hidden="true" />}
               {checking ? t('Checking that you are a person…') : t('Send request')}

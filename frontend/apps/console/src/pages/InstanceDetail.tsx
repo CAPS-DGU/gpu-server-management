@@ -88,7 +88,7 @@ export function InstanceDetailPage() {
 
       <div className="stack">
         {i.serverResponding === false && (
-          <Alert tone="warn" title={t('The GPU server is not responding')}>
+          <Alert tone={i.lost ? 'danger' : 'warn'} title={i.lost ? t('Lost contact with the GPU server') : t('The GPU server is not responding')}>
             <div className="stack-sm">
               <p>
                 {t('The server running this instance has not reported since {when}. SSH and JupyterLab may not work meanwhile.', {
@@ -96,9 +96,19 @@ export function InstanceDetailPage() {
                 })}
               </p>
               <p className="muted">
-                {t('This is usually a network or power problem in the lab. The instance continues when the server is back; files saved in your home are kept. You can still stop it here.')}
+                {t('You are not charged while the server is silent. This is usually a network or power problem in the lab. The instance continues when the server is back; files saved in your home are kept.')}
               </p>
+              {i.lost && (
+                <p className="muted">
+                  {t('It no longer counts toward your instance limit, so you can start a new one on another server. Its home stays with it until the server returns, to keep the files safe; a new instance with a different name gets its own home.')}
+                </p>
+              )}
             </div>
+          </Alert>
+        )}
+        {i.stopsAt && (
+          <Alert tone={new Date(i.stopsAt).getTime() - Date.now() < 30 * 60_000 ? 'warn' : 'info'} title={t('Stops automatically at {time}', { time: fmt.dateTime(i.stopsAt) })}>
+            {t('Sizes that share a graphics card have a run-time limit, so classmates get their turn. You get a notification beforehand. Files in your home are kept; you can start again afterwards.')}
           </Alert>
         )}
         {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
@@ -159,7 +169,12 @@ export function InstanceDetailPage() {
               <dt>{t('Price')}</dt>
               <dd>{fmt.creditsPerHour(i.creditPerHour)}</dd>
               <dt>{t('Credits used')}</dt>
-              <dd className="num">{fmt.credits(i.accruedCredit)}</dd>
+              <dd className="num">
+                {fmt.credits(i.accruedCredit)}
+                {(i.unbilledSeconds ?? 0) > 0 && (
+                  <div className="small muted">{t('Not charged: {time} while the server was not reporting', { time: fmt.seconds(i.unbilledSeconds) })}</div>
+                )}
+              </dd>
             </dl>
           </Card>
         </div>

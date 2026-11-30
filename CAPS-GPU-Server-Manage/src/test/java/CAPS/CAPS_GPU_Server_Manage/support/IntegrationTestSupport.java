@@ -35,7 +35,13 @@ import tools.jackson.databind.ObjectMapper;
  */
 // 사람 확인은 CaptchaIntegrationTest에서만 켠다(다른 테스트는 가입과 로그인 실패를 그대로 시험한다). 하위 클래스의 @TestPropertySource가 이 값을 덮는다
 @TestPropertySource(properties = { "app.captcha.signup=false", "app.captcha.failures-before-login=1000",
-		"app.captcha.failures-before-login-per-ip=1000" })
+		"app.captcha.failures-before-login-per-ip=1000",
+		// 서비스 상태를 담아 두지 않는다(시험은 공지와 장비를 바꾸고 바로 읽는다)
+		"app.status.cache-seconds=0",
+		// 리프레시 토큰 재사용 허용 시간은 RefreshReuseWindowIntegrationTest에서만 켠다(다른 테스트는 재사용 즉시 차단을 시험한다)
+		"app.auth.refresh-reuse-window=0s",
+		// 시험은 장비의 보고 시각을 직접 바꾸고 바로 감시를 돌린다
+		"app.node.startup-grace=0s" })
 @SpringBootTest
 @AutoConfigureMockMvc
 public abstract class IntegrationTestSupport {
@@ -116,10 +122,11 @@ public abstract class IntegrationTestSupport {
 	@Autowired
 	protected ObjectMapper objectMapper;
 
-	/** 가입과 승인을 거치지 않고 계정을 직접 넣는다. 비밀번호는 PASSWORD다. */
+	/** 가입과 승인을 거치지 않고 계정을 직접 넣는다. 비밀번호는 PASSWORD다. 가입한 계정처럼 개인정보 동의 기록이 있다. */
 	protected void insertUser(String studentNo, String role, String status, boolean mustChangePassword) {
 		jdbcTemplate.update(
-				"INSERT INTO users (student_no, password_hash, name, role, status, must_change_password) VALUES (?, ?, ?, ?, ?, ?)",
+				"INSERT INTO users (student_no, password_hash, name, role, status, must_change_password, consent_version, consent_at) "
+						+ "VALUES (?, ?, ?, ?, ?, ?, '2026-11-29', now())",
 				studentNo, passwordEncoder.encode(PASSWORD), "시험 계정", role, status, mustChangePassword);
 	}
 

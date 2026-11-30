@@ -30,5 +30,7 @@ public record UpdateTierRequest(
 		@DecimalMin(value = "0", message = "요율은 0 이상이어야 합니다.")
 		@Digits(integer = 6, fraction = 2, message = "요율은 소수 둘째 자리까지, 999999.99 이하로 입력해 주세요.") BigDecimal creditPerHour,
 		Boolean practice,
-		Boolean enabled) {
+		Boolean enabled,
+		@io.swagger.v3.oas.annotations.media.Schema(description = "이 크기를 둘 수 있는 카드 등급. 생략하면 그대로, 빈 배열이면 어느 카드에나. 등급에서 빠진 카드의 빈 자리는 지우고, 사용 중인 자리가 있으면 409다")
+		java.util.List<Long> gradeIds) {
 }

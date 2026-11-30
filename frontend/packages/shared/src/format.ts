@@ -39,6 +39,14 @@ export function dateTime(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
+/** A span of time, the date written once when both ends are on the same day: "Nov 30, 2026, 3:38 – 3:39 PM". */
+export function dateTimeRange(startIso: string | null | undefined, endIso: string | null | undefined): string {
+  if (!startIso) return '—';
+  if (!endIso) return dateTime(startIso);
+  const f = new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  return f.formatRange(new Date(startIso), new Date(endIso));
+}
+
 export function date(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium' }).format(new Date(iso));
@@ -71,6 +79,12 @@ export function duration(fromIso: string | null | undefined, toIso?: string | nu
   if (h > 0) return t('{h}h {m}m', { h, m });
   if (m > 0) return t('{m}m', { m });
   return t('{s}s', { s });
+}
+
+/** A length of time given in seconds: "10h 40m", "42s". */
+export function seconds(total: number | null | undefined): string {
+  if (total === null || total === undefined) return '—';
+  return duration(new Date(0).toISOString(), new Date(Math.max(0, total) * 1000).toISOString());
 }
 
 /** "1 credit/hour", "2.5 credits/hour". */

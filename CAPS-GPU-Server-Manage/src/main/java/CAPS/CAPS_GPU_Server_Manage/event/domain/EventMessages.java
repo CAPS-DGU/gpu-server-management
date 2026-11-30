@@ -38,6 +38,14 @@ public final class EventMessages {
 	}
 
 	/** 강제 종료. 관리자가 입력한 사유는 소유자에게 표시되는 내용이라 문장에 넣는다 */
+	public static String runTimeWarning(long minutes, long hours) {
+		return "실행 시간 상한(%d시간)에 닿아 %d분 뒤에 인스턴스가 중지됩니다. 작업을 저장해 두세요. 홈의 파일은 그대로 있습니다.".formatted(hours, minutes);
+	}
+
+	public static String runTimeStopped(long hours) {
+		return "실행 시간 상한(%d시간)에 닿아 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 다시 시작할 수 있습니다.".formatted(hours);
+	}
+
 	public static String instanceForceStopped(String reason) {
 		return "관리자가 인스턴스를 종료했습니다. 사유: " + reason;
 	}
@@ -74,9 +82,5 @@ public final class EventMessages {
 
 	public static String signinPaused(String studentNo, long minutes) {
 		return "%s 계정의 비밀번호가 여러 번 틀려 로그인을 %d분 동안 멈췄습니다".formatted(studentNo, minutes);
-	}
-
-	public static String accessEnding(java.time.LocalDate accessUntil, long daysLeft) {
-		return "계정의 이용 기간이 %s에 끝납니다(%d일 남음)".formatted(accessUntil, daysLeft);
 	}
 }
