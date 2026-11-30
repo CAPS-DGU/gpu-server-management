@@ -10,8 +10,11 @@ export function InstructorsPage() {
   const config = useConfig();
   const tiers = useTiers();
   const status = useServiceStatus();
-  const course = (tiers.data?.tiers ?? []).filter((x) => x.practice);
-  const seats = course.reduce((n, x) => n + (x.totalSlots ?? 0), 0);
+  // Course instances that fit right now: per tier, the room of its smallest course choice (choices share the cards' memory)
+  const seats = (tiers.data?.tiers ?? []).reduce(
+    (n, g) => n + Math.max(0, ...(g.options ?? []).filter((o) => o.practice).map((o) => o.room ?? 0)),
+    0,
+  );
   const servers = status.data?.servers?.total ?? 0;
   const online = status.data?.servers?.online ?? 0;
   const contact = config.data?.supportContact;
@@ -26,7 +29,7 @@ export function InstructorsPage() {
         <Card title={t('What a class gets')}>
           <ul className="guide-list">
             <li>{t('Monthly credits for every student on your list (a “privilege” of the class), until the end date you choose. They refill on the 1st of each month; students use them before their own credits.')}</li>
-            <li>{t('Course sizes: small GPU slices meant for exercises. Students see only course sizes.')}</li>
+            <li>{t('Course choices: small shares of a GPU meant for exercises (Mini and Entry tiers). Students see only course choices.')}</li>
             <li>{t('Freshmen already have accounts from the department; anyone else requests one on the sign-up page.')}</li>
             <li>{t('JupyterLab in the browser, so the first session needs no SSH setup. SSH and VS Code work too.')}</li>
             <li>{t('A usage report for the administrators by class — hours and credits per student — with a CSV for the department.')}</li>
@@ -38,11 +41,11 @@ export function InstructorsPage() {
             {servers === 0
               ? t('No GPU server is open for instances right now.')
               : online < servers
-                ? t('Right now {online} of {servers} GPU servers are responding, with {seats} course-size seats between them. When all are running there are more; the Service status page shows the current state.', { online, servers, seats })
-                : t('Right now there are {seats} course-size seats on {servers} GPU servers.', { seats, servers })}
+                ? t('Right now {online} of {servers} GPU servers are responding, with room for {seats} course instances between them. When all are running there is more; the Service status page shows the current state.', { online, servers, seats })
+                : t('Right now there is room for {seats} course instances on {servers} GPU servers.', { seats, servers })}
           </p>
           <p className="muted" style={{ marginBottom: 0 }}>
-            {t('A class larger than that cannot all run at the same time. Plan pairs or turns, keep exercises small, and remind students to stop instances at the end of a session. Ask the administrators early if your sessions need more seats.')}
+            {t('A class larger than that cannot all run at the same time. Plan pairs or turns, keep exercises small, and remind students to stop instances at the end of a session. Ask the administrators early if your sessions need more room.')}
           </p>
         </Card>
 
@@ -63,7 +66,7 @@ export function InstructorsPage() {
           <ol className="guide-list">
             <li>{t('Sign in with their account (freshmen got one from the department; others request one). The class’s monthly credits appear on their Credits page.')}</li>
             <li>
-              {t('Create an instance of the course size and open JupyterLab.')} (<Link to="/getting-started">{t('Getting started')}</Link>)
+              {t('Create an instance with the course choice and open JupyterLab.')} (<Link to="/getting-started">{t('Getting started')}</Link>)
             </li>
             <li>{t('Stop the instance at the end of the session. Files stay in the home for next time.')}</li>
           </ol>

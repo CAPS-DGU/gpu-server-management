@@ -13,8 +13,37 @@ export function Badge({ tone = 'neutral', children, pulse, dot = true }: { tone?
   );
 }
 
+/**
+ * The six seeded instance tiers keep their English names as product names; Korean mode transliterates them
+ * (미니, 엔트리 …, 정상원 11-30). A name an administrator gave stays as written.
+ */
+export function useTierLabel() {
+  const t = useT();
+  return (name?: string | null) => {
+    if (!name) return '—';
+    const space = name.indexOf(' ');
+    const head = space < 0 ? name : name.slice(0, space);
+    const rest = space < 0 ? '' : name.slice(space);
+    const word =
+      head === 'Mini' ? t('Mini')
+      : head === 'Entry' ? t('Entry')
+      : head === 'Standard' ? t('Standard')
+      : head === 'Plus' ? t('Plus')
+      : head === 'Pro' ? t('Pro')
+      : head === 'Heavy' ? t('Heavy')
+      : null;
+    return word ? word + rest : name;
+  };
+}
+
+/** "RTX 3060" from "NVIDIA GeForce RTX 3060": the card without the vendor prefix */
+export function gpuShortName(model?: string | null) {
+  return (model ?? '').replace(/^NVIDIA\s+(GeForce\s+)?/i, '');
+}
+
 export function TierName({ name, color }: { name?: string; color?: string }) {
-  return <span className={`tier ${color ?? 'GRAY'}`}>{name ?? '—'}</span>;
+  const label = useTierLabel();
+  return <span className={`tier ${color ?? 'GRAY'}`}>{label(name)}</span>;
 }
 
 export function PageHeader({ title, description, crumbs, actions }: { title: ReactNode; description?: ReactNode; crumbs?: ReactNode; actions?: ReactNode }) {

@@ -419,11 +419,9 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 		return new Stage(gpuId, imageId);
 	}
 
-	/** 요율 50인 티어를 API로 만들면서 카드에 자리 둘을 둔다. */
-	private int createTier(String admin, String name, int gpuId) throws Exception {
-		return idOf(call(admin, post("/api/v1/admin/tiers"), "{\"name\": \"%s\", \"usableMib\": 1664, \"diskQuotaGb\": 100, "
-				.formatted(name) + "\"creditPerHour\": 50, \"gpuId\": %d, \"slots\": 2}".formatted(gpuId))
-				.andExpect(status().isCreated()));
+	/** 요율 50인 선택지를 만들고 카드를 그 티어에 넣는다(카드에 넷이 들어간다). */
+	private int createTier(String admin, String name, int gpuId) {
+		return insertTestOption(name, 1664, "50", gpuId);
 	}
 
 	/** 인스턴스를 API로 만들고 id를 반환한다. 접수 상태(REQUESTED)로 만들어진다. */

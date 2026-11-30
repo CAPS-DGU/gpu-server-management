@@ -297,12 +297,9 @@ class EventIntegrationTest extends IntegrationTestSupport {
 				+ "VALUES (?, 'RUNTIME', 'registry.test.example/evt:1') RETURNING id", Integer.class, "이벤트 시험 " + key);
 	}
 
-	/** 티어를 API로 만들면서 카드에 자리 넷을 둔다. */
-	private int createTier(String admin, String name, int gpuId) throws Exception {
-		return idOf(call(admin, post("/api/v1/admin/tiers"),
-				"{\"name\": \"%s\", \"usableMib\": 1664, \"diskQuotaGb\": 100, \"creditPerHour\": 4, \"gpuId\": %d, \"slots\": 4}"
-						.formatted(name, gpuId))
-				.andExpect(status().isCreated()));
+	/** 요율 4인 선택지를 만들고 카드를 그 티어에 넣는다. */
+	private int createTier(String admin, String name, int gpuId) {
+		return insertTestOption(name, 1664, "4", gpuId);
 	}
 
 	private ResultActions create(String token, int tierId, int imageId, String name) throws Exception {

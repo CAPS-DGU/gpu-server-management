@@ -2,14 +2,10 @@ package CAPS.CAPS_GPU_Server_Manage.node.service;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -25,7 +21,6 @@ import CAPS.CAPS_GPU_Server_Manage.lab.service.LabService;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
-import CAPS.CAPS_GPU_Server_Manage.node.dto.CardSnapshot;
 import CAPS.CAPS_GPU_Server_Manage.node.dto.NodeCapacity;
 import CAPS.CAPS_GPU_Server_Manage.node.dto.NodeGpu;
 import CAPS.CAPS_GPU_Server_Manage.node.dto.NodeResponse;
@@ -33,16 +28,17 @@ import CAPS.CAPS_GPU_Server_Manage.node.dto.RegisterNodeRequest;
 import CAPS.CAPS_GPU_Server_Manage.node.dto.UpdateNodeRequest;
 import CAPS.CAPS_GPU_Server_Manage.node.repository.GpuRepository;
 import CAPS.CAPS_GPU_Server_Manage.node.repository.NodeRepository;
-import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardSeat;
-import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierSeats;
+import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardUse;
+import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
+import CAPS.CAPS_GPU_Server_Manage.tier.repository.TierRepository;
+import CAPS.CAPS_GPU_Server_Manage.tier.service.PlacementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 장비: 목록, 등록, 수정, 재측정 접수, 운영 시작, 비우기와 해제, 삭제. 그리고 카드 조회와 잠금.
+ * 장비: 목록, 등록, 수정, 재측정 접수, 운영 시작, 비우기와 해제, 삭제.
  * 장비 행은 서버의 연결 보고가, 카드 행은 측정 보고가 만든다(RunnerReportService의 connect와 reportCalibration). 여기서는 만들지 않는다.
- * 카드에 지정한 자리는 tier 도메인이 수정한다. 이 Service는 tier의 Service를 호출하지 않고,
- * 자리를 조회할 때는 자기 Repository를, 계산할 때는 tier 도메인의 상태 없는 함수를 사용한다.
+ * 카드를 쓰고 있는 양과 선택지마다 더 놓을 수 있는 수는 배치(PlacementService)로 구한다.
  */
 @Slf4j
 @Service
@@ -56,19 +52,22 @@ public class NodeService {
 	private final GpuRepository gpuRepository;
 	private final LabService labService;
 	private final AppProperties properties;
+	private final PlacementService placementService;
+	private final TierRepository tierRepository;
 
 	/** 장비 목록. 등록 대기 장비, 보고가 끊긴 장비(운영 전, 운영 중, 비우는 중만), 그 밖의 장비 순서이고 각 그룹 안에서는 이름순이다. */
 	@Transactional(readOnly = true)
 	public List<NodeResponse> list() {
 		Instant now = Instant.now();
-		Map<Long, List<CardSnapshot>> cards = snapshots(gpuRepository.findAllWithNodeAndModel(null),
-				nodeRepository.findCardSeats(null), now).stream()
-				.collect(Collectors.groupingBy(card -> card.node().id()));
+		Map<Long, List<CardUse>> cards = placementService.cards(null).stream()
+				.collect(Collectors.groupingBy(card -> card.gpu().getNode().getId()));
 		Map<Long, Long> activeInstances = nodeRepository.countActiveInstancesByNode();
+		List<Tier> options = enabledOptions();
+		Map<Long, Integer> bands = PlacementService.upperBands(options);
 		return nodeRepository.findAllWithLab().stream()
 				.sorted(Comparator.comparingInt((Node node) -> listGroup(node, now)).thenComparing(Node::getName))
 				.map(node -> toResponse(node, cards.getOrDefault(node.getId(), List.of()),
-						activeInstances.getOrDefault(node.getId(), 0L), now))
+						activeInstances.getOrDefault(node.getId(), 0L), now, options, bands))
 				.toList();
 	}
 
@@ -137,31 +136,20 @@ public class NodeService {
 	}
 
 	/**
-	 * 운영을 시작한다. 이때부터 사용자의 생성 화면에 자리가 표시되고 인스턴스가 배치된다.
-	 * 자리를 지정한 카드가 한 장 이상 있고, 지정한 자리가 풀을 초과하는 카드가 없고, 장비가 온라인이어야 한다.
+	 * 운영을 시작한다. 이때부터 이 장비의 카드에 인스턴스가 배치된다.
+	 * 인스턴스 티어에 든 카드가 한 장 이상 있고, 장비가 온라인이어야 한다.
 	 */
 	@Transactional
 	public NodeResponse open(Long adminId, Long nodeId) {
 		Node node = lock(nodeId);
 		node.requireCan(NodeStatus.Action.OPEN);
 		Instant now = Instant.now();
-		List<CardSnapshot> cards = snapshots(gpuRepository.findAllWithNodeAndModel(nodeId),
-				nodeRepository.findCardSeats(nodeId), now);
+		List<Gpu> gpus = gpuRepository.findAllWithNodeAndModel(nodeId);
 
 		// 만족하지 않는 조건을 모두 메시지에 담는다
 		List<String> reasons = new ArrayList<>();
-		if (cards.stream().allMatch(card -> card.plan().isEmpty())) {
-			reasons.add("자리를 지정한 그래픽카드가 없습니다. 카드에 티어를 지정해 주세요.");
-		}
-		int tolerance = properties.tier().smallerToleranceMib();
-		List<String> overflowing = cards.stream()
-				.filter(card -> !card.plan().fits(tolerance))
-				.map(card -> "GPU %d(%,dMiB 초과)".formatted(card.gpu().getDeviceIndex(), card.plan().overflowMib()))
-				.toList();
-		if (!overflowing.isEmpty()) {
-			// 다시 측정해 풀이 줄었을 때 발생한다
-			reasons.add("지정한 자리가 들어가지 않는 그래픽카드가 있습니다: " + String.join(", ", overflowing)
-					+ ". 해당 카드의 티어를 다시 지정해 주세요.");
+		if (gpus.stream().allMatch(gpu -> gpu.getModel().getGrade() == null)) {
+			reasons.add("인스턴스 티어에 든 그래픽카드가 없습니다. 인스턴스 티어 화면에서 카드 모델의 티어를 정해 주세요.");
 		}
 		if (!isOnline(node, now)) {
 			reasons.add("장비의 보고가 끊겨 있습니다.");
@@ -171,7 +159,7 @@ public class NodeService {
 		}
 		node.apply(NodeStatus.Action.OPEN);
 		log.info("장비 운영 시작 nodeId={} adminId={}", nodeId, adminId);
-		return toResponse(node, cards, activeInstancesOf(nodeId), now);
+		return toResponse(node);
 	}
 
 	/** 이 장비에 새 인스턴스가 배치되지 않게 한다. 실행 중인 인스턴스는 그대로 둔다. */
@@ -226,74 +214,6 @@ public class NodeService {
 		log.info("장비 삭제 nodeId={} status={} adminId={}", nodeId, status, adminId);
 	}
 
-	// ── 아래는 tier 도메인이 카드를 조회하고 잠글 때 호출한다 ──
-
-	/** 카드와 카드를 나눈 결과를 함께 조회한다. 장비 이름순, 그 안에서는 카드 번호순이다. nodeId가 null이면 전체를 조회한다. */
-	@Transactional(readOnly = true)
-	public List<CardSnapshot> findCards(Long nodeId) {
-		return snapshots(gpuRepository.findAllWithNodeAndModel(nodeId), nodeRepository.findCardSeats(nodeId),
-				Instant.now());
-	}
-
-	@Transactional(readOnly = true)
-	public CardSnapshot getCard(Long gpuId) {
-		List<Gpu> gpus = gpuRepository.findWithNodeAndModelById(gpuId).map(List::of).orElseThrow(NodeService::noCard);
-		return snapshots(gpus, nodeRepository.findCardSeatsByGpuIds(List.of(gpuId)), Instant.now()).get(0);
-	}
-
-	/**
-	 * 카드의 자리를 바꿀 수 있는지 확인한다. 없는 카드면 404, 측정 중(PENDING)인 장비의 카드면 409 예외를 던진다.
-	 * 장비 행을 잠그고 확인한다. 재측정 접수(calibrate)도 장비 행을 잠그므로, 이 확인과 자리 저장 사이에 장비가 측정 중으로 바뀌지 않는다.
-	 * 카드를 잠그기 전에 호출한다(잠그는 순서는 장비, 카드다).
-	 */
-	@Transactional
-	public void requireCardEditable(Long gpuId) {
-		Long nodeId = gpuRepository.findNodeIdByGpuId(gpuId).orElseThrow(NodeService::noCard);
-		if (lock(nodeId).getStatus() == NodeStatus.PENDING) {
-			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "측정 중인 장비의 그래픽카드는 자리를 바꿀 수 없습니다.");
-		}
-	}
-
-	/** 카드 행을 잠그고 조회한다. 트랜잭션이 끝날 때까지 같은 카드를 나누는 다른 요청은 기다린다. */
-	@Transactional
-	public CardSnapshot lockCard(Long gpuId) {
-		return lockCards(List.of(gpuId)).get(0);
-	}
-
-	/**
-	 * 여러 카드를 잠그고 조회한다. 하나라도 없으면 404 예외를 던진다. 결과는 카드 id순이다.
-	 * 데드락을 피하려고 항상 id가 작은 행부터 잠근다(Repository가 보장한다).
-	 */
-	@Transactional
-	public List<CardSnapshot> lockCards(Collection<Long> gpuIds) {
-		Set<Long> ids = new HashSet<>(gpuIds);
-		List<Gpu> gpus = gpuRepository.findAllWithLockByIds(ids);
-		if (gpus.size() != ids.size()) {
-			throw noCard();
-		}
-		return snapshots(gpus, nodeRepository.findCardSeatsByGpuIds(ids), Instant.now());
-	}
-
-	/**
-	 * 사용자에게 열려 있는 자리. 온라인이고 운영 중(ACTIVE)인 장비마다, 쓸 수 있는 카드의 티어별 자리를 구한 것이다.
-	 * 한 티어의 자리가 여러 장비에 있으면 장비마다 하나씩 나온다. 합산은 호출하는 쪽에서 한다.
-	 */
-	@Transactional(readOnly = true)
-	public List<TierSeats> findOpenSeats() {
-		Instant now = Instant.now();
-		Map<Long, List<CardSnapshot>> open = snapshots(gpuRepository.findAllWithNodeAndModel(null),
-				nodeRepository.findCardSeats(null), now).stream()
-				.filter(card -> card.node().status() == NodeStatus.ACTIVE && card.node().online())
-				// Runner가 배치에 쓸 수 없다고 알린 카드(Xid, 소유 연구실의 사용 등)의 자리는 열린 자리로 세지 않는다
-				.filter(card -> card.gpu().isAvailable())
-				.collect(Collectors.groupingBy(card -> card.node().id(), LinkedHashMap::new, Collectors.toList()));
-		Map<Long, Long> activeInstances = nodeRepository.countActiveInstancesByNode();
-		return open.entrySet().stream()
-				.flatMap(entry -> seatsOf(entry.getValue().get(0).gpu().getNode(), entry.getValue(),
-						activeInstances.getOrDefault(entry.getKey(), 0L)).stream())
-				.toList();
-	}
-
 	// ── 내부 ──
 
 	private Node lock(Long nodeId) {
@@ -301,9 +221,6 @@ public class NodeService {
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "장비를 찾을 수 없습니다."));
 	}
 
-	private static ApiException noCard() {
-		return new ApiException(ErrorCode.NOT_FOUND, "그래픽카드를 찾을 수 없습니다.");
-	}
 
 	private void requireUniqueName(String name, Long nodeId) {
 		if (nodeRepository.existsByNameAndIdNot(name, nodeId)) {
@@ -339,38 +256,32 @@ public class NodeService {
 		return nodeRepository.countActiveInstancesByNode().getOrDefault(nodeId, 0L);
 	}
 
-	/** seats를 카드별로 묶어 카드마다 CardSnapshot을 만든다. gpus의 순서를 유지한다. */
-	private List<CardSnapshot> snapshots(List<Gpu> gpus, List<CardSeat> seats, Instant now) {
-		Map<Long, List<CardSeat>> seatsByGpu = seats.stream().collect(Collectors.groupingBy(CardSeat::gpuId));
-		Map<Long, Long> allocated = gpuRepository.sumAllocatedMibByGpu();
-		return gpus.stream()
-				.map(gpu -> CardSnapshot.of(gpu, isOnline(gpu.getNode(), now),
-						seatsByGpu.getOrDefault(gpu.getId(), List.of()), allocated.getOrDefault(gpu.getId(), 0L)))
-				.toList();
-	}
-
-	/** 장비 한 대의 티어별 자리. 카드별로 지정한 자리를 합산하고 장비의 동시 인스턴스 상한에 맞춰 자른다. */
-	private static List<TierSeats> seatsOf(Node node, List<CardSnapshot> cards, long activeInstances) {
-		List<CardSeat> seats = cards.stream().flatMap(card -> card.plan().seats().stream()).toList();
-		return TierSeats.ofNode(node.getMaxInstances(), activeInstances, seats);
+	private List<Tier> enabledOptions() {
+		return tierRepository.findAllOptions().stream().filter(Tier::isEnabled).toList();
 	}
 
 	private NodeResponse toResponse(Node node) {
 		Instant now = Instant.now();
-		List<CardSnapshot> cards = snapshots(gpuRepository.findAllWithNodeAndModel(node.getId()),
-				nodeRepository.findCardSeats(node.getId()), now);
-		return toResponse(node, cards, activeInstancesOf(node.getId()), now);
+		List<Tier> options = enabledOptions();
+		return toResponse(node, placementService.cards(node.getId()), activeInstancesOf(node.getId()), now, options,
+				PlacementService.upperBands(options));
 	}
 
-	private NodeResponse toResponse(Node node, List<CardSnapshot> cards, long activeInstances, Instant now) {
+	/** capacity에는 이 장비의 카드가 든 티어의 켜진 선택지마다 사용 중인 수와 지금 더 놓을 수 있는 수를 담는다 */
+	private NodeResponse toResponse(Node node, List<CardUse> cards, long activeInstances, Instant now, List<Tier> options,
+			Map<Long, Integer> bands) {
 		List<NodeGpu> gpus = cards.stream()
 				.sorted(Comparator.comparingInt(card -> card.gpu().getDeviceIndex()))
 				.map(NodeGpu::from)
 				.toList();
-		// 자리(capacity) 필드에는 활성화된 티어만 포함한다
-		List<NodeCapacity> capacity = seatsOf(node, cards, activeInstances).stream()
-				.filter(TierSeats::tierEnabled)
-				.map(NodeCapacity::from)
+		List<NodeCapacity> capacity = options.stream()
+				.filter(option -> cards.stream().anyMatch(card -> option.allowsGrade(card.grade())))
+				.map(option -> {
+					int used = (int) cards.stream().flatMap(card -> card.occupants().stream())
+							.filter(o -> o.tierId().equals(option.getId())).map(CardUse.Occupant::instanceId).distinct().count();
+					int room = PlacementService.room(option, bands.get(option.getId()), cards);
+					return new NodeCapacity(option.getId(), option.getName(), option.getColor(), used + room, used, room);
+				})
 				.toList();
 		return NodeResponse.of(node, isOnline(node, now), activeInstances, gpus, capacity);
 	}

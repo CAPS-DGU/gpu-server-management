@@ -30,7 +30,6 @@ import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSummary;
 import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
 import CAPS.CAPS_GPU_Server_Manage.storage.service.HomeService;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
-import CAPS.CAPS_GPU_Server_Manage.tier.service.SeatService;
 import CAPS.CAPS_GPU_Server_Manage.tier.service.TierService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
@@ -59,7 +58,6 @@ public class InstanceService {
 	private final UserService userService;
 	private final TierService tierService;
 	private final ImageService imageService;
-	private final SeatService seatService;
 	private final CreditService creditService;
 	private final EventService eventService;
 	private final HomeService homeService;
@@ -72,8 +70,8 @@ public class InstanceService {
 	}
 
 	/**
-	 * 생성 요청을 접수한다. 티어 → 이미지 → 사용자의 동시 인스턴스 상한 → 이름 중복 → 빈 자리 → 크레딧 순서로 확인하고 REQUESTED로 저장한다.
-	 * 빈 자리는 요청을 받을 때 미리 확인해 바로 알려 줄 뿐이다. 실제로 배치할 수 있는지는 Runner가 판정하고, 그사이 자리가 차면 거절됨(REJECTED)으로 끝난다.
+	 * 생성 요청을 접수한다. 선택지 → 이미지 → 사용자의 동시 인스턴스 상한 → 이름 중복 → 빈 자리 → 크레딧 순서로 확인하고 REQUESTED로 저장한다.
+	 * 빈 자리(같은 티어의 카드에 남은 메모리)는 요청을 받을 때 미리 확인해 바로 알려 줄 뿐이다. 실제로 배치할 수 있는지는 Runner가 판정하고, 그사이 자리가 차면 거절됨(REJECTED)으로 끝난다.
 	 * 크레딧은 강제가 켜져 있을 때만 확인한다(app.credit.enforce).
 	 */
 	@Transactional
@@ -82,7 +80,7 @@ public class InstanceService {
 		User user = userService.lock(userId);
 		Tier tier = tierService.findById(request.tierId())
 				.orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "티어를 찾을 수 없습니다."));
-		if (!tier.isEnabled()) {
+		if (!tier.isEnabled() || tier.getGrade() == null || !tier.getGrade().isOffered()) {
 			throw new ApiException(ErrorCode.TIER_NOT_ALLOWED, "지금은 선택할 수 없는 티어입니다.");
 		}
 		if (user.getRole() == Role.STUDENT && !tier.isPractice()) {
@@ -98,7 +96,7 @@ public class InstanceService {
 		if (instanceRepository.existsActiveBySshUsername(Instance.sshUsernameOf(user.getStudentNo(), request.name()))) {
 			throw nameDuplicated(request.name());
 		}
-		if (seatService.countByTier().getOrDefault(tier.getId(), SeatService.Seats.NONE).available() <= 0) {
+		if (!tierService.hasRoom(tier)) {
 			throw new ApiException(ErrorCode.NO_CAPACITY);
 		}
 		// 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다

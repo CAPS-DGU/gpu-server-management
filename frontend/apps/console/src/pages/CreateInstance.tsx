@@ -15,16 +15,23 @@ import {
   errorCode,
   errorMessage,
   fmt,
+  gpuShortName,
   type InstanceDetail,
+  type InstanceTierCard,
   type TierCard,
   useAuth,
   useT,
+  useTierLabel,
 } from '@caps/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConfig, useHomes, useImages, useRefreshInstances, useTiers } from '../queries';
 
+// Create instance: pick an instance tier (compute class: Mini … Heavy), then the GPU memory from that tier's
+// menu (정상원, 11-30). Each choice shows the card it lands on in grey ("≈ RTX 3060") and whether the card is shared
+// (time limit) or whole (no limit). Tiers and choices that no server can take right now are greyed out, not hidden.
 export function CreateInstancePage() {
   const t = useT();
+  const tierLabel = useTierLabel();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { me, reloadMe } = useAuth();
@@ -35,6 +42,7 @@ export function CreateInstancePage() {
   const homes = useHomes();
   const refresh = useRefreshInstances();
 
+  const [groupId, setGroupId] = useState<number | null>(null);
   const [tierId, setTierId] = useState<number | null>(null);
   const [imageId, setImageId] = useState<number | null>(null);
   const [name, setName] = useState(params.get('name') ?? '');
@@ -42,27 +50,38 @@ export function CreateInstancePage() {
   const [error, setError] = useState<unknown>(null);
   const [addingKey, setAddingKey] = useState(false);
 
-  const list = tiers.data?.tiers ?? [];
+  const groups = useMemo(() => tiers.data?.tiers ?? [], [tiers.data]);
+  const options = useMemo(() => groups.flatMap((g) => (g.options ?? []).map((o) => ({ group: g, option: o }))), [groups]);
+  const available = (o?: TierCard) => o?.state === 'AVAILABLE';
+
+  // First choice, once: the one in the link (?tier=), the suggested one, else the first that can start now.
+  // Once the page has a choice the user's clicks rule, also a tier whose choices are all in use.
+  const [initialized, setInitialized] = useState(false);
   useEffect(() => {
-    if (tierId !== null || list.length === 0) return;
+    if (initialized || options.length === 0) return;
+    setInitialized(true);
     const wanted = Number(params.get('tier'));
     const pick =
-      list.find((x) => x.id === wanted && (x.availableSlots ?? 0) > 0) ??
-      list.find((x) => x.id === tiers.data?.defaultTierId && (x.availableSlots ?? 0) > 0) ??
-      list.find((x) => (x.availableSlots ?? 0) > 0);
-    if (pick?.id) setTierId(pick.id);
-  }, [list, tierId, params, tiers.data?.defaultTierId]);
+      options.find((x) => x.option.id === wanted && available(x.option)) ??
+      options.find((x) => x.option.id === tiers.data?.defaultTierId && available(x.option)) ??
+      options.find((x) => available(x.option));
+    if (pick) {
+      setGroupId(pick.group.id ?? null);
+      setTierId(pick.option.id ?? null);
+    } else if (groupId === null && groups[0]) {
+      setGroupId(groups[0].id ?? null);
+    }
+  }, [options, groups, initialized, groupId, params, tiers.data?.defaultTierId]);
   useEffect(() => {
     if (imageId === null && images.data?.length) setImageId((images.data.find((i) => i.isDefault) ?? images.data[0]).id ?? null);
   }, [images.data, imageId]);
 
-  const tier = list.find((x) => x.id === tierId);
-  const hasSeat = (x: TierCard) => (x.availableSlots ?? 0) > 0;
-  const wanted = list.find((x) => x.id === Number(params.get('tier')));
-  const freeOthers = list.filter((x) => hasSeat(x) && x.id !== tierId);
-  const allFull = list.length > 0 && !list.some(hasSeat);
-  // No seat anywhere because no GPU server is online (or all are in maintenance), not because others use them
-  const noServer = allFull && list.every((x) => (x.totalSlots ?? 0) === 0);
+  const group = groups.find((g) => g.id === groupId);
+  const tier = options.find((x) => x.option.id === tierId)?.option;
+  const wanted = options.find((x) => x.option.id === Number(params.get('tier')))?.option;
+  const freeOthers = options.filter((x) => available(x.option) && x.option.id !== tierId);
+  const anyAvailable = options.some((x) => available(x.option));
+  const anyFull = options.some((x) => x.option.state === 'FULL');
   const noCapacity = errorCode(error) === 'NO_CAPACITY';
   const nameError = checkInstanceName(name);
   const sshUser = name ? `${me?.studentNo}-${name}` : me?.studentNo ?? '';
@@ -71,6 +90,14 @@ export function CreateInstancePage() {
   // With notebooks on, an instance is usable in the browser without any SSH key: a missing key is a hint, not a block
   const notebooks = !!config.data?.notebooksEnabled;
   const keyBlocks = noKeys && !notebooks;
+
+  const chooseGroup = (g: InstanceTierCard) => {
+    setGroupId(g.id ?? null);
+    // Keep the memory choice inside the tier: the first that can start now, else none
+    const first = (g.options ?? []).find(available);
+    setTierId(first?.id ?? null);
+    setError(null);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -97,7 +124,7 @@ export function CreateInstancePage() {
       <PageHeader
         crumbs={<Link to="/instances">{t('Instances')}</Link>}
         title={t('Create instance')}
-        description={t('Choose how much GPU memory you need. The instance starts on whichever GPU server has a free seat of that size.')}
+        description={t('Choose an instance tier (how fast the graphics card is), then how much GPU memory you need. The instance starts on a GPU server of that tier with room for it.')}
       />
       <div className="stack">
         {noKeys && notebooks && (
@@ -132,45 +159,56 @@ export function CreateInstancePage() {
         )}
         <ErrorAlert error={tiers.error} />
 
-        <Card title={t('1. Size')}>
-          {list.length === 0 ? (
-            <Alert tone="info">{t('No sizes are offered right now. GPU servers may be under maintenance.')}</Alert>
+        <Card title={t('1. Instance tier')}>
+          {groups.length === 0 ? (
+            <Alert tone="info">{t('No instance tiers are offered right now. GPU servers may be under maintenance.')}</Alert>
           ) : (
-            <div className="choices" role="radiogroup" aria-label={t('Size')}>
-              {list.map((x) => (
-                <TierChoice key={x.id} tier={x} selected={x.id === tierId} onSelect={() => setTierId(x.id ?? null)} />
+            <div className="choices" role="radiogroup" aria-label={t('Instance tier')}>
+              {groups.map((g) => (
+                <GroupChoice key={g.id} group={g} selected={g.id === groupId} onSelect={() => chooseGroup(g)} />
               ))}
             </div>
           )}
-          {wanted && !hasSeat(wanted) && tierId !== wanted.id && (
+          {!anyAvailable && options.length > 0 && (
             <div style={{ marginTop: 12 }}>
-              <Alert tone="info">
-                {tier
-                  ? t('{wanted} has no free seat right now, so {chosen} is selected. Your home works with any size.', { wanted: wanted.name ?? '', chosen: tier.name ?? '' })
-                  : t('{wanted} has no free seat right now.', { wanted: wanted.name ?? '' })}
-              </Alert>
-            </div>
-          )}
-          {allFull && (
-            <div style={{ marginTop: 12 }}>
-              {noServer ? (
-                <Alert tone="warn" title={t('No GPU server is available right now')}>
-                  {t('The GPU servers are offline or under maintenance. Your home and its files are kept. This page updates by itself; try again later.')}
+              {anyFull ? (
+                <Alert tone="warn" title={t('Everything is in use right now')}>
+                  {t('Room frees up when other instances stop. This page updates by itself; try again in a few minutes.')}
                 </Alert>
               ) : (
-                <Alert tone="warn" title={t('Every size is full right now')}>
-                  {t('Seats free up when other instances stop. This page updates by itself; try again in a few minutes.')}
+                <Alert tone="warn" title={t('No GPU server is available right now')}>
+                  {t('The GPU servers are offline or under maintenance. Your home and its files are kept. This page updates by itself; try again later.')}
                 </Alert>
               )}
             </div>
           )}
-          <p className="small muted" style={{ marginTop: 12 }}>
-            {t('The GPU memory is a hard limit: a program that asks for more gets an ordinary “CUDA out of memory” error and keeps running. Sizes do not promise a share of GPU speed; on a shared GPU the speed depends on what the neighbours run.')}
-          </p>
         </Card>
 
+        {group && (
+          <Card title={t('2. GPU memory')}>
+            <div className="choices compact" role="radiogroup" aria-label={t('GPU memory')}>
+              {(group.options ?? []).map((o) => (
+                <OptionChoice key={o.id} option={o} selected={o.id === tierId} onSelect={() => { setTierId(o.id ?? null); setError(null); }} />
+              ))}
+            </div>
+            {wanted && !available(wanted) && tierId !== wanted.id && (
+              <div style={{ marginTop: 12 }}>
+                <Alert tone="info">
+                  {tier
+                    ? t('{wanted} cannot start right now, so {chosen} is selected. Your home works with any choice.', { wanted: tierLabel(wanted.name), chosen: tierLabel(tier.name) })
+                    : t('{wanted} cannot start right now.', { wanted: tierLabel(wanted.name) })}
+                </Alert>
+              </div>
+            )}
+            {tier && <OptionDetail option={tier} />}
+            <p className="small muted" style={{ marginTop: 12 }}>
+              {t('The GPU memory is a hard limit: a program that asks for more gets an ordinary “CUDA out of memory” error and keeps running. On a shared card the speed depends on what the neighbours run; a whole card is yours alone.')}
+            </p>
+          </Card>
+        )}
+
         {(images.data?.length ?? 0) > 1 && (
-          <Card title={t('2. Software image')}>
+          <Card title={t('3. Software image')}>
             <div className="choices" role="radiogroup" aria-label={t('Software image')}>
               {images.data!.map((img) => (
                 <button key={img.id} type="button" className="choice" role="radio" aria-checked={img.id === imageId} onClick={() => setImageId(img.id ?? null)}>
@@ -182,7 +220,7 @@ export function CreateInstancePage() {
           </Card>
         )}
 
-        <Card title={(images.data?.length ?? 0) > 1 ? t('3. Name and home') : t('2. Name and home')}>
+        <Card title={(images.data?.length ?? 0) > 1 ? t('4. Name and home') : t('3. Name and home')}>
           <div className="grid-2">
             <Field
               label={t('Instance name (optional)')}
@@ -227,14 +265,12 @@ export function CreateInstancePage() {
             <div className="stack-sm" style={{ gap: 2 }}>
               <div className="muted small">{t('Summary')}</div>
               {tier ? (
-                <div className="row">
+                <div className="row" style={{ flexWrap: 'wrap' }}>
                   <TierName name={tier.name} color={tier.color} />
-                  <span>·</span>
-                  <span>{t('{mem} GPU memory', { mem: fmt.mib(tier.usableMib) })}</span>
-                  {(tier.gpuModels ?? []).length > 0 && (
+                  {tier.hint?.model && (
                     <>
                       <span>·</span>
-                      <span>{gpuShortName(tier.gpuModels ?? [])}</span>
+                      <span className="muted">{hintText(t, tier)}</span>
                     </>
                   )}
                   <span>·</span>
@@ -243,7 +279,7 @@ export function CreateInstancePage() {
                   <b>{fmt.creditsPerHour(tier.creditPerHour)}</b>
                 </div>
               ) : (
-                <span className="muted">{t('Choose a size')}</span>
+                <span className="muted">{t('Choose a tier and GPU memory')}</span>
               )}
               <div className="small muted">
                 {t('You will connect with')} <span className="mono">ssh {sshUser}@{config.data?.accessHost ?? '…'}</span>
@@ -253,7 +289,7 @@ export function CreateInstancePage() {
               <Link to="/instances" className="btn">
                 {t('Cancel')}
               </Link>
-              <button type="submit" className="btn btn-primary btn-lg" disabled={busy || !tier || !!nameError || keyBlocks || (tier.availableSlots ?? 0) <= 0 || !!existingHome?.inUse}>
+              <button type="submit" className="btn btn-primary btn-lg" disabled={busy || !tier || !!nameError || keyBlocks || !available(tier) || !!existingHome?.inUse}>
                 {busy && <span className="spinner" style={{ width: 16, height: 16 }} aria-hidden="true" />}
                 {t('Create instance')}
               </button>
@@ -264,14 +300,14 @@ export function CreateInstancePage() {
               <Alert tone="danger">
                 <div className="stack-sm">
                   <span>{errorMessage(error)}</span>
-                  {noCapacity && <FreeSizes tiers={freeOthers} onPick={(id) => { setTierId(id); setError(null); }} />}
+                  {noCapacity && <FreeChoices choices={freeOthers.map((x) => x.option)} onPick={(id) => { pickOption(id); setError(null); }} />}
                 </div>
               </Alert>
             </div>
-          ) : tier && !hasSeat(tier) && freeOthers.length > 0 ? (
+          ) : tier && !available(tier) && freeOthers.length > 0 ? (
             <div style={{ marginTop: 12 }}>
               <Alert tone="info">
-                <FreeSizes tiers={freeOthers} onPick={setTierId} />
+                <FreeChoices choices={freeOthers.map((x) => x.option)} onPick={pickOption} />
               </Alert>
             </div>
           ) : null}
@@ -289,60 +325,121 @@ export function CreateInstancePage() {
     )}
     </>
   );
+
+  function pickOption(id: number) {
+    const found = options.find((x) => x.option.id === id);
+    if (!found) return;
+    setGroupId(found.group.id ?? null);
+    setTierId(id);
+  }
 }
 
-/** Points at sizes that have a free seat, one click each. */
-function FreeSizes({ tiers, onPick }: { tiers: TierCard[]; onPick: (id: number) => void }) {
+type T = ReturnType<typeof useT>;
+
+/** "≈ RTX 3060 · shared card" or "≈ 2 × RTX A6000 · whole cards" */
+function hintText(t: T, o: TierCard) {
+  const card = gpuShortName(o.hint?.model);
+  const cards = o.hint?.cards ?? 1;
+  if (o.kind === 'WHOLE') {
+    return cards > 1 ? t('≈ {n} × {card} · whole cards', { n: cards, card }) : t('≈ {card} · whole card', { card });
+  }
+  return t('≈ {card} · shared card', { card });
+}
+
+/** "6 GB" or "2 × 48 GB": the menu label of a choice inside its tier */
+function vramLabel(o: TierCard) {
+  // No-break spaces keep "12 GB" and "2 × 48 GB" on one line
+  return (o.cardCount ?? 1) > 1 ? `${o.cardCount}\u00a0×\u00a0${o.vramGib}\u00a0GB` : `${o.vramGib}\u00a0GB`;
+}
+
+function stateText(t: T, state?: string) {
+  return state === 'FULL' ? t('In use right now') : state === 'UNAVAILABLE' ? t('No server for this yet') : '';
+}
+
+/** Points at choices that can start now, one click each. */
+function FreeChoices({ choices, onPick }: { choices: TierCard[]; onPick: (id: number) => void }) {
   const t = useT();
-  if (tiers.length === 0) return <span>{t('No other size has a free seat right now. Try again in a few minutes.')}</span>;
+  if (choices.length === 0) return <span>{t('Nothing else can start right now. Try again in a few minutes.')}</span>;
   return (
     <div className="row" style={{ flexWrap: 'wrap' }}>
       <span>{t('Free now:')}</span>
-      {tiers.map((x) => (
+      {choices.slice(0, 6).map((x) => (
         <button key={x.id} type="button" className="btn btn-sm" onClick={() => x.id && onPick(x.id)}>
           <TierName name={x.name} color={x.color} />
-          <span className="muted">{fmt.mib(x.usableMib)}</span>
         </button>
       ))}
     </div>
   );
 }
 
-function TierChoice({ tier, selected, onSelect }: { tier: TierCard; selected: boolean; onSelect: () => void }) {
+function GroupChoice({ group, selected, onSelect }: { group: InstanceTierCard; selected: boolean; onSelect: () => void }) {
   const t = useT();
-  const free = tier.availableSlots ?? 0;
-  const disabled = free <= 0;
+  const tierLabel = useTierLabel();
+  const disabled = group.state === 'UNAVAILABLE';
+  const opts = group.options ?? [];
+  const cheapest = opts.filter((o) => o.state !== 'UNAVAILABLE').map((o) => Number(o.creditPerHour ?? 0));
+  const cards = [...new Set(opts.filter((o) => o.hint?.model).map((o) => gpuShortName(o.hint?.model)))];
   return (
     <button type="button" className="choice" role="radio" aria-checked={selected} aria-disabled={disabled} disabled={disabled} onClick={onSelect}>
       <div className="row-between">
-        <TierName name={tier.name} color={tier.color} />
-        {tier.practice && <span className="badge accent" style={{ height: 20 }}>{t('Course')}</span>}
+        <b style={{ fontSize: 16 }}>{tierLabel(group.name)}</b>
+        {group.state === 'FULL' && <span className="badge warn" style={{ height: 20 }}>{t('In use')}</span>}
+        {disabled && <span className="badge neutral" style={{ height: 20 }}>{t('Not available')}</span>}
       </div>
-      <div className="big">{fmt.mib(tier.usableMib)}</div>
-      {(tier.gpuModels ?? []).length > 0 && <div className="small muted">{gpuShortName(tier.gpuModels ?? [])}</div>}
-      {tier.runTimeLimitHours && <div className="small muted">{t('Runs up to {h} h at a time', { h: tier.runTimeLimitHours })}</div>}
+      {group.description && <div className="small muted">{t(group.description)}</div>}
       <div className="specs">
         <span>{t('GPU memory')}</span>
-        <b>{fmt.mib(tier.usableMib)}</b>
-        <span>{t('Home')}</span>
-        <b>{fmt.gb(tier.diskQuotaGb)}</b>
+        <b>{opts.map(vramLabel).join(' · ')}</b>
+        {cards.length > 0 && (
+          <>
+            <span>{t('Cards')}</span>
+            <b>{cards.join(', ')}</b>
+          </>
+        )}
         <span>{t('Price')}</span>
-        <b>{fmt.creditsPerHour(tier.creditPerHour, true)}</b>
+        <b>{cheapest.length ? t('from {price}', { price: fmt.creditsPerHour(Math.min(...cheapest), true) }) : t('{n} credits per GB-hour', { n: Number(group.creditPerGibHour ?? 0) })}</b>
       </div>
-      <div className={`small ${disabled ? '' : 'muted'}`} style={disabled ? { color: 'var(--danger)', fontWeight: 600 } : undefined}>
-        {disabled
-          ? (tier.totalSlots ?? 0) === 0
-            ? t('No GPU server online')
-            : t('No free seats right now')
-          : (tier.totalSlots ?? 0) === 1
-            ? t('{free} of 1 seat free', { free })
-            : t('{free} of {total} seats free', { free, total: tier.totalSlots ?? 0 })}
+      {disabled && <div className="small muted">{t('No GPU server of this tier yet')}</div>}
+    </button>
+  );
+}
+
+function OptionChoice({ option, selected, onSelect }: { option: TierCard; selected: boolean; onSelect: () => void }) {
+  const t = useT();
+  const disabled = option.state !== 'AVAILABLE';
+  return (
+    <button type="button" className="choice" role="radio" aria-checked={selected} aria-disabled={disabled} disabled={disabled} onClick={onSelect}>
+      <div className="row-between">
+        <span className="big">{vramLabel(option)}</span>
+        {option.practice && <span className="badge accent" style={{ height: 20 }}>{t('Course')}</span>}
+      </div>
+      <div className="small muted">{option.hint?.model ? hintText(t, option) : option.kind === 'WHOLE' ? t('Whole card') : t('Shared card')}</div>
+      <div className="row-between small">
+        <b>{fmt.creditsPerHour(option.creditPerHour, true)}</b>
+        {disabled && <span style={{ color: option.state === 'FULL' ? 'var(--warn)' : 'var(--text-muted)', fontWeight: 600 }}>{stateText(t, option.state)}</span>}
       </div>
     </button>
   );
 }
 
-/** "RTX 3060, RTX 2060 SUPER": the cards a size runs on, without the vendor prefix */
-function gpuShortName(models: string[]) {
-  return models.map((m) => m.replace(/^NVIDIA\s+(GeForce\s+)?/i, '')).join(', ');
+/** What the chosen memory means: the card, sharing, time limit, home */
+function OptionDetail({ option }: { option: TierCard }) {
+  const t = useT();
+  const whole = option.kind === 'WHOLE';
+  return (
+    <div className="option-detail small" style={{ marginTop: 12 }}>
+      <div className="specs">
+        <span>{t('Card')}</span>
+        <b>{option.hint?.model ? hintText(t, option) : '—'}</b>
+        <span>{t('GPU memory')}</span>
+        <b>{whole ? t('All of the card’s memory') : t('{mem}, a hard limit', { mem: fmt.mib(option.usableMib) })}</b>
+        <span>{t('Run time')}</span>
+        <b>{option.runTimeLimitHours ? t('Up to {h} h at a time (shared card)', { h: option.runTimeLimitHours }) : t('No limit')}</b>
+        <span>{t('Home')}</span>
+        <b>{fmt.gb(option.diskQuotaGb)}</b>
+        <span>{t('Price')}</span>
+        <b>{fmt.creditsPerHour(option.creditPerHour)}</b>
+      </div>
+    </div>
+  );
 }

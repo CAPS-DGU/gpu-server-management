@@ -54,10 +54,7 @@ class UsageReportIntegrationTest extends IntegrationTestSupport {
 		jdbcTemplate.update("UPDATE gpu SET created_at = '2026-09-01T00:00:00Z' WHERE id = ?", gpuId);
 		int imageId = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) "
 				+ "VALUES ('보고 시험', 'RUNTIME', 'registry.test.example/rep:1') RETURNING id", Integer.class);
-		int tier = JsonPath.read(call(admin, post("/api/v1/admin/tiers"),
-				"{\"name\": \"rep.small\", \"usableMib\": 1664, \"diskQuotaGb\": 100, \"creditPerHour\": 4, \"gpuId\": %d, \"slots\": 4}"
-						.formatted(gpuId))
-				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+		int tier = insertTestOption("rep.small", 1664, "4", gpuId);
 
 		// 10월 10일(UTC) 2시간 실행: 전부 기간 안
 		int inside = insertRun("repown", tier, imageId, gpuId, "in", "'2026-10-10T01:00:00Z'", "'2026-10-10T03:00:00Z'", "STOPPED");
@@ -158,9 +155,7 @@ class UsageReportIntegrationTest extends IntegrationTestSupport {
 		int gpuId = insertGpu(nodeId, insertGpuModel("시험 카드 (rep-m)", 8191, 160, 64), 0, 7784);
 		int imageId = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) "
 				+ "VALUES ('보고 시험 m', 'RUNTIME', 'registry.test.example/rep:1') RETURNING id", Integer.class);
-		int tier = JsonPath.read(call(admin, post("/api/v1/admin/tiers"),
-				"{\"name\": \"rep.m\", \"usableMib\": 1664, \"diskQuotaGb\": 100, \"creditPerHour\": 4, \"gpuId\": %d, \"slots\": 4}"
-						.formatted(gpuId)).andReturn().getResponse().getContentAsString(), "$.id");
+		int tier = insertTestOption("rep.m", 1664, "4", gpuId);
 		int my = insertRun("repmine", tier, imageId, gpuId, "a", "'2026-10-05T01:00:00Z'", "'2026-10-05T02:00:00Z'", "STOPPED");
 		int theirs = insertRun("repother", tier, imageId, gpuId, "b", "'2026-10-05T01:00:00Z'", "'2026-10-05T02:00:00Z'", "STOPPED");
 

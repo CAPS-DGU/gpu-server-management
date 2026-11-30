@@ -44,7 +44,7 @@ export function endReason(r: EndReason | undefined | null): string {
     case 'VRAM_OVERUSE':
       return t('GPU memory went over the limit');
     case 'NO_CAPACITY':
-      return t('No free capacity for the size');
+      return t('No room for that choice');
     case 'INIT_FAILED':
       return t('The instance could not start');
     case 'RUNNER_TIMEOUT':

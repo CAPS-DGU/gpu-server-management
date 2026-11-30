@@ -167,6 +167,33 @@ public abstract class IntegrationTestSupport {
 				Integer.class, nodeId, gpuModelId, deviceIndex, poolMib);
 	}
 
+	/** 시험용 인스턴스 티어를 직접 넣고 id를 반환한다. gpuIds의 카드 모델을 그 티어에 넣는다(관리자가 직접 정한 것으로) */
+	protected int insertTestTier(String name, int... gpuIds) {
+		int gradeId = jdbcTemplate.queryForObject("INSERT INTO gpu_grade (name, rank, credit_per_gib_hour, model_rules) "
+				+ "VALUES (?, 50, 0, '') RETURNING id", Integer.class, name);
+		for (int gpuId : gpuIds) {
+			jdbcTemplate.update("UPDATE gpu_model SET grade_id = ?, grade_manual = TRUE "
+					+ "WHERE id = (SELECT gpu_model_id FROM gpu WHERE id = ?)", gradeId, gpuId);
+		}
+		return gradeId;
+	}
+
+	/**
+	 * 티어에 나눠 쓰는 VRAM 선택지를 직접 넣고 id를 반환한다.
+	 * API로 만들면 선택지의 이름과 요율이 티어에서 정해져(이름 "티어 VRAM", 요율 = 티어 요율 × GiB) 시험의 값을 맞추기 어렵다.
+	 */
+	protected int insertTestOption(int gradeId, String name, int usableMib, String creditPerHour, boolean practice) {
+		return jdbcTemplate.queryForObject("INSERT INTO tier (name, color, usable_mib, compute_mode, disk_quota_gb, "
+				+ "credit_per_hour, practice, enabled, grade_id, kind, card_count, vram_gib) "
+				+ "VALUES (?, 'GRAY', ?, 'UNLIMITED', 100, ?::numeric, ?, TRUE, ?, 'SLICE', 1, ?) RETURNING id", Integer.class,
+				name, usableMib, creditPerHour, practice, gradeId, Math.max(1, (usableMib + 1023) / 1024));
+	}
+
+	/** 선택지 하나뿐인 시험용 티어를 만들고 gpuIds의 카드 모델을 그 티어에 넣는다. 선택지 id를 반환한다 */
+	protected int insertTestOption(String name, int usableMib, String creditPerHour, int... gpuIds) {
+		return insertTestOption(insertTestTier("T " + name, gpuIds), name, usableMib, creditPerHour, false);
+	}
+
 	/** 장비의 마지막 보고 시각을 seconds초 전으로 바꾼다. 0이면 방금 보고한 것이 된다. */
 	protected void setHeartbeatSecondsAgo(int nodeId, int seconds) {
 		jdbcTemplate.update("UPDATE node SET last_heartbeat_at = now() - make_interval(secs => ?) WHERE id = ?", seconds,

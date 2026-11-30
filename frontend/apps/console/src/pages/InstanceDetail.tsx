@@ -43,6 +43,8 @@ export function InstanceDetailPage() {
       </>
     );
   const i = instance.data;
+  const whole = i.tier?.kind === 'WHOLE';
+  const cards = i.tier?.cardCount ?? 1;
   const canStop = i.status === 'REQUESTED' || i.status === 'PROVISIONING' || i.status === 'RUNNING';
   const ended = !isActive(i.status);
 
@@ -108,7 +110,7 @@ export function InstanceDetailPage() {
         )}
         {i.stopsAt && (
           <Alert tone={new Date(i.stopsAt).getTime() - Date.now() < 30 * 60_000 ? 'warn' : 'info'} title={t('Stops automatically at {time}', { time: fmt.dateTime(i.stopsAt) })}>
-            {t('Sizes that share a graphics card have a run-time limit, so classmates get their turn. You get a notification beforehand. Files in your home are kept; you can start again afterwards.')}
+            {t('Instances on a shared graphics card have a run-time limit, so classmates get their turn. You get a notification beforehand. Files in your home are kept; you can start again afterwards.')}
           </Alert>
         )}
         {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
@@ -120,12 +122,18 @@ export function InstanceDetailPage() {
         <div className="grid-2">
           <Card title={t('Details')}>
             <dl className="kv">
-              <dt>{t('Size')}</dt>
+              <dt>{t('Instance tier')}</dt>
               <dd>
                 <TierName name={i.tier?.name} color={i.tier?.color} />
               </dd>
               <dt>{t('GPU memory')}</dt>
-              <dd>{fmt.mib(i.usableMib)}</dd>
+              <dd>
+                {whole
+                  ? cards > 1
+                    ? t('{n} whole cards, {mem} each', { n: cards, mem: fmt.mib(i.usableMib) })
+                    : t('Whole card ({mem})', { mem: fmt.mib(i.usableMib) })
+                  : t('{mem} on a shared card', { mem: fmt.mib(i.usableMib) })}
+              </dd>
               {i.status === 'RUNNING' && (
                 <>
                   <dt>{t('In use now')}</dt>
@@ -181,9 +189,23 @@ export function InstanceDetailPage() {
 
         <Card title={t('What to expect')}>
           <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
-            <li>{t('Inside the instance, nvidia-smi shows a GPU with about {mem} of memory: that is your share, not the whole card.', { mem: fmt.mib(i.usableMib) })}</li>
-            <li>{t('Asking for more GPU memory than your share gives a normal out-of-memory error. Lower the batch size or free memory, and continue.')}</li>
-            <li>{t('Other people may use the same GPU at the same time. Their programs cannot see yours, but the GPU’s speed is shared.')}</li>
+            {whole ? (
+              <>
+                <li>
+                  {cards > 1
+                    ? t('Inside the instance, nvidia-smi shows {n} GPUs. They are yours alone; nobody else runs on them while the instance runs.', { n: cards })
+                    : t('Inside the instance, nvidia-smi shows the whole GPU. It is yours alone; nobody else runs on it while the instance runs.')}
+                </li>
+                {cards > 1 && <li>{t('Use them together with PyTorch DDP or torchrun (e.g. torchrun --nproc_per_node={n} train.py), or one per program with CUDA_VISIBLE_DEVICES.', { n: cards })}</li>}
+                <li>{t('Whole-card instances have no run-time limit, but they cost more per hour: stop the instance when you are done.')}</li>
+              </>
+            ) : (
+              <>
+                <li>{t('Inside the instance, nvidia-smi shows a GPU with about {mem} of memory: that is your share, not the whole card.', { mem: fmt.mib(i.usableMib) })}</li>
+                <li>{t('Asking for more GPU memory than your share gives a normal out-of-memory error. Lower the batch size or free memory, and continue.')}</li>
+                <li>{t('Other people may use the same GPU at the same time. Their programs cannot see yours, but the GPU’s speed is shared.')}</li>
+              </>
+            )}
             <li>{t('Only your home ({home}) is kept after the instance stops. /tmp and anything outside your home are discarded.', { home: '~' })}</li>
             <li>{t('JupyterLab runs inside the same instance: same GPU share, same home, same files as your SSH sessions.')}</li>
           </ul>
@@ -206,7 +228,7 @@ function StartProgress({ status }: { status: InstanceDetail['status'] }) {
   const t = useT();
   const steps = [
     { key: 'REQUESTED', label: t('Request received') },
-    { key: 'PLACING', label: t('Finding a GPU server with a free seat') },
+    { key: 'PLACING', label: t('Finding a GPU server with room') },
     { key: 'PROVISIONING', label: t('Starting the container and mounting your home') },
     { key: 'RUNNING', label: t('Ready to connect') },
   ];

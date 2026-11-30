@@ -21,9 +21,9 @@ function useTopic(): Topic {
       body: (
         <>
           <section>
-            <h3>{t('Which size?')}</h3>
-            <p>{t('A size is an amount of GPU memory reserved for you. Pick it by your model: the weights, the activations of one batch and the optimizer state must fit. If you get “CUDA out of memory”, lower the batch size or choose a larger size next time.')}</p>
-            <p>{t('Sizes marked “Course” are for classes. If a size is full, the page shows which sizes have a free seat now.')}</p>
+            <h3>{t('Which tier and how much memory?')}</h3>
+            <p>{t('The tier says how fast the graphics card is (Mini is the oldest, Heavy the largest data-centre cards). The GPU memory is reserved for you: pick it by your model — the weights, the activations of one batch and the optimizer state must fit. If you get “CUDA out of memory”, lower the batch size or choose more memory next time. A shared card runs a few hours at a time; a whole card has no limit.')}</p>
+            <p>{t('Choices marked “Course” are for classes. If a choice is in use, the page shows which ones can start now.')}</p>
           </section>
           <section>
             <h3>{t('Name and home')}</h3>
@@ -74,7 +74,7 @@ function useTopic(): Topic {
           <section>
             <h3>{t('Status')}</h3>
             <ul style={{ margin: 0, paddingLeft: 18 }}>
-              <li><b>{t('Requested / Starting')}</b> — {t('waiting for a free seat, then starting; usually seconds.')}</li>
+              <li><b>{t('Requested / Starting')}</b> — {t('waiting for room on a GPU server, then starting; usually seconds.')}</li>
               <li><b>{t('Running')}</b> — {t('ready; open it or connect.')}</li>
               <li><b>{t('Stopped')}</b> — {t('the GPU is released; files in the home are kept.')}</li>
               <li><b>{t('Failed / Lost')}</b> — {t('it ended unexpectedly; the instance page says why. Files saved in the home are kept.')}</li>
@@ -139,7 +139,7 @@ function useTopic(): Topic {
         <>
           <section>
             <h3>{t('How credits work')}</h3>
-            <p>{t('A running instance uses credits every hour at the price of its size. Stopped instances use nothing. Administrators grant credits, for example to everyone in a course or a lab.')}</p>
+            <p>{t('A running instance uses credits every hour at the price of its choice. Stopped instances use nothing. Administrators grant credits, for example to everyone in a course or a lab.')}</p>
           </section>
           <section>
             <h3>{t('Below zero')}</h3>

@@ -53,14 +53,14 @@ func TestAttachCreatesChecksAndMountsAndGrowsLater(t *testing.T) {
 	for _, c := range calls {
 		names = append(names, c.name)
 	}
-	if strings.Join(names, ",") != "mkfs.ext4,e2fsck,losetup,mount" {
+	if strings.Join(names, ",") != "mkfs.ext4,e2fsck,losetup,dd,mount" {
 		t.Fatalf("calls %v", names)
 	}
 	if !strings.Contains(strings.Join(calls[0].args, " "), "-O mmp") || !strings.Contains(strings.Join(calls[0].args, " "), "root_owner=10005:10005") {
 		t.Fatalf("mkfs args %v", calls[0].args)
 	}
-	if strings.Join(calls[3].args, " ") != "-t ext4 -o nosuid,nodev /dev/loop7 "+mp {
-		t.Fatalf("mount args %v", calls[3].args)
+	if strings.Join(calls[4].args, " ") != "-t ext4 -o nosuid,nodev /dev/loop7 "+mp {
+		t.Fatalf("mount args %v", calls[4].args)
 	}
 
 	// Second attach with a larger quota: no mkfs, the image grows and is resized.
@@ -72,7 +72,7 @@ func TestAttachCreatesChecksAndMountsAndGrowsLater(t *testing.T) {
 	for _, c := range calls {
 		names = append(names, c.name)
 	}
-	if strings.Join(names, ",") != "e2fsck,resize2fs,losetup,mount" {
+	if strings.Join(names, ",") != "e2fsck,resize2fs,losetup,dd,mount" {
 		t.Fatalf("calls %v", names)
 	}
 	if st, _ := os.Stat(m.Image("2023111111")); st.Size() != 2<<30 {
@@ -83,6 +83,44 @@ func TestAttachCreatesChecksAndMountsAndGrowsLater(t *testing.T) {
 	_ = m.Attach(context.Background(), "2023111111", 1, 10005, 10005, mp)
 	if st, _ := os.Stat(m.Image("2023111111")); st.Size() != 2<<30 || calls[0].name != "e2fsck" || calls[1].name != "losetup" {
 		t.Fatalf("size %d calls %v", st.Size(), calls)
+	}
+}
+
+// Older kernels' CIFS client cannot do direct I/O: the probe read fails and
+// the image is attached again with buffered I/O.
+func TestAttachFallsBackToBufferedIOWhenDirectReadsFail(t *testing.T) {
+	dir := t.TempDir()
+	var calls []call
+	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		calls = append(calls, call{name, args})
+		switch name {
+		case "losetup":
+			if len(args) > 0 && args[0] == "-d" {
+				return nil, nil
+			}
+			return []byte("/dev/loop6\n"), nil
+		case "dd":
+			return []byte("dd: error reading '/dev/loop6': Input/output error"), os.ErrInvalid
+		}
+		return nil, nil
+	}
+	m := &Manager{Dir: filepath.Join(dir, "homes"), Run: run, Mounts: filepath.Join(dir, "mounts")}
+	if err := m.Attach(context.Background(), "2026990002-pair", 1, 10002, 10002, filepath.Join(dir, "mnt")); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range calls[2:] {
+		got = append(got, c.name+" "+strings.Join(c.args, " "))
+	}
+	want := []string{
+		"losetup --find --show --direct-io=on " + m.Image("2026990002-pair"),
+		"dd if=/dev/loop6 of=/dev/null bs=4096 count=1 status=none",
+		"losetup -d /dev/loop6",
+		"losetup --find --show --direct-io=off " + m.Image("2026990002-pair"),
+		"mount -t ext4 -o nosuid,nodev /dev/loop6 " + filepath.Join(dir, "mnt"),
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("calls:\n%s", strings.Join(got, "\n"))
 	}
 }
 

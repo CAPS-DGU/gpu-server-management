@@ -72,7 +72,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		String admin = accessToken(login("instadmin1", PASSWORD));
 		String researcher = accessToken(login("instlimit", PASSWORD));
 		Stage stage = openNode("limit", 8);
-		int tier = createTier(admin, "inst-limit.micro", 1664, false, stage.gpuId(), 4);
+		int tier = createTier(admin, "inst-limit.micro", 1664, false, stage.gpuId());
 
 		List<String> names = List.of("run0", "run1", "run2", "run3", "run4");
 		List<MockHttpServletResponse> responses = together(names.stream()
@@ -93,7 +93,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		String admin = accessToken(login("instadmin2", PASSWORD));
 		String researcher = accessToken(login("instname", PASSWORD));
 		Stage stage = openNode("name", 8);
-		int tier = createTier(admin, "inst-name.micro", 1664, false, stage.gpuId(), 4);
+		int tier = createTier(admin, "inst-name.micro", 1664, false, stage.gpuId());
 
 		List<Request> requests = new ArrayList<>();
 		for (int i = 0; i < 5; i++) {
@@ -119,8 +119,8 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		String admin = accessToken(login("instadmin3", PASSWORD));
 		String student = accessToken(login("inststudent", PASSWORD));
 		Stage stage = openNode("student", 8);
-		int research = createTier(admin, "inst-stu.small", 3648, false, stage.gpuId(), 1);
-		int practice = createTier(admin, "inst-stu.micro", 1664, true, stage.gpuId(), 2);
+		int research = createTier(admin, "inst-stu.small", 3648, false, stage.gpuId());
+		int practice = createTier(admin, "inst-stu.micro", 1664, true, stage.gpuId());
 		try {
 			create(student, research, stage.imageId(), null)
 					.andExpect(status().isForbidden())
@@ -171,8 +171,8 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 					.andExpect(jsonPath("$.code").value("TIER_NOT_ALLOWED"));
 
 			// 티어의 디스크 할당량과 요율, 이미지의 주소를 수정해도, 이미 만든 인스턴스에 복사된 값은 그대로다
-			call(admin, patch(ADMIN_TIERS + "/{id}", practice), "{\"diskQuotaGb\": 50, \"creditPerHour\": 9}")
-					.andExpect(status().isOk());
+			call(admin, patch(ADMIN_TIERS + "/{id}", practice), "{\"diskQuotaGb\": 50}").andExpect(status().isOk());
+			jdbcTemplate.update("UPDATE tier SET credit_per_hour = 9 WHERE id = ?", practice);
 			call(admin, patch("/api/v1/admin/images/{id}", stage.imageId()),
 					"{\"reference\": \"registry.test.example/inst:2\"}").andExpect(status().isOk());
 			mockMvc.perform(get(INSTANCES + "/{id}", instanceId).header(HttpHeaders.AUTHORIZATION, bearer(student)))
@@ -197,7 +197,7 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		String researcher = accessToken(login("insttimeout", PASSWORD));
 		String other = accessToken(login("instother", PASSWORD));
 		Stage stage = openNode("timeout", 8);
-		int tier = createTier(admin, "inst-timeout.micro", 1664, false, stage.gpuId(), 4);
+		int tier = createTier(admin, "inst-timeout.micro", 1664, false, stage.gpuId());
 		// 이름을 빈 문자열로 보내면 생략한 것과 같이 기본 인스턴스가 된다
 		int waiting = idOf(create(researcher, tier, stage.imageId(), "")
 				.andExpect(status().isCreated())
@@ -304,20 +304,21 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("카드에 배치된 활성 인스턴스만큼 사용 중인 자리, 빈 자리, 배정량이 바뀌고, 사용 중인 자리는 줄일 수 없으며 재측정도 거절된다")
+	@DisplayName("카드에 배치된 활성 인스턴스만큼 사용 중인 양, 더 놓을 수 있는 수가 바뀌고(카드의 빈 메모리와 장비의 상한), 재측정은 거절된다")
 	void placedInstancesMoveTheCounts() throws Exception {
 		insertUser("instadmin5", "ADMIN", "ACTIVE", false);
 		insertUser("instcount", "RESEARCHER", "ACTIVE", false);
 		String admin = accessToken(login("instadmin5", PASSWORD));
 		String researcher = accessToken(login("instcount", PASSWORD));
-		// 장비의 동시 인스턴스 상한은 2다. 카드에는 small 1자리와 micro 2자리를 둔다
+		// 장비의 동시 인스턴스 상한은 2다. 풀 7,784MiB에 small(필요량 3,872)은 둘, micro(1,888)는 넷이 들어간다
 		Stage stage = openNode("count", 2);
-		int small = createTier(admin, "inst-count.small", 3648, false, stage.gpuId(), 1);
-		int micro = createTier(admin, "inst-count.micro", 1664, false, stage.gpuId(), 2);
+		int small = createTier(admin, "inst-count.small", 3648, false, stage.gpuId());
+		int micro = createTier(admin, "inst-count.micro", 1664, false, stage.gpuId());
 		String node = "$[?(@.id == " + stage.nodeId() + ")]";
 		call(admin, get(NODES))
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(0)))
-				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(1, 2)));
+				.andExpect(jsonPath(node + ".capacity[*].tierId").value(contains(micro, small)))
+				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(4, 2)));
 
 		// micro 자리에 하나가 배치됐다(메모리 제한값 1,824 = 1,664 + 손실 160. 필요량은 여유분 64를 더한 1,888)
 		int first = place("instcount", micro, stage, null, "RUNNING", 1664, 1824, 25);
@@ -325,9 +326,10 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(1)))
 				.andExpect(jsonPath(node + ".gpus[0].allocatedMib").value(contains(1888)))
 				.andExpect(jsonPath(node + ".gpus[0].allocatedPct").value(contains(24.3)))
-				.andExpect(jsonPath(node + ".gpus[0].tiers[*].used").value(contains(0, 1)))
-				.andExpect(jsonPath(node + ".capacity[*].used").value(contains(0, 1)))
-				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(1, 1)));
+				.andExpect(jsonPath(node + ".gpus[0].instances").value(contains(1)))
+				.andExpect(jsonPath(node + ".gpus[0].freeMib").value(contains(7784 - 1888)))
+				.andExpect(jsonPath(node + ".capacity[*].used").value(contains(1, 0)))
+				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(3, 1)));
 		// 실행 중인 인스턴스의 접속 방법은 소유자에게만 반환한다. 웹 도구 접속 토큰이 들어 있어, 관리자에게는 빼고 반환한다
 		call(researcher, get(INSTANCES + "/{id}", first))
 				.andExpect(status().isOk())
@@ -355,17 +357,17 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 
 		// small 자리에도 하나가 배치됐다. 종료 중인 인스턴스도 끝나기 전까지는 자리를 차지한다
 		int second = place("instcount", small, stage, "big", "STOPPING", 3648, 3808, null);
-		// micro 자리가 하나 남았지만 장비의 상한 2가 찼으므로 빈 자리는 0이다
+		// 카드에 메모리가 남았지만 장비의 상한 2가 찼으므로 더 놓을 수 있는 수는 0이다
 		call(admin, get(NODES))
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(2)))
 				.andExpect(jsonPath(node + ".gpus[0].allocatedMib").value(contains(5760)))
-				.andExpect(jsonPath(node + ".gpus[0].tiers[*].used").value(contains(1, 1)))
-				.andExpect(jsonPath(node + ".capacity[*].total").value(contains(1, 2)))
+				.andExpect(jsonPath(node + ".gpus[0].instances").value(contains(2)))
+				.andExpect(jsonPath(node + ".capacity[*].total").value(contains(1, 1)))
 				.andExpect(jsonPath(node + ".capacity[*].used").value(contains(1, 1)))
 				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(0, 0)));
 		call(researcher, get("/api/v1/tiers"))
-				.andExpect(jsonPath("$.tiers[?(@.id == " + micro + ")].totalSlots").value(contains(2)))
-				.andExpect(jsonPath("$.tiers[?(@.id == " + micro + ")].availableSlots").value(contains(0)));
+				.andExpect(jsonPath("$.tiers[*].options[?(@.id == " + micro + ")].state").value(contains("FULL")))
+				.andExpect(jsonPath("$.tiers[*].options[?(@.id == " + micro + ")].room").value(contains(0)));
 		create(researcher, micro, stage.imageId(), "more")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("NO_CAPACITY"));
@@ -373,8 +375,9 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		// 그래픽카드 화면의 사용 중인 자리
 		call(admin, get(ADMIN_GPUS).param("nodeId", String.valueOf(stage.nodeId())))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].allocatedMib").value(5760))
-				.andExpect(jsonPath("$[0].allocatedPct").value(74.0))
+				.andExpect(jsonPath("$[0].usedMib").value(5760))
+				.andExpect(jsonPath("$[0].usedPct").value(74.0))
+				.andExpect(jsonPath("$[0].accepting").value(false))
 				.andExpect(jsonPath("$[0].slices[*].instanceId").value(contains(first, second)))
 				.andExpect(jsonPath("$[0].slices[*].status").value(contains("RUNNING", "STOPPING")))
 				.andExpect(jsonPath("$[0].slices[*].sshUsername").value(contains("instcount", "instcount-big")))
@@ -406,15 +409,6 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 				String.valueOf(micro)).param("status", "RUNNING"))
 				.andExpect(jsonPath("$.content[*].id").value(contains(first)));
 
-		// 사용 중인 자리 수보다 적게 줄이거나 카드에서 뺄 수 없다. 사용 중인 자리 수까지는 줄일 수 있다
-		assign(admin, stage.gpuId(), entry(small, 1))
-				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.code").value("GPU_TIER_IN_USE"));
-		assign(admin, stage.gpuId(), entry(small, 1), entry(micro, 1))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.tiers[*].slots").value(contains(1, 1)))
-				.andExpect(jsonPath("$.tiers[*].used").value(contains(1, 1)))
-				.andExpect(jsonPath("$.slices", hasSize(2)));
 		// 활성 인스턴스가 있는 장비는 다시 측정할 수 없다
 		call(admin, post(NODES + "/{id}/calibrate", stage.nodeId()))
 				.andExpect(status().isConflict())
@@ -425,8 +419,8 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		call(admin, get(NODES))
 				.andExpect(jsonPath(node + ".activeInstances").value(contains(0)))
 				.andExpect(jsonPath(node + ".gpus[0].allocatedMib").value(contains(0)))
-				.andExpect(jsonPath(node + ".gpus[0].tiers[*].used").value(contains(0, 0)))
-				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(1, 1)));
+				.andExpect(jsonPath(node + ".gpus[0].instances").value(contains(0)))
+				.andExpect(jsonPath(node + ".capacity[*].available").value(contains(4, 2)));
 		call(admin, post(NODES + "/{id}/calibrate", stage.nodeId())).andExpect(status().isAccepted());
 	}
 
@@ -442,13 +436,13 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		return new Stage(nodeId, gpuId, imageId);
 	}
 
-	/** 티어를 API로 만들면서 카드에 자리를 둔다. 요율은 4다. */
-	private int createTier(String admin, String name, int usableMib, boolean practice, int gpuId, int slots)
-			throws Exception {
-		return idOf(call(admin, post(ADMIN_TIERS),
-				"{\"name\": \"%s\", \"usableMib\": %d, \"diskQuotaGb\": 100, \"creditPerHour\": 4, \"practice\": %s, "
-						.formatted(name, usableMib, practice) + "\"gpuId\": %d, \"slots\": %d}".formatted(gpuId, slots))
-				.andExpect(status().isCreated()));
+	/** 카드마다 시험용 인스턴스 티어 하나 */
+	private final java.util.Map<Integer, Integer> tierOfCard = new java.util.HashMap<>();
+
+	/** 카드의 시험용 티어에 나눠 쓰는 선택지를 만든다. 요율은 4다. 카드에 몇 개가 놓이는지는 카드의 빈 메모리로 정해진다 */
+	private int createTier(String admin, String name, int usableMib, boolean practice, int gpuId) {
+		int grade = tierOfCard.computeIfAbsent(gpuId, id -> insertTestTier("inst-tier-" + id, id));
+		return insertTestOption(grade, name, usableMib, "4", practice);
 	}
 
 	private ResultActions create(String token, int tierId, int imageId, String name) throws Exception {
@@ -532,14 +526,6 @@ class InstanceIntegrationTest extends IntegrationTestSupport {
 		return call(token, request.contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
-	/** entries의 자리 구성대로 카드를 나눈다. */
-	private ResultActions assign(String token, int gpuId, String... entries) throws Exception {
-		return call(token, put(ADMIN_GPUS + "/{id}/tiers", gpuId), "{\"tiers\": [" + String.join(", ", entries) + "]}");
-	}
-
-	private static String entry(int tierId, int slots) {
-		return "{\"tierId\": %d, \"slots\": %d}".formatted(tierId, slots);
-	}
 
 	private static int idOf(ResultActions created) throws Exception {
 		return JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id");
