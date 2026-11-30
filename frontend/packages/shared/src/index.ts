@@ -11,6 +11,7 @@ export * from './ui/core';
 export * from './ui/shell';
 export * from './ui/toast';
 export * from './ui/usage';
+export * from './ui/uptime';
 export * from './ui/os';
 export * from './ui/drawer';
 export * from './ui/twofactor';

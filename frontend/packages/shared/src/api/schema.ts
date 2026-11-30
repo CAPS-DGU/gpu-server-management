@@ -1147,6 +1147,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/status/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지난 90일 상태
+         * @description 웹사이트와 GPU 서버가 날마다 얼마나 멈췄는지와 기간 안의 장애·점검 공지. 토큰 없이 호출할 수 있고,
+         *     로그인한 사용자가 토큰을 보내면 서버별 기록(`servers`)도 돌려준다.
+         */
+        get: operations["getStatusHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tiers": {
         parameters: {
             query?: never;
@@ -1986,6 +2007,12 @@ export interface components {
          * @enum {string}
          */
         CreditType: "GRANT" | "USAGE" | "ADJUST";
+        /**
+         * @description 하루의 상태. `NONE`: 기록 없음(그때는 아직 기록하지 않았거나 서버가 없었다), `OK`: 멈춘 적 없음,
+         *     `MINOR`: 30분 미만 멈춤, `MAJOR`: 30분 이상 멈춤
+         * @enum {string}
+         */
+        DayLevel: "NONE" | "OK" | "MINOR" | "MAJOR";
         /**
          * @description 인스턴스의 종료 사유.
          *
@@ -3077,6 +3104,36 @@ export interface components {
             fingerprint?: string;
             /** Format: date-time */
             createdAt?: string;
+        };
+        StatusComponent: {
+            key?: string;
+            name?: string;
+            uptimePct?: number;
+            days?: components["schemas"]["StatusDay"][];
+        };
+        StatusDay: {
+            /** Format: date */
+            date?: string;
+            /** Format: int64 */
+            downSeconds?: number;
+            level?: components["schemas"]["DayLevel"];
+        };
+        /**
+         * @description 상태 페이지의 지난 기록(서울 기준 날짜). `components`는 웹사이트와 로그인(`website`), GPU 서버 전체(`gpu`)이고,
+         *     `servers`는 서버별 기록이며 로그인한 사용자에게만 있다(로그인하지 않았으면 `null`).
+         *     날마다 `downSeconds`(멈춘 시간, GPU 서버 전체는 서버 수로 나눈 값)와 `level`이 있다. `uptimePct`는 기록이 있는 기간의 정상 비율이다.
+         *     `incidents`는 기간 안에 시작한 장애와 점검 공지다(최신순).
+         */
+        StatusHistory: {
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            components?: components["schemas"]["StatusComponent"][];
+            servers?: components["schemas"]["StatusComponent"][];
+            incidents?: components["schemas"]["NoticeResponse"][];
+            /** Format: date-time */
+            generatedAt?: string;
         };
         /**
          * @description 상태 보고의 응답. `status`는 보고를 반영한 뒤의 상태, `desired`는 Runner가 맞춰야 할 상태다.
@@ -7398,6 +7455,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceStatus"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getStatusHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusHistory"];
                 };
             };
             /**

@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Activity, BarChart3, Bell, BookOpen, Coins, GraduationCap, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
-import { Alert, NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
+import { Alert, Brand, LanguageSwitch, NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
 import { HelpButton } from './help';
 
@@ -90,5 +90,29 @@ export function ConsoleLayout() {
       )}
       <Outlet />
     </Shell>
+  );
+}
+
+/** Frame for the public service status page (signed out): brand, language, sign-in link. */
+export function PublicFrame() {
+  const t = useT();
+  return (
+    <div className="public-status">
+      <header className="public-status-head">
+        <Brand />
+        <div className="row" style={{ gap: 8 }}>
+          <LanguageSwitch compact />
+          <Link to="/login" className="btn btn-sm">
+            {t('Sign in')}
+          </Link>
+        </div>
+      </header>
+      <main id="main">
+        <Outlet />
+      </main>
+      <footer className="small subtle" style={{ marginTop: 32, textAlign: 'center' }}>
+        {t('Dongguk University · Computer Science and AI · GPU Cloud')}
+      </footer>
+    </div>
   );
 }

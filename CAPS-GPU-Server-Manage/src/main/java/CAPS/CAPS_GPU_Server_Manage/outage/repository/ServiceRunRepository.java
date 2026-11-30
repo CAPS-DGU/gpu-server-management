@@ -14,6 +14,8 @@ public interface ServiceRunRepository extends JpaRepository<ServiceRun, Long> {
 
 	Optional<ServiceRun> findTopByOrderByIdDesc();
 
+	Optional<ServiceRun> findTopByOrderByIdAsc();
+
 	/** 이 실행 직전의 실행 */
 	Optional<ServiceRun> findTopByIdLessThanOrderByIdDesc(Long id);
 
