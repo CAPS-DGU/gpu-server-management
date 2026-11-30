@@ -54,9 +54,12 @@ export function CreateInstancePage() {
   const options = useMemo(() => groups.flatMap((g) => (g.options ?? []).map((o) => ({ group: g, option: o }))), [groups]);
   const available = (o?: TierCard) => o?.state === 'AVAILABLE';
 
-  // First choice: the one in the link (?tier=), the suggested one, else the first that can start now
+  // First choice, once: the one in the link (?tier=), the suggested one, else the first that can start now.
+  // Once the page has a choice the user's clicks rule, also a tier whose choices are all in use.
+  const [initialized, setInitialized] = useState(false);
   useEffect(() => {
-    if (tierId !== null || options.length === 0) return;
+    if (initialized || options.length === 0) return;
+    setInitialized(true);
     const wanted = Number(params.get('tier'));
     const pick =
       options.find((x) => x.option.id === wanted && available(x.option)) ??
@@ -68,7 +71,7 @@ export function CreateInstancePage() {
     } else if (groupId === null && groups[0]) {
       setGroupId(groups[0].id ?? null);
     }
-  }, [options, groups, tierId, groupId, params, tiers.data?.defaultTierId]);
+  }, [options, groups, initialized, groupId, params, tiers.data?.defaultTierId]);
   useEffect(() => {
     if (imageId === null && images.data?.length) setImageId((images.data.find((i) => i.isDefault) ?? images.data[0]).id ?? null);
   }, [images.data, imageId]);
@@ -394,7 +397,7 @@ function GroupChoice({ group, selected, onSelect }: { group: InstanceTierCard; s
           </>
         )}
         <span>{t('Price')}</span>
-        <b>{cheapest.length ? t('from {price}', { price: fmt.creditsPerHour(Math.min(...cheapest), true) }) : t('{rate} per GB', { rate: fmt.creditsPerHour(group.creditPerGibHour, true) })}</b>
+        <b>{cheapest.length ? t('from {price}', { price: fmt.creditsPerHour(Math.min(...cheapest), true) }) : t('{n} credits per GB-hour', { n: Number(group.creditPerGibHour ?? 0) })}</b>
       </div>
       {disabled && <div className="small muted">{t('No GPU server of this tier yet')}</div>}
     </button>

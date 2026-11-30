@@ -83,7 +83,7 @@ export function InstancesPage() {
                       <td data-label={t('Tier')}><TierName name={i.tier?.name} color={i.tier?.color} /></td>
                       <td data-label={t('Placed on')}>
                         {i.node ? <Link to={`/servers/${i.node.id}`}>{i.node.name}</Link> : <span className="subtle">—</span>}
-                        {i.gpu && <span className="muted small"> · GPU {i.gpu.deviceIndex}</span>}
+                        {i.gpu && <span className="muted small"> · GPU {i.gpu.deviceIndex}{(i.gpu.cardCount ?? 1) > 1 ? ` ${t('+{n} more', { n: (i.gpu.cardCount ?? 1) - 1 })}` : ''}</span>}
                         {i.status === 'RUNNING' && i.gpuMemory ? (
                           <div style={{ marginTop: 4 }} title={t('In use against the enforced limit (tier memory + this GPU’s loss). Measured every few seconds; short spikes can be missed.')}>
                             <GpuMemoryUse usage={i.gpuMemory} limitMib={i.vramLimitMib} compact />
