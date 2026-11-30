@@ -12,6 +12,7 @@ import {
   UptimeLegend,
   UptimeRow,
   fmt,
+  gpuShortName,
   noticeTone,
   useAuth,
   useNoticeHeading,
@@ -135,36 +136,40 @@ function NoticeList({ notices }: { notices: Notice[] }) {
   );
 }
 
-/** Free seats per size (signed in: the sizes this user can choose) */
+/** What can start now, per choice (signed in: the choices this user can make) */
 function Seats({ servers }: { servers?: { online?: number; total?: number; maintenance?: number } }) {
   const t = useT();
   const tiers = useTiers();
-  const list = tiers.data?.tiers ?? [];
+  const groups = tiers.data?.tiers ?? [];
+  const options = groups.flatMap((g) => g.options ?? []);
+  const startable = options.filter((o) => o.state === 'AVAILABLE').length;
   return (
     <>
       <div className="grid-3 kpi-2">
         <Stat label={t('GPU servers responding')} value={servers ? `${servers.online ?? 0} / ${servers.total ?? 0}` : '—'} />
         <Stat label={t('In maintenance')} value={servers ? String(servers.maintenance ?? 0) : '—'} hint={t('Not taking new instances')} />
-        <Stat label={t('Free seats')} value={tiers.data ? String(list.reduce((n, x) => n + (x.availableSlots ?? 0), 0)) : '—'} hint={t('All sizes you can choose')} />
+        <Stat label={t('Choices you can start now')} value={tiers.data ? `${startable} / ${options.length}` : '—'} hint={t('Instance tier and GPU memory')} />
       </div>
-      {list.length > 0 && (
-        <Card title={t('Seats by size')} flush>
+      {options.length > 0 && (
+        <Card title={t('Room by instance tier')} flush>
           <div className="table-wrap">
             <table className="table responsive">
               <thead>
                 <tr>
-                  <th>{t('Size')}</th>
-                  <th>{t('GPU memory')}</th>
-                  <th className="num">{t('Free seats')}</th>
+                  <th>{t('Choice')}</th>
+                  <th>{t('Card')}</th>
+                  <th className="num">{t('Can start now')}</th>
                 </tr>
               </thead>
               <tbody>
-                {list.map((x) => (
+                {options.map((x) => (
                   <tr key={x.id}>
-                    <td data-label={t('Size')}><TierName name={x.name} color={x.color} /></td>
-                    <td data-label={t('GPU memory')}>{fmt.mib(x.usableMib)}</td>
-                    <td className="num" data-label={t('Free seats')}>
-                      {(x.totalSlots ?? 0) === 0 ? <span className="muted">{t('No GPU server online')}</span> : `${x.availableSlots ?? 0} / ${x.totalSlots}`}
+                    <td data-label={t('Choice')}><TierName name={x.name} color={x.color} /></td>
+                    <td data-label={t('Card')} className="muted">
+                      {x.hint?.model ? `${(x.hint.cards ?? 1) > 1 ? `${x.hint.cards} × ` : ''}${gpuShortName(x.hint.model)}` : '—'}
+                    </td>
+                    <td className="num" data-label={t('Can start now')}>
+                      {x.state === 'AVAILABLE' ? x.room : x.state === 'FULL' ? <span className="muted">{t('In use right now')}</span> : <span className="muted">{t('No server for this yet')}</span>}
                     </td>
                   </tr>
                 ))}

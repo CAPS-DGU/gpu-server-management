@@ -176,7 +176,7 @@ export function InstancesPage() {
                 </Link>
               }
             >
-              {t('Pick a size, and in about 15 seconds you get an address to connect to with SSH.')}
+              {t('Pick a tier and GPU memory, and in about 15 seconds you get an address to connect to with SSH.')}
             </EmptyState>
           ) : (
             <div className="table-wrap">
@@ -185,7 +185,7 @@ export function InstancesPage() {
                   <tr>
                     <th>{t('Name')}</th>
                     <th>{t('Status')}</th>
-                    <th>{t('Size')}</th>
+                    <th>{t('Instance tier')}</th>
                     <th>{t('GPU memory')}</th>
                     <th>{t('Run time')}</th>
                     <th>{t('Connect')}</th>
@@ -212,7 +212,7 @@ export function InstancesPage() {
                           </div>
                         )}
                       </td>
-                      <td data-label={t('Size')}>
+                      <td data-label={t('Instance tier')}>
                         <TierName name={i.tier?.name} color={i.tier?.color} />
                       </td>
                       <td className="num hide-sm" data-label={t('GPU memory')}>

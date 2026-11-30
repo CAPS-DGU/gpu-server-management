@@ -108,7 +108,7 @@ export function InstanceDetailPage() {
         )}
         {i.stopsAt && (
           <Alert tone={new Date(i.stopsAt).getTime() - Date.now() < 30 * 60_000 ? 'warn' : 'info'} title={t('Stops automatically at {time}', { time: fmt.dateTime(i.stopsAt) })}>
-            {t('Sizes that share a graphics card have a run-time limit, so classmates get their turn. You get a notification beforehand. Files in your home are kept; you can start again afterwards.')}
+            {t('Instances on a shared graphics card have a run-time limit, so classmates get their turn. You get a notification beforehand. Files in your home are kept; you can start again afterwards.')}
           </Alert>
         )}
         {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
@@ -120,7 +120,7 @@ export function InstanceDetailPage() {
         <div className="grid-2">
           <Card title={t('Details')}>
             <dl className="kv">
-              <dt>{t('Size')}</dt>
+              <dt>{t('Instance tier')}</dt>
               <dd>
                 <TierName name={i.tier?.name} color={i.tier?.color} />
               </dd>
@@ -206,7 +206,7 @@ function StartProgress({ status }: { status: InstanceDetail['status'] }) {
   const t = useT();
   const steps = [
     { key: 'REQUESTED', label: t('Request received') },
-    { key: 'PLACING', label: t('Finding a GPU server with a free seat') },
+    { key: 'PLACING', label: t('Finding a GPU server with room') },
     { key: 'PROVISIONING', label: t('Starting the container and mounting your home') },
     { key: 'RUNNING', label: t('Ready to connect') },
   ];

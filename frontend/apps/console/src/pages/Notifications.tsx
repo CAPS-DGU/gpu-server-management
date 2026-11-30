@@ -10,7 +10,7 @@ function notificationText(n: NotificationRow, t: (s: string, v?: Record<string, 
   const name = n.instance?.sshUsername ?? '';
   switch (n.type) {
     case 'INSTANCE_REJECTED':
-      return t('{name} did not start: there was no free seat of its size.', { name });
+      return t('{name} did not start: no GPU server of its tier had room for it.', { name });
     case 'INSTANCE_START_FAILED':
       return t('{name} failed to start.', { name });
     case 'INSTANCE_TERMINATED':

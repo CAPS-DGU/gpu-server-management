@@ -84,14 +84,15 @@ export function OverviewPage() {
                     <th>{t('Server')}</th>
                     <th>{t('Status')}</th>
                     <th>{t('GPUs')}</th>
-                    <th>{t('Seats used')}</th>
+                    <th>{t('GPU memory in use')}</th>
                     <th>{t('Last report')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.map((n) => {
                     const s = nodeStatus(n.status, n.online);
-                    const total = (n.capacity ?? []).reduce((a, c) => a + (c.total ?? 0), 0);
+                    const used = (n.gpus ?? []).reduce((a, g) => a + (g.allocatedMib ?? 0), 0);
+                    const pool = (n.gpus ?? []).reduce((a, g) => a + (g.poolMib ?? 0), 0);
                     return (
                       <tr key={n.id}>
                         <td className="primary-cell" data-label={t('Server')}>
@@ -102,8 +103,9 @@ export function OverviewPage() {
                           <Badge tone={s.tone}>{s.label}</Badge>
                         </td>
                         <td data-label={t('GPUs')}>{n.reportedGpus ?? '—'}</td>
-                        <td className="num" data-label={t('Seats used')}>
-                          {n.activeInstances ?? 0} / {total}
+                        <td className="num" data-label={t('GPU memory in use')}>
+                          {pool > 0 ? `${fmt.mib(used)} / ${fmt.mib(pool)}` : '—'}
+                          <div className="small muted">{fmt.plural(n.activeInstances ?? 0, '{n} instance', '{n} instances')}</div>
                         </td>
                         <td data-label={t('Last report')}>{fmt.relative(n.lastHeartbeatAt)}</td>
                       </tr>

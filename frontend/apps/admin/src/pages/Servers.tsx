@@ -1,10 +1,13 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ServerCog } from 'lucide-react';
-import { Alert, Badge, Card, CopyBox, EmptyState, ErrorAlert, Loading, PageHeader, fmt, nodeStatus, useT } from '@caps/shared';
+import { Alert, Badge, Card, CopyBox, EmptyState, ErrorAlert, Loading, PageHeader, fmt, nodeStatus, useT,
+  useTierLabel,
+} from '@caps/shared';
 import { useNodes } from '../queries';
 
 export function ServersPage() {
   const t = useT();
+  const tierLabel = useTierLabel();
   const navigate = useNavigate();
   const nodes = useNodes();
   const list = nodes.data ?? [];
@@ -14,7 +17,7 @@ export function ServersPage() {
     <>
       <PageHeader
         title={t('GPU servers')}
-        description={t('Lab machines that run the tfx-runner. A server appears here when its runner first connects; register it, let it calibrate, give its GPUs seats, and put it in service.')}
+        description={t('Lab machines that run the tfx-runner. A server appears here when its runner first connects; register it, let it calibrate, check its GPUs’ instance tier, and put it in service.')}
       />
       <div className="stack">
         {waiting.length > 0 && (
@@ -46,7 +49,7 @@ export function ServersPage() {
                     <th>{t('Server')}</th>
                     <th>{t('Status')}</th>
                     <th>{t('GPUs')}</th>
-                    <th>{t('Seats by tier')}</th>
+                    <th>{t('GPU memory in use')}</th>
                     <th>{t('Instances')}</th>
                     <th>{t('Last report')}</th>
                   </tr>
@@ -67,16 +70,17 @@ export function ServersPage() {
                           {n.reportedGpus ?? '—'}
                           {(n.gpus ?? []).some((g) => g.unavailableReason) && <div className="small" style={{ color: 'var(--warn)' }}>{t('Some GPUs unavailable')}</div>}
                         </td>
-                        <td data-label={t('Seats by tier')}>
-                          {(n.capacity ?? []).length === 0 ? (
+                        <td data-label={t('GPU memory in use')}>
+                          {(n.gpus ?? []).length === 0 ? (
                             <span className="subtle">—</span>
                           ) : (
                             <div className="stack-sm" style={{ gap: 2 }}>
-                              {n.capacity!.map((c) => (
-                                <span key={c.tierId} className="small">
-                                  <span className={`tier ${c.color}`}>{c.tierName}</span> <span className="num muted">{c.used}/{c.total}</span>
-                                </span>
-                              ))}
+                              <span className="small num">
+                                {fmt.mib((n.gpus ?? []).reduce((a, g) => a + (g.allocatedMib ?? 0), 0))} / {fmt.mib((n.gpus ?? []).reduce((a, g) => a + (g.poolMib ?? 0), 0))}
+                              </span>
+                              <span className="small muted">
+                                {[...new Set((n.gpus ?? []).map((g) => g.model?.grade?.name).filter(Boolean))].map((x) => tierLabel(x)).join(', ') || t('No instance tier')}
+                              </span>
                             </div>
                           )}
                         </td>
@@ -100,7 +104,7 @@ export function ServersPage() {
             <li>{t('On the server: install Docker and the NVIDIA Container Toolkit, then run the runner’s install.sh with the registration token and the NAS credentials (see runner/README.md).')}</li>
             <li>{t('Run tfx-runner calibrate once, then start the service. The server appears above as “Waiting for registration”.')}</li>
             <li>{t('Register it here: name it and choose the owner lab. It reports its calibration and becomes “Ready”.')}</li>
-            <li>{t('Give each GPU seats of one or more tiers, then put the server in service.')}</li>
+            <li>{t('Check that its GPU models have an instance tier, then put the server in service.')}</li>
           </ol>
           <div style={{ marginTop: 12 }}>
             <CopyBox text="sudo ./install.sh --binary ./tfx-runner --libvgpu ./libvgpu.so --config ./config.json --nas //NAS/share/folder --nas-credentials ./nas.cred --datasets datasets" />

@@ -68,7 +68,7 @@ export function UsagePage() {
     saveCsv(
       `usage-${me?.studentNo ?? 'me'}-${period.from}_${period.to}.csv`,
       toCsv([
-        [t('Instance'), t('Size'), t('GPU server'), t('Started'), t('Ended'), t('Hours in period'), t('GPU-hours'), t('Credits')],
+        [t('Instance'), t('Instance tier'), t('GPU server'), t('Started'), t('Ended'), t('Hours in period'), t('GPU-hours'), t('Credits')],
         ...rows.map((i) => [i.sshUsername, i.tier?.name, i.server?.name ?? '', kstDateTime(i.startedAt), kstDateTime(i.endedAt), (i.seconds ?? 0) / 3600, gpuHours(i), Number(i.credits ?? 0)]),
         [t('Total'), '', '', '', '', sum.h, sum.g, sum.c],
       ]),
@@ -153,7 +153,7 @@ export function UsagePage() {
                   <thead>
                     <tr>
                       <th>{t('Instance')}</th>
-                      <th>{t('Size')}</th>
+                      <th>{t('Instance tier')}</th>
                       <th>{t('Started')}</th>
                       <th>{t('Ended')}</th>
                       <th className="num">{t('Hours in period')}</th>
@@ -168,7 +168,7 @@ export function UsagePage() {
                           <Link to={`/instances/${i.id}`} className="mono">{i.sshUsername}</Link>
                           {i.server && <div className="small muted">{i.server.name}</div>}
                         </td>
-                        <td data-label={t('Size')}><TierName name={i.tier?.name} /></td>
+                        <td data-label={t('Instance tier')}><TierName name={i.tier?.name} /></td>
                         <td data-label={t('Started')} className="small">{kstDateTime(i.startedAt)}</td>
                         <td data-label={t('Ended')} className="small">{i.endedAt ? kstDateTime(i.endedAt) : t('Running')}</td>
                         <td className="num" data-label={t('Hours in period')}>{h((i.seconds ?? 0) / 3600)}</td>
