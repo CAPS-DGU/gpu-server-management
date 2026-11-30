@@ -106,6 +106,11 @@ export function InstanceDetailPage() {
             </div>
           </Alert>
         )}
+        {i.stopsAt && (
+          <Alert tone={new Date(i.stopsAt).getTime() - Date.now() < 30 * 60_000 ? 'warn' : 'info'} title={t('Stops automatically at {time}', { time: fmt.dateTime(i.stopsAt) })}>
+            {t('Sizes that share a graphics card have a run-time limit, so classmates get their turn. You get a notification beforehand. Files in your home are kept; you can start again afterwards.')}
+          </Alert>
+        )}
         {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
         {i.status === 'STOPPING' && <Alert tone="info">{t('Stopping. The GPU share is released as soon as the container ends.')}</Alert>}
         {ended && <EndedNotice instance={i} />}

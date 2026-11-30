@@ -151,6 +151,10 @@ public class Instance {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
+	/** 실행 시간 상한의 종료 예고를 보낸 시각(한 번만 보낸다) */
+	@Column(name = "run_limit_warned_at")
+	private Instant runLimitWarnedAt;
+
 	/** 장비의 보고가 끊겨 과금하지 않은 시간(초). 정산할 때 기록한다 */
 	@Column(name = "unbilled_seconds", nullable = false)
 	private long unbilledSeconds;
@@ -289,5 +293,9 @@ public class Instance {
 	/** 정산할 때 과금하지 않은 시간(보고가 끊긴 시간)을 남긴다 */
 	public void recordUnbilledSeconds(long seconds) {
 		this.unbilledSeconds = Math.max(seconds, 0);
+	}
+
+	public void markRunLimitWarned(Instant now) {
+		this.runLimitWarnedAt = now;
 	}
 }

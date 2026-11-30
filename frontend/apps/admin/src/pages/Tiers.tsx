@@ -18,6 +18,7 @@ import {
   TierName,
   api,
   fmt,
+  type AdminSettings,
   type AdminTier,
   type GpuGrade,
   type GpuModelRow,
@@ -103,6 +104,8 @@ export function TiersPage() {
             {gpus.isLoading ? <Loading /> : <FleetPicture cards={gpus.data ?? []} tiers={rows} />}
           </div>
         </section>
+
+        <RunTimeLimitCard />
 
         <GradesCard />
       </div>
@@ -337,6 +340,42 @@ function GradesCard() {
           {t('Its card models get no grade. A grade that sizes use cannot be deleted.')}
         </ConfirmDialog>
       )}
+    </section>
+  );
+}
+
+/** The run-time limit for sizes that share a card (정상원, 11-30): admin-set, off for whole-card sizes */
+function RunTimeLimitCard() {
+  const t = useT();
+  const { run, busy } = useAction();
+  const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<AdminSettings>('/api/v1/admin/settings') });
+  const [form, setForm] = useState<{ hours: string; minutes: string } | null>(null);
+  const shown = form ?? { hours: String(settings.data?.runTimeLimitHours ?? ''), minutes: String(settings.data?.runTimeWarningMinutes ?? '') };
+  const hours = Number(shown.hours);
+  const minutes = Number(shown.minutes);
+  const valid = Number.isInteger(hours) && hours >= 0 && hours <= 720 && Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440;
+  const save = () =>
+    run(() => api.put('/api/v1/admin/settings', { runTimeLimitHours: hours, runTimeWarningMinutes: minutes }), t('Saved. Running instances follow it from the next check (within a minute).'), ['settings']).then(
+      (ok) => ok !== undefined && setForm(null),
+    );
+  return (
+    <section className="card">
+      <div className="card-header"><h2 className="card-title">{t('Run-time limit')}</h2></div>
+      <div className="card-body stack">
+        <p className="muted" style={{ margin: 0 }}>
+          {t('Instances of sizes that share a graphics card stop by themselves after this many hours, so others get a turn. The user is told beforehand; the home is kept. Sizes that take a whole card have no limit. Time while the server was not reporting does not count.')}
+        </p>
+        {settings.error ? <ErrorAlert error={settings.error} /> : null}
+        <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <Field label={t('Limit (hours, 0 = off)')} htmlFor="rtl-hours">
+            <input id="rtl-hours" type="number" min={0} max={720} className="input" style={{ width: 140 }} value={shown.hours} onChange={(e) => setForm({ ...shown, hours: e.target.value })} />
+          </Field>
+          <Field label={t('Warn before (minutes)')} htmlFor="rtl-min">
+            <input id="rtl-min" type="number" min={0} max={1440} className="input" style={{ width: 140 }} value={shown.minutes} onChange={(e) => setForm({ ...shown, minutes: e.target.value })} />
+          </Field>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || !form || !valid}>{t('Save')}</button>
+        </div>
+      </div>
     </section>
   );
 }

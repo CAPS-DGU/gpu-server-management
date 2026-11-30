@@ -73,3 +73,4 @@ export type Privilege = S['PrivilegeResponse'];
 export type PrivilegeMember = S['PrivilegeMemberRow'];
 export type GpuGrade = S['GpuGradeResponse'];
 export type GpuModelRow = S['GpuModelRow'];
+export type AdminSettings = S['AdminSettings'];
