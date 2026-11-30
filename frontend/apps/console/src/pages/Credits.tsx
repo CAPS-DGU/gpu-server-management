@@ -21,7 +21,8 @@ export function CreditsPage() {
       <PageHeader title={t('Credits')} description={t('Instances use credits while they run, at the hourly price of their size. Monthly credits from a class or project are used first; then your own balance.')} />
       <div className="stack">
         <ErrorAlert error={credits.error} />
-        {c && (c.balance ?? 0) < 0 && (
+        {/* Below zero only matters when the monthly credits left do not cover it */}
+        {c && (c.balance ?? 0) + (c.allowanceLeft ?? 0) < 0 && (
           <Alert tone={c.enforced ? 'warn' : 'info'} title={t('Your balance is below zero')}>
             {c.enforced
               ? t('You have used more than you were granted. Running instances continue, but new ones cannot start until an administrator grants credits.')
