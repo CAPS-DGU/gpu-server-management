@@ -193,7 +193,7 @@ function MembersDialog({ privilege, onClose }: { privilege: Privilege; onClose: 
                         disabled={busy}
                         onClick={() => run(() => api.del(`/api/v1/admin/privileges/${privilege.id}/members/${m.userId}`), t('Removed {id}.', { id: m.studentNo ?? '' }), ['privilege-members', 'privileges'])}
                       >
-                        {t('Remove')}
+                        {t('Remove from privilege')}
                       </button>
                     </td>
                   </tr>

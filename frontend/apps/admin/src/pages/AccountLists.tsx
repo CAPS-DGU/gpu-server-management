@@ -376,7 +376,7 @@ function ListPanel({ op }: { op: Op }) {
               <span>{t('Show only the rows that will be skipped')}</span>
             </label>
             <div className="table-wrap" style={{ maxHeight: 360, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>
-              <table className="table">
+              <table className="table responsive">
                 <thead>
                   <tr>
                     <th className="num">{t('Row')}</th>
@@ -391,15 +391,15 @@ function ListPanel({ op }: { op: Op }) {
                     const x = outcome(r.outcome, false);
                     return (
                       <tr key={`${r.row}-${i}`}>
-                        <td className="num subtle">{r.row ?? ''}</td>
-                        <td className="mono">{r.studentNo}</td>
-                        <td>{r.name ?? <span className="subtle">—</span>}</td>
+                        <td className="num subtle" data-label={t('Row')}>{r.row ?? ''}</td>
+                        <td className="mono" data-label={t('Student ID')}>{r.studentNo}</td>
+                        <td data-label={t('Name')}>{r.name ?? <span className="subtle">—</span>}</td>
                         {op !== 'CREATE' && (
-                          <td className="small">
+                          <td className="small" data-label={t('Account now')}>
                             {r.currentStatus ? `${r.currentName ?? ''} · ${userStatus(r.currentStatus).label}` : <span className="subtle">—</span>}
                           </td>
                         )}
-                        <td><Badge tone={x.tone}>{x.label}</Badge></td>
+                        <td data-label={t('Result')}><Badge tone={x.tone}>{x.label}</Badge></td>
                       </tr>
                     );
                   })}
@@ -456,7 +456,7 @@ function HistoryCard() {
             <thead>
               <tr>
                 <th>{t('When')}</th>
-                <th>{t('What')}</th>
+                <th>{t('Operation')}</th>
                 <th>{t('Name')}</th>
                 <th>{t('File')}</th>
                 <th className="num">{t('Applied')}</th>
@@ -468,7 +468,7 @@ function HistoryCard() {
               {rows.map((b) => (
                 <tr key={b.id}>
                   <td data-label={t('When')}>{fmt.dateTime(b.createdAt)}</td>
-                  <td data-label={t('What')}>{b.operation ? opLabel(b.operation) : '—'}</td>
+                  <td data-label={t('Operation')}>{b.operation ? opLabel(b.operation) : '—'}</td>
                   <td data-label={t('Name')}><b>{b.label}</b></td>
                   <td data-label={t('File')} className="small muted">{b.fileName ?? '—'}</td>
                   <td className="num" data-label={t('Applied')}>{t('{n} of {total}', { n: b.applied ?? 0, total: b.total ?? 0 })}</td>
