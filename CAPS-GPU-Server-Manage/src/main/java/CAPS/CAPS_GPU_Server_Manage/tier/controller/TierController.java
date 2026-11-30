@@ -22,8 +22,9 @@ public class TierController {
 
 	private final TierService tierService;
 
-	@Operation(operationId = "listTiers", summary = "선택할 수 있는 티어 목록 조회", description = """
-			활성화된 티어와 현재 자리 수(`totalSlots`, `availableSlots`)를 반환한다. 수강생(`STUDENT`)에게는 실습 티어만 반환한다.""")
+	@Operation(operationId = "listTiers", summary = "인스턴스 티어와 VRAM 선택지 조회", description = """
+			인스턴스 티어마다 켜진 VRAM 선택지와 지금 상태(`AVAILABLE`, `FULL`, `UNAVAILABLE`), 놓일 카드의 안내를 반환한다.
+			수강생(`STUDENT`)에게는 실습 선택지만 반환한다.""")
 	@GetMapping
 	public TierListResponse list(@AuthenticationPrincipal AuthUser me) {
 		return tierService.listForUser(me.role());

@@ -3,6 +3,7 @@ package CAPS.CAPS_GPU_Server_Manage.runner.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,12 +32,10 @@ import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.GpuModel;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
-import CAPS.CAPS_GPU_Server_Manage.node.dto.CardSnapshot;
 import CAPS.CAPS_GPU_Server_Manage.node.repository.GpuModelRepository;
 import CAPS.CAPS_GPU_Server_Manage.node.repository.GpuRepository;
 import CAPS.CAPS_GPU_Server_Manage.node.repository.NodeRepository;
 import CAPS.CAPS_GPU_Server_Manage.outage.service.OutageService;
-import CAPS.CAPS_GPU_Server_Manage.node.service.NodeService;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.CalibrationReport;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.ConnectReply;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.ConnectReport;
@@ -46,8 +45,10 @@ import CAPS.CAPS_GPU_Server_Manage.runner.dto.NodeReply;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.StatusReply;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.StatusReport;
 import CAPS.CAPS_GPU_Server_Manage.storage.service.HomeService;
-import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardPlan;
-import CAPS.CAPS_GPU_Server_Manage.tier.domain.ComputeMode;
+import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardUse;
+import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
+import CAPS.CAPS_GPU_Server_Manage.tier.service.InstanceTierService;
+import CAPS.CAPS_GPU_Server_Manage.tier.service.PlacementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.ObjectMapper;
@@ -75,7 +76,8 @@ public class RunnerReportService {
 	private final GpuModelRepository gpuModelRepository;
 	private final InstanceRepository instanceRepository;
 	private final InstanceService instanceService;
-	private final NodeService nodeService;
+	private final PlacementService placementService;
+	private final InstanceTierService instanceTierService;
 	private final EventService eventService;
 	private final HomeService homeService;
 	private final OutageService outageService;
@@ -144,9 +146,11 @@ public class RunnerReportService {
 		if (report.nodeId() != null && !report.nodeId().equals(runner.nodeId())) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "nodeId는 보고하는 장비의 id여야 합니다.");
 		}
+		List<Integer> indexes = report.gpuIndexes() != null && !report.gpuIndexes().isEmpty() ? report.gpuIndexes()
+				: List.of(report.gpuIndex());
 		if (instance.getGpu() != null) {
 			// 이미 이 장비에 배치되어 있다. 같은 카드면 다시 온 보고로 보고 처음 정한 값을 반환한다
-			if (instance.getGpu().getDeviceIndex() != report.gpuIndex()) {
+			if (instance.getGpu().getDeviceIndex() != indexes.get(0)) {
 				throw new ApiException(ErrorCode.ALREADY_PLACED);
 			}
 			return reply(instance);
@@ -154,60 +158,67 @@ public class RunnerReportService {
 		if (instance.getStatus() != InstanceStatus.REQUESTED) {
 			throw invalidTransition(instance.getStatus(), InstanceStatus.PROVISIONING);
 		}
-		Gpu card = gpuRepository.findAllWithNodeAndModel(runner.nodeId()).stream()
-				.filter(gpu -> gpu.getDeviceIndex() == report.gpuIndex())
-				.findFirst()
-				.orElseThrow(() -> new ApiException(ErrorCode.PLACEMENT_REFUSED, "보고한 번호의 그래픽카드가 이 장비에 없습니다."));
-		if (report.gpuUuid() != null && card.getUuid() != null && !card.getUuid().equals(report.gpuUuid())) {
-			throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "그래픽카드의 UUID가 측정할 때와 다릅니다. 장비를 다시 측정해 주세요.");
+		Tier option = instance.getTier();
+		int cardCount = option.isWhole() ? option.getCardCount() : 1;
+		if (indexes.size() != cardCount || indexes.stream().distinct().count() != cardCount) {
+			throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "이 인스턴스는 서로 다른 카드 %d장에 배치해야 합니다.".formatted(cardCount));
 		}
-		// 잠그는 순서는 인스턴스, 장비, 카드다(NodeService와 같은 장비 → 카드 순서). 장비를 잠가 같은 장비의 다른 카드에 동시에 배치될 때도
-		// 동시 인스턴스 상한을 넘지 않게 한다
+		// 장비 행을 잠근다. 같은 장비의 카드에 동시에 배치되는 보고가 차례로 처리되어, 아래에서 계산한 빈 메모리가 그대로 맞는다
 		Node node = nodeRepository.findWithLockById(runner.nodeId()).orElseThrow(RunnerReportService::noInstance);
 		if (node.getStatus() != NodeStatus.ACTIVE) {
 			throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "운영 중인 장비가 아닙니다.");
 		}
-		CardSnapshot locked = nodeService.lockCard(card.getId());
-		if (!locked.gpu().isAvailable()) {
-			throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "지금 배치에 쓸 수 없는 그래픽카드입니다.");
+		Map<Integer, CardUse> byIndex = placementService.cards(node.getId()).stream()
+				.collect(Collectors.toMap(card -> card.gpu().getDeviceIndex(), Function.identity()));
+		Integer upperGib = placementService.upperBands().get(option.getId());
+		List<CardUse> chosen = new ArrayList<>();
+		for (int k = 0; k < indexes.size(); k++) {
+			CardUse card = byIndex.get(indexes.get(k));
+			if (card == null) {
+				throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "보고한 번호의 그래픽카드가 이 장비에 없습니다.");
+			}
+			String uuid = report.gpuUuids() != null && report.gpuUuids().size() > k ? report.gpuUuids().get(k)
+					: k == 0 ? report.gpuUuid() : null;
+			if (uuid != null && card.gpu().getUuid() != null && !card.gpu().getUuid().equals(uuid)) {
+				throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "그래픽카드의 UUID가 측정할 때와 다릅니다. 장비를 다시 측정해 주세요.");
+			}
+			if (!card.gpu().isAvailable()) {
+				throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "지금 배치에 쓸 수 없는 그래픽카드입니다.");
+			}
+			if (!option.allowsGrade(card.grade()) || !card.grade().isOffered()) {
+				throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "이 그래픽카드는 이 인스턴스 티어의 카드가 아닙니다.");
+			}
+			if (card.nodeFull()) {
+				throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "장비의 동시 인스턴스 상한에 닿았습니다.");
+			}
+			if (card.room(option, upperGib) <= 0) {
+				throw new ApiException(ErrorCode.PLACEMENT_REFUSED, option.isWhole()
+						? "빈 카드가 아니거나 이 선택지의 카드 범위가 아닙니다."
+						: "이 그래픽카드에 남은 메모리가 모자랍니다.");
+			}
+			chosen.add(card);
 		}
-		Long tierId = instance.getTier().getId();
-		CardPlan.Line line = locked.plan().lineOf(tierId)
-				.filter(seat -> seat.slots() - seat.used() > 0)
-				.orElseThrow(() -> new ApiException(ErrorCode.PLACEMENT_REFUSED, "이 그래픽카드에 인스턴스 티어의 빈 자리가 없습니다."));
-		Integer maxInstances = node.getMaxInstances();
-		if (maxInstances != null
-				&& nodeRepository.countActiveInstancesByNode().getOrDefault(node.getId(), 0L) >= maxInstances) {
-			throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "장비의 동시 인스턴스 상한에 닿았습니다.");
+		if (chosen.stream().map(card -> card.gpu().getModel().getId()).distinct().count() > 1) {
+			throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "여러 카드는 같은 모델이어야 합니다.");
 		}
-		int vramLimitMib = instance.getUsableMib() + card.getModel().getLossMib();
-		Integer computeLimitPct = instance.getTier().getComputeMode() == ComputeMode.SHARE
-				? computeLimitOf(card.getId(), tierId, line)
-				: null;
+		Gpu first = chosen.get(0).gpu();
+		// 나눠 쓰면 가용 크기 + 손실, 통째로 쓰면 카드의 풀 전체에서 여유분을 뺀 값(카드마다 같은 모델이라 같은 값)
+		int vramLimitMib = option.isWhole() ? first.getPoolMib() - first.getModel().getMarginMib()
+				: instance.getUsableMib() + first.getModel().getLossMib();
+		Integer computeLimitPct = PlacementService.computeLimitOf(option, first);
 		int tunnelPort = tunnelPortOf(instance.getId());
 		Integer notebookTunnelPort = instance.isJupyterEnabled() && properties.notebook().enabled()
 				? notebookTunnelPortOf(instance.getId()) : null;
+		List<Gpu> extras = chosen.stream().skip(1).map(CardUse::gpu).toList();
 		InstanceService.Transit result = instanceService.transit(instance.getId(), InstanceTransition
-				.provisioning(new InstanceTransition.Placement(card, vramLimitMib, computeLimitPct, tunnelPort, notebookTunnelPort)));
+				.provisioning(new InstanceTransition.Placement(first, vramLimitMib, computeLimitPct, tunnelPort,
+						notebookTunnelPort, extras)));
 		if (!result.applied()) {
 			throw invalidTransition(result.from(), InstanceStatus.PROVISIONING);
 		}
-		log.info("인스턴스 배치 instanceId={} nodeId={} gpuIndex={} vramLimitMib={} computeLimitPct={} tunnelPort={}",
-				instance.getId(), node.getId(), card.getDeviceIndex(), vramLimitMib, computeLimitPct, tunnelPort);
+		log.info("인스턴스 배치 instanceId={} nodeId={} gpuIndexes={} vramLimitMib={} computeLimitPct={} tunnelPort={}",
+				instance.getId(), node.getId(), indexes, vramLimitMib, computeLimitPct, tunnelPort);
 		return reply(result.instance());
-	}
-
-	/**
-	 * 자리의 연산 상한. 한 카드에서 같은 티어의 자리는 낮은 값(limitPct)이거나 1%를 더 받는다(computeBonusSlots개).
-	 * 1%를 더 받는 자리가 아직 남아 있으면 그 값을 준다.
-	 */
-	private int computeLimitOf(Long gpuId, Long tierId, CardPlan.Line line) {
-		int bonus = line.computeLimitPct() + 1;
-		if (line.computeBonusSlots() > 0
-				&& instanceRepository.countActiveOnCardWithComputeLimit(gpuId, tierId, bonus) < line.computeBonusSlots()) {
-			return Math.min(bonus, 100);
-		}
-		return line.computeLimitPct();
 	}
 
 	/**
@@ -241,6 +252,15 @@ public class RunnerReportService {
 		throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "노트북 터널 포트가 모두 사용 중입니다.");
 	}
 
+	/** 처음 보고된 카드 모델. 인스턴스 티어는 이름 규칙으로 정한다 */
+	private GpuModel newModel(String name, CalibrationReport.CalibratedGpu measured) {
+		GpuModel model = gpuModelRepository.save(GpuModel.of(name, measured.totalMib(), measured.lossMib(), marginOf(measured)));
+		instanceTierService.applyRule(model);
+		log.info("카드 모델 추가 modelId={} name={} gradeId={}", model.getId(), name,
+				model.getGrade() == null ? null : model.getGrade().getId());
+		return model;
+	}
+
 	private StatusReply reply(Instance instance) {
 		Desired desired = desiredOf(instance.getStatus());
 		if (instance.getStatus() == InstanceStatus.PROVISIONING) {
@@ -262,7 +282,7 @@ public class RunnerReportService {
 			case REQUESTED, STOPPING -> throw new ApiException(ErrorCode.VALIDATION_FAILED,
 					status + "는 Runner가 보고하는 상태가 아닙니다.");
 			case PROVISIONING -> {
-				if (report.gpuIndex() == null) {
+				if (report.gpuIndex() == null && (report.gpuIndexes() == null || report.gpuIndexes().isEmpty())) {
 					throw new ApiException(ErrorCode.VALIDATION_FAILED, "PROVISIONING에는 gpuIndex가 있어야 합니다.");
 				}
 			}
@@ -416,8 +436,7 @@ public class RunnerReportService {
 		for (CalibrationReport.CalibratedGpu measured : report.gpus()) {
 			String modelName = truncate(measured.model().strip(), MAX_NAME);
 			GpuModel model = models.computeIfAbsent(modelName, name -> gpuModelRepository.findByName(name)
-					.orElseGet(() -> gpuModelRepository.save(GpuModel.of(name, measured.totalMib(),
-							measured.lossMib(), marginOf(measured)))));
+					.orElseGet(() -> newModel(name, measured)));
 			model.recalibrate(measured.totalMib(), measured.lossMib(), marginOf(measured));
 			Gpu card = existing.get(measured.index());
 			if (card == null) {

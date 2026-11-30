@@ -44,10 +44,14 @@ public class GpuModel {
 	@Column(name = "margin_mib", nullable = false)
 	private int marginMib;
 
-	/** 등급. 정하지 않은 모델의 카드에는 등급을 정한 크기를 둘 수 없다 */
+	/** 인스턴스 티어. 없으면 이 모델의 카드에는 인스턴스를 배치하지 않는다 */
 	@jakarta.persistence.ManyToOne
 	@jakarta.persistence.JoinColumn(name = "grade_id")
 	private CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade grade;
+
+	/** 관리자가 직접 티어를 정했는지. 직접 정한 모델은 이름 규칙을 바꿔도 그대로 둔다 */
+	@Column(name = "grade_manual", nullable = false)
+	private boolean gradeManual;
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
@@ -83,7 +87,28 @@ public class GpuModel {
 		updatedAt = Instant.now();
 	}
 
-	public void changeGrade(CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade grade) {
+	/** 관리자가 직접 정한 티어(null이면 티어 없음) */
+	public void assignGrade(CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade grade) {
 		this.grade = grade;
+		this.gradeManual = true;
+	}
+
+	/** 이름 규칙으로 정한 티어. 직접 정한 모델이면 바꾸지 않고 false를 반환한다 */
+	public boolean applyRule(CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade grade) {
+		if (gradeManual) {
+			return false;
+		}
+		this.grade = grade;
+		return true;
+	}
+
+	/** 다시 이름 규칙을 따르게 한다(호출한 쪽에서 applyRule로 티어를 정한다) */
+	public void followRules() {
+		this.gradeManual = false;
+	}
+
+	/** 카드에 적힌 메모리(GB): 총 VRAM을 GiB로 반올림한 값. 예: 49140MiB → 48 */
+	public int nominalGib() {
+		return Math.round(vramMib / 1024f);
 	}
 }

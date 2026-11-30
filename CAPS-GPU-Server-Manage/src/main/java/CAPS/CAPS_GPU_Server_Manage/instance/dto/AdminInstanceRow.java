@@ -32,8 +32,8 @@ public record AdminInstanceRow(Long id, String name, String sshUsername, Instanc
 	public record PlacedNode(Long id, String name) {
 	}
 
-	/** 인스턴스가 배치된 그래픽카드 */
-	public record PlacedGpu(Long id, int deviceIndex) {
+	/** 인스턴스가 배치된 그래픽카드(첫 카드). cardCount는 인스턴스가 쓰는 카드 수다 */
+	public record PlacedGpu(Long id, int deviceIndex, int cardCount) {
 	}
 
 	public static AdminInstanceRow from(Instance instance) {
@@ -49,7 +49,8 @@ public record AdminInstanceRow(Long id, String name, String sshUsername, Instanc
 				instance.getEndReason(), instance.getEndMessage(), Owner.from(instance.getUser()),
 				TierRef.from(instance.getTier()),
 				gpu == null ? null : new PlacedNode(gpu.getNode().getId(), gpu.getNode().getName()),
-				gpu == null ? null : new PlacedGpu(gpu.getId(), gpu.getDeviceIndex()), instance.getVramLimitMib(),
+				gpu == null ? null : new PlacedGpu(gpu.getId(), gpu.getDeviceIndex(),
+						instance.getTier().isWhole() ? instance.getTier().getCardCount() : 1), instance.getVramLimitMib(),
 				instance.getComputeLimitPct(), GpuMemoryUsage.of(instance), lost, instance.getUnbilledSeconds(),
 				instance.getCreatedAt(), instance.getStartedAt(), instance.getEndedAt());
 	}

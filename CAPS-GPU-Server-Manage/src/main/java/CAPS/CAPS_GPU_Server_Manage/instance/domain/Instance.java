@@ -68,6 +68,12 @@ public class Instance {
 	@JoinColumn(name = "gpu_id")
 	private Gpu gpu;
 
+	/** 여러 카드를 쓰는 인스턴스의 나머지 카드 id(같은 장비). 카드 한 장이면 비어 있다 */
+	@jakarta.persistence.ElementCollection(fetch = FetchType.LAZY)
+	@jakarta.persistence.CollectionTable(name = "instance_gpu", joinColumns = @JoinColumn(name = "instance_id"))
+	@Column(name = "gpu_id")
+	private java.util.Set<Long> extraGpuIds = new java.util.LinkedHashSet<>();
+
 	/** 인스턴스 이름. null이면 기본 인스턴스다 */
 	@Column(length = 20, updatable = false)
 	private String name;
@@ -206,6 +212,8 @@ public class Instance {
 			case PROVISIONING -> {
 				InstanceTransition.Placement placement = transition.placement();
 				gpu = placement.gpu();
+				extraGpuIds.clear();
+				placement.extraGpus().forEach(extra -> extraGpuIds.add(extra.getId()));
 				vramLimitMib = placement.vramLimitMib();
 				computeLimitPct = placement.computeLimitPct();
 				tunnelPort = placement.tunnelPort();

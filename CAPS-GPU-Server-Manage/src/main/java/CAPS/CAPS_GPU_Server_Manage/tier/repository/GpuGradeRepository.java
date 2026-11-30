@@ -15,7 +15,7 @@ public interface GpuGradeRepository extends JpaRepository<GpuGrade, Long> {
 
 	boolean existsByNameAndIdNot(String name, Long id);
 
-	/** 이 등급을 쓰는 크기의 이름 */
-	@Query("select t.name from Tier t join t.grades g where g.id = :gradeId order by t.name")
-	List<String> findTierNamesUsing(Long gradeId);
+	/** 이 티어의 선택지 수(꺼진 것 포함) */
+	@Query("select count(t) from Tier t where t.grade.id = :gradeId")
+	long countOptions(Long gradeId);
 }

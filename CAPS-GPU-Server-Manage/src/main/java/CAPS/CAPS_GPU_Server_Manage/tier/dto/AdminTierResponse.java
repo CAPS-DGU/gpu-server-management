@@ -1,32 +1,28 @@
 package CAPS.CAPS_GPU_Server_Manage.tier.dto;
 
 import java.math.BigDecimal;
-import java.util.List;
-
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.ComputeMode;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierColor;
+import CAPS.CAPS_GPU_Server_Manage.tier.domain.TierKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = """
-		관리자 API의 티어 응답. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율, `activeInstances`는 이 티어의 활성 인스턴스 수다.
-		`practice`가 `true`이면 수강생이 선택할 수 있는 실습 티어다.
-		`gpus`는 이 티어의 자리를 지정한 카드를 모델별로 묶은 것이다. `match`는 목록을 조회할 때 `gpuId`를 지정한 경우에만 포함한다.
-		`grades`는 이 크기를 둘 수 있는 카드 등급이며 빈 배열이면 어느 카드에나 둘 수 있다.""")
-public record AdminTierResponse(Long id, String name, TierColor color, int usableMib, ComputeMode computeMode,
-		int diskQuotaGb, BigDecimal creditPerHour, boolean practice, boolean enabled, long activeInstances,
-		List<TierGpuShare> gpus, @JsonInclude(JsonInclude.Include.NON_NULL) TierMatch match,
-		List<CAPS.CAPS_GPU_Server_Manage.node.dto.GpuModelRef.GradeRef> grades) {
+		관리자 API의 VRAM 선택지. `gradeId`는 인스턴스 티어이며 이전 크기는 `null`이다(꺼져 있다).
+		`vramGib`, `kind`, `cardCount`는 만든 뒤 바뀌지 않는다. `creditPerHour`는 티어 요율 × VRAM × 카드 수다.
+		`activeInstances`는 이 선택지의 활성 인스턴스 수, `everUsed`는 인스턴스가 한 번이라도 쓴 선택지인지(쓴 선택지는 지울 수 없다),
+		`room`은 지금 더 만들 수 있는 수, `state`와 `hint`는 사용자 화면과 같은 값이다.""")
+public record AdminTierResponse(Long id, String name, Long gradeId, TierKind kind, Integer vramGib, int cardCount,
+		int usableMib, TierColor color, ComputeMode computeMode, int diskQuotaGb, BigDecimal creditPerHour,
+		boolean practice, boolean enabled, long activeInstances, boolean everUsed, int room, OptionState state,
+		CardHint hint) {
 
-	public static AdminTierResponse of(Tier tier, long activeInstances, List<TierGpuShare> gpus, TierMatch match) {
-		return new AdminTierResponse(tier.getId(), tier.getName(), tier.getColor(), tier.getUsableMib(),
-				tier.getComputeMode(), tier.getDiskQuotaGb(), tier.getCreditPerHour(), tier.isPractice(),
-				tier.isEnabled(), activeInstances, gpus, match,
-				tier.getGrades().stream()
-						.sorted(java.util.Comparator.comparingInt(CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade::getRank))
-						.map(g -> new CAPS.CAPS_GPU_Server_Manage.node.dto.GpuModelRef.GradeRef(g.getId(), g.getName(), g.getRank()))
-						.toList());
+	public static AdminTierResponse of(Tier tier, long activeInstances, boolean everUsed, int room, OptionState state,
+			CardHint hint) {
+		return new AdminTierResponse(tier.getId(), tier.getName(), tier.getGrade() == null ? null : tier.getGrade().getId(),
+				tier.getKind(), tier.getVramGib(), tier.getCardCount(), tier.getUsableMib(), tier.getColor(),
+				tier.getComputeMode(), tier.getDiskQuotaGb(), tier.getCreditPerHour(), tier.isPractice(), tier.isEnabled(),
+				activeInstances, everUsed, room, state, hint);
 	}
 }
