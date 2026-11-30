@@ -69,6 +69,9 @@ public class GpuPlanService {
 			throw new ApiException(ErrorCode.NOT_FOUND, "티어를 찾을 수 없습니다.");
 		}
 		CardSnapshot card = nodeService.lockCard(gpuId);
+		for (Tier tier : tiers) {
+			requireGrade(card, tier);
+		}
 
 		// 줄이거나 빼려는 티어의 자리가 사용 중인 수보다 적어지면 안 된다
 		for (CardPlan.Line line : card.plan().lines()) {
@@ -120,10 +123,20 @@ public class GpuPlanService {
 	@Transactional
 	public void addSeats(CardSnapshot card, Tier tier, int slots) {
 		Long gpuId = card.gpu().getId();
+		requireGrade(card, tier);
 		List<CardSeat> seats = new ArrayList<>(card.plan().seats());
 		seats.add(seatOf(gpuId, tier, slots, 0));
 		requireFits(card, seats);
 		gpuTierRepository.save(GpuTier.of(gpuId, tier.getId(), slots));
+	}
+
+	/** 크기를 이 카드의 등급에 둘 수 있는지 확인한다(작은 크기가 높은 등급의 카드를 차지하지 않게, 정상원 결정 2026-11-30) */
+	private static void requireGrade(CardSnapshot card, Tier tier) {
+		CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade grade = card.gpu().getModel().getGrade();
+		if (!tier.allowsGrade(grade)) {
+			throw new ApiException(ErrorCode.GPU_GRADE_NOT_ALLOWED, "%s 크기는 %s 카드(%s)에 둘 수 없습니다. 크기의 등급을 바꾸거나 카드 모델의 등급을 정해 주세요."
+					.formatted(tier.getName(), grade == null ? "등급이 없는" : grade.getName() + " 등급", card.gpu().getModel().getName()));
+		}
 	}
 
 	/** 자리의 필요량 합계가 카드에 들어가는지 확인한다. 초과하면 초과량을 메시지에 담는다. */

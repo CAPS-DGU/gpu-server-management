@@ -18,7 +18,7 @@ export function AdminLayout() {
       items: [
         { to: '/servers', label: t('GPU servers'), icon: <ServerCog size={17} aria-hidden="true" />, count: waitingServers },
         { to: '/instances', label: t('Instances'), icon: <Server size={17} aria-hidden="true" /> },
-        { to: '/tiers', label: t('Tiers'), icon: <Layers size={17} aria-hidden="true" /> },
+        { to: '/tiers', label: t('Sizes'), icon: <Layers size={17} aria-hidden="true" /> },
         { to: '/images', label: t('Images'), icon: <Package size={17} aria-hidden="true" /> },
         { to: '/storage', label: t('Storage'), icon: <HardDrive size={17} aria-hidden="true" /> },
       ],
