@@ -3608,6 +3608,7 @@ export interface components {
          * @description 사용자가 선택할 수 있는 티어. `usableMib`는 인스턴스가 사용할 수 있는 GPU 메모리(MiB), `creditPerHour`는 시간당 요율이다.
          *     `totalSlots`와 `availableSlots`는 온라인이고 운영 중인 장비에 이 티어로 지정한 자리 수와 그중 빈 자리 수다.
          *     `gpuModels`는 이 크기의 자리가 있는 그래픽카드 모델의 이름이다(예: NVIDIA GeForce RTX 3060).
+         *     `runTimeLimitHours`는 카드를 나눠 쓰는 사양이라 한 번에 실행할 수 있는 시간(시간)이며, 상한이 없으면 `null`이다.
          */
         TierCard: {
             /** Format: int64 */
@@ -3626,6 +3627,8 @@ export interface components {
             /** Format: int32 */
             availableSlots?: number;
             gpuModels?: string[];
+            /** Format: int32 */
+            runTimeLimitHours?: number;
         };
         /**
          * @description 한 티어의 자리를 지정한 카드를 모델별로 묶은 것. `gpuCount`는 이 모델의 카드 중 이 티어의 자리가 있는 카드 수, `slots`는 그 카드들에 지정한 자리 수의 합계다.

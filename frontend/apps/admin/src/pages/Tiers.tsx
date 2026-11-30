@@ -177,7 +177,7 @@ function TierDialog({ tier, onClose }: { tier: AdminTier | null; onClose: () => 
       footer={
         <>
           <button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button>
-          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || !valid || blocked.length > 0}>{t('Save')}</button>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || !valid || blocked.length > 0 || over.length > 0}>{t('Save')}</button>
         </>
       }
     >
@@ -234,7 +234,11 @@ function TierDialog({ tier, onClose }: { tier: AdminTier | null; onClose: () => 
         {wasteful.map((w) => (
           <Alert key={w.id} tone="warn">{t('{grade} cards have {gib} each; this size uses {use} of one. Small sizes on big cards keep them from big jobs.', { grade: w.grade?.name ?? '', gib: fmt.mib(Math.min(...w.cards.map((c) => c.poolMib ?? 0))), use: fmt.mib(usableMib) })}</Alert>
         ))}
-        {over.length > 0 && <Alert tone="danger">{t('With this memory the seats no longer fit on {n} cards. Saving is refused until their seats are lowered on the GPU server pages.', { n: over.length })}</Alert>}
+        {over.length > 0 && (
+          <Alert tone="danger">
+            {fmt.plural(over.length, 'With this memory the seats no longer fit on {n} card. Lower its seats on the GPU server page first.', 'With this memory the seats no longer fit on {n} cards. Lower their seats on the GPU server pages first.')}
+          </Alert>
+        )}
         {blocked.length > 0 && <Alert tone="danger">{t('Instances of this size run on cards outside the chosen grades. Save after they stop.')}</Alert>}
         {gpus.isLoading ? <Loading /> : <FleetPicture cards={cards} tiers={all} draft={draft} />}
       </div>

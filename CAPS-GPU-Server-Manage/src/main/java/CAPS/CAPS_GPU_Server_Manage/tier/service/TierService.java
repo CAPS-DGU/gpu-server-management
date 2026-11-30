@@ -55,6 +55,7 @@ public class TierService {
 	private final NodeService nodeService;
 	private final AppProperties properties;
 	private final CAPS.CAPS_GPU_Server_Manage.tier.repository.GpuGradeRepository gradeRepository;
+	private final CAPS.CAPS_GPU_Server_Manage.setting.service.SettingService settingService;
 
 	/**
 	 * 생성 화면에 표시할 티어. 활성화된 티어만, 수강생에게는 실습 티어만 반환한다.
@@ -66,18 +67,28 @@ public class TierService {
 		Map<Long, SeatService.Seats> seats = seatService.countByTier();
 		// 크기마다 자리가 있는 카드 모델(운영 중인 장비의 카드)
 		Map<Long, java.util.Set<String>> models = new java.util.HashMap<>();
+		// 카드를 나눠 쓰는 사양(같은 크기의 자리가 그 카드에 둘 이상 들어감): 실행 시간 상한이 있다
+		java.util.Set<Long> shared = new java.util.HashSet<>();
+		int tolerance = properties.tier().smallerToleranceMib();
 		for (CardSnapshot card : nodeService.findCards(null)) {
 			if (card.gpu().getNode().getStatus() != CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus.ACTIVE) {
 				continue;
 			}
-			card.plan().lines().forEach(line -> models.computeIfAbsent(line.tierId(), id -> new java.util.TreeSet<>())
-					.add(card.gpu().getModel().getName()));
+			card.plan().lines().forEach(line -> {
+				models.computeIfAbsent(line.tierId(), id -> new java.util.TreeSet<>()).add(card.gpu().getModel().getName());
+				if (SlotMath.maxSlots(card.gpu().getPoolMib(), line.needMib(), tolerance) >= 2) {
+					shared.add(line.tierId());
+				}
+			});
 		}
+		java.time.Duration limit = settingService.runTimeLimit();
+		Integer limitHours = limit == null ? null : (int) limit.toHours();
 		List<TierCard> tiers = tierRepository.findAllInListOrder(true, student).stream()
 				.map(tier -> {
 					SeatService.Seats tierSeats = seats.getOrDefault(tier.getId(), SeatService.Seats.NONE);
 					return TierCard.of(tier, tierSeats.total(), tierSeats.available(),
-							List.copyOf(models.getOrDefault(tier.getId(), java.util.Set.of())));
+							List.copyOf(models.getOrDefault(tier.getId(), java.util.Set.of())),
+							shared.contains(tier.getId()) ? limitHours : null);
 				})
 				.toList();
 		// 수강생에게는 빈 자리가 있는 첫 실습 티어를 미리 선택해 준다. 그 밖에는 화면이 선택한다
