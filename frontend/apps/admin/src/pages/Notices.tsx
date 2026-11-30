@@ -24,6 +24,7 @@ import {
   type NoticeKind,
 } from '@caps/shared';
 import { useAction } from '../action';
+import { useIncidentText } from '../incidents';
 import { useIncidents, useNotices } from '../queries';
 
 /** datetime-local works in the browser's time zone; the API in UTC instants. */
@@ -88,18 +89,21 @@ export function NoticesPage() {
   // &from=server-12 fills it from that outage's record (times, server, what users should know)
   const from = params.get('from');
   const incidents = useIncidents(false);
+  const incidentText = useIncidentText();
   useEffect(() => {
     const k = params.get('new')?.toUpperCase();
     if (!(k === 'INCIDENT' || k === 'MAINTENANCE' || k === 'INFO') || status.isLoading || (from && incidents.isLoading)) return;
-    const source = from ? (incidents.data ?? []).find((i) => i.id === from) : undefined;
-    if (k === 'INCIDENT' && source) {
-      const name = source.node?.name ?? '';
-      const ended = !!source.endedAt;
-      const title = ended ? t('{name} was unreachable', { name }) : t('{name} is not responding', { name });
-      const body = ended
-        ? t('From {start} to {end} instances on {name} could not be reached. You were not charged for this time. Files in your home are kept.', { start: fmt.dateTime(source.startedAt), end: fmt.dateTime(source.endedAt), name })
-        : t('Since {start} instances on {name} cannot be reached and new ones may not start there. You are not charged while it is down. Files in your home are kept. We will update this notice.', { start: fmt.dateTime(source.startedAt), name });
-      setForm({ kind: 'INCIDENT', title, body, titleEn: '', bodyEn: '', startsAt: toInput(source.startedAt), endsAt: '', resolveAfter: ended });
+    // from: one outage id, or several that started together (server-3,server-4)
+    const ids = new Set((from ?? '').split(',').filter(Boolean));
+    const group = (incidents.data ?? []).filter((i) => ids.has(i.id ?? ''));
+    if (k === 'INCIDENT' && group.length > 0) {
+      const { start, end, ongoing } = incidentText.span(group);
+      const name = incidentText.names(group);
+      const title = ongoing ? t('{name} is not responding', { name }) : t('{name} was unreachable', { name });
+      const body = ongoing
+        ? t('Since {start} instances on {name} cannot be reached and new ones may not start there. You are not charged while it is down. Files in your home are kept. We will update this notice.', { start: fmt.dateTime(start), name })
+        : t('From {start} to {end} instances on {name} could not be reached. You were not charged for this time. Files in your home are kept.', { start: fmt.dateTime(start), end: fmt.dateTime(end), name });
+      setForm({ kind: 'INCIDENT', title, body, titleEn: '', bodyEn: '', startsAt: toInput(start), endsAt: '', resolveAfter: !ongoing });
     } else {
       setForm(blank(k));
     }

@@ -39,6 +39,14 @@ export function dateTime(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
+/** A span of time, the date written once when both ends are on the same day: "Nov 30, 2026, 3:38 – 3:39 PM". */
+export function dateTimeRange(startIso: string | null | undefined, endIso: string | null | undefined): string {
+  if (!startIso) return '—';
+  if (!endIso) return dateTime(startIso);
+  const f = new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  return f.formatRange(new Date(startIso), new Date(endIso));
+}
+
 export function date(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium' }).format(new Date(iso));
