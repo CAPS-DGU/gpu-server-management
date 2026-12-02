@@ -22,7 +22,7 @@ import {
   useT,
   useToast,
 } from '@caps/shared';
-import { useConfig, useInstance, useStartAgain, useStopInstance } from '../queries';
+import { useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
 import { imageLabel } from './CreateInstance';
 
@@ -64,7 +64,7 @@ export function InstanceDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const instance = useInstance(Number(id));
-  const config = useConfig();
+  const target = useSshTarget();
   const stop = useStopInstance();
   const start = useStartAgain();
   const toast = useToast();
@@ -81,7 +81,6 @@ export function InstanceDetailPage() {
       </>
     );
   const i = instance.data;
-  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
   const running = i.status === 'RUNNING';
   const starting = i.status === 'REQUESTED' || i.status === 'PROVISIONING';
   const canStop = running || starting;
@@ -179,7 +178,7 @@ export function InstanceDetailPage() {
         <Card title={t('Instance summary')}>
           <Summary
             items={[
-              ...(running ? [{ label: t('SSH command'), value: <CopyBox text={i.sshCommand ?? `ssh ${i.sshUsername}@${host}`} label={t('SSH command')} />, wide: true }] : []),
+              ...(running ? [{ label: t('SSH command'), value: <CopyBox text={target.command(i.sshUsername ?? '')} label={t('SSH command')} />, wide: true }] : []),
               { label: t('Instance tier'), value: <TierName name={i.tier?.name} color={i.tier?.color} /> },
               { label: t('GPU'), value: gpuShare(i.tier?.kind, i.tier?.cardCount ?? 1) },
               {

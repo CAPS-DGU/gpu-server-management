@@ -220,7 +220,8 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .option-detail { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .option-detail .specs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
 .option-detail .specs span { color: var(--text-muted); }
-@media (max-width: 560px) { .choices.compact { grid-template-columns: 1fr 1fr; } }
+.choices.compact.tiles { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+@media (max-width: 560px) { .choices.compact, .choices.compact.tiles { grid-template-columns: 1fr 1fr; } }
 
 /* ── Create page: the form on the left, the summary and the button beside it (below when the box is narrow) ── */
 .launch { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }

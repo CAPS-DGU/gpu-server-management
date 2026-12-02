@@ -85,7 +85,14 @@ export function CreateInstancePage() {
   // (An image without the fields, from a backend that predates them, is its own distribution and has the packages.)
   const osOf = (i: ImageSummary) => i.osName || i.name || '';
   const hasPackages = (i?: ImageSummary) => i?.packages !== false;
-  const distributions = useMemo(() => [...new Set((images.data ?? []).map(osOf))], [images.data]);
+  // The default image's distribution first, then by family (Ubuntu, Debian, Red Hat), newer versions first
+  const distributions = useMemo(() => {
+    const list = images.data ?? [];
+    const first = list.find((i) => i.isDefault);
+    const family = (i: ImageSummary) => { const k = ['UBUNTU', 'DEBIAN', 'RHEL'].indexOf(i.osFamily ?? ''); return k < 0 ? 3 : k; };
+    const sorted = [...list].sort((a, b) => family(a) - family(b) || osOf(b).localeCompare(osOf(a), undefined, { numeric: true }));
+    return [...new Set([...(first ? [first] : []), ...sorted].map(osOf))];
+  }, [images.data]);
   const imageOf = (os: string, packages: boolean) => (images.data ?? []).find((i) => osOf(i) === os && hasPackages(i) === packages);
   const chooseOs = (os: string) => setImageId((imageOf(os, hasPackages(image)) ?? imageOf(os, true) ?? imageOf(os, false))?.id ?? null);
   const anyAvailable = options.some((x) => available(x.option));
@@ -174,7 +181,7 @@ export function CreateInstancePage() {
             </Section>
 
             <Section title={t('Software image')} intro={t('The operating system and software the instance starts with.')}>
-              <div className="choices compact" role="radiogroup" aria-label={t('Operating system')}>
+              <div className="choices compact tiles" role="radiogroup" aria-label={t('Operating system')}>
                 {distributions.map((os) => (
                   <button key={os} type="button" className="choice" role="radio" aria-checked={!!image && osOf(image) === os} onClick={() => chooseOs(os)}>
                     <b>{os}</b>

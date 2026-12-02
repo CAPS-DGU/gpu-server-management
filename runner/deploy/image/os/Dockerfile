@@ -33,12 +33,16 @@ RUN set -eux; \
     rm -f /etc/ssh/ssh_host_*; \
     test -x /usr/sbin/sshd
 
+# The settings go where JupyterLab's own files are. With the distribution's Python that is /usr/local/share/jupyter/lab
+# (pip installs there) although sys.prefix is /usr; creating /usr/share/jupyter/lab would make JupyterLab look there and
+# find nothing ("JupyterLab application assets not found").
 RUN set -eux; \
     if [ "$PACKAGES" = "ml" ]; then \
       python3 -m pip install --no-cache-dir --upgrade pip; \
       python3 -m pip install --no-cache-dir torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.org/simple; \
       python3 -m pip install --no-cache-dir numpy nvidia-ml-py jupyterlab==4.6.6 jupyter-server-proxy==4.6.1 tensorboard==2.21.0; \
-      d="$(python3 -c 'import sys; print(sys.prefix)')/share/jupyter/lab/settings"; mkdir -p "$d"; \
+      d="$(jupyter lab path | sed -n 's/^Application directory: *//p')"; test -f "$d/static/index.html"; \
+      d="$d/settings"; mkdir -p "$d"; \
       printf '%s\n' '{"@jupyterlab/apputils-extension:notification": {"fetchNews": "false", "checkForUpdates": false}}' > "$d/overrides.json"; \
     fi
 

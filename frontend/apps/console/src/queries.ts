@@ -13,6 +13,7 @@ import {
   type Page,
   type SshKey,
   type TierList,
+  downloadedKeys,
   isActive,
 } from '@caps/shared';
 
@@ -62,6 +63,24 @@ export function useCreditTransactions(page: number) {
 
 export function useSshKeys() {
   return useQuery({ queryKey: ['ssh-keys'], queryFn: () => api.get<SshKey[]>('/api/v1/users/me/ssh-keys') });
+}
+
+/**
+ * Where and how to ssh in: the address, and the command for a user name. A key that was made in this browser was
+ * saved as a file, so the command names that file (`ssh -i "laptop.pem" …`), on every page alike.
+ */
+export function useSshTarget() {
+  const config = useConfig();
+  const keys = useSshKeys();
+  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
+  const registered = keys.data ?? [];
+  const mine = downloadedKeys().find((k) => registered.some((r) => r.name === k.name));
+  return {
+    host,
+    registered,
+    keyFile: mine?.file,
+    command: (user: string) => (mine ? `ssh -i "${mine.file}" ${user}@${host}` : `ssh ${user}@${host}`),
+  };
 }
 
 export function useHomes() {
