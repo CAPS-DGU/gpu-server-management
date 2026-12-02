@@ -369,6 +369,17 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .os-tabs .tabs { margin-bottom: 12px; }
 kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--surface-2); }
 
+.auth-links { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.notice-box { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
+.print-only { display: none; }
+@media print { .print-only { display: block; } }
+
+/* Getting started: one card per first step — icon, title, a line or two, one button */
+.start-card { display: flex; align-items: center; gap: 18px; padding: 18px 20px; flex-wrap: wrap; }
+.start-card h2 { margin-bottom: 4px; }
+.start-card .grow { min-width: 220px; }
+.start-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+
 /* ── Checkbox with a sentence ── */
 .field > label.check, .check { display: flex; align-items: flex-start; gap: 8px; font-weight: 500; font-size: 13.5px; line-height: 1.45; cursor: pointer; }
 .check input { flex: none; margin-top: 2px; width: 16px; height: 16px; }

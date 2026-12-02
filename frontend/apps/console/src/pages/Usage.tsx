@@ -1,4 +1,4 @@
-// Usage statement: the signed-in user's GPU use in a period, for lab reports, grant settlements and course records.
+// Usage statement (a tab of Credits): the signed-in user's GPU use in a period.
 // Same periods and units as the admin usage report; printable with the user's name, student ID and the period.
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -9,7 +9,6 @@ import {
   Card,
   ErrorAlert,
   Loading,
-  PageHeader,
   Stat,
   TierName,
   api,
@@ -32,7 +31,7 @@ import {
 const PRESETS: PresetId[] = ['this-month', 'last-month', 'this-semester', 'last-semester', 'last-30', 'custom'];
 const h = (v: number) => (v >= 100 ? fmt.number(v) : fmt.number(v, v >= 10 ? 1 : 2));
 
-export function UsagePage() {
+export function UsageStatement() {
   const t = useT();
   const { me } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -76,21 +75,6 @@ export function UsagePage() {
 
   return (
     <>
-      <PageHeader
-        title={t('Usage statement')}
-        description={t('Your GPU use in a period, for lab reports, grant settlements and course records.')}
-        actions={
-          <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn" onClick={() => window.print()} disabled={!report.data}>
-              <Printer size={16} aria-hidden="true" /> {t('Print')}
-            </button>
-            <button type="button" className="btn" onClick={download} disabled={!rows.length}>
-              <Download size={16} aria-hidden="true" /> {t('CSV')}
-            </button>
-          </div>
-        }
-      />
-
       <div className="card filter-row no-print">
         <div className="filter-group">
           <label className="sr-only" htmlFor="mu-preset">{t('Period')}</label>
@@ -111,6 +95,14 @@ export function UsagePage() {
           <span className="muted" aria-hidden="true">–</span>
           <input type="date" className="input" style={{ width: 'auto' }} aria-label={t('To')} value={period.to} min={period.from} onChange={(e) => e.target.value && set({ preset: 'custom', to: e.target.value })} />
         </div>
+        <div className="filter-group filter-end">
+          <button type="button" className="btn" onClick={() => window.print()} disabled={!report.data}>
+            <Printer size={16} aria-hidden="true" /> {t('Print')}
+          </button>
+          <button type="button" className="btn" onClick={download} disabled={!rows.length}>
+            <Download size={16} aria-hidden="true" /> {t('CSV')}
+          </button>
+        </div>
       </div>
 
       <section className="card statement-head">
@@ -120,7 +112,7 @@ export function UsagePage() {
           <dt>{t('Lab')}</dt>
           <dd>{me?.lab?.name ?? t('No lab')}</dd>
           <dt>{t('Period')}</dt>
-          <dd>{t('{from} to {to}, Seoul time, both days included.', { from: period.from, to: period.to })}</dd>
+          <dd>{period.from} – {period.to}</dd>
           {report.data && (
             <>
               <dt>{t('Counted up to')}</dt>
@@ -139,13 +131,13 @@ export function UsagePage() {
       ) : (
         <div className="stack" style={{ opacity: report.isFetching ? 0.6 : 1 }}>
           <div className="grid-4 kpi-2">
-            <Stat label={t('GPU-hours')} value={h(sum.g)} />
+            <Stat label={<span title={t('One GPU for one hour is one GPU-hour.')}>{t('GPU-hours')}</span>} value={h(sum.g)} />
             <Stat label={t('Instance-hours')} value={h(sum.h)} />
-            <Stat label={t('Credits used')} value={fmt.number(sum.c, 2)} hint={<Link to="/credits" className="no-print">{t('Credit history')}</Link>} />
+            <Stat label={t('Credits used')} value={fmt.number(sum.c, 2)} />
             <Stat label={t('Instances')} value={fmt.number(rows.length)} />
           </div>
           {rows.length === 0 ? (
-            <Alert tone="info" title={t('No usage in this period')}>{t('No instance of yours ran between these dates. Choose another period.')}</Alert>
+            <Alert tone="info">{t('No usage in this period.')}</Alert>
           ) : (
             <Card title={t('Instances')} flush>
               <div className="table-wrap">
@@ -157,7 +149,7 @@ export function UsagePage() {
                       <th>{t('Started')}</th>
                       <th>{t('Ended')}</th>
                       <th className="num">{t('Hours in period')}</th>
-                      <th className="num">{t('GPU-hours')}</th>
+                      <th className="num" title={t('One GPU for one hour is one GPU-hour.')}>{t('GPU-hours')}</th>
                       <th className="num">{t('Credits')}</th>
                     </tr>
                   </thead>
@@ -189,8 +181,8 @@ export function UsagePage() {
               </div>
             </Card>
           )}
-          <p className="small muted" style={{ margin: 0 }}>
-            {t('GPU-hours count an instance as its share of the card times its hours; a whole card for one hour is one GPU-hour. Times are Seoul time. This statement is computed from the platform’s records; it is not an official certificate of the department.')}
+          <p className="small muted print-only" style={{ margin: 0 }}>
+            {t('Computed from the platform’s records. Times are Seoul time. Not an official certificate of the department.')}
           </p>
         </div>
       )}
