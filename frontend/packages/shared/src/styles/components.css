@@ -222,6 +222,20 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .option-detail .specs span { color: var(--text-muted); }
 @media (max-width: 560px) { .choices.compact { grid-template-columns: 1fr 1fr; } }
 
+/* ── Create page: the form on the left, the summary and the button beside it (below when the box is narrow) ── */
+.launch { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.launch-summary { position: sticky; top: calc(var(--topbar-h) + 16px); }
+@media (max-width: 1239.98px) {
+  .launch { grid-template-columns: minmax(0, 1fr); }
+  .launch-summary { position: static; }
+}
+.summary-list { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; font-size: 13.5px; }
+.summary-list dt { color: var(--text-muted); }
+.summary-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.info-link { font-size: 12.5px; font-weight: 500; margin-left: 6px; }
+.field-error { color: var(--danger); font-size: 12.5px; margin-top: 8px; }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
 /* ── Key/value ── */
 .kv { margin: 0; display: grid; grid-template-columns: minmax(130px, max-content) 1fr; gap: 10px 20px; }
 .kv dt { color: var(--text-muted); }
