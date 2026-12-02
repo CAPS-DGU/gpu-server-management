@@ -2210,6 +2210,8 @@ export interface components {
          * @description 이미지 추가 요청. `reference`는 이미지 주소(레지스트리 경로 포함)다.
          *     `libraries`(설치된 라이브러리 설명)와 `builtAt`(이미지를 빌드한 시각)은 생략할 수 있다.
          *     `isDefault`는 생략하면 `false`, `enabled`는 생략하면 `true`로 처리한다.
+         *     `osFamily`(생략하면 `UBUNTU`)와 `osName`(생략하면 `Ubuntu 24.04`)은 배포판, `packages`(생략하면 `true`)는 기본 패키지 포함 여부다.
+         *     `calibrationImageId`는 보정 결과를 대신 쓸 이미지이며 생략하면 자기 보정 결과를 쓴다.
          */
         CreateImageRequest: {
             name: string;
@@ -2220,6 +2222,11 @@ export interface components {
             builtAt?: string;
             isDefault?: boolean;
             enabled?: boolean;
+            osFamily?: string;
+            osName?: string;
+            packages?: boolean;
+            /** Format: int64 */
+            calibrationImageId?: number;
         };
         /**
          * @description 인스턴스 생성 요청. `imageId`를 생략하면 기본 이미지를 사용한다.
@@ -2601,16 +2608,24 @@ export interface components {
             id?: number;
             name?: string;
             kind?: components["schemas"]["ImageKind"];
+            osName?: string;
+            packages?: boolean;
         };
         /**
          * @description 관리자 API의 이미지 응답. `reference`는 이미지 주소, `builtAt`은 이미지를 마지막으로 빌드한 시각, `activeInstances`는 이 이미지를 사용하는 활성 인스턴스 수다.
-         *     `libraries`와 `builtAt`은 입력하지 않았으면 `null`이다.
+         *     `libraries`와 `builtAt`은 입력하지 않았으면 `null`이다. `osFamily`, `osName`, `packages`는 배포판과 기본 패키지 포함 여부다.
+         *     `calibrationImageId`는 보정 결과를 대신 쓰는 이미지이며, 자기 보정 결과를 쓰면 `null`이다.
          */
         ImageResponse: {
             /** Format: int64 */
             id?: number;
             name?: string;
             kind?: components["schemas"]["ImageKind"];
+            osFamily?: string;
+            osName?: string;
+            packages?: boolean;
+            /** Format: int64 */
+            calibrationImageId?: number;
             reference?: string;
             libraries?: string;
             /** Format: date-time */
@@ -2620,12 +2635,19 @@ export interface components {
             /** Format: int64 */
             activeInstances?: number;
         };
-        /** @description 사용자에게 반환하는 이미지. 이미지 주소(`reference`)는 포함하지 않는다. `isDefault`가 `true`인 이미지가 기본 이미지다. */
+        /**
+         * @description 사용자에게 반환하는 이미지. 이미지 주소(`reference`)는 포함하지 않는다. `isDefault`가 `true`인 이미지가 기본 이미지다.
+         *     `osFamily`는 배포판을 묶는 값(`UBUNTU`, `DEBIAN`, `RHEL` 등), `osName`은 배포판 이름이다.
+         *     `packages`가 `true`면 기본 패키지(Python, PyTorch, JupyterLab)가 들어 있고, `false`면 운영체제와 기본 도구만 있다.
+         */
         ImageSummary: {
             /** Format: int64 */
             id?: number;
             name?: string;
             kind?: components["schemas"]["ImageKind"];
+            osFamily?: string;
+            osName?: string;
+            packages?: boolean;
             libraries?: string;
             isDefault?: boolean;
         };
@@ -2759,6 +2781,7 @@ export interface components {
          *     `startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
          *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
          *     `lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
+         *     `imageId`는 사용한 이미지다(같은 이미지로 다시 시작할 때 쓴다).
          *     `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며, 상한이 없으면(카드를 통째로 쓰는 선택지, 꺼짐, 실행 중이 아님) `null`이다.
          */
         InstanceSummary: {
@@ -2769,6 +2792,8 @@ export interface components {
             status?: components["schemas"]["InstanceStatus"];
             endReason?: components["schemas"]["EndReason"];
             tier?: components["schemas"]["InstanceTierRef"];
+            /** Format: int64 */
+            imageId?: number;
             /** Format: int32 */
             usableMib?: number;
             creditPerHour?: number;
@@ -3642,7 +3667,8 @@ export interface components {
             homesToDelete?: string[];
         };
         /**
-         * @description 인스턴스 사양. `image`는 이미지 주소, `usableMib`는 사용자에게 약속한 가용 크기다(카드를 통째로 쓰면 카드 한 장에 적힌 메모리의 하한).
+         * @description 인스턴스 사양. `image`는 이미지 주소, `calibrationImage`는 배치와 메모리 계산에 쓸 보정 결과의 이미지 주소다(없으면 `image`의 보정 결과를 쓴다).
+         *      `usableMib`는 사용자에게 약속한 가용 크기다(카드를 통째로 쓰면 카드 한 장에 적힌 메모리의 하한).
          *     `whole`이면 카드를 통째로 쓰며 `cardCount`장의 빈 카드가 필요하다. 이때 메모리 제한값은 배치 보고의 응답(`vramLimitMib`)을 쓴다.
          *     `vramLimitMib`(GPU 메모리 제한값)와 `computeLimitPct`(연산 상한)는 배치 보고 때 백엔드가 기록한 값이며 배치 전에는 `null`이다. Runner가 컨테이너를 다시 만들 때는 두 값을 그대로 사용한다.
          *     `computeLimitPct`는 1~99일 때만 적용하고 `null`이나 100이면 적용하지 않는다. `env`에는 Jupyter 토큰(`JUPYTER_TOKEN`)이 들어 있다.
@@ -3653,6 +3679,7 @@ export interface components {
             sshUsername?: string;
             user?: components["schemas"]["SpecUser"];
             image?: string;
+            calibrationImage?: string;
             /** Format: int64 */
             tierId?: number;
             /** Format: int32 */
@@ -3783,6 +3810,11 @@ export interface components {
             builtAt?: string;
             isDefault?: boolean;
             enabled?: boolean;
+            osFamily?: string;
+            osName?: string;
+            packages?: boolean;
+            /** Format: int64 */
+            calibrationImageId?: number;
         };
         /**
          * @description 장비 수정 요청. 본문에 넣은 필드만 변경한다.

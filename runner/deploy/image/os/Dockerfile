@@ -1,0 +1,51 @@
+# Work images for other distributions, with or without the default packages.
+#   BASE      the distribution image (ubuntu:24.04, ubuntu:22.04, debian:12, registry.access.redhat.com/ubi9/ubi)
+#   PACKAGES  "none": the operating system, Python and everyday tools
+#             "ml":   also PyTorch (CUDA), JupyterLab and TensorBoard, the same versions as the default image
+# The default image (Ubuntu 24.04 with the packages) is ../Dockerfile and stays as it is.
+#
+# What every image needs for the runner: /usr/sbin/sshd and ssh-keygen (tfx-entry), a shell, and a C library no older
+# than glibc 2.17 (the HAMi library is preloaded into every process). JupyterLab starts only when it is installed.
+ARG BASE=ubuntu:24.04
+FROM ${BASE}
+
+ARG PACKAGES=none
+ENV PIP_BREAK_SYSTEM_PACKAGES=1 \
+    PYTHONUNBUFFERED=1 \
+    SHELL=/bin/bash
+
+# The Red Hat image uses only packages from the UBI repositories (its licence allows redistribution on that condition).
+RUN set -eux; \
+    if command -v apt-get >/dev/null; then \
+      export DEBIAN_FRONTEND=noninteractive; \
+      apt-get update; \
+      apt-get install -y --no-install-recommends ca-certificates openssh-server openssh-sftp-server \
+        python3 python3-pip python3-venv python3-dev build-essential git curl wget less vim-tiny nano tmux rsync unzip procps; \
+      rm -rf /var/lib/apt/lists/*; \
+    else \
+      dnf install -y --setopt=install_weak_deps=False openssh-server openssh-clients \
+        python3.12 python3.12-pip python3.12-devel gcc gcc-c++ make git wget less vim-minimal nano rsync unzip procps-ng findutils tar; \
+      ln -sf /usr/bin/python3.12 /usr/local/bin/python3; ln -sf /usr/bin/python3.12 /usr/local/bin/python; \
+      ln -sf /usr/bin/pip3.12 /usr/local/bin/pip3; ln -sf /usr/bin/pip3.12 /usr/local/bin/pip; \
+      dnf clean all; \
+    fi; \
+    command -v python >/dev/null || ln -s "$(command -v python3)" /usr/local/bin/python; \
+    rm -f /etc/ssh/ssh_host_*; \
+    test -x /usr/sbin/sshd
+
+RUN set -eux; \
+    if [ "$PACKAGES" = "ml" ]; then \
+      python3 -m pip install --no-cache-dir --upgrade pip; \
+      python3 -m pip install --no-cache-dir torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.org/simple; \
+      python3 -m pip install --no-cache-dir numpy nvidia-ml-py jupyterlab==4.6.6 jupyter-server-proxy==4.6.1 tensorboard==2.21.0; \
+      d="$(python3 -c 'import sys; print(sys.prefix)')/share/jupyter/lab/settings"; mkdir -p "$d"; \
+      printf '%s\n' '{"@jupyterlab/apputils-extension:notification": {"fetchNews": "false", "checkForUpdates": false}}' > "$d/overrides.json"; \
+    fi
+
+ENV CUBLAS_WORKSPACE_CONFIG=:4096:8 \
+    TORCH_HOME=/data/torch \
+    PYTORCH_CUDA_ALLOC_CONF=backend:native
+
+COPY tfx-entry.sh /usr/local/bin/tfx-entry
+RUN chmod 0755 /usr/local/bin/tfx-entry
+ENTRYPOINT ["/usr/local/bin/tfx-entry"]

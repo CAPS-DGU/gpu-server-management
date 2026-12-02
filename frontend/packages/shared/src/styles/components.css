@@ -236,6 +236,9 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .field-error { color: var(--danger); font-size: 12.5px; margin-top: 8px; }
 .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
+.option-check.disabled { opacity: .6; cursor: not-allowed; }
+.option-check b { font-weight: 600; }
+
 /* ── Key/value ── */
 .kv { margin: 0; display: grid; grid-template-columns: minmax(130px, max-content) 1fr; gap: 10px 20px; }
 .kv dt { color: var(--text-muted); }

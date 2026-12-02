@@ -538,3 +538,27 @@ func TestRecreatesAMultiCardClaimOnAllItsCards(t *testing.T) {
 		t.Fatalf("commands = %+v", out.Commands)
 	}
 }
+
+// An image the probe cannot measure (no packages) or that differs only in
+// the distribution borrows the calibration of another image.
+func TestUsesTheCalibrationImageForTheProfile(t *testing.T) {
+	const uncalibrated = "caps-gpu/tfx-os@sha256:" + "2222222222222222222222222222222222222222222222222222222222222222"
+	f := newFixture(t)
+	in := waitingInstance(51)
+	in.Spec.Image = uncalibrated
+	f.be.sync.Instances = []SyncInstance{in}
+	// No profile for this image and no calibration image named: left alone
+	if out := f.round(f.snapshot()); len(f.be.statuses) != 0 || len(out.Commands) != 0 {
+		t.Fatalf("claimed without a profile: %+v %+v", f.be.statuses, out.Commands)
+	}
+	in.Spec.CalibrationImage = testImage
+	f.be.sync.Instances = []SyncInstance{in}
+	out := f.round(f.snapshot())
+	if len(f.be.statuses) != 1 || len(out.Commands) != 1 {
+		t.Fatalf("claim = %+v commands = %+v", f.be.statuses, out.Commands)
+	}
+	c := out.Commands[0].Create
+	if c.Image != uncalibrated || c.CalibrationImage != testImage || c.ProfileImage() != testImage {
+		t.Fatalf("create = %+v", c)
+	}
+}
