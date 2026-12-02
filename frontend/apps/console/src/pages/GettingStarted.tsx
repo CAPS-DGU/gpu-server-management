@@ -1,55 +1,65 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, CopyBox, PageHeader, useAuth, useT } from '@caps/shared';
-import { useConfig } from '../queries';
+import { KeyRound, Plug, Server } from 'lucide-react';
+import { PageHeader, useAuth, useT } from '@caps/shared';
+import { useInstances } from '../queries';
 
+// The first page of an account with no instance yet, and the first item of the menu: a welcome line and
+// three cards, each with a title, one or two sentences and one button (AWS Lightsail's "Getting started").
 export function GettingStartedPage() {
   const t = useT();
   const { me } = useAuth();
-  const config = useConfig();
-  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
-  const user = me?.studentNo ?? 'student-id';
+  const instances = useInstances('latest');
+  const running = (instances.data?.content ?? []).find((i) => i.status === 'RUNNING');
+  const hasKey = (me?.sshKeyCount ?? 0) > 0;
   return (
     <>
-      <PageHeader title={t('Getting started')} description={t('From nothing to a running training job in a few minutes.')} />
+      <PageHeader title={t('Getting started')} description={t('Run your code on the department’s GPU servers: create an instance, then connect with SSH or JupyterLab.')} />
       <div className="stack">
-        <Card title={t('1. Add your SSH key')}>
-          <p>
-            {t('Instances accept key logins only.')} <Link to="/ssh-keys">{t('Add the public key of your computer')}</Link>.
-          </p>
-          {config.data?.notebooksEnabled && (
-            <p className="small muted" style={{ marginBottom: 0 }}>
-              {t('Only using JupyterLab in the browser? You can skip this step and add a key later for a terminal or VS Code.')}
-            </p>
-          )}
-        </Card>
-        <Card title={t('2. Create an instance')}>
-          <p>
-            {t('Pick an instance tier and the GPU memory your model needs.')} <Link to="/instances/new">{t('Create instance')}</Link>.
-          </p>
-        </Card>
-        <Card title={t('3. Connect')}>
-          <div className="stack-sm">
-            <p>
-              <b>{t('In the browser:')}</b> {t('open the running instance and choose “Open JupyterLab”. Notebooks, a terminal and a file browser, in your home.')}
-            </p>
-            <p>{t('Or from a terminal, with your SSH key:')}</p>
-            <CopyBox text={`ssh ${user}@${host}`} />
-            <p className="small muted">{t('A named instance adds its name: ssh {user}-lab3@{host}', { user, host })}</p>
-          </div>
-        </Card>
-        <Card title={t('4. Check the GPU and train')}>
-          <div className="stack-sm">
-            <CopyBox text={'nvidia-smi\npython3 -c "import torch; print(torch.cuda.get_device_name(0), torch.cuda.mem_get_info())"'} multiline />
-            <p className="small muted">{t('PyTorch and CUDA are installed. Install other Python packages into your home with pip install --user.')}</p>
-          </div>
-        </Card>
-        <Card title={t('5. Stop when you are done')}>
-          <p>{t('Stopping ends charging and frees the GPU for others. Your home keeps your files for next time.')}</p>
-        </Card>
-        <p className="small muted" style={{ margin: 0 }}>
-          {t('Teaching a course with it?')} <Link to="/instructors">{t('For instructors')}</Link>
-        </p>
+        <StartCard
+          icon={<Server size={22} />}
+          title={t('Create an instance')}
+          text={t('Choose an instance tier and the GPU memory you need. An instance usually starts within 20 seconds.')}
+          action={
+            <Link to="/instances/new" className="btn btn-primary">
+              {t('Create instance')}
+            </Link>
+          }
+        />
+        <StartCard
+          icon={<KeyRound size={22} />}
+          title={t('Set up an SSH key')}
+          text={hasKey ? t('SSH logins use a key. Your keys work on all of your instances.') : t('SSH logins use a key. Create one here, or import the public key of a key you already have.')}
+          action={
+            <Link to="/ssh-keys" className="btn">
+              {t('SSH keys')}
+            </Link>
+          }
+        />
+        <StartCard
+          icon={<Plug size={22} />}
+          title={t('Connect to an instance')}
+          text={t('Use an SSH client or VS Code on your computer, or open JupyterLab in the web browser.')}
+          action={
+            <Link to={running ? `/instances/${running.id}/connect` : '/instances'} className="btn">
+              {running ? t('Connect') : t('Instances')}
+            </Link>
+          }
+        />
       </div>
     </>
+  );
+}
+
+function StartCard({ icon, title, text, action }: { icon: ReactNode; title: string; text: string; action: ReactNode }) {
+  return (
+    <section className="card start-card">
+      <div className="start-icon" aria-hidden="true">{icon}</div>
+      <div className="grow">
+        <h2>{title}</h2>
+        <p className="muted">{text}</p>
+      </div>
+      <div>{action}</div>
+    </section>
   );
 }
