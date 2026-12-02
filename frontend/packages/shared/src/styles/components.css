@@ -374,6 +374,9 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 kbd { font-family: var(--font-mono); font-size: 12px; padding: 1px 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--surface-2); }
 
 .auth-links { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+/* A link and a button side by side under the form look alike */
+p.auth-links a:not(.btn), .auth-links .link-btn { text-decoration: none; }
+p.auth-links a:not(.btn):hover, .auth-links .link-btn:hover { text-decoration: underline; }
 .notice-box { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
 .print-only { display: none; }
 @media print { .print-only { display: block; } }
