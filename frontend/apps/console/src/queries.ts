@@ -95,3 +95,13 @@ export function useStopInstance() {
     onSuccess: refresh,
   });
 }
+
+/** Start again what a stopped instance was: same name (so the same home), same choice, same image. */
+export function useStartAgain() {
+  const refresh = useRefreshInstances();
+  return useMutation({
+    mutationFn: (i: { name?: string | null; tierId?: number; imageId?: number }) =>
+      api.post<InstanceDetail>('/api/v1/instances', { tierId: i.tierId, imageId: i.imageId ?? null, name: i.name || null }),
+    onSuccess: refresh,
+  });
+}

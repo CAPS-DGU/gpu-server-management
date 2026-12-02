@@ -12,6 +12,15 @@ export function mib(value: number | null | undefined): string {
   return `${gib.toLocaleString(intlLocale(), { maximumFractionDigits: digits, minimumFractionDigits: digits })} GiB`;
 }
 
+/** GPU memory as the menus name it: MiB → "2 GB", "0.6 GB", "512 MB" (one unit family on screen). */
+export function gpuMem(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  if (Math.abs(value) < 100) return `${Math.round(value).toLocaleString(intlLocale())} MB`;
+  const g = value / 1024;
+  const digits = Number.isInteger(Math.round(g * 10) / 10) ? 0 : 1;
+  return `${g.toLocaleString(intlLocale(), { maximumFractionDigits: digits, minimumFractionDigits: digits })} GB`;
+}
+
 /** GB (disk quotas are whole GB). */
 export function gb(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—';

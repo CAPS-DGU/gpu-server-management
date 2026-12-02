@@ -1,0 +1,196 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { BookOpen, ExternalLink, KeyRound, LineChart } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, downloadedKeys, useAuth, useT } from '@caps/shared';
+import { useConfig, useInstance, useSshKeys } from '../queries';
+import { InstanceStatusBadge } from './Instances';
+import { useOpenNotebook } from './InstanceDetail';
+import { AddKeyDialog } from './SshKeys';
+import { openHelp } from '../help';
+
+type Tab = 'browser' | 'ssh' | 'vscode';
+
+// Connect to instance: its own page with tabs, as the AWS console has it (web browser | SSH client),
+// plus VS Code. The SSH tab is the one place with numbered steps.
+export function ConnectPage() {
+  const t = useT();
+  const { id } = useParams();
+  const instance = useInstance(Number(id));
+  const config = useConfig();
+  const keys = useSshKeys();
+  const { reloadMe } = useAuth();
+  const qc = useQueryClient();
+  const notebook = useOpenNotebook(Number(id));
+  const [tab, setTab] = useState<Tab>('ssh');
+  const [addingKey, setAddingKey] = useState(false);
+
+  if (instance.isLoading) return <Loading />;
+  const i = instance.data;
+  const crumbs = (
+    <>
+      <Link to="/instances">{t('Instances')}</Link> / <Link to={`/instances/${id}`} className="mono">{i?.sshUsername ?? id}</Link>
+    </>
+  );
+  if (instance.error || !i)
+    return (
+      <>
+        <PageHeader crumbs={crumbs} title={t('Connect to instance')} />
+        <ErrorAlert error={instance.error} />
+      </>
+    );
+
+  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
+  const user = i.sshUsername ?? '';
+  const registered = keys.data ?? [];
+  // A key made in this browser was saved as a file: name it in the commands
+  const mine = downloadedKeys().find((k) => registered.some((r) => r.name === k.name));
+  const ssh = mine ? `ssh -i "${mine.file}" ${user}@${host}` : `ssh ${user}@${host}`;
+  const alias = `dgu-gpu${i.name ? `-${i.name}` : ''}`;
+  const entry = `Host ${alias}\n  HostName ${host}\n  User ${user}${mine ? `\n  IdentityFile ~/.ssh/${mine.file}` : ''}`;
+  const browserTools = !!i.connection?.jupyterUrl;
+
+  return (
+    <>
+      <PageHeader crumbs={crumbs} title={t('Connect to instance')} description={t('Use a web browser, or an SSH client on your computer.')} />
+      <div className="stack">
+        <Card>
+          <Summary
+            items={[
+              { label: t('Instance'), value: <CopyValue text={user} label={t('User name')} /> },
+              { label: t('Status'), value: <InstanceStatusBadge status={i.status} /> },
+            ]}
+          />
+        </Card>
+
+        {i.status !== 'RUNNING' ? (
+          <Alert tone="warn" title={t('The instance is not running')} action={<Link to={`/instances/${i.id}`} className="btn btn-sm">{t('Open instance')}</Link>}>
+            {t('Start it to connect.')}
+          </Alert>
+        ) : (
+          <>
+            <Tabs
+              label={t('Ways to connect')}
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { id: 'ssh', label: t('SSH client') },
+                { id: 'vscode', label: 'VS Code' },
+                { id: 'browser', label: t('Web browser') },
+              ]}
+            />
+
+            {tab === 'ssh' && (
+              <div className="stack" role="tabpanel" id="panel-ssh" aria-labelledby="tab-ssh">
+                <Card title={t('SSH details')}>
+                  <Summary
+                    items={[
+                      { label: t('SSH keys'), value: registered.length ? registered.map((k) => k.name).join(', ') : t('None') },
+                      { label: t('Address'), value: <CopyValue text={host} label={t('Address')} /> },
+                      { label: t('User name'), value: <CopyValue text={user} label={t('User name')} /> },
+                    ]}
+                  />
+                </Card>
+                {!keys.isLoading && registered.length === 0 && (
+                  <Alert
+                    tone="warn"
+                    title={t('No SSH key is registered')}
+                    action={
+                      <button type="button" className="btn btn-sm" onClick={() => setAddingKey(true)}>
+                        <KeyRound size={14} aria-hidden="true" />
+                        {t('Add SSH key')}
+                      </button>
+                    }
+                  >
+                    {t('Add a key to connect with SSH.')}
+                  </Alert>
+                )}
+                <Card title={t('How to connect')}>
+                  <ol className="steps-plain">
+                    <li>{t('Open a terminal.')}</li>
+                    {mine && (
+                      <li>
+                        {t('Make the private key file readable only by you (macOS, Linux).')}
+                        <CopyBox text={`chmod 400 "${mine.file}"`} label={t('Command')} />
+                      </li>
+                    )}
+                    <li>
+                      {t('Connect.')}
+                      <CopyBox text={ssh} label={t('SSH command')} />
+                    </li>
+                  </ol>
+                  <p className="small" style={{ marginTop: 14 }}>
+                    <button type="button" className="link-btn" onClick={openHelp}>
+                      {t('Trouble connecting?')}
+                    </button>
+                  </p>
+                </Card>
+              </div>
+            )}
+
+            {tab === 'vscode' && (
+              <div role="tabpanel" id="panel-vscode" aria-labelledby="tab-vscode">
+                <Card title={t('How to connect')}>
+                  <ol className="steps-plain">
+                    <li>
+                      {t('Add this host to the file ~/.ssh/config on your computer.')}
+                      <CopyBox text={entry} multiline label={t('SSH config entry')} />
+                    </li>
+                    <li>{t('In VS Code, open the Command Palette (F1), run “Remote-SSH: Connect to Host…” and choose the host ({alias}).', { alias })}</li>
+                  </ol>
+                </Card>
+              </div>
+            )}
+
+            {tab === 'browser' && (
+              <div role="tabpanel" id="panel-browser" aria-labelledby="tab-browser">
+                <Card>
+                  {browserTools ? (
+                    <>
+                      <div className="option-row">
+                        <div>
+                          <div className="title">JupyterLab</div>
+                          <div className="small muted">{t('Notebooks, a terminal and a file browser, in a new tab.')}</div>
+                        </div>
+                        <button type="button" className="btn btn-primary" onClick={() => notebook.open('lab')} disabled={notebook.busy !== null}>
+                          <BookOpen size={15} aria-hidden="true" />
+                          {t('Open JupyterLab')}
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </button>
+                      </div>
+                      <div className="option-row">
+                        <div className="grow stack-sm">
+                          <div>
+                            <div className="title">TensorBoard</div>
+                            <div className="small muted">{t('Start it in the instance, then open it.')}</div>
+                          </div>
+                          <CopyBox text="tensorboard --logdir runs" label={t('Command')} />
+                        </div>
+                        <button type="button" className="btn" onClick={() => notebook.open('tensorboard')} disabled={notebook.busy !== null}>
+                          <LineChart size={15} aria-hidden="true" />
+                          {t('Open TensorBoard')}
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="muted">{t('This instance has no tools for the web browser.')}</p>
+                  )}
+                </Card>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      {addingKey && (
+        <AddKeyDialog
+          onClose={() => setAddingKey(false)}
+          onAdded={() => {
+            qc.invalidateQueries({ queryKey: ['ssh-keys'] });
+            reloadMe();
+          }}
+        />
+      )}
+    </>
+  );
+}

@@ -7,6 +7,7 @@ import { ChangePasswordPage } from './pages/ChangePassword';
 import { InstancesPage } from './pages/Instances';
 import { CreateInstancePage } from './pages/CreateInstance';
 import { InstanceDetailPage } from './pages/InstanceDetail';
+import { ConnectPage } from './pages/Connect';
 import { HomesPage } from './pages/Homes';
 import { SshKeysPage } from './pages/SshKeys';
 import { CreditsPage } from './pages/Credits';
@@ -58,6 +59,7 @@ export function App() {
           <Route path="/instances" element={<InstancesPage />} />
           <Route path="/instances/new" element={<CreateInstancePage />} />
           <Route path="/instances/:id" element={<InstanceDetailPage />} />
+          <Route path="/instances/:id/connect" element={<ConnectPage />} />
           <Route path="/homes" element={<HomesPage />} />
           <Route path="/ssh-keys" element={<SshKeysPage />} />
           <Route path="/credits" element={<CreditsPage />} />
