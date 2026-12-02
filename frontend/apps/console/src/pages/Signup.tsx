@@ -96,10 +96,10 @@ export function SignupPage() {
             </button>
           </form>
         </div>
-        <div className="auth-foot"><LanguageSwitch compact /></div>
-        <p className="auth-foot">
+        <p className="auth-foot auth-links">
           <Link to="/login">{t('Sign in')}</Link>
         </p>
+        <div className="auth-foot"><LanguageSwitch compact /></div>
       </div>
     </div>
   );
