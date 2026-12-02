@@ -46,7 +46,7 @@ export function ConsoleLayout() {
               (credits.data?.monthlyAllowance ?? 0) > 0
                 ? t('Monthly credits left plus your balance')
                 : (credits.data?.balance ?? 0) < 0
-                  ? t('Credit balance: below zero. See Credits for what this means.')
+                  ? t('Credit balance (below zero)')
                   : t('Credit balance')
             }
           >

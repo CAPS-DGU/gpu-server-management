@@ -98,7 +98,7 @@ function ServerBanner({ status }: { status: ServiceStatus }) {
     return (
       <Alert tone="danger" title={t('No GPU server is responding')}>
         {since ? t('Since {time}.', { time: since }) + ' ' : ''}
-        {t('Running instances cannot be reached and new ones cannot start. Files in your home are kept. This is not caused by your account or settings.')}
+        {t('Running instances cannot be reached and new ones cannot start. Files in your home are kept.')}
       </Alert>
     );
   }
