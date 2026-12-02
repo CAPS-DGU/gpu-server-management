@@ -130,9 +130,7 @@ export function HomesPage() {
           }
         >
           <div className="stack">
-            <p>
-              {t('Permanently delete the home')} <b className="mono">{target.name}</b>? {t('You cannot undo this.')}
-            </p>
+            <p>{t('Permanently delete the home {name}? You cannot undo this.', { name: target.name ?? '' })}</p>
             <Alert tone="warn">{t('All files in the home are deleted.')}</Alert>
             <Field label={t('To confirm, enter the name of the home.')} htmlFor="home-confirm">
               <input id="home-confirm" className="input mono" value={typed} placeholder={target.name ?? ''} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />

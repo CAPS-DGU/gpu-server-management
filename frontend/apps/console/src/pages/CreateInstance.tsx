@@ -82,9 +82,12 @@ export function CreateInstancePage() {
   const tier = options.find((x) => x.option.id === tierId)?.option;
   const image = images.data?.find((i) => i.id === imageId);
   // Distributions in the order of the list (the default image's first); each has up to two images: with the default packages, or the operating system only
-  const distributions = useMemo(() => [...new Set((images.data ?? []).map((i) => i.osName ?? ''))], [images.data]);
-  const imageOf = (os: string, packages: boolean) => (images.data ?? []).find((i) => (i.osName ?? '') === os && !!i.packages === packages);
-  const chooseOs = (os: string) => setImageId((imageOf(os, !!image?.packages) ?? imageOf(os, true) ?? imageOf(os, false))?.id ?? null);
+  // (An image without the fields, from a backend that predates them, is its own distribution and has the packages.)
+  const osOf = (i: ImageSummary) => i.osName || i.name || '';
+  const hasPackages = (i?: ImageSummary) => i?.packages !== false;
+  const distributions = useMemo(() => [...new Set((images.data ?? []).map(osOf))], [images.data]);
+  const imageOf = (os: string, packages: boolean) => (images.data ?? []).find((i) => osOf(i) === os && hasPackages(i) === packages);
+  const chooseOs = (os: string) => setImageId((imageOf(os, hasPackages(image)) ?? imageOf(os, true) ?? imageOf(os, false))?.id ?? null);
   const anyAvailable = options.some((x) => available(x.option));
   const nameError = checkInstanceName(name);
   const sshUser = name ? `${me?.studentNo}-${name}` : me?.studentNo ?? '';
@@ -173,15 +176,15 @@ export function CreateInstancePage() {
             <Section title={t('Software image')} intro={t('The operating system and software the instance starts with.')}>
               <div className="choices compact" role="radiogroup" aria-label={t('Operating system')}>
                 {distributions.map((os) => (
-                  <button key={os} type="button" className="choice" role="radio" aria-checked={(image?.osName ?? '') === os} onClick={() => chooseOs(os)}>
+                  <button key={os} type="button" className="choice" role="radio" aria-checked={!!image && osOf(image) === os} onClick={() => chooseOs(os)}>
                     <b>{os}</b>
                   </button>
                 ))}
               </div>
               {image && (
                 <div className="stack-sm" role="radiogroup" aria-label={t('Packages')} style={{ marginTop: 14 }}>
-                  <PackageChoice image={imageOf(image.osName ?? '', true)} selected={!!image.packages} title={t('Default packages')} fallback={t('Python, PyTorch and JupyterLab')} onSelect={setImageId} />
-                  <PackageChoice image={imageOf(image.osName ?? '', false)} selected={!image.packages} title={t('Operating system only')} fallback={t('Python and development tools. No JupyterLab.')} onSelect={setImageId} />
+                  <PackageChoice image={imageOf(osOf(image), true)} selected={hasPackages(image)} title={t('Default packages')} fallback={t('Python, PyTorch and JupyterLab')} onSelect={setImageId} />
+                  <PackageChoice image={imageOf(osOf(image), false)} selected={!hasPackages(image)} title={t('Operating system only')} fallback={t('Python and development tools. No JupyterLab.')} onSelect={setImageId} />
                 </div>
               )}
             </Section>

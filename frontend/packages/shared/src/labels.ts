@@ -214,3 +214,18 @@ export function errorMessage(e: unknown): string {
 export function errorCode(e: unknown): string | undefined {
   return e instanceof ApiError ? e.code : undefined;
 }
+
+/**
+ * The descriptions of the seeded instance tiers are data (an administrator can rewrite them), shown through
+ * t(description). Naming them here keeps their translations in the locale tables.
+ */
+export function seededTierNotes(): string[] {
+  return [
+    t('Older small cards (GTX 16, RTX 20). Practice and small models.'),
+    t('RTX 30 series. Classes, practice and small training runs.'),
+    t('RTX 40 series. Everyday training and inference.'),
+    t('RTX 50 series. The newest consumer cards.'),
+    t('Workstation cards with large memory. Research.'),
+    t('Data-centre cards for large models.'),
+  ];
+}
