@@ -1,32 +1,30 @@
-import { useState, type FormEvent } from 'react';
-import { KeyRound, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { KeyRound, Plus, Upload } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, ConfirmDialog, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, api, checkSshKey, errorMessage, fmt, type SshKey, useAuth, useT, useToast } from '@caps/shared';
+import { ConfirmDialog, EmptyState, ErrorAlert, Loading, PageHeader, api, errorMessage, fmt, forgetDownloadedKey, type SshKey, useAuth, useT, useToast } from '@caps/shared';
 import { useSshKeys } from '../queries';
-import { KeyGuide } from '../guides';
+import { CreateKeyDialog, ImportKeyDialog } from '../keys';
 
+// SSH keys: a list with "create" and "import", as the AWS console's key pairs page.
+// A key belongs to the user and works on all of their instances.
 export function SshKeysPage() {
   const t = useT();
   const keys = useSshKeys();
   const qc = useQueryClient();
   const { reloadMe } = useAuth();
   const toast = useToast();
-  const [adding, setAdding] = useState(false);
+  const [dialog, setDialog] = useState<'create' | 'import' | null>(null);
   const [removing, setRemoving] = useState<SshKey | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const changed = () => {
-    qc.invalidateQueries({ queryKey: ['ssh-keys'] });
-    reloadMe();
-  };
 
   const remove = async () => {
     if (!removing) return;
     setBusy(true);
     try {
       await api.del(`/api/v1/users/me/ssh-keys/${removing.id}`);
-      toast.show(t('Removed the key “{name}”.', { name: removing.name }));
-      changed();
+      if (removing.name) forgetDownloadedKey(removing.name);
+      qc.invalidateQueries({ queryKey: ['ssh-keys'] });
+      reloadMe();
     } catch (e) {
       toast.show(errorMessage(e), 'danger');
     } finally {
@@ -36,16 +34,25 @@ export function SshKeysPage() {
   };
 
   const rows = keys.data ?? [];
+  const createButton = (
+    <button type="button" className="btn btn-primary" onClick={() => setDialog('create')}>
+      <Plus size={16} aria-hidden="true" />
+      {t('Create SSH key')}
+    </button>
+  );
   return (
     <>
       <PageHeader
         title={t('SSH keys')}
-        description={t('Public keys that may log in to your instances. Changes take effect within a few seconds, also for instances that are already running.')}
+        description={t('Keys for logging in to your instances with SSH. Each key works on all of your instances.')}
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Plus size={16} aria-hidden="true" />
-            {t('Add SSH key')}
-          </button>
+          <>
+            <button type="button" className="btn" onClick={() => setDialog('import')}>
+              <Upload size={15} aria-hidden="true" />
+              {t('Import public key')}
+            </button>
+            {createButton}
+          </>
         }
       />
       <section className="card">
@@ -56,18 +63,7 @@ export function SshKeysPage() {
             <ErrorAlert error={keys.error} />
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState
-            icon={<KeyRound size={24} />}
-            title={t('No SSH keys yet')}
-            action={
-              <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-                <Plus size={16} aria-hidden="true" />
-                {t('Add SSH key')}
-              </button>
-            }
-          >
-            {t('Add the public key of each computer you connect from.')}
-          </EmptyState>
+          <EmptyState icon={<KeyRound size={24} />} title={t('No SSH keys')} action={createButton} />
         ) : (
           <div className="table-wrap">
             <table className="table responsive">
@@ -94,10 +90,10 @@ export function SshKeysPage() {
                     <td className="mono small" data-label={t('Fingerprint')} style={{ overflowWrap: 'anywhere' }}>
                       {k.fingerprint}
                     </td>
-                    <td data-label={t('Added')}>{fmt.date(k.createdAt)}</td>
+                    <td className="nowrap" data-label={t('Added')}>{fmt.date(k.createdAt)}</td>
                     <td className="actions">
                       <button type="button" className="btn btn-sm btn-danger-outline" onClick={() => setRemoving(k)}>
-                        {t('Remove')}
+                        {t('Delete')}
                       </button>
                     </td>
                   </tr>
@@ -108,89 +104,13 @@ export function SshKeysPage() {
         )}
       </section>
 
-      <HowToGenerate />
-
-      {adding && <AddKeyDialog onClose={() => setAdding(false)} onAdded={changed} />}
+      {dialog === 'create' && <CreateKeyDialog onClose={() => setDialog(null)} />}
+      {dialog === 'import' && <ImportKeyDialog onClose={() => setDialog(null)} />}
       {removing && (
-        <ConfirmDialog title={t('Remove “{name}”?', { name: removing.name })} confirmLabel={t('Remove key')} danger busy={busy} onConfirm={remove} onClose={() => setRemoving(null)}>
-          <p>{t('Logins with this key stop working within a few seconds, on all your instances.')}</p>
+        <ConfirmDialog title={t('Delete the key “{name}”?', { name: removing.name })} confirmLabel={t('Delete')} danger busy={busy} onConfirm={remove} onClose={() => setRemoving(null)}>
+          <p>{t('You can no longer connect with this key.')}</p>
         </ConfirmDialog>
       )}
     </>
-  );
-}
-
-export function AddKeyDialog({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
-  const t = useT();
-  const toast = useToast();
-  const [name, setName] = useState('');
-  const [key, setKey] = useState('');
-  const [touched, setTouched] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const keyError = checkSshKey(key);
-  const nameError = name.trim() ? (name.trim().length > 50 ? t('Use at most 50 characters.') : undefined) : t('Give the key a name, e.g. the computer it is on.');
-
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    setTouched(true);
-    if (keyError || nameError) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post('/api/v1/users/me/ssh-keys', { name: name.trim(), publicKey: key.trim() });
-      toast.show(t('Added the key “{name}”.', { name: name.trim() }));
-      onAdded();
-      onClose();
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      title={t('Add SSH key')}
-      wide
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={onClose}>
-            {t('Cancel')}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => submit()} disabled={busy}>
-            {t('Add key')}
-          </button>
-        </>
-      }
-    >
-      <form className="stack" onSubmit={submit} noValidate>
-        {error && <Alert tone="danger">{error}</Alert>}
-        <Field label={t('Name')} htmlFor="key-name" error={touched ? nameError : undefined}>
-          <input id="key-name" className="input" value={name} maxLength={50} placeholder={t('e.g. Laptop')} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label={t('Public key')} htmlFor="key-body" error={touched ? keyError : undefined} help={t('The one line in your .pub file, starting with ssh-ed25519, ssh-rsa or ecdsa-sha2-.')}>
-          <textarea id="key-body" className="textarea" rows={4} spellCheck={false} placeholder="ssh-ed25519 AAAA… you@laptop" value={key} onChange={(e) => setKey(e.target.value)} aria-invalid={touched && !!keyError} />
-        </Field>
-      </form>
-    </Modal>
-  );
-}
-
-function HowToGenerate() {
-  const t = useT();
-  return (
-    <section className="card" style={{ marginTop: 16 }}>
-      <div className="card-header">
-        <h2>{t('Don’t have a key?')}</h2>
-      </div>
-      <div className="card-body">
-        <KeyGuide />
-        <p className="small muted" style={{ marginTop: 12 }}>
-          {t('Only need notebooks? JupyterLab opens in the browser from the instance page without any key.')}
-        </p>
-      </div>
-    </section>
   );
 }

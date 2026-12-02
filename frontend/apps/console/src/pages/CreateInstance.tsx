@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { HardDrive, KeyRound } from 'lucide-react';
-import { AddKeyDialog } from './SshKeys';
+import { ImportKeyDialog } from '../keys';
 import {
   Alert,
   Card,
@@ -23,7 +23,6 @@ import {
   useT,
   useTierLabel,
 } from '@caps/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { useConfig, useHomes, useImages, useRefreshInstances, useTiers } from '../queries';
 
 // Create instance: pick an instance tier (compute class: Mini … Heavy), then the GPU memory from that tier's
@@ -34,8 +33,7 @@ export function CreateInstancePage() {
   const tierLabel = useTierLabel();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { me, reloadMe } = useAuth();
-  const qc = useQueryClient();
+  const { me } = useAuth();
   const tiers = useTiers();
   const images = useImages();
   const config = useConfig();
@@ -314,15 +312,7 @@ export function CreateInstancePage() {
         </Card>
       </div>
     </form>
-    {addingKey && (
-      <AddKeyDialog
-        onClose={() => setAddingKey(false)}
-        onAdded={() => {
-          qc.invalidateQueries({ queryKey: ['ssh-keys'] });
-          reloadMe();
-        }}
-      />
-    )}
+    {addingKey && <ImportKeyDialog onClose={() => setAddingKey(false)} />}
     </>
   );
 

@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BookOpen, ExternalLink, KeyRound, LineChart } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, downloadedKeys, useAuth, useT } from '@caps/shared';
+import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, downloadedKeys, useT } from '@caps/shared';
 import { useConfig, useInstance, useSshKeys } from '../queries';
 import { InstanceStatusBadge } from './Instances';
 import { useOpenNotebook } from './InstanceDetail';
-import { AddKeyDialog } from './SshKeys';
+import { CreateKeyDialog, ImportKeyDialog } from '../keys';
 import { openHelp } from '../help';
 
 type Tab = 'browser' | 'ssh' | 'vscode';
@@ -19,11 +18,9 @@ export function ConnectPage() {
   const instance = useInstance(Number(id));
   const config = useConfig();
   const keys = useSshKeys();
-  const { reloadMe } = useAuth();
-  const qc = useQueryClient();
   const notebook = useOpenNotebook(Number(id));
   const [tab, setTab] = useState<Tab>('ssh');
-  const [addingKey, setAddingKey] = useState(false);
+  const [keyDialog, setKeyDialog] = useState<'create' | 'import' | null>(null);
 
   if (instance.isLoading) return <Loading />;
   const i = instance.data;
@@ -96,10 +93,15 @@ export function ConnectPage() {
                     tone="warn"
                     title={t('No SSH key is registered')}
                     action={
-                      <button type="button" className="btn btn-sm" onClick={() => setAddingKey(true)}>
-                        <KeyRound size={14} aria-hidden="true" />
-                        {t('Add SSH key')}
-                      </button>
+                      <span className="row">
+                        <button type="button" className="btn btn-sm" onClick={() => setKeyDialog('import')}>
+                          {t('Import public key')}
+                        </button>
+                        <button type="button" className="btn btn-sm btn-primary" onClick={() => setKeyDialog('create')}>
+                          <KeyRound size={14} aria-hidden="true" />
+                          {t('Create SSH key')}
+                        </button>
+                      </span>
                     }
                   >
                     {t('Add a key to connect with SSH.')}
@@ -107,7 +109,7 @@ export function ConnectPage() {
                 )}
                 <Card title={t('How to connect')}>
                   <ol className="steps-plain">
-                    <li>{t('Open a terminal.')}</li>
+                    <li>{mine ? t('Open a terminal in the folder where the private key file is.') : t('Open a terminal.')}</li>
                     {mine && (
                       <li>
                         {t('Make the private key file readable only by you (macOS, Linux).')}
@@ -182,15 +184,8 @@ export function ConnectPage() {
           </>
         )}
       </div>
-      {addingKey && (
-        <AddKeyDialog
-          onClose={() => setAddingKey(false)}
-          onAdded={() => {
-            qc.invalidateQueries({ queryKey: ['ssh-keys'] });
-            reloadMe();
-          }}
-        />
-      )}
+      {keyDialog === 'create' && <CreateKeyDialog onClose={() => setKeyDialog(null)} />}
+      {keyDialog === 'import' && <ImportKeyDialog onClose={() => setKeyDialog(null)} />}
     </>
   );
 }
