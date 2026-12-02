@@ -6,9 +6,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -53,6 +56,23 @@ public class Image {
 	@Column(nullable = false)
 	private boolean enabled;
 
+	/** 배포판을 묶는 값(UBUNTU, DEBIAN, RHEL …). 생성 화면에서 배포판 타일을 나누는 데 쓴다 */
+	@Column(name = "os_family", nullable = false, length = 20)
+	private String osFamily;
+
+	/** 배포판 표시 이름(예: Ubuntu 24.04) */
+	@Column(name = "os_name", nullable = false, length = 40)
+	private String osName;
+
+	/** 기본 패키지(Python, PyTorch, JupyterLab)가 들어 있는지. 없으면 브라우저 도구도 없다 */
+	@Column(name = "with_packages", nullable = false)
+	private boolean withPackages;
+
+	/** 이 이미지 대신 보정 결과를 쓸 이미지. null이면 자기 보정 결과를 쓴다 */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "calibration_image_id")
+	private Image calibrationImage;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -66,7 +86,27 @@ public class Image {
 		image.builtAt = builtAt;
 		image.defaultImage = defaultImage;
 		image.enabled = enabled;
+		image.osFamily = "UBUNTU";
+		image.osName = "Ubuntu 24.04";
+		image.withPackages = true;
 		return image;
+	}
+
+	/** 배포판과 기본 패키지 포함 여부를 정한다. */
+	public void describe(String osFamily, String osName, boolean withPackages) {
+		this.osFamily = osFamily;
+		this.osName = osName;
+		this.withPackages = withPackages;
+	}
+
+	/** 보정 결과를 대신 쓸 이미지를 정한다(null이면 자기 것). */
+	public void calibrateAs(Image calibrationImage) {
+		this.calibrationImage = calibrationImage;
+	}
+
+	/** Runner가 배치와 메모리 계산에 쓸 보정 결과의 이미지 주소. 자기 것을 쓰면 null이다 */
+	public String calibrationReference() {
+		return calibrationImage == null ? null : calibrationImage.getReference();
 	}
 
 	public void rename(String name) {

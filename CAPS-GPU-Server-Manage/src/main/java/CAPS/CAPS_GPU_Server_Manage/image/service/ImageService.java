@@ -76,8 +76,15 @@ public class ImageService {
 			// 먼저 해제하고 그다음에 지정한다. 순서가 바뀌면 기본 이미지가 잠깐 둘이 되어 유니크 인덱스를 위반한다
 			imageRepository.clearDefault();
 		}
-		Image image = imageRepository.save(Image.of(request.name().strip(), request.kind(), request.reference(),
-				blankToNull(request.libraries()), request.builtAt(), makeDefault, enabled));
+		Image created = Image.of(request.name().strip(), request.kind(), request.reference(),
+				blankToNull(request.libraries()), request.builtAt(), makeDefault, enabled);
+		created.describe(blankToNull(request.osFamily()) == null ? "UBUNTU" : request.osFamily(),
+				blankToNull(request.osName()) == null ? "Ubuntu 24.04" : request.osName().strip(),
+				request.packages() == null || request.packages());
+		if (request.calibrationImageId() != null) {
+			created.calibrateAs(calibrationImageOf(request.calibrationImageId(), null));
+		}
+		Image image = imageRepository.save(created);
 		log.info("이미지 추가 imageId={} default={} enabled={} adminId={}", image.getId(), makeDefault, enabled, adminId);
 		// 방금 만든 이미지를 사용 중인 인스턴스는 없다
 		return ImageResponse.of(image, 0);
@@ -130,6 +137,22 @@ public class ImageService {
 			image.changeEnabled(enabled);
 			changed.add("enabled");
 		}
+		String osFamily = request.getOsFamily() == null ? image.getOsFamily() : request.getOsFamily();
+		String osName = request.getOsName() == null ? image.getOsName() : request.getOsName().strip();
+		boolean packages = request.getPackages() == null ? image.isWithPackages() : request.getPackages();
+		if (!osFamily.equals(image.getOsFamily()) || !osName.equals(image.getOsName()) || packages != image.isWithPackages()) {
+			image.describe(osFamily, osName, packages);
+			changed.add("os");
+		}
+		if (request.getCalibrationImageId() != null) {
+			Image calibration = request.getCalibrationImageId() == 0 ? null
+					: calibrationImageOf(request.getCalibrationImageId(), imageId);
+			if (!Objects.equals(calibration == null ? null : calibration.getId(),
+					image.getCalibrationImage() == null ? null : image.getCalibrationImage().getId())) {
+				image.calibrateAs(calibration);
+				changed.add("calibrationImage");
+			}
+		}
 		if (raise) {
 			// 엔티티 둘을 수정만 해 두면 DB에 반영되는 순서가 정해지지 않는다. 일괄 수정으로 먼저 해제하고 그다음에 지정한다
 			imageRepository.clearDefault();
@@ -144,6 +167,22 @@ public class ImageService {
 	}
 
 	/** 앞뒤 공백을 제거하고, 남는 문자가 없으면 비운 것으로 본다. */
+	/** 보정 결과를 대신 쓸 이미지. 그 이미지는 자기 보정 결과를 쓰고 기본 패키지가 있는 이미지여야 한다(한 단계만 허용한다). */
+	private Image calibrationImageOf(Long calibrationImageId, Long selfId) {
+		if (calibrationImageId.equals(selfId)) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "자기 자신을 보정 이미지로 지정할 수 없습니다.");
+		}
+		Image calibration = imageRepository.findById(calibrationImageId)
+				.orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "보정 이미지를 찾을 수 없습니다."));
+		if (calibration.getCalibrationImage() != null) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "다른 이미지의 보정 결과를 쓰는 이미지는 보정 이미지로 지정할 수 없습니다.");
+		}
+		if (!calibration.isWithPackages()) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "기본 패키지가 없는 이미지는 보정할 수 없어 보정 이미지로 지정할 수 없습니다.");
+		}
+		return calibration;
+	}
+
 	private static String blankToNull(String text) {
 		return text == null || text.isBlank() ? null : text.strip();
 	}

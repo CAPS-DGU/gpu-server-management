@@ -14,6 +14,7 @@ import {
   errorMessage,
   fmt,
   gpuShortName,
+  type ImageSummary,
   type InstanceDetail,
   type InstanceTierCard,
   type TierCard,
@@ -80,6 +81,10 @@ export function CreateInstancePage() {
   const group = groups.find((g) => g.id === groupId);
   const tier = options.find((x) => x.option.id === tierId)?.option;
   const image = images.data?.find((i) => i.id === imageId);
+  // Distributions in the order of the list (the default image's first); each has up to two images: with the default packages, or the operating system only
+  const distributions = useMemo(() => [...new Set((images.data ?? []).map((i) => i.osName ?? ''))], [images.data]);
+  const imageOf = (os: string, packages: boolean) => (images.data ?? []).find((i) => (i.osName ?? '') === os && !!i.packages === packages);
+  const chooseOs = (os: string) => setImageId((imageOf(os, !!image?.packages) ?? imageOf(os, true) ?? imageOf(os, false))?.id ?? null);
   const anyAvailable = options.some((x) => available(x.option));
   const nameError = checkInstanceName(name);
   const sshUser = name ? `${me?.studentNo}-${name}` : me?.studentNo ?? '';
@@ -88,7 +93,7 @@ export function CreateInstancePage() {
   const registered = keys.data ?? [];
   const hasKey = registered.length > 0;
   // With browser tools an instance can be used without SSH, so "no key" is a choice; without them a key is needed
-  const browserTools = !!config.data?.notebooksEnabled;
+  const browserTools = !!config.data?.notebooksEnabled && image?.packages !== false;
   const keyMissing = !hasKey && !(browserTools && noKey);
 
   const chooseGroup = (g: InstanceTierCard) => {
@@ -166,14 +171,19 @@ export function CreateInstancePage() {
             </Section>
 
             <Section title={t('Software image')} intro={t('The operating system and software the instance starts with.')}>
-              <div className="choices" role="radiogroup" aria-label={t('Software image')}>
-                {(images.data ?? []).map((img) => (
-                  <button key={img.id} type="button" className="choice" role="radio" aria-checked={img.id === imageId} onClick={() => setImageId(img.id ?? null)}>
-                    <b>{img.name}</b>
-                    {img.libraries && <span className="small muted">{img.libraries}</span>}
+              <div className="choices compact" role="radiogroup" aria-label={t('Operating system')}>
+                {distributions.map((os) => (
+                  <button key={os} type="button" className="choice" role="radio" aria-checked={(image?.osName ?? '') === os} onClick={() => chooseOs(os)}>
+                    <b>{os}</b>
                   </button>
                 ))}
               </div>
+              {image && (
+                <div className="stack-sm" role="radiogroup" aria-label={t('Packages')} style={{ marginTop: 14 }}>
+                  <PackageChoice image={imageOf(image.osName ?? '', true)} selected={!!image.packages} title={t('Default packages')} fallback={t('Python, PyTorch and JupyterLab')} onSelect={setImageId} />
+                  <PackageChoice image={imageOf(image.osName ?? '', false)} selected={!image.packages} title={t('Operating system only')} fallback={t('Python and development tools. No JupyterLab.')} onSelect={setImageId} />
+                </div>
+              )}
             </Section>
 
             <Section title={t('Instance tier')} intro={t('The class of graphics card the instance runs on.')}>
@@ -237,7 +247,7 @@ export function CreateInstancePage() {
                 <dt>{t('Name')}</dt>
                 <dd className="mono">{sshUser}</dd>
                 <dt>{t('Software image')}</dt>
-                <dd>{image?.name ?? '—'}</dd>
+                <dd>{image ? imageLabel(image) : '—'}</dd>
                 <dt>{t('Instance tier')}</dt>
                 <dd>{tier ? <TierName name={tier.name} color={tier.color} /> : <span className="muted">—</span>}</dd>
                 <dt>{t('GPU')}</dt>
@@ -273,6 +283,26 @@ export function CreateInstancePage() {
       {keyDialog === 'create' && <CreateKeyDialog onClose={() => setKeyDialog(null)} />}
       {keyDialog === 'import' && <ImportKeyDialog onClose={() => setKeyDialog(null)} />}
     </>
+  );
+}
+
+/** "Ubuntu 24.04 · PyTorch 2.13 + JupyterLab", or just "Debian 12" for an image without the default packages */
+export function imageLabel(image: { name?: string; osName?: string; packages?: boolean }) {
+  if (!image.osName) return image.name ?? '—';
+  return image.packages === false ? image.osName : `${image.osName} · ${image.name ?? ''}`;
+}
+
+function PackageChoice({ image, selected, title, fallback, onSelect }: { image?: ImageSummary; selected: boolean; title: string; fallback: string; onSelect: (id: number | null) => void }) {
+  const t = useT();
+  return (
+    <label className={`check option-check${image ? '' : ' disabled'}`}>
+      <input type="radio" name="image-packages" checked={selected && !!image} disabled={!image} onChange={() => image && onSelect(image.id ?? null)} />
+      <span>
+        <b>{title}</b>
+        {!image && <span className="badge neutral" style={{ height: 20, marginLeft: 8 }}>{t('Not available')}</span>}
+        <span className="small muted" style={{ display: 'block' }}>{image?.libraries || fallback}</span>
+      </span>
+    </label>
   );
 }
 

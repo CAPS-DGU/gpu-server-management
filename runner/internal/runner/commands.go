@@ -169,7 +169,7 @@ func (r *Runner) handleCreate(c api.Command) {
 	shares := make([]spec.DeviceShare, len(cs.Devices))
 	req := ledger.Request{Session: cs.SessionID}
 	for i, d := range cs.Devices {
-		p, err := r.profileFor(d.UUID, cs.Image)
+		p, err := r.profileFor(d.UUID, cs.ProfileImage())
 		if err != nil {
 			r.reject(c.RequestID, cs.SessionID, "not_calibrated", err)
 			return

@@ -202,6 +202,9 @@ func Validate(cfg *config.Config, c *api.CreateSpec) error {
 	if !cfg.ImageAllowed(c.Image) {
 		errs = append(errs, fmt.Errorf("image %q is not an allowed digest reference", c.Image))
 	}
+	if c.CalibrationImage != "" && !config.IsDigestRef(c.CalibrationImage) {
+		errs = append(errs, fmt.Errorf("calibration image %q is not a digest reference", c.CalibrationImage))
+	}
 	if c.User.UID < cfg.Session.MinUID || c.User.GID < cfg.Session.MinUID {
 		errs = append(errs, fmt.Errorf("uid/gid %d/%d below %d", c.User.UID, c.User.GID, cfg.Session.MinUID))
 	}

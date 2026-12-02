@@ -59,7 +59,7 @@ export function InstancesPage() {
   };
   const startAgain = async (i: InstanceSummary) => {
     try {
-      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id });
+      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId: i.imageId });
       navigate(`/instances/${created.id}`);
     } catch (e) {
       toast.show(errorMessage(e), 'danger');

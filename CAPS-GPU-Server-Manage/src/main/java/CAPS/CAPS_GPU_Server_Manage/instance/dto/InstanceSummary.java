@@ -18,9 +18,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`startedAt`은 실행된 적이 없으면, `endedAt`은 끝나기 전에는 `null`이다.
 		`serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
 		`lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
+		`imageId`는 사용한 이미지다(같은 이미지로 다시 시작할 때 쓴다).
 		`stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며, 상한이 없으면(카드를 통째로 쓰는 선택지, 꺼짐, 실행 중이 아님) `null`이다.""")
 public record InstanceSummary(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
-		TierRef tier, int usableMib, BigDecimal creditPerHour, String sshCommand, Boolean serverResponding, Boolean lost,
+		TierRef tier, Long imageId, int usableMib, BigDecimal creditPerHour, String sshCommand, Boolean serverResponding, Boolean lost,
 		Instant stopsAt, Instant createdAt,
 		Instant startedAt, Instant endedAt) {
 
@@ -41,7 +42,7 @@ public record InstanceSummary(Long id, String name, String sshUsername, Instance
 	public static InstanceSummary of(Instance instance, String sshCommand, Boolean serverResponding, Boolean lost,
 			Instant stopsAt) {
 		return new InstanceSummary(instance.getId(), instance.getName(), instance.getSshUsername(), instance.getStatus(),
-				instance.getEndReason(), TierRef.from(instance.getTier()), instance.getUsableMib(),
+				instance.getEndReason(), TierRef.from(instance.getTier()), instance.getImage().getId(), instance.getUsableMib(),
 				instance.getCreditPerHour(), sshCommand, serverResponding, lost, stopsAt, instance.getCreatedAt(), instance.getStartedAt(),
 				instance.getEndedAt());
 	}

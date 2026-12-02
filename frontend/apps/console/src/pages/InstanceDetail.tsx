@@ -24,6 +24,7 @@ import {
 } from '@caps/shared';
 import { useConfig, useInstance, useStartAgain, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
+import { imageLabel } from './CreateInstance';
 
 /** "Shared GPU", "1 GPU", "2 GPUs": how the instance holds its graphics cards. */
 export function useGpuShare() {
@@ -185,7 +186,7 @@ export function InstanceDetailPage() {
                 label: t('GPU memory'),
                 value: running ? <GpuMemoryUse usage={i.gpuMemory} limitMib={i.usableMib} /> : fmt.gpuMem(i.usableMib),
               },
-              { label: t('Software image'), value: i.image?.name ?? '—' },
+              { label: t('Software image'), value: i.image ? imageLabel(i.image) : '—' },
               {
                 label: t('Home'),
                 value: (
