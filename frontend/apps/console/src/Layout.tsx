@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Bell, BookOpen, Coins, GraduationCap, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
+import { Activity, Bell, BookOpen, Coins, HardDrive, KeyRound, Server, Settings } from 'lucide-react';
 import { Brand, LanguageSwitch, NoticeBanners, Shell, UserMenu, fmt, role, useAuth, useServiceStatus, useT } from '@caps/shared';
 import { useCredits, useNotifications } from './queries';
 import { HelpButton } from './help';
@@ -14,22 +14,21 @@ export function ConsoleLayout() {
   const status = useServiceStatus();
   const location = useLocation();
 
+  // A short flat list (the console has few things): what you run, where its files live, how you log in;
+  // then what it costs and whether the service is up.
   const sections = [
     {
       items: [
+        { to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> },
         { to: '/instances', label: t('Instances'), icon: <Server size={17} aria-hidden="true" /> },
         { to: '/homes', label: t('Storage'), icon: <HardDrive size={17} aria-hidden="true" /> },
         { to: '/ssh-keys', label: t('SSH keys'), icon: <KeyRound size={17} aria-hidden="true" /> },
-        { to: '/credits', label: t('Credits'), icon: <Coins size={17} aria-hidden="true" /> },
-        { to: '/usage', label: t('Usage statement'), icon: <BarChart3 size={17} aria-hidden="true" /> },
       ],
     },
     {
-      title: t('Help'),
       items: [
-        { to: '/getting-started', label: t('Getting started'), icon: <BookOpen size={17} aria-hidden="true" /> },
+        { to: '/credits', label: t('Credits'), icon: <Coins size={17} aria-hidden="true" /> },
         { to: '/status', label: t('Service status'), icon: <Activity size={17} aria-hidden="true" /> },
-        { to: '/instructors', label: t('For instructors'), icon: <GraduationCap size={17} aria-hidden="true" /> },
       ],
     },
   ];
