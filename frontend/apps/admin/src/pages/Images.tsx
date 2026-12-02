@@ -42,7 +42,7 @@ export function ImagesPage() {
                 {rows.map((i) => (
                   <tr key={i.id}>
                     <td data-label={t('Image')}>
-                      <b>{i.osName}</b> · {i.name} {i.isDefault && <Badge tone="accent" dot={false}>{t('Default')}</Badge>}
+                      <b>{i.osName}</b>{i.name !== i.osName && <> · {i.name}</>} {i.isDefault && <Badge tone="accent" dot={false}>{t('Default')}</Badge>}
                       <div className="small muted">
                         {i.packages ? t('Default packages') : t('Operating system only')}
                         {i.calibrationImageId ? ` · ${t('calibrated as {name}', { name: rows.find((r) => r.id === i.calibrationImageId)?.name ?? `#${i.calibrationImageId}` })}` : ''}
@@ -134,7 +134,7 @@ function ImageDialog({ image, all, onClose }: { image: ImageResponse | null; all
           <select id="im-cal" className="select" value={f.calibrationImageId} onChange={set('calibrationImageId')}>
             <option value={0}>{t('Its own')}</option>
             {lenders.map((i) => (
-              <option key={i.id} value={i.id}>{i.osName} · {i.name}</option>
+              <option key={i.id} value={i.id}>{i.name === i.osName ? i.osName : `${i.osName} · ${i.name}`}</option>
             ))}
           </select>
         </Field>

@@ -35,7 +35,7 @@ export function ChangePasswordPage() {
     try {
       await api.patch('/api/v1/users/me/password', { currentPassword: form.current, newPassword: form.next, consent: me?.consentNeeded ? consent : undefined });
       await reloadMe();
-      navigate('/instances', { replace: true });
+      navigate('/', { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

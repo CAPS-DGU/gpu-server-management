@@ -18,7 +18,7 @@ import {
   useT,
   useToast,
 } from '@caps/shared';
-import { useConfig, useCredits, useInstances, useStartAgain, useStopInstance } from '../queries';
+import { useCredits, useInstances, useSshTarget, useStartAgain, useStopInstance } from '../queries';
 
 export function InstanceStatusBadge({ status }: { status: InstanceSummary['status'] }) {
   const s = instanceStatus(status);
@@ -37,14 +37,13 @@ export function InstancesPage() {
   const [page, setPage] = useState(0);
   const instances = useInstances('latest', page);
   const credits = useCredits();
-  const config = useConfig();
+  const target = useSshTarget();
   const stop = useStopInstance();
   const start = useStartAgain();
   const toast = useToast();
   const [stopping, setStopping] = useState<InstanceSummary | null>(null);
 
   const rows = instances.data?.content ?? [];
-  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
   const balance = credits.data ? (credits.data.balance ?? 0) + (credits.data.allowanceLeft ?? 0) : null;
 
   const confirmStop = async () => {
@@ -133,7 +132,7 @@ export function InstancesPage() {
                           <Link to={`/instances/${i.id}`} className="mono">{i.sshUsername}</Link>
                           {running && (
                             <div className="small muted">
-                              <CopyValue text={`ssh ${i.sshUsername}@${host}`} label={t('SSH command')} />
+                              <CopyValue text={target.command(i.sshUsername ?? '')} label={t('SSH command')} />
                             </div>
                           )}
                         </td>

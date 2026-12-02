@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BookOpen, ExternalLink, KeyRound, LineChart } from 'lucide-react';
-import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, downloadedKeys, useT } from '@caps/shared';
-import { useConfig, useInstance, useSshKeys } from '../queries';
+import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, useT } from '@caps/shared';
+import { useInstance, useSshKeys, useSshTarget } from '../queries';
 import { InstanceStatusBadge } from './Instances';
 import { useOpenNotebook } from './InstanceDetail';
 import { CreateKeyDialog, ImportKeyDialog } from '../keys';
@@ -16,7 +16,7 @@ export function ConnectPage() {
   const t = useT();
   const { id } = useParams();
   const instance = useInstance(Number(id));
-  const config = useConfig();
+  const target = useSshTarget();
   const keys = useSshKeys();
   const notebook = useOpenNotebook(Number(id));
   const [tab, setTab] = useState<Tab>('ssh');
@@ -37,19 +37,19 @@ export function ConnectPage() {
       </>
     );
 
-  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
+  const host = target.host;
   const user = i.sshUsername ?? '';
-  const registered = keys.data ?? [];
+  const registered = target.registered;
   // A key made in this browser was saved as a file: name it in the commands
-  const mine = downloadedKeys().find((k) => registered.some((r) => r.name === k.name));
-  const ssh = mine ? `ssh -i "${mine.file}" ${user}@${host}` : `ssh ${user}@${host}`;
+  const mine = target.keyFile ? { file: target.keyFile } : undefined;
+  const ssh = target.command(user);
   const alias = `dgu-gpu${i.name ? `-${i.name}` : ''}`;
   const entry = `Host ${alias}\n  HostName ${host}\n  User ${user}${mine ? `\n  IdentityFile ~/.ssh/${mine.file}` : ''}`;
   const browserTools = !!i.connection?.jupyterUrl;
 
   return (
     <>
-      <PageHeader crumbs={crumbs} title={t('Connect to instance')} description={t('Use a web browser, or an SSH client on your computer.')} />
+      <PageHeader crumbs={crumbs} title={t('Connect to instance')} description={browserTools || i.status !== 'RUNNING' ? t('Use a web browser, or an SSH client on your computer.') : t('Use an SSH client or VS Code on your computer.')} />
       <div className="stack">
         <Card>
           <Summary
@@ -176,7 +176,11 @@ export function ConnectPage() {
                       </div>
                     </>
                   ) : (
-                    <p className="muted">{t('This instance has no tools for the web browser.')}</p>
+                    <p className="muted">
+                      {i.image?.packages === false
+                        ? t('This instance’s software image has no JupyterLab. To work in a web browser, start an instance with the default packages.')
+                        : t('This instance has no tools for the web browser.')}
+                    </p>
                   )}
                 </Card>
               </div>
