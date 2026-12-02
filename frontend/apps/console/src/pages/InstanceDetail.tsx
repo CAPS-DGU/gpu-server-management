@@ -197,7 +197,7 @@ export function InstanceDetailPage() {
               },
               { label: t('Datasets'), value: <><span className="mono">/datasets</span> <span className="muted">({t('read-only')})</span></> },
               { label: t('Started'), value: fmt.dateTime(i.startedAt) },
-              ...(i.endedAt ? [{ label: t('Stopped'), value: fmt.dateTime(i.endedAt) }] : []),
+              ...(i.endedAt ? [{ label: t('Stopped at'), value: fmt.dateTime(i.endedAt) }] : []),
               { label: t('Run time'), value: <span className="num">{i.startedAt ? fmt.duration(i.startedAt, i.endedAt) : '—'}</span> },
               ...(running && i.stopsAt ? [{ label: t('Automatic stop'), value: fmt.dateTime(i.stopsAt) }] : []),
               { label: t('Price'), value: fmt.creditsPerHour(i.creditPerHour) },
