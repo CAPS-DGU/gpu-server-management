@@ -1023,6 +1023,7 @@ registerLocale('ko', {
   "The server leaves service and reports its measurements again. It must have no running instances. Afterwards, put it in service again.": "서버가 운영에서 빠지고 측정값을 다시 보고합니다. 실행 중인 인스턴스가 없어야 합니다. 보정이 끝나면 운영을 다시 시작하세요.",
   "The server stopped reporting": "서버 응답 없음",
   "The service cannot be reached": "서비스에 접속할 수 없습니다",
+  "The software image this instance used is no longer offered. Choose another one.": "이 인스턴스에서 쓰던 소프트웨어 이미지는 더 이상 제공되지 않습니다. 다른 이미지를 선택하세요.",
   "The state of the GPU servers, instances and requests.": "GPU 서버, 인스턴스, 가입 신청 현황입니다.",
   "The user gets exactly this much; the card’s overhead is added on top.": "사용자는 정확히 이만큼을 받습니다. 카드의 추가분은 따로 더해집니다.",
   "The user’s programs end now. Their home is kept.": "사용자가 실행 중인 프로그램이 지금 바로 끝납니다. 홈은 그대로 보관됩니다.",

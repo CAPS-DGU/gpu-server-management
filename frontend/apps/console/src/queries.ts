@@ -83,6 +83,15 @@ export function useSshTarget() {
   };
 }
 
+/**
+ * Whether a software image can still be chosen. An administrator may stop offering an image; a stopped instance
+ * that used it cannot start again as it was. (While the list is loading the answer is yes: the server decides.)
+ */
+export function useImageOffered() {
+  const images = useImages();
+  return (id?: number | null) => !images.data || id == null || images.data.some((i) => i.id === id);
+}
+
 export function useHomes() {
   return useQuery({ queryKey: ['homes'], queryFn: () => api.get<Home[]>('/api/v1/users/me/homes'), refetchInterval: 20000 });
 }

@@ -22,7 +22,7 @@ import {
   useT,
   useToast,
 } from '@caps/shared';
-import { useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
+import { useImageOffered, useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
 import { imageLabel } from './CreateInstance';
 
@@ -67,6 +67,7 @@ export function InstanceDetailPage() {
   const target = useSshTarget();
   const stop = useStopInstance();
   const start = useStartAgain();
+  const offered = useImageOffered();
   const toast = useToast();
   const gpuShare = useGpuShare();
   const notebook = useOpenNotebook(Number(id));
@@ -98,6 +99,7 @@ export function InstanceDetailPage() {
     }
   };
   const doStart = async () => {
+    if (!offered(i.image?.id)) return navigate(`${createLink}&image=gone`);
     try {
       const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId: i.image?.id });
       navigate(`/instances/${created.id}`);

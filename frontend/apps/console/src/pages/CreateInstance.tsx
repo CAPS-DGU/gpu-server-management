@@ -181,6 +181,11 @@ export function CreateInstancePage() {
             </Section>
 
             <Section title={t('Software image')} intro={t('The operating system and software the instance starts with.')}>
+              {params.get('image') === 'gone' && (
+                <div style={{ marginBottom: 12 }}>
+                  <Alert tone="warn">{t('The software image this instance used is no longer offered. Choose another one.')}</Alert>
+                </div>
+              )}
               <div className="choices compact tiles" role="radiogroup" aria-label={t('Operating system')}>
                 {distributions.map((os) => (
                   <button key={os} type="button" className="choice" role="radio" aria-checked={!!image && osOf(image) === os} onClick={() => chooseOs(os)}>
