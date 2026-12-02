@@ -153,6 +153,61 @@ export function CopyBox({ text, label, multiline }: { text: string; label?: stri
   );
 }
 
+/** A value with a small copy button beside it (addresses, user names, commands shown inline). */
+export function CopyValue({ text, label, mono = true }: { text: string; label?: string; mono?: boolean }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+  return (
+    <span className="copy-value">
+      <span className={mono ? 'mono' : undefined}>{text}</span>
+      <button type="button" className="btn btn-ghost btn-icon btn-xs" onClick={copy} aria-label={label ? t('Copy {what}', { what: label }) : t('Copy')} title={copied ? t('Copied') : t('Copy')}>
+        {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+      </button>
+    </span>
+  );
+}
+
+/** Label and value pairs laid out in columns that fold as the box narrows (a resource's summary). */
+export function Summary({ items }: { items: { label: ReactNode; value: ReactNode; wide?: boolean }[] }) {
+  return (
+    <dl className="summary">
+      {items.map((it, i) => (
+        <div key={i} className={it.wide ? 'wide' : undefined}>
+          <dt>{it.label}</dt>
+          <dd>{it.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Tabs inside a page. The panel of the chosen tab is rendered by the caller. */
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (id: T) => void; label?: string }) {
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {tabs.map((tab) => (
+        <button key={tab.id} type="button" role="tab" id={`tab-${tab.id}`} aria-selected={value === tab.id} aria-controls={`panel-${tab.id}`} onClick={() => onChange(tab.id)}>
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Bar meter. Without a tone it turns amber/red near full; tone "accent" keeps it neutral (no warning meaning). */
 export function Meter({ value, max, tone, label }: { value: number; max: number; tone?: 'ok' | 'warn' | 'danger' | 'accent'; label?: string }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;

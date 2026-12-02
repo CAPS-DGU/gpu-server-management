@@ -37,7 +37,7 @@ function useTopic(): Topic {
       ),
     };
   }
-  if (/^\/instances\/\d+$/.test(pathname)) {
+  if (/^\/instances\/\d+(\/connect)?$/.test(pathname)) {
     return {
       title: t('Using your instance'),
       body: (
@@ -178,6 +178,11 @@ function HelpContent() {
   );
 }
 
+/** Opens the help panel from anywhere on a page (e.g. a "Trouble connecting?" link). */
+export function openHelp() {
+  window.dispatchEvent(new Event('caps:help'));
+}
+
 /** The "?" button for the top bar; the ? key opens the same panel (not while typing). */
 export function HelpButton() {
   const t = useT();
@@ -194,8 +199,13 @@ export function HelpButton() {
         setOpen(true);
       }
     };
+    const onOpen = () => setOpen(true);
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('caps:help', onOpen);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('caps:help', onOpen);
+    };
   }, []);
   return (
     <>

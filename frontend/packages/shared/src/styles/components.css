@@ -228,6 +228,26 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .kv { grid-template-columns: 1fr; gap: 2px; } .kv dd { margin-bottom: 8px; } }
 
+/* ── Summary: label/value pairs in columns that fold with the box ── */
+.summary { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px 24px; }
+.summary > div { min-width: 0; }
+.summary > div.wide { grid-column: 1 / -1; }
+.summary dt { color: var(--text-muted); font-size: 12.5px; margin-bottom: 2px; }
+.summary dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.copy-value { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; }
+.copy-value > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-xs { height: 22px; width: 22px; padding: 0; flex: none; }
+/* Numbered steps: a line of text, then the command to copy */
+.steps-plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 12px; }
+.steps-plain > li > .codebox { margin-top: 6px; }
+/* Options one under another: a title, a line of text, and the action at the right */
+.option-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; flex-wrap: wrap; }
+.option-row + .option-row { border-top: 1px solid var(--border); }
+.option-row .title { font-weight: 600; }
+
+/* A line of small figures above a list (balance, rate) */
+.inline-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13.5px; }
+
 /* ── Code / copy ── */
 .codebox { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .codebox pre, .codebox code { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
