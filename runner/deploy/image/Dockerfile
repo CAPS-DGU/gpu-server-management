@@ -18,9 +18,13 @@ RUN apt-get update \
 
 # JupyterLab을 처음 열 때마다 나오는 "Jupyter 공식 소식을 받을까요?" 알림을 끈다(모든 사용자에게 같은 기본값).
 # 영어 질문과 개인정보 처리방침 링크가 처음 쓰는 학생을 멈춰 세웠고, 인스턴스는 바깥 소식을 받을 필요가 없다.
-RUN mkdir -p "$(python -c 'import sys; print(sys.prefix)')/share/jupyter/lab/settings" \
- && printf '%s\n' '{"@jupyterlab/apputils-extension:notification": {"fetchNews": "false", "checkForUpdates": false}}' \
-    > "$(python -c 'import sys; print(sys.prefix)')/share/jupyter/lab/settings/overrides.json"
+# 설정은 JupyterLab의 파일이 실제로 설치된 디렉터리에 둔다(pip는 /usr/local/share/jupyter/lab에 설치한다).
+# sys.prefix(/usr) 아래에 /usr/share/jupyter/lab을 만들면 JupyterLab이 그 디렉터리를 애플리케이션 디렉터리로 선택하고,
+# 설정만 들어 있으므로 "JupyterLab application assets not found" 오류를 표시한다.
+RUN set -eux; d="$(jupyter lab path | sed -n 's/^Application directory: *//p')"; test -f "$d/static/index.html"; \
+    mkdir -p "$d/settings"; \
+    printf '%s\n' '{"@jupyterlab/apputils-extension:notification": {"fetchNews": "false", "checkForUpdates": false}}' \
+    > "$d/settings/overrides.json"
 
 COPY tfx-entry.sh /usr/local/bin/tfx-entry
 # 저장소에서 실행 권한이 빠져도 진입점이 실행되게 한다
