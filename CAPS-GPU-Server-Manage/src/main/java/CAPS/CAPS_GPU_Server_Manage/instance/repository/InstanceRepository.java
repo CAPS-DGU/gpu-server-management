@@ -29,6 +29,10 @@ public interface InstanceRepository extends JpaRepository<Instance, Long>, Insta
 
 	List<Instance> findByUserIdAndStatusIn(Long userId, Collection<InstanceStatus> statuses);
 
+	/** 과금 중인(실행을 시작했고 아직 끝나지 않은, 요율이 0보다 큰) 인스턴스가 있는 사용자의 id */
+	@Query("select distinct i.user.id from Instance i where i.startedAt is not null and i.endedAt is null and i.creditPerHour > 0")
+	List<Long> findUserIdsCharging();
+
 	/** 장비에 배치된 활성 인스턴스 */
 	default List<Instance> findActiveOnNode(Long nodeId) {
 		return findOnNodeWithStatus(nodeId, InstanceStatus.ACTIVE);

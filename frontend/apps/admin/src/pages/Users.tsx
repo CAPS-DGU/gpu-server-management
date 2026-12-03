@@ -205,7 +205,7 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
               help={
                 creditRule.data
                   ? t('Granted right after approval; the user sees it as “Starting credits” in their history. Without credits the user cannot start an instance.')
-                  : t('Granted right after approval; the user sees it as “Starting credits” in their history. Without credits the balance goes below zero as they use instances.')
+                  : t('Granted right after approval; the user sees it as “Starting credits” in their history.')
               }
             >
               <input id="u-start" type="number" min={0} step={1} inputMode="decimal" className="input" placeholder="0" value={start} onChange={(e) => setStart(e.target.value)} />

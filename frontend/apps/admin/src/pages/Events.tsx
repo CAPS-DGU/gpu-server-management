@@ -4,7 +4,7 @@ import { Activity } from 'lucide-react';
 import { Badge, EmptyState, ErrorAlert, Loading, PageHeader, Pagination, endReasonAdmin, eventType, fmt, translate, type AdminEvent, type EventType, useT } from '@caps/shared';
 import { useEvents, useNodes } from '../queries';
 
-const TYPES: EventType[] = ['INSTANCE_START_FAILED', 'INSTANCE_TERMINATED', 'INSTANCE_LOST', 'INSTANCE_REJECTED', 'INSTANCE_FORCE_STOPPED', 'NODE_OFFLINE', 'NODE_ONLINE', 'NODE_CONNECTED', 'NODE_CALIBRATED', 'NODE_CALIBRATION_FAILED', 'CREDIT_LOW', 'USER_SIGNUP_REQUESTED', 'SIGNIN_PAUSED'];
+const TYPES: EventType[] = ['INSTANCE_START_FAILED', 'INSTANCE_TERMINATED', 'INSTANCE_LOST', 'INSTANCE_REJECTED', 'INSTANCE_FORCE_STOPPED', 'NODE_OFFLINE', 'NODE_ONLINE', 'NODE_CONNECTED', 'NODE_CALIBRATED', 'NODE_CALIBRATION_FAILED', 'CREDIT_LOW', 'CREDIT_STOPPED', 'USER_SIGNUP_REQUESTED', 'SIGNIN_PAUSED'];
 
 /** The event's stored details. The API sends a JSON object (its schema says string), so accept both. */
 function payloadOf(e: AdminEvent): any {

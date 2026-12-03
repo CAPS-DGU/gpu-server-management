@@ -334,7 +334,8 @@ class EventIntegrationTest extends IntegrationTestSupport {
 
 	/** later만큼 시간이 지난 것처럼 실행하는 크레딧 점검 */
 	private CreditLowJob creditLowJobAfter(Duration later) {
-		return new CreditLowJob(eventRepository, eventService, Clock.offset(Clock.systemUTC(), later), outageService, creditService);
+		return new CreditLowJob(eventRepository, eventService, Clock.offset(Clock.systemUTC(), later), outageService, creditService,
+				properties);
 	}
 
 	/**

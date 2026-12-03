@@ -76,9 +76,12 @@ public final class CreditMath {
 				.reduce(ZERO, BigDecimal::add);
 	}
 
-	/** 추정 잔액: 정산된 잔액 − 과금 중인 인스턴스의 사용분 합 */
+	/**
+	 * 추정 잔액: 정산된 잔액 − 과금 중인 인스턴스의 사용분 합. 0 아래로 내려가지 않는다.
+	 * 정산도 남은 잔액까지만 차감하므로(CreditService.settle), 사용분이 잔액을 넘으면 추정 잔액은 0이다
+	 */
 	public static BigDecimal estimatedBalance(BigDecimal settledBalance, BigDecimal accrued) {
-		return settledBalance.subtract(accrued).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+		return settledBalance.subtract(accrued).max(ZERO).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
 	}
 
 	/** 감소 속도: 과금 중인 인스턴스의 시간당 요율 합. 과금 중인 것이 없으면 0이다 */

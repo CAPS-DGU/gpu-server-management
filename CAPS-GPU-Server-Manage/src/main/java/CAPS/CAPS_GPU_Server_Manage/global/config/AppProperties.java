@@ -178,7 +178,8 @@ public record AppProperties(@NotNull @Valid Jwt jwt, @NotNull @Valid Signup sign
 
 	/**
 	 * 크레딧. enforce를 켜면 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 사용분을 뺀 값)이 0 이하인 사용자는
-	 * 새 인스턴스를 만들 수 없다. 끄면 사용분을 기록만 하므로 잔액이 0 아래로 내려갈 수 있다.
+	 * 새 인스턴스를 만들 수 없고, 실행 중에 크레딧을 다 쓰면 플랫폼이 그 사용자의 인스턴스를 중지한다. 끄면 둘 다 하지 않는다.
+	 * 어느 쪽이든 잔액은 0 아래로 내려가지 않는다(정산은 남은 잔액까지만 차감한다).
 	 */
 	public record Credit(boolean enforce) {
 	}

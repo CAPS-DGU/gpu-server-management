@@ -133,7 +133,7 @@ function GrantDialog({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="grid-2">
-          <Field label={t('Type')} htmlFor="gr-type" help={type === 'ADJUST' ? t('An adjustment may be negative, to correct a mistake.') : undefined}>
+          <Field label={t('Type')} htmlFor="gr-type" help={type === 'ADJUST' ? t('An adjustment may be negative, to correct a mistake. It cannot take a balance below zero.') : undefined}>
             <select id="gr-type" className="select" value={type} onChange={(e) => setType(e.target.value as 'GRANT' | 'ADJUST')}>
               <option value="GRANT">{t('Grant')}</option>
               <option value="ADJUST">{t('Adjustment')}</option>
