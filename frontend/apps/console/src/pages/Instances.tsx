@@ -134,7 +134,7 @@ export function InstancesPage() {
                         <td className="primary-cell" data-label={t('Name')}>
                           <Link to={`/instances/${i.id}`} className="mono">{i.sshUsername}</Link>
                           {running && (
-                            <div className="small muted">
+                            <div className="small muted cell-clip">
                               <CopyValue text={target.command(i.sshUsername ?? '')} label={t('SSH command')} />
                             </div>
                           )}
@@ -142,10 +142,10 @@ export function InstancesPage() {
                         <td data-label={t('Status')}>
                           <InstanceStatusBadge status={i.status} />
                           {running && i.stopsAt && i.serverResponding !== false && (
-                            <div className="small muted nowrap" style={{ marginTop: 4 }}>{t('Stops at {time}', { time: fmt.dateTime(i.stopsAt) })}</div>
+                            <div className="small muted" style={{ marginTop: 4 }}>{t('Stops at {time}', { time: fmt.timeOrDateTime(i.stopsAt) })}</div>
                           )}
                           {i.serverResponding === false && (
-                            <div className="small nowrap" style={{ color: i.lost ? 'var(--danger)' : 'var(--warn)', marginTop: 4 }}>
+                            <div className="small" style={{ color: i.lost ? 'var(--danger)' : 'var(--warn)', marginTop: 4 }}>
                               {i.lost ? t('Lost contact · not charged') : t('Server not responding · not charged')}
                             </div>
                           )}
