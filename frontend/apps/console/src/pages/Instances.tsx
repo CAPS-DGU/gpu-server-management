@@ -11,6 +11,7 @@ import {
   PageHeader,
   Pagination,
   TierName,
+  creditsLeft,
   errorMessage,
   fmt,
   instanceStatus,
@@ -18,6 +19,7 @@ import {
   useT,
   useToast,
 } from '@caps/shared';
+import { NoCreditsNotice } from '../credits';
 import { useCredits, useImageOffered, useInstances, useSshTarget, useStartAgain, useStopInstance } from '../queries';
 
 export function InstanceStatusBadge({ status }: { status: InstanceSummary['status'] }) {
@@ -45,7 +47,7 @@ export function InstancesPage() {
   const [stopping, setStopping] = useState<InstanceSummary | null>(null);
 
   const rows = instances.data?.content ?? [];
-  const balance = credits.data ? (credits.data.balance ?? 0) + (credits.data.allowanceLeft ?? 0) : null;
+  const balance = creditsLeft(credits.data);
 
   const confirmStop = async () => {
     if (!stopping) return;
@@ -81,6 +83,7 @@ export function InstancesPage() {
       />
 
       <div className="stack">
+        <NoCreditsNotice />
         <div className="inline-stats">
           <span>
             <span className="muted">{t('Credit balance')}</span> <b className="num">{balance === null ? '—' : fmt.credits(balance)}</b>

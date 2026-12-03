@@ -8,6 +8,7 @@ export * from './keys';
 export * from './sshkeygen';
 export * from './i18n';
 export * as fmt from './format';
+export * from './credits';
 export * from './labels';
 export * from './ui/core';
 export * from './ui/shell';

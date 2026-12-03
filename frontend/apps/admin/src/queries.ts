@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
   type AdminCreditTransaction,
+  type CreditSummary,
   type AdminEvent,
   type AdminInstance,
   type AdminTier,
@@ -28,6 +29,11 @@ export const useTiers = () => useQuery({ queryKey: ['tiers'], queryFn: () => api
 export const useImages = () => useQuery({ queryKey: ['images'], queryFn: () => api.get<ImageResponse[]>('/api/v1/admin/images') });
 
 export const useLabs = () => useQuery({ queryKey: ['labs'], queryFn: () => api.get<Lab[]>('/api/v1/admin/labs') });
+
+// Whether the credit rule is on (an account with no credits left cannot start an instance). The setting is the same
+// for every account, so the administrator's own credit summary tells it.
+export const useCreditRule = () =>
+  useQuery({ queryKey: ['credit-rule'], queryFn: () => api.get<CreditSummary>('/api/v1/users/me/credits'), staleTime: 300000, select: (c) => !!c.enforced });
 
 export const useHomes = () => useQuery({ queryKey: ['homes'], queryFn: () => api.get<Home[]>('/api/v1/admin/homes'), refetchInterval: 20000 });
 

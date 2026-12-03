@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Users as UsersIcon } from 'lucide-react';
 import { Alert, Badge, CopyBox, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, api, fmt, role, userStatus, type AdminUser, type Role, type UserStatus, useT } from '@caps/shared';
 import { useAction } from '../action';
-import { useLabs, useUsers } from '../queries';
+import { useCreditRule, useLabs, useUsers } from '../queries';
 
 export function UsersPage() {
   const t = useT();
@@ -121,6 +121,7 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
   const [reason, setReason] = useState('');
   const [temp, setTemp] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const creditRule = useCreditRule();
   const [start, setStart] = useState('');
   const startN = start.trim() === '' ? 0 : Number(start);
   const startValid = Number.isFinite(startN) && startN >= 0;
@@ -201,7 +202,11 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
               label={t('Starting credits (optional)')}
               htmlFor="u-start"
               error={startValid ? undefined : t('Enter zero or a positive number.')}
-              help={t('Granted right after approval; the user sees it as “Starting credits” in their history. Without credits the balance goes below zero as they use instances.')}
+              help={
+                creditRule.data
+                  ? t('Granted right after approval; the user sees it as “Starting credits” in their history. Without credits the user cannot start an instance.')
+                  : t('Granted right after approval; the user sees it as “Starting credits” in their history. Without credits the balance goes below zero as they use instances.')
+              }
             >
               <input id="u-start" type="number" min={0} step={1} inputMode="decimal" className="input" placeholder="0" value={start} onChange={(e) => setStart(e.target.value)} />
             </Field>

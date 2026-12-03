@@ -22,6 +22,7 @@ import {
   useT,
   useTierLabel,
 } from '@caps/shared';
+import { NoCreditsNotice } from '../credits';
 import { useConfig, useHomes, useImages, useRefreshInstances, useSshKeys, useTiers } from '../queries';
 import { CreateKeyDialog, ImportKeyDialog } from '../keys';
 import { openHelp } from '../help';
@@ -143,6 +144,8 @@ export function CreateInstancePage() {
     <>
       <form onSubmit={submit} noValidate>
         <PageHeader crumbs={<Link to="/instances">{t('Instances')}</Link>} title={t('Create instance')} />
+        {/* Said before the form is filled in; the backend refuses the request itself (409 INSUFFICIENT_CREDIT) */}
+        <NoCreditsNotice spaced />
         <div className="launch">
           <div className="stack">
             <ErrorAlert error={tiers.error} />

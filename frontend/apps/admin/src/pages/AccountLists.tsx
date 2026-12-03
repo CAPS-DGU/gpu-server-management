@@ -30,6 +30,7 @@ import {
   type Role,
 } from '@caps/shared';
 import { useAction } from '../action';
+import { useCreditRule } from '../queries';
 import { usePrivileges } from './Privileges';
 import { detectListColumns, downloadTemplate, listRows, type Columns } from '../account-file';
 import { parseDelimited, readSheetFile, type Sheet } from '../sheet-file';
@@ -138,9 +139,14 @@ function ListPanel({ op }: { op: Op }) {
   const [privilegeId, setPrivilegeId] = useState(() => params.get('privilege') ?? '');
   const privilege = (privileges.data ?? []).find((p) => String(p.id) === privilegeId);
 
+  const creditRule = useCreditRule();
   const text = {
     CREATE: {
-      intro: t('For freshmen and others who should not have to request an account. Each account is ready at once with an initial password; at the first sign-in the person chooses their own password and agrees to the personal-information notice.'),
+      intro: [
+        t('For freshmen and others who should not have to request an account. Each account is ready at once with an initial password; at the first sign-in the person chooses their own password and agrees to the personal-information notice.'),
+        // With the credit rule on, an account made from a list cannot start an instance until it has credits
+        creditRule.data ? t('New accounts have no credits. Grant a privilege or credits so that they can start instances.') : '',
+      ].filter(Boolean).join(' '),
       placeholder: t('e.g. 2027 freshmen'),
       chips: [] as string[],
       template: 'account-list-create.xlsx',
