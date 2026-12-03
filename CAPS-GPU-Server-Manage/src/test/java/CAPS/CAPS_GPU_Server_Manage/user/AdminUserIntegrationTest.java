@@ -1,6 +1,8 @@
 package CAPS.CAPS_GPU_Server_Manage.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -31,6 +33,9 @@ import com.jayway.jsonpath.JsonPath;
 
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.PasswordPolicy;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
+import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.storage.service.HomeService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
@@ -41,6 +46,9 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 	private static final String USERS = "/api/v1/admin/users";
 	private static final String ME = "/api/v1/users/me";
 	private static final String REFRESH_COOKIE = "refresh_token";
+
+	@Autowired
+	private HomeService homeService;
 
 	@Autowired
 	UserRepository userRepository;
@@ -199,7 +207,7 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("가입 신청 거절과 계정 삭제: 키와 로그인이 함께 삭제되고 같은 학번으로 다시 신청할 수 있다. 이력이 있으면 409를 반환한다")
+	@DisplayName("가입 신청 거절과 계정 삭제: 키와 로그인이 함께 삭제되고 같은 학번으로 다시 신청할 수 있다. 기록이 있는 계정도 인스턴스가 끝난 뒤에는 기록, 홈과 함께 삭제된다")
 	void deleteUsers() throws Exception {
 		insertUser("deladmin", "ADMIN", "ACTIVE", false);
 		insertUser("delpend01", "STUDENT", "PENDING", false);
@@ -232,25 +240,60 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
 
-		// 크레딧 내역이나 인스턴스 이력이 있으면 삭제되지 않는다
-		int creditId = userId("delcred01");
-		jdbcTemplate.update("INSERT INTO credit_transaction (user_id, type, amount, balance_after) VALUES (?, 'GRANT', 10, 10)", creditId);
-		remove(admin, creditId)
-				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.code").value("USER_IN_USE"));
-		int instanceOwnerId = userId("delinst01");
+		// 크레딧 내역, 인스턴스 기록, 알림, 홈이 있는 계정: 실행 중인 인스턴스가 있는 동안에는 삭제를 거절한다
+		int ownerId = userId("delinst01");
+		jdbcTemplate.update("UPDATE users SET credit_balance = 10 WHERE id = ?", ownerId);
+		jdbcTemplate.update("INSERT INTO credit_transaction (user_id, type, amount, balance_after, created_by) VALUES (?, 'GRANT', 10, 10, ?)",
+				ownerId, userId("deladmin"));
 		int tierId = jdbcTemplate.queryForObject(
 				"INSERT INTO tier (name, usable_mib, disk_quota_gb) VALUES ('삭제확인', 1024, 10) RETURNING id", Integer.class);
 		int imageId = jdbcTemplate.queryForObject(
 				"INSERT INTO image (name, kind, reference) VALUES ('삭제확인', 'RUNTIME', 'example/image:1') RETURNING id", Integer.class);
-		jdbcTemplate.update("INSERT INTO instance (user_id, tier_id, image_id, ssh_username, status, usable_mib, credit_per_hour, "
-				+ "disk_quota_gb, image_reference) VALUES (?, ?, ?, 'delinst01-a', 'STOPPED', 1024, 0, 10, 'example/image:1')",
-				instanceOwnerId, tierId, imageId);
-		remove(admin, instanceOwnerId)
+		int instanceId = jdbcTemplate.queryForObject("INSERT INTO instance (user_id, tier_id, image_id, ssh_username, status, usable_mib, "
+				+ "credit_per_hour, disk_quota_gb, image_reference) VALUES (?, ?, ?, 'delinst01-a', 'RUNNING', 1024, 0, 10, 'example/image:1') "
+				+ "RETURNING id", Integer.class, ownerId, tierId, imageId);
+		jdbcTemplate.update("INSERT INTO credit_transaction (user_id, type, amount, balance_after, instance_id) VALUES (?, 'USAGE', 0, 10, ?)",
+				ownerId, instanceId);
+		jdbcTemplate.update("INSERT INTO event (type, severity, instance_id, user_id, message) VALUES ('INSTANCE_TERMINATED', 'WARNING', ?, ?, '확인')",
+				instanceId, ownerId);
+		jdbcTemplate.update("INSERT INTO home_volume (ssh_username, user_id, size_gb) VALUES ('delinst01-a', ?, 10), ('delinst01-old', ?, 10)",
+				ownerId, ownerId);
+		jdbcTemplate.update("UPDATE home_volume SET deleted_at = now() WHERE ssh_username = 'delinst01-old'");
+		// 이 계정이 다른 사람에게 준 크레딧은 받은 사람의 내역에 남는다
+		int otherId = userId("delcred01");
+		jdbcTemplate.update("INSERT INTO credit_transaction (user_id, type, amount, balance_after, created_by) VALUES (?, 'GRANT', 5, 5, ?)",
+				otherId, ownerId);
+		remove(admin, ownerId)
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("USER_IN_USE"));
-		assertThat(column("status", creditId)).isEqualTo("ACTIVE");
-		assertThat(column("status", instanceOwnerId)).isEqualTo("ACTIVE");
+		assertThat(column("status", ownerId)).isEqualTo("ACTIVE");
+		assertThat(count("credit_transaction", ownerId)).isEqualTo(2);
+
+		// 인스턴스가 끝난 뒤에는 삭제된다: 인스턴스 기록, 크레딧 내역, 알림이 함께 지워지고 홈은 소유자 없이 삭제가 요청된다
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", instanceId);
+		remove(admin, ownerId).andExpect(status().isNoContent());
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, ownerId)).isZero();
+		assertThat(count("instance", ownerId) + count("credit_transaction", ownerId) + count("event", ownerId)).isZero();
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM event WHERE instance_id = ?", Integer.class, instanceId)).isZero();
+		assertThat(jdbcTemplate.queryForMap("SELECT user_id, delete_requested_at IS NOT NULL AS requested, deleted_at FROM home_volume "
+				+ "WHERE ssh_username = 'delinst01-a'"))
+				.containsEntry("user_id", null).containsEntry("requested", true).containsEntry("deleted_at", null);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM home_volume WHERE ssh_username = 'delinst01-old'", Integer.class)).isZero();
+		assertThat(jdbcTemplate.queryForMap("SELECT amount::text AS amount, created_by FROM credit_transaction WHERE user_id = ?", otherId))
+				.containsEntry("amount", "5.00").containsEntry("created_by", null);
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM event WHERE type = 'USER_DELETED' AND message = '계정 삭제: delinst01'",
+				Integer.class)).isEqualTo(1);
+
+		// 같은 학번으로 계정을 다시 만들어도, 이전 홈이 지워지기 전에는 같은 이름의 홈을 이어받지 못한다
+		insertUser("delinst01", "STUDENT", "ACTIVE", false);
+		User again = userRepository.findById((long) userId("delinst01")).orElseThrow();
+		assertThatThrownBy(() -> homeService.prepareFor(again, "delinst01-a", 10))
+				.isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.HOME_BEING_DELETED));
+		// Runner가 이미지를 지웠다고 알리면 행이 지워지고 그 이름을 다시 쓸 수 있다
+		assertThat(homeService.namesToDelete()).contains("delinst01-a");
+		homeService.markDeleted("delinst01-a");
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM home_volume WHERE ssh_username = 'delinst01-a'", Integer.class)).isZero();
+		assertThatCode(() -> homeService.prepareFor(again, "delinst01-a", 10)).doesNotThrowAnyException();
 
 		// 자기 계정은 삭제할 수 없다
 		remove(admin, userId("deladmin"))

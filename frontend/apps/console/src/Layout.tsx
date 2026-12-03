@@ -43,15 +43,11 @@ export function ConsoleLayout() {
             to="/credits"
             className="btn btn-ghost"
             title={
-              (credits.data?.monthlyAllowance ?? 0) > 0
-                ? t('Monthly credits left plus your balance')
-                : (credits.data?.balance ?? 0) < 0
-                  ? t('Credit balance (below zero)')
-                  : t('Credit balance')
+              (credits.data?.monthlyAllowance ?? 0) > 0 ? t('Monthly credits left plus your balance') : t('Credit balance')
             }
           >
             <Coins size={16} aria-hidden="true" />
-            <span className="num" style={(credits.data?.balance ?? 0) + (credits.data?.allowanceLeft ?? 0) < 0 ? { color: 'var(--warn)' } : undefined}>
+            <span className="num">
               {credits.data ? fmt.credits((credits.data.balance ?? 0) + (credits.data.allowanceLeft ?? 0)) : '—'}
             </span>
             <span className="muted hide-sm">{t('credits')}</span>

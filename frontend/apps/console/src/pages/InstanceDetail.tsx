@@ -22,7 +22,7 @@ import {
   useT,
   useToast,
 } from '@caps/shared';
-import { useImageOffered, useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
+import { useConfig, useImageOffered, useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
 import { imageLabel } from './CreateInstance';
 
@@ -68,6 +68,7 @@ export function InstanceDetailPage() {
   const stop = useStopInstance();
   const start = useStartAgain();
   const offered = useImageOffered();
+  const config = useConfig();
   const toast = useToast();
   const gpuShare = useGpuShare();
   const notebook = useOpenNotebook(Number(id));
@@ -169,6 +170,12 @@ export function InstanceDetailPage() {
         {ended && notCharged && (
           <Alert tone="warn" title={endReason(i.endReason) || t('The instance did not start')}>
             {t('Nothing was charged.')}
+          </Alert>
+        )}
+        {ended && i.endReason === 'CREDIT_EXHAUSTED' && (
+          <Alert tone="warn" title={t('Stopped because your credits ran out')}>
+            {t('Files in your home (~) are kept. To start it again, ask an administrator for credits.')}
+            {config.data?.supportContact && <div>{t('Contact: {contact}', { contact: config.data.supportContact })}</div>}
           </Alert>
         )}
         {ended && i.endReason === 'ADMIN_STOP' && i.endMessage && (

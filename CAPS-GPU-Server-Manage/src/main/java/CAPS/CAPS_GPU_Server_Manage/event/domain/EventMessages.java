@@ -50,8 +50,14 @@ public final class EventMessages {
 		return "관리자가 인스턴스를 종료했습니다. 사유: " + reason;
 	}
 
-	public static String creditLow() {
-		return "크레딧이 1시간 안에 소진됩니다.";
+	/** stops는 크레딧을 다 쓰면 플랫폼이 인스턴스를 중지하는지(크레딧 강제가 켜져 있는지)다 */
+	public static String creditLow(boolean stops) {
+		return stops ? "크레딧이 1시간 안에 소진됩니다. 모두 소진되면 실행 중인 인스턴스가 중지됩니다. 홈의 파일은 그대로 있습니다."
+				: "크레딧이 1시간 안에 소진됩니다.";
+	}
+	/** 인스턴스의 end_message에도 기록하는 문장이다(소유자에게 표시된다) */
+	public static String creditStopped() {
+		return "크레딧이 모두 소진되어 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 크레딧을 받으면 다시 시작할 수 있습니다.";
 	}
 
 	public static String nodeOffline(String nodeName, int offlineSeconds) {
@@ -80,6 +86,10 @@ public final class EventMessages {
 		return "가입 신청: %s %s".formatted(studentNo, name);
 	}
 
+	/** 계정이 없어지므로, 어느 계정이었는지를 학번으로 문장에 남겨 둔다. 이름은 남기지 않는다 */
+	public static String userDeleted(String studentNo) {
+		return "계정 삭제: %s".formatted(studentNo);
+	}
 	public static String signinPaused(String studentNo, long minutes) {
 		return "%s 계정의 비밀번호가 여러 번 틀려 로그인을 %d분 동안 멈췄습니다".formatted(studentNo, minutes);
 	}

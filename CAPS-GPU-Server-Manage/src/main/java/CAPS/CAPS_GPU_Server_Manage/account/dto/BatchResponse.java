@@ -9,16 +9,17 @@ import CAPS.CAPS_GPU_Server_Manage.account.domain.BatchOperation;
 import CAPS.CAPS_GPU_Server_Manage.account.domain.BatchOutcome;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(description = "일괄 처리 기록. `items`는 기록 하나를 조회할 때만 있다(목록에서는 `null`).")
+@Schema(description = "일괄 처리 기록. `items`는 기록 하나를 조회할 때만 있다(목록에서는 `null`). 항목의 `credits`는 그 줄에서 준 가입 크레딧이다(주지 않았으면 `null`).")
 public record BatchResponse(Long id, BatchOperation operation, String label, String fileName, int total, int applied,
 		String createdBy, Instant createdAt, Long privilegeId, List<Item> items) {
 
 	@Schema(name = "BatchItem")
-	public record Item(Integer row, String studentNo, String name, BatchOutcome outcome, Long userId) {
+	public record Item(Integer row, String studentNo, String name, BatchOutcome outcome, Long userId,
+			java.math.BigDecimal credits) {
 
 		static Item of(AccountBatchItem item) {
 			return new Item(item.getRowNo(), item.getStudentNo(), item.getName(), item.getOutcome(),
-					item.getUser() == null ? null : item.getUser().getId());
+					item.getUser() == null ? null : item.getUser().getId(), item.getCredits());
 		}
 	}
 

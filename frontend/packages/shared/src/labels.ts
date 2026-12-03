@@ -53,6 +53,8 @@ export function endReason(r: EndReason | undefined | null): string {
       return t('The GPU server restarted or went offline');
     case 'TIME_LIMIT':
       return t('Reached the run-time limit');
+    case 'CREDIT_EXHAUSTED':
+      return t('Credits ran out');
     default:
       return '';
   }
@@ -146,6 +148,10 @@ export function eventType(e: EventType | undefined): string {
       return t('Run-time limit soon');
     case 'RUN_TIME_STOPPED':
       return t('Stopped at the run-time limit');
+    case 'CREDIT_STOPPED':
+      return t('Stopped when credits ran out');
+    case 'USER_DELETED':
+      return t('Account deleted');
     default:
       return '—';
   }
@@ -169,7 +175,7 @@ const ERRORS: Record<string, string> = {
   NOT_FOUND: 'Not found. It may have been removed.',
   STUDENT_NO_DUPLICATED: 'An account with this student ID already exists.',
   USER_NOT_PENDING: 'This account is not waiting for approval.',
-  USER_IN_USE: 'This account has instances or credit history and cannot be deleted. Disable it instead.',
+  USER_IN_USE: 'This account has an active instance and cannot be deleted. Stop its instances first.',
   SSH_KEY_DUPLICATED: 'You have already added this key.',
   SSH_KEY_LIMIT_EXCEEDED: 'You can add up to 10 SSH keys.',
   LAB_NAME_DUPLICATED: 'A lab with this name already exists.',
@@ -187,6 +193,7 @@ const ERRORS: Record<string, string> = {
   INSUFFICIENT_CREDIT: 'You have no credits left. To start an instance, ask an administrator for credits.',
   INVALID_INSTANCE_STATE: 'The instance is not in a state that allows this.',
   HOME_IN_USE: 'An instance is using this home. Stop it first.',
+  HOME_BEING_DELETED: 'An earlier home with this name is still being deleted. Try again in a few minutes.',
   CAPTCHA_REQUIRED: 'Wait a moment and try again.',
   CAPTCHA_INVALID: 'The check expired. Try again.',
   TWO_FACTOR_CODE_INVALID: 'The code is not correct. Enter the current 6-digit code from your authenticator app.',

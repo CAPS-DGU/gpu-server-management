@@ -174,6 +174,18 @@ public class InstanceService {
 		return transit(instance, transition).applied();
 	}
 
+	/**
+	 * 삭제하는 계정의 인스턴스 기록을 모두 지운다. 활성 인스턴스가 하나라도 있으면 아무것도 지우지 않고 409 USER_IN_USE다:
+	 * 컨테이너가 끝나고 사용분을 정산한 뒤에만 지울 수 있다. 이 계정의 원장과 이벤트를 지운 뒤에 호출한다. 지운 수를 반환한다.
+	 */
+	@Transactional
+	public int deleteRecordsOf(Long userId) {
+		if (!instanceRepository.findByUserIdAndStatusIn(userId, InstanceStatus.ACTIVE).isEmpty()) {
+			throw new ApiException(ErrorCode.USER_IN_USE);
+		}
+		return instanceRepository.deleteByUserId(userId);
+	}
+
 	// ── 내부 ──
 
 	/** 잠가 둔 인스턴스에 전이를 적용한다. 상태를 바꾸는 코드는 여기 하나뿐이다. */

@@ -271,6 +271,7 @@ export function ConfirmDialog({
   confirmLabel,
   danger,
   busy,
+  confirmDisabled,
   onConfirm,
   onClose,
 }: {
@@ -279,6 +280,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   danger?: boolean;
   busy?: boolean;
+  /** Keeps the confirm button off until the dialog's own condition is met (e.g. a typed name) */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -292,7 +295,7 @@ export function ConfirmDialog({
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             {t('Cancel')}
           </button>
-          <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy}>
+          <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={busy || confirmDisabled}>
             {busy && <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" />}
             {confirmLabel}
           </button>

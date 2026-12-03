@@ -1,5 +1,6 @@
 package CAPS.CAPS_GPU_Server_Manage.account.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,6 +26,7 @@ import CAPS.CAPS_GPU_Server_Manage.account.dto.BatchPreview;
 import CAPS.CAPS_GPU_Server_Manage.account.dto.BatchRequest;
 import CAPS.CAPS_GPU_Server_Manage.account.dto.BatchResponse;
 import CAPS.CAPS_GPU_Server_Manage.account.repository.AccountBatchRepository;
+import CAPS.CAPS_GPU_Server_Manage.credit.service.CreditService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.request.TextRules;
@@ -43,6 +45,7 @@ import lombok.extern.slf4j.Slf4j;
  * 명단 일괄 처리: 학과의 엑셀 명단으로 계정을 만들고(신입생), 휴면으로 바꾸고(졸업, 휴학 등), 다시 활성화한다(복학 등).
  * 상황은 기능이 아니라 이름(label)이다. 미리 보기는 아무것도 바꾸지 않고, 적용은 같은 판정을 다시 해서 한 트랜잭션으로 처리하며 기록을 남긴다.
  * 이름이 있는 줄은 계정의 이름과도 맞아야 한다(공백과 대소문자 무시). 관리자 계정은 일괄 처리로 바꾸지 않는다.
+ * 계정 만들기에서는 줄마다 가입 크레딧을 줄 수 있다(파일의 열, 선택). 크레딧을 줄지와 얼마를 줄지도 다른 값처럼 파일에서 정한다(정상원 결정, 2026-12-03).
  */
 @Slf4j
 @Service
@@ -55,16 +58,22 @@ public class AccountBatchService {
 	private static final Pattern NAME = Pattern.compile(TextRules.PERSON_NAME);
 	private static final Pattern NOT_BLANK = Pattern.compile(TextRules.NOT_BLANK);
 	private static final Pattern PASSWORD = Pattern.compile(PasswordPolicy.REGEX);
+	/** 가입 크레딧: 소수 둘째 자리까지의 0 이상인 숫자 */
+	private static final Pattern CREDITS = Pattern.compile("^\\d{1,7}(\\.\\d{1,2})?$");
+	/** 한 계정에 줄 수 있는 가입 크레딧의 상한. 관리자의 크레딧 부여(GrantRequest)와 같다 */
+	private static final BigDecimal MAX_CREDITS = new BigDecimal("1000000");
 
 	private final UserRepository userRepository;
 	private final AccountBatchRepository batchRepository;
 	private final AccountStatusService accountStatusService;
 	private final PrivilegeService privilegeService;
+	private final CreditService creditService;
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
 
-	/** 판정한 한 줄. user는 이미 있는 계정(없으면 null) */
-	record Evaluated(BatchRequest.Row source, String studentNo, String name, BatchOutcome outcome, User user) {
+	/** 판정한 한 줄. user는 이미 있는 계정(없으면 null), credits는 계정을 만들 때 줄 가입 크레딧(주지 않으면 null) */
+	record Evaluated(BatchRequest.Row source, String studentNo, String name, BatchOutcome outcome, User user,
+			BigDecimal credits) {
 	}
 
 	@Transactional(readOnly = true)
@@ -73,7 +82,8 @@ public class AccountBatchService {
 		Map<BatchOutcome, Integer> counts = new EnumMap<>(BatchOutcome.class);
 		rows.forEach(e -> counts.merge(e.outcome(), 1, Integer::sum));
 		return new BatchPreview(rows.stream().map(e -> new BatchPreview.PreviewRow(e.source().row(), e.studentNo(), e.name(),
-				e.outcome(), e.user() == null ? null : e.user().getName(), e.user() == null ? null : e.user().getStatus())).toList(),
+				e.outcome(), e.user() == null ? null : e.user().getName(), e.user() == null ? null : e.user().getStatus(),
+				e.credits())).toList(),
 				counts, (int) rows.stream().filter(e -> e.outcome().applies()).count());
 	}
 
@@ -97,6 +107,9 @@ public class AccountBatchService {
 					String hash = sharedHash != null ? sharedHash : passwordEncoder.encode(e.source().password());
 					user = userRepository.save(User.created(e.studentNo(), e.name(), hash, roleOf(request), now.plus(INITIAL_PASSWORD_VALID)));
 					user.recordApproval(admin, truncate("명단: " + label, 100), now);
+					if (e.credits() != null) {
+						creditService.grantStarting(user, e.credits(), admin);
+					}
 				}
 				case MADE_DORMANT -> accountStatusService.makeDormant(user, label);
 				case ACTIVATED -> accountStatusService.activate(user);
@@ -104,7 +117,7 @@ public class AccountBatchService {
 				default -> {
 				}
 			}
-			batch.add(e.source().row(), e.studentNo(), e.name(), e.outcome(), user);
+			batch.add(e.source().row(), e.studentNo(), e.name(), e.outcome(), user, e.credits());
 		}
 		batchRepository.save(batch);
 		log.info("명단 일괄 처리 batchId={} operation={} total={} applied={} adminId={}", batch.getId(), batch.getOperation(),
@@ -168,7 +181,17 @@ public class AccountBatchService {
 					case PRIVILEGE -> privilege(name, user, members);
 				};
 			}
-			out.add(new Evaluated(row, id.length() > 20 ? id.substring(0, 20) : id, name, outcome, user));
+			// 가입 크레딧은 계정을 만드는 줄에서만 준다. 읽을 수 없는 값이면 그 줄은 만들지 않는다
+			BigDecimal credits = null;
+			if (outcome == BatchOutcome.CREATED) {
+				credits = parseCredits(row.credits());
+				if (credits == null) {
+					outcome = BatchOutcome.INVALID_CREDITS;
+				} else if (credits.signum() == 0) {
+					credits = null;
+				}
+			}
+			out.add(new Evaluated(row, id.length() > 20 ? id.substring(0, 20) : id, name, outcome, user, credits));
 		}
 		return out;
 	}
@@ -237,6 +260,22 @@ public class AccountBatchService {
 			return BatchOutcome.NAME_MISMATCH;
 		}
 		return null;
+	}
+
+	/**
+	 * 파일의 칸에 적힌 가입 크레딧. 비어 있으면 0이고, 0 이상 1,000,000 이하의 숫자(소수 둘째 자리까지)가 아니면 null이다.
+	 * 엑셀이 넣는 천 단위 쉼표는 읽는다.
+	 */
+	static BigDecimal parseCredits(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return BigDecimal.ZERO;
+		}
+		String text = raw.strip().replace(",", "");
+		if (!CREDITS.matcher(text).matches()) {
+			return null;
+		}
+		BigDecimal value = new BigDecimal(text).setScale(2);
+		return value.compareTo(MAX_CREDITS) > 0 ? null : value;
 	}
 
 	private static Role roleOf(BatchRequest request) {

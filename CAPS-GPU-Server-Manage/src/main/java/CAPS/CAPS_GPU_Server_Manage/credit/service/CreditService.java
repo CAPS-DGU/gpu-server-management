@@ -37,12 +37,20 @@ import lombok.extern.slf4j.Slf4j;
  * 크레딧: 내 잔액과 내역, 관리자의 부여와 조정, 관리자의 내역 조회, 인스턴스가 끝날 때의 사용분 정산, 생성 전의 잔액 확인.
  * 잔액(users.credit_balance)을 바꿀 때는 사용자의 행을 잠그고, 같은 트랜잭션에서 원장(credit_transaction)에 항목을 기록한다.
  * 그래서 한 사용자의 원장을 모두 더하면 항상 정산된 잔액과 같다. 실행 중에는 원장을 건드리지 않고 추정 잔액을 계산해 반환한다.
+ * 잔액은 0 아래로 내려가지 않는다(정상원 결정, 2026-12-03): 조정은 잔액보다 많이 차감할 수 없고, 정산은 남은 잔액까지만 차감한다.
+ * 크레딧 강제가 켜져 있으면 크레딧을 다 쓴 사용자의 인스턴스는 플랫폼이 중지한다(instance 도메인의 CreditStopJob).
  * 로그에는 사용자와 인스턴스의 id, 금액만 남기고 사유 내용은 남기지 않는다.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CreditService {
+
+	/**
+	 * 가입 크레딧의 사유. 관리자 콘솔이 가입을 승인하면서 주는 가입 크레딧과 같은 문자열이고,
+	 * 사용자 콘솔은 사유가 이 값인 부여를 "가입 크레딧"으로 표시한다
+	 */
+	public static final String STARTING_MEMO = "Starting credits";
 
 	/** 잔액 컬럼(NUMERIC(12,2))에 저장할 수 있는 최댓값 */
 	private static final BigDecimal MAX_BALANCE = new BigDecimal("9999999999.99");
@@ -71,7 +79,8 @@ public class CreditService {
 
 	/**
 	 * 추정: 과금 중인 인스턴스의 지금까지 사용분이 먼저 이번 달 혜택에서, 모자라면 잔액에서 나간다고 보고 계산한다.
-	 * available은 지금 더 쓸 수 있는 양(남은 혜택 + 잔액)이다. 크레딧 부족 알림(CreditLowJob)과 생성 확인이 같은 값을 쓴다.
+	 * available은 지금 더 쓸 수 있는 양(남은 혜택 + 잔액)이고 0 아래로 내려가지 않는다.
+	 * 크레딧 부족 알림(CreditLowJob), 생성 확인, 다 쓴 사용자의 인스턴스 중지(CreditStopJob)가 같은 값을 쓴다.
 	 */
 	public record Estimate(List<Charging> charging, AllowanceService.Allowance allowance, BigDecimal balance,
 			BigDecimal allowanceLeft, BigDecimal available) {
@@ -106,7 +115,6 @@ public class CreditService {
 	 * 한 명 또는 여러 명에게 부여하거나 조정한다. 대상의 행을 id 순서로 모두 잠근 뒤 한 명씩 원장에 기록하고 잔액을 바꾼다.
 	 * 한 명이라도 검증에 실패하면 아무에게도 적용하지 않는다(전부 롤백한다).
 	 * 부여는 양수만, 조정은 0이 아니어야 하고 사유가 있어야 한다. 음수 조정으로 정산된 잔액이 0 아래로 내려가면 거절한다.
-	 * 잔액이 이미 음수인 계정에 금액을 더하는 것은 거절하지 않는다.
 	 */
 	@Transactional
 	public GrantResult grant(Long adminId, GrantRequest request) {
@@ -155,10 +163,37 @@ public class CreditService {
 	}
 
 	/**
+	 * 계정을 만들면서 함께 주는 가입 크레딧(명단 일괄 처리). 원장에는 부여로 남는다.
+	 * created는 같은 트랜잭션에서 방금 저장한 계정이어서 다른 요청이 수정할 수 없으므로 잠그지 않는다. amount는 0보다 커야 한다.
+	 */
+	@Transactional
+	public void grantStarting(User created, BigDecimal amount, User admin) {
+		BigDecimal credits = amount.setScale(2);
+		if (credits.signum() <= 0) {
+			throw new IllegalArgumentException("가입 크레딧은 0보다 커야 한다");
+		}
+		BigDecimal balanceAfter = userService.addCredit(created, credits);
+		creditTransactionRepository.save(CreditTransaction.byAdmin(created, CreditType.GRANT, credits, balanceAfter,
+				STARTING_MEMO, admin));
+		log.info("가입 크레딧 부여 userId={} amount={} adminId={}", created.getId(), credits, admin.getId());
+	}
+
+	/**
+	 * 삭제하는 계정의 원장을 모두 지운다. 남은 잔액은 계정과 함께 사라진다.
+	 * 이 계정의 인스턴스 기록을 지우기 전에 호출한다(사용분 항목이 인스턴스를 참조한다). 지운 항목의 수를 반환한다.
+	 */
+	@Transactional
+	public int deleteLedgerOf(Long userId) {
+		return creditTransactionRepository.deleteByUserId(userId);
+	}
+
+	/**
 	 * 끝난 인스턴스의 사용분을 정산한다. 인스턴스가 끝나는 상태 전이(InstanceService.transit)와 같은 트랜잭션에서 호출된다.
 	 * 사용분은 요율 × (끝난 시각 − 실행을 시작한 시각)이고, 사용분(USAGE) 항목을 기록하고 잔액을 그만큼 줄인다.
 	 * 실행된 적이 없는 인스턴스(거절, 시작 실패, 실행 전의 종료)는 과금이 없어 아무것도 하지 않는다.
-	 * 크레딧 강제 여부와 관계없이 잔액이 0 아래로 내려갈 수 있다(강제는 생성할 때만 확인한다). 원장의 합과 잔액이 같아야 하므로 사용분을 깎지 않는다.
+	 * 잔액에서는 남은 잔액까지만 차감한다. 잔액을 넘은 사용분은 차감하지 않고 로그에만 남긴다(uncharged).
+	 * 크레딧을 다 쓴 시점부터 인스턴스가 실제로 멈출 때까지(점검 주기 1분과 종료에 걸리는 시간)의 사용분, 그리고 크레딧 강제가 꺼진 배포의 사용분이 여기에 해당한다.
+	 * 원장에는 실제로 차감한 양을 기록하므로 원장의 합과 잔액은 계속 같다.
 	 */
 	@Transactional
 	public void settle(Instance instance) {
@@ -174,16 +209,18 @@ public class CreditService {
 		User user = userService.lock(instance.getUser().getId());
 		// 이번 달 혜택에서 먼저 쓰고, 모자란 만큼 잔액에서 뺀다(혜택은 매달 1일에 다시 채워진다)
 		BigDecimal fromAllowance = used.min(allowanceService.of(user.getId(), clock.instant()).remaining());
-		BigDecimal fromBalance = used.subtract(fromAllowance);
+		BigDecimal overAllowance = used.subtract(fromAllowance);
+		// 잔액은 0 아래로 내려가지 않는다. 남은 잔액까지만 차감한다
+		BigDecimal fromBalance = overAllowance.min(user.getCreditBalance());
 		BigDecimal balanceAfter = userService.addCredit(user, fromBalance.negate());
 		creditTransactionRepository.save(CreditTransaction.usage(user, instance, fromBalance.negate(), balanceAfter,
 				fromAllowance.negate()));
-		log.info("크레딧 정산 instanceId={} userId={} amount={} allowance={}", instance.getId(), user.getId(), fromBalance.negate(),
-				fromAllowance.negate());
+		log.info("크레딧 정산 instanceId={} userId={} amount={} allowance={} uncharged={}", instance.getId(), user.getId(),
+				fromBalance.negate(), fromAllowance.negate(), overAllowance.subtract(fromBalance));
 	}
 
 	/**
-	 * 새 인스턴스를 만들어도 되는 잔액인지 확인한다. 크레딧 강제가 켜져 있을 때만 확인하고, 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다.
+	 * 새 인스턴스를 만들어도 되는 잔액인지 확인한다. 크레딧 강제가 켜져 있을 때만 확인하고, 남은 혜택과 추정 잔액의 합이 0이면 409 INSUFFICIENT_CREDIT 예외를 던진다.
 	 * 인스턴스 생성에서 사용자 행을 잠근 뒤에 호출한다.
 	 */
 	@Transactional(readOnly = true)

@@ -887,8 +887,11 @@ export interface paths {
         post?: never;
         /**
          * 사용자 삭제
-         * @description 가입 신청을 거절하거나 잘못 만든 계정을 삭제할 때 사용한다.
-         *     인스턴스 이력이나 크레딧 내역이 있는 계정, 크레딧을 부여하거나 조정한 적이 있는 관리자 계정은 삭제할 수 없다(`409 USER_IN_USE`). 이런 계정은 비활성화한다.
+         * @description 가입 신청을 거절하거나 필요 없는 계정을 삭제할 때 사용한다. 졸업이나 휴학처럼 잠시 떠난 사람의 계정은 삭제하지 않고 휴면으로 전환한다.
+         *     계정과 함께 인스턴스 기록, 크레딧 내역, 알림, SSH 키, 로그인이 삭제되며 복구할 수 없다. 홈은 삭제가 요청되어 Runner가 스토리지에서 지운다.
+         *     이 계정이 다른 사용자에게 지급한 크레딧은 받은 사용자의 내역에 남고, 지급한 사람만 비워진다.
+         *     실행 중이거나 종료 중인 인스턴스가 있으면 삭제할 수 없다(`409 USER_IN_USE`). 인스턴스를 먼저 종료한다.
+         *     같은 학번으로 계정을 다시 만들어도 이전 홈이 지워지기 전에는 같은 이름의 홈을 만들 수 없다(`409 HOME_BEING_DELETED`).
          *     자기 계정은 삭제할 수 없다(`403 FORBIDDEN`).
          */
         delete: operations["adminDeleteUser"];
@@ -1160,7 +1163,7 @@ export interface paths {
          *     - `imageId`를 생략하면 기본 이미지를 사용한다.
          *     - `name`을 생략하면 이름 없는 기본 인스턴스가 된다. 활성 상태인 내 인스턴스와 이름이 같으면 `409 INSTANCE_NAME_DUPLICATED`를 반환한다. 끝난 인스턴스의 이름은 다시 사용할 수 있다.
          *     - 동시에 둘 수 있는 활성 인스턴스는 기본 설정에서 수강생 1개, 그 밖의 역할 3개다.
-         *     - 잔액이 없을 때 생성을 거절하는 설정(크레딧 강제)은 기본으로 꺼져 있다. 켜져 있을 때만 `409 INSUFFICIENT_CREDIT`을 반환한다.
+         *     - 크레딧 강제(`CREDIT_ENFORCE`)가 켜져 있으면 남은 크레딧이 없을 때 `409 INSUFFICIENT_CREDIT`을 반환하고, 실행 중에 크레딧을 다 쓰면 플랫폼이 인스턴스를 중지한다(`endReason`이 `CREDIT_EXHAUSTED`). 로컬 실행의 기본값은 꺼짐, 배포의 기본값은 켜짐이다.
          *     - 크기, 요율, 디스크 할당량, 이미지는 생성 시점의 값으로 고정된다. 티어나 이미지를 나중에 수정해도 바뀌지 않는다.
          *     - 없는 티어나 선택할 수 없는 이미지를 지정하면 `400 VALIDATION_FAILED`를 반환한다.
          */
@@ -1958,7 +1961,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -1982,6 +1985,7 @@ export interface components {
             outcome?: components["schemas"]["BatchOutcome"];
             /** Format: int64 */
             userId?: number;
+            credits?: number;
         };
         /**
          * @description 명단 일괄 처리의 종류.
@@ -2007,13 +2011,14 @@ export interface components {
          *     - `INVALID_STUDENT_NO`: 학번 형식이 아님(영소문자와 숫자 4~20자)
          *     - `MISSING_NAME`, `INVALID_NAME`: 이름이 없거나 쓸 수 없는 글자가 있음
          *     - `MISSING_PASSWORD`, `WEAK_PASSWORD`: 초기 비밀번호가 없거나 규칙(영문과 숫자를 포함한 8~72자)에 맞지 않음
+         *     - `INVALID_CREDITS`: 가입 크레딧이 0 이상 1,000,000 이하의 숫자(소수 둘째 자리까지)가 아님
          *     - `DUPLICATE`: 파일 안에서 같은 학번이 앞에 이미 있음
          * @enum {string}
          */
-        BatchOutcome: "CREATED" | "MADE_DORMANT" | "ACTIVATED" | "PRIVILEGED" | "EXISTS" | "UNKNOWN" | "NAME_MISMATCH" | "ALREADY" | "NOT_DORMANT" | "NOT_ACTIVE" | "ADMIN" | "INVALID_STUDENT_NO" | "MISSING_NAME" | "INVALID_NAME" | "MISSING_PASSWORD" | "WEAK_PASSWORD" | "DUPLICATE";
+        BatchOutcome: "CREATED" | "MADE_DORMANT" | "ACTIVATED" | "PRIVILEGED" | "EXISTS" | "UNKNOWN" | "NAME_MISMATCH" | "ALREADY" | "NOT_DORMANT" | "NOT_ACTIVE" | "ADMIN" | "INVALID_STUDENT_NO" | "MISSING_NAME" | "INVALID_NAME" | "MISSING_PASSWORD" | "WEAK_PASSWORD" | "INVALID_CREDITS" | "DUPLICATE";
         /**
          * @description 미리 보기(아무것도 바꾸지 않음). 줄마다 적용하면 어떻게 되는지와, 이미 있는 계정이면 지금 이름과 상태를 보인다.
-         *     `counts`는 결과별 줄 수, `applicable`은 적용될 줄 수다.
+         *     `counts`는 결과별 줄 수, `applicable`은 적용될 줄 수다. `credits`는 그 줄의 계정을 만들 때 줄 가입 크레딧이다(주지 않으면 `null`).
          */
         BatchPreview: {
             rows?: components["schemas"]["BatchPreviewRow"][];
@@ -2031,12 +2036,15 @@ export interface components {
             outcome?: components["schemas"]["BatchOutcome"];
             currentName?: string;
             currentStatus?: components["schemas"]["UserStatus"];
+            credits?: number;
         };
         /**
          * @description 명단 일괄 처리. 화면이 엑셀이나 CSV에서 읽은 줄을 `rows`로 보낸다(파일은 보내지 않는다).
          *     `label`은 무엇 때문인지를 적는 이름이다(예: 2027 신입생, 2026 전기 졸업, 2027-1 휴학). 기록에 남는다.
          *     `CREATE`(계정 만들기)는 `role`(기본 `STUDENT`)과 초기 비밀번호가 필요하다: `sharedPassword`가 있으면 모두 같게, 없으면 줄마다 `password`.
          *     초기 비밀번호는 첫 로그인에서 바꿔야 하고 14일 안에 쓰지 않으면 관리자가 다시 정해야 한다. 비밀번호는 기록에 남지 않는다.
+         *     `CREATE`의 줄에는 `credits`(가입 크레딧, 선택)를 줄 수 있다. 파일의 칸에 적힌 그대로 보내고, 비어 있거나 0이면 크레딧 없이 만든다.
+         *     0 이상 1,000,000 이하의 숫자(소수 둘째 자리까지)가 아니면 그 줄은 `INVALID_CREDITS`로 건너뛴다. 준 크레딧은 계정의 크레딧 내역에 부여로 남는다.
          *     `PRIVILEGE`(혜택 주기)는 `privilegeId`가 필요하다(관리자의 혜택 화면에서 먼저 만든다).
          *     `row`는 파일의 줄 번호(메시지에 씀)이며 생략할 수 있다. 계정 만들기는 한 번에 1,000줄, 그 밖에는 5,000줄까지다.
          */
@@ -2050,7 +2058,7 @@ export interface components {
             privilegeId?: number;
             rows: components["schemas"]["BatchRow"][];
         };
-        /** @description 일괄 처리 기록. `items`는 기록 하나를 조회할 때만 있다(목록에서는 `null`). */
+        /** @description 일괄 처리 기록. `items`는 기록 하나를 조회할 때만 있다(목록에서는 `null`). 항목의 `credits`는 그 줄에서 준 가입 크레딧이다(주지 않았으면 `null`). */
         BatchResponse: {
             /** Format: int64 */
             id?: number;
@@ -2074,6 +2082,7 @@ export interface components {
             studentNo: string;
             name?: string;
             password?: string;
+            credits?: string;
         };
         /**
          * @description 측정한 카드 하나. `index`는 장비 안의 카드 번호, `totalMib`는 카드의 전체 메모리, `poolMib`는 인스턴스에 나눠 줄 수 있는 양이다.
@@ -2265,9 +2274,9 @@ export interface components {
             enabled?: boolean;
         };
         /**
-         * @description 내 크레딧. `balance`는 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 지금까지 사용분을 뺀 값), `settledBalance`는 정산된 잔액이다.
+         * @description 내 크레딧. `balance`는 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 지금까지 사용분을 뺀 값), `settledBalance`는 정산된 잔액이다. 둘 다 0 아래로 내려가지 않는다.
          *     `burnRatePerHour`는 과금 중인 인스턴스의 시간당 요율 합계이고, `hoursLeft`는 남은 시간이다(`burnRatePerHour`가 0이면 `null`).
-         *     `enforced`가 `true`이면 남은 혜택과 추정 잔액의 합이 0 이하일 때 인스턴스 생성을 거절한다.
+         *     `enforced`가 `true`이면 남은 혜택과 추정 잔액의 합이 0일 때 인스턴스 생성을 거절하고, 실행 중에 0이 되면 플랫폼이 인스턴스를 중지한다.
          *     `monthlyAllowance`는 이번 달 혜택(수업, 연구과제 등으로 매달 받는 크레딧, 여럿이면 가장 큰 것)이고 없으면 0이다.
          *     `allowanceLeft`는 그중 남은 양(과금 중인 사용분을 먼저 뺀 추정), `allowanceResetsOn`은 다시 채워지는 날(서울 날짜), `privileges`는 쓸 수 있는 혜택의 이름이다.
          *     사용분은 남은 혜택에서 먼저 나가고, 모자라면 잔액에서 나간다. `hoursLeft`는 둘을 합해 계산한다.
@@ -2324,9 +2333,10 @@ export interface components {
          *     - `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
          *     - `NODE_LOST`: 장비 재부팅, 전원 차단, 회수
          *     - `TIME_LIMIT`: 카드를 나눠 쓰는 사양의 실행 시간 상한에 닿아 저절로 종료됨
+         *     - `CREDIT_EXHAUSTED`: 크레딧을 다 써서 플랫폼이 중지함
          * @enum {string}
          */
-        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT";
+        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT" | "CREDIT_EXHAUSTED";
         EventInstanceRef: {
             /** Format: int64 */
             id?: number;
@@ -2357,9 +2367,11 @@ export interface components {
          *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
          *     - `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
          *     - `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
+         *     - `CREDIT_STOPPED`: 크레딧을 다 써서 인스턴스를 중지함(대상 사용자의 알림으로도 표시)
+         *     - `USER_DELETED`: 관리자가 계정을 삭제함
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED" | "USER_DELETED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -2580,6 +2592,7 @@ export interface components {
          *     `sizeGb`는 홈의 크기(디스크 할당량), `usedMib`와 `totalMib`는 인스턴스가 실행 중일 때 Runner가 잰 사용량이다(한 번도 재지 않았으면 `null`).
          *     `inUse`는 이 홈을 쓰는 활성 인스턴스가 있는지, `deleteRequestedAt`은 삭제를 요청한 시각이며 요청이 없으면 `null`이다.
          *     `expiresAt`은 보존 기간이 끝나 삭제 요청이 자동으로 되는 시각이다.
+         *     관리자 API의 `owner`는 계정이 삭제되어 지워지기를 기다리는 홈에서는 `null`이다.
          */
         HomeResponse: {
             name?: string;
@@ -7371,7 +7384,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
-            /** @description `USER_IN_USE`: 인스턴스 이력이나 크레딧 내역이 있어 삭제할 수 없습니다. 대신 계정을 비활성화해 주세요. */
+            /** @description `USER_IN_USE`: 실행 중이거나 종료 중인 인스턴스가 있어 삭제할 수 없습니다. 인스턴스를 먼저 종료해 주세요. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8097,6 +8110,7 @@ export interface operations {
              *     - `INSTANCE_LIMIT_EXCEEDED`: 동시에 실행할 수 있는 인스턴스 수를 초과했습니다.
              *     - `INSTANCE_NAME_DUPLICATED`: 같은 이름의 인스턴스가 이미 있습니다.
              *     - `INSUFFICIENT_CREDIT`: 크레딧이 부족합니다.
+             *     - `HOME_BEING_DELETED`: 같은 이름의 이전 홈을 삭제하는 중입니다. 잠시 뒤에 다시 시도해 주세요.
              */
             409: {
                 headers: {

@@ -124,12 +124,19 @@ public class EventService {
 
 	/** 크레딧이 1시간 안에 소진된다고 사용자에게 알린다. 판정에 사용한 값을 상세 정보에 남긴다. */
 	@Transactional
-	public void recordCreditLow(User user, BigDecimal balance, BigDecimal burnRatePerHour, BigDecimal hoursLeft) {
+	public void recordCreditLow(User user, BigDecimal balance, BigDecimal burnRatePerHour, BigDecimal hoursLeft,
+			boolean stops) {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("balance", balance);
 		payload.put("burnRatePerHour", burnRatePerHour);
 		payload.put("hoursLeft", hoursLeft);
-		save(EventType.CREDIT_LOW, null, null, user, EventMessages.creditLow(), payload);
+		save(EventType.CREDIT_LOW, null, null, user, EventMessages.creditLow(stops), payload);
+	}
+
+	/** 크레딧을 다 써서 플랫폼이 인스턴스를 중지했다고 소유자에게 알린다 */
+	@Transactional
+	public void recordCreditStopped(Instance instance) {
+		save(EventType.CREDIT_STOPPED, nodeOf(instance), instance, instance.getUser(), EventMessages.creditStopped(), Map.of());
 	}
 
 	/**
@@ -143,6 +150,26 @@ public class EventService {
 		payload.put("name", name);
 		save(EventType.USER_SIGNUP_REQUESTED, null, null, null, EventMessages.signupRequested(studentNo, name),
 				payload);
+	}
+
+	/**
+	 * 관리자가 계정을 삭제했다. 관리자 피드에만 남는다. 계정이 없어지므로 대상 사용자를 지정하지 않고 학번만 남긴다.
+	 * instances는 함께 지운 인스턴스 기록의 수, homes는 삭제를 요청한 홈의 수다.
+	 */
+	@Transactional
+	public void recordUserDeleted(String studentNo, Long adminId, int instances, int homes) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("studentNo", studentNo);
+		payload.put("adminId", adminId);
+		payload.put("instances", instances);
+		payload.put("homes", homes);
+		save(EventType.USER_DELETED, null, null, null, EventMessages.userDeleted(studentNo), payload);
+	}
+
+	/** 삭제하는 계정의 알림과 이벤트(계정이 대상이거나 그 계정의 인스턴스에 관한 것)를 지운다. 지운 수를 반환한다 */
+	@Transactional
+	public int deleteOf(Long userId) {
+		return eventRepository.deleteByUserOrItsInstances(userId);
 	}
 
 	/** 비밀번호를 여러 번 틀려 계정의 로그인을 멈췄다. 관리자 피드와 계정 주인의 알림에 남는다 */

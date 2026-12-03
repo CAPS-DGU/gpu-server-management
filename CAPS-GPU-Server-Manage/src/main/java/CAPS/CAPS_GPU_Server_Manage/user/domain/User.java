@@ -267,9 +267,14 @@ public class User {
 	/**
 	 * 정산된 잔액에 amount를 더한다. 음수면 줄어든다. 크레딧 원장에 항목을 기록하는 것과 같은 트랜잭션에서, 이 계정의 행을 잠근 뒤에만 호출한다.
 	 * 바뀐 컬럼만 갱신하므로(@DynamicUpdate) 그사이 다른 요청이 수정한 역할, 상태, 로그인 시각을 덮어쓰지 않는다.
+	 * 잔액은 0 아래로 내려가지 않는다. 호출하는 쪽(조정, 정산)이 남은 잔액까지만 차감하고, 그렇지 않은 호출은 여기서 막는다.
 	 */
 	public void addCredit(BigDecimal amount) {
-		this.creditBalance = this.creditBalance.add(amount);
+		BigDecimal after = this.creditBalance.add(amount);
+		if (after.signum() < 0) {
+			throw new IllegalStateException("크레딧 잔액은 0 아래로 내려갈 수 없다");
+		}
+		this.creditBalance = after;
 	}
 
 	@PrePersist

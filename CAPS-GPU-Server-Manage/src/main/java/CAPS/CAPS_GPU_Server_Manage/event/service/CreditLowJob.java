@@ -27,7 +27,8 @@ import lombok.extern.slf4j.Slf4j;
  * 크레딧 점검. 감소 속도가 0보다 크고 남은 시간이 1시간 미만인 사용자에게 CREDIT_LOW를 남긴다.
  * 추정 잔액, 감소 속도, 남은 시간은 내 크레딧(GET /users/me/credits)과 같은 식(CreditMath)으로 구한다.
  * 같은 사용자에게는 24시간에 한 번만 남긴다. 마지막 CREDIT_LOW를 남긴 지 24시간이 지나지 않았으면 건너뛴다.
- * 크레딧 강제가 꺼져 있어도 알린다. 백엔드는 한 대만 실행되므로 중복 실행을 방지하는 장치는 두지 않는다.
+ * 크레딧 강제가 꺼져 있어도 알린다. 켜져 있으면 다 쓸 때 인스턴스가 중지된다는 것도 함께 알린다(중지는 instance 도메인의 CreditStopJob이 한다).
+ * 백엔드는 한 대만 실행되므로 중복 실행을 방지하는 장치는 두지 않는다.
  */
 @Slf4j
 @Component
@@ -45,6 +46,7 @@ public class CreditLowJob {
 	private final Clock clock;
 	private final OutageService outageService;
 	private final CAPS.CAPS_GPU_Server_Manage.credit.service.CreditService creditService;
+	private final CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties properties;
 
 	/** 크레딧이 곧 소진되는 사용자 한 명과 판정에 사용한 값 */
 	private record Low(User user, BigDecimal balance, BigDecimal burnRate, BigDecimal hoursLeft) {
@@ -66,7 +68,8 @@ public class CreditLowJob {
 				continue;
 			}
 			try {
-				eventService.recordCreditLow(one.user(), one.balance(), one.burnRate(), one.hoursLeft());
+				eventService.recordCreditLow(one.user(), one.balance(), one.burnRate(), one.hoursLeft(),
+						properties.credit().enforce());
 			} catch (RuntimeException e) {
 				// 한 명이 실패해도 나머지는 처리한다. 실패한 것은 다음 차례에 다시 확인한다
 				log.error("크레딧 점검 실패 userId={}", userId, e);

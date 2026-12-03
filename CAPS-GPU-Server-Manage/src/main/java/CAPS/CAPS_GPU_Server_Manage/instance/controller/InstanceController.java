@@ -65,11 +65,11 @@ public class InstanceController {
 			- `imageId`를 생략하면 기본 이미지를 사용한다.
 			- `name`을 생략하면 이름 없는 기본 인스턴스가 된다. 활성 상태인 내 인스턴스와 이름이 같으면 `409 INSTANCE_NAME_DUPLICATED`를 반환한다. 끝난 인스턴스의 이름은 다시 사용할 수 있다.
 			- 동시에 둘 수 있는 활성 인스턴스는 기본 설정에서 수강생 1개, 그 밖의 역할 3개다.
-			- 잔액이 없을 때 생성을 거절하는 설정(크레딧 강제)은 기본으로 꺼져 있다. 켜져 있을 때만 `409 INSUFFICIENT_CREDIT`을 반환한다.
+			- 크레딧 강제(`CREDIT_ENFORCE`)가 켜져 있으면 남은 크레딧이 없을 때 `409 INSUFFICIENT_CREDIT`을 반환하고, 실행 중에 크레딧을 다 쓰면 플랫폼이 인스턴스를 중지한다(`endReason`이 `CREDIT_EXHAUSTED`). 로컬 실행의 기본값은 꺼짐, 배포의 기본값은 켜짐이다.
 			- 크기, 요율, 디스크 할당량, 이미지는 생성 시점의 값으로 고정된다. 티어나 이미지를 나중에 수정해도 바뀌지 않는다.
 			- 없는 티어나 선택할 수 없는 이미지를 지정하면 `400 VALIDATION_FAILED`를 반환한다.""")
 	@ApiErrors({ ErrorCode.TIER_NOT_ALLOWED, ErrorCode.NO_CAPACITY, ErrorCode.INSTANCE_LIMIT_EXCEEDED,
-			ErrorCode.INSTANCE_NAME_DUPLICATED, ErrorCode.INSUFFICIENT_CREDIT })
+			ErrorCode.INSTANCE_NAME_DUPLICATED, ErrorCode.INSUFFICIENT_CREDIT, ErrorCode.HOME_BEING_DELETED })
 	@ApiResponse(responseCode = "201", description = "접수됨")
 	@PostMapping
 	public ResponseEntity<InstanceDetail> create(@AuthenticationPrincipal AuthUser me,

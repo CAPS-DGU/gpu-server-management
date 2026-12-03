@@ -81,8 +81,11 @@ public class AdminUserController {
 	}
 
 	@Operation(operationId = "adminDeleteUser", summary = "사용자 삭제", description = """
-			가입 신청을 거절하거나 잘못 만든 계정을 삭제할 때 사용한다.
-			인스턴스 이력이나 크레딧 내역이 있는 계정, 크레딧을 부여하거나 조정한 적이 있는 관리자 계정은 삭제할 수 없다(`409 USER_IN_USE`). 이런 계정은 비활성화한다.
+			가입 신청을 거절하거나 필요 없는 계정을 삭제할 때 사용한다. 졸업이나 휴학처럼 잠시 떠난 사람의 계정은 삭제하지 않고 휴면으로 전환한다.
+			계정과 함께 인스턴스 기록, 크레딧 내역, 알림, SSH 키, 로그인이 삭제되며 복구할 수 없다. 홈은 삭제가 요청되어 Runner가 스토리지에서 지운다.
+			이 계정이 다른 사용자에게 지급한 크레딧은 받은 사용자의 내역에 남고, 지급한 사람만 비워진다.
+			실행 중이거나 종료 중인 인스턴스가 있으면 삭제할 수 없다(`409 USER_IN_USE`). 인스턴스를 먼저 종료한다.
+			같은 학번으로 계정을 다시 만들어도 이전 홈이 지워지기 전에는 같은 이름의 홈을 만들 수 없다(`409 HOME_BEING_DELETED`).
 			자기 계정은 삭제할 수 없다(`403 FORBIDDEN`).""")
 	@ApiErrors({ ErrorCode.NOT_FOUND, ErrorCode.USER_IN_USE })
 	@ApiResponse(responseCode = "204", description = "본문 없음")

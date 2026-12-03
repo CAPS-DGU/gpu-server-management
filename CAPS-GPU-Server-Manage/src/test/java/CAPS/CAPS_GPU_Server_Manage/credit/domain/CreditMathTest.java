@@ -55,6 +55,8 @@ class CreditMathTest {
 		assertThat(balance).isEqualTo(new BigDecimal("1909.30"));
 		assertThat(CreditMath.burnRate(none)).isEqualTo(new BigDecimal("0.00"));
 		assertThat(CreditMath.hoursLeft(balance, CreditMath.burnRate(none))).isNull();
+		// 사용분이 잔액을 넘어도 추정 잔액은 0 아래로 내려가지 않는다
+		assertThat(CreditMath.estimatedBalance(new BigDecimal("100.00"), new BigDecimal("150.00"))).isEqualTo(new BigDecimal("0.00"));
 		// 요율이 0인 티어의 인스턴스만 실행 중일 때도 줄어들지 않는다
 		List<Charging> free = List.of(new Charging(new BigDecimal("0.00"), NOW.minusSeconds(3600)));
 		assertThat(CreditMath.hoursLeft(balance, CreditMath.burnRate(free))).isNull();

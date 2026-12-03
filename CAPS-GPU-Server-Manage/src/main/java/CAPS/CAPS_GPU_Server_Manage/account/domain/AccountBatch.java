@@ -76,8 +76,9 @@ public class AccountBatch {
 		return batch;
 	}
 
-	public void add(Integer rowNo, String studentNo, String name, BatchOutcome outcome, User user) {
-		items.add(new AccountBatchItem(this, rowNo, studentNo, name, outcome, user));
+	/** credits는 그 줄에서 준 가입 크레딧이다(주지 않았으면 null) */
+	public void add(Integer rowNo, String studentNo, String name, BatchOutcome outcome, User user, java.math.BigDecimal credits) {
+		items.add(new AccountBatchItem(this, rowNo, studentNo, name, outcome, user, credits));
 		total++;
 		if (outcome.applies()) {
 			applied++;

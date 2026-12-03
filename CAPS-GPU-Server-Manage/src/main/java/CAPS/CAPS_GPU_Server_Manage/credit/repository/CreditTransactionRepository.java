@@ -13,4 +13,9 @@ public interface CreditTransactionRepository
 			select coalesce(-sum(t.allowanceAmount), 0) from CreditTransaction t
 			where t.user.id = :userId and t.createdAt >= :since""")
 	java.math.BigDecimal sumAllowanceUsedSince(Long userId, java.time.Instant since);
+
+	/** 한 사용자의 원장을 모두 지운다. 계정을 삭제할 때만 쓴다 */
+	@org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+	@org.springframework.data.jpa.repository.Query("delete from CreditTransaction t where t.user.id = :userId")
+	int deleteByUserId(@org.springframework.data.repository.query.Param("userId") Long userId);
 }

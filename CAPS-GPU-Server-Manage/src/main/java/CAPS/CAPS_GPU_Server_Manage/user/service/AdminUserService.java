@@ -16,12 +16,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import CAPS.CAPS_GPU_Server_Manage.auth.service.LoginSessionService;
+import CAPS.CAPS_GPU_Server_Manage.credit.service.CreditService;
+import CAPS.CAPS_GPU_Server_Manage.event.service.EventService;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.DbConstraints;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.response.PageResponse;
+import CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceService;
 import CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab;
 import CAPS.CAPS_GPU_Server_Manage.lab.service.LabService;
+import CAPS.CAPS_GPU_Server_Manage.storage.service.HomeService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.TemporaryPassword;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
@@ -37,6 +41,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 관리자의 사용자 목록, 가입 승인, 변경(역할, 소속, 이름, 상태), 삭제(가입 신청 거절 포함), 비밀번호 초기화.
+ * 삭제는 계정의 기록(인스턴스, 크레딧, 알림)을 가진 도메인의 서비스에 각각 지우게 하고, 계정의 행은 마지막에 지운다.
  * 로그에는 이름과 임시 비밀번호를 남기지 않는다.
  */
 @Slf4j
@@ -50,6 +55,10 @@ public class AdminUserService {
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
 	private final AccountStatusService accountStatusService;
+	private final HomeService homeService;
+	private final EventService eventService;
+	private final CreditService creditService;
+	private final InstanceService instanceService;
 	private final SecureRandom secureRandom = new SecureRandom();
 
 	/** 사용자 목록. 승인 대기 계정이 맨 위에 오고 그다음은 최근 가입순이다. */
@@ -146,8 +155,12 @@ public class AdminUserService {
 	}
 
 	/**
-	 * 가입 신청을 거절하거나 잘못 만든 계정을 삭제한다. SSH 키는 DB가 함께 삭제하고(ON DELETE CASCADE), 로그인 세션은 Redis에서 삭제한다.
-	 * 인스턴스나 크레딧 원장이 이 계정을 참조하고 있으면 외래 키 제약 때문에 삭제가 실패하고, 그때는 409 USER_IN_USE 예외를 던진다.
+	 * 계정을 삭제한다(정상원 결정, 2026-12-03). 가입 신청의 거절도 같은 삭제다. 되돌릴 수 없다.
+	 * 졸업이나 휴학처럼 당분간 쓰지 않는 계정은 휴면으로 바꾸는 것이 보통이고(파일과 기록이 남는다), 삭제는 잘못 만든 계정이나 더 둘 이유가 없는 계정에 쓴다.
+	 * 활성 인스턴스(접수, 준비 중, 실행 중, 종료 중)가 있으면 409 USER_IN_USE다. 컨테이너가 끝나고 사용분을 정산한 뒤에 삭제해야 한다.
+	 * 함께 지우는 것: 이 계정의 알림과 이벤트, 크레딧 내역(남은 잔액도 사라진다), 인스턴스 기록, 그리고 DB가 지우는 SSH 키, 2단계 로그인, 혜택 대상(ON DELETE CASCADE).
+	 * 홈은 삭제를 요청하고 소유자를 비운다. NAS의 이미지는 Runner가 다음 동기화에서 지운다. 로그인 세션은 Redis에서 삭제한다.
+	 * 남는 것: 명단 일괄 처리 기록의 그 줄(학번, 이름), 이 계정이 관리자로서 한 부여, 조정, 승인, 공지(누가 했는지만 비워진다), 관리자 피드의 "계정 삭제: 학번".
 	 */
 	@Transactional
 	public void delete(Long adminId, Long userId) {
@@ -156,18 +169,34 @@ public class AdminUserService {
 		}
 		User user = lockForChange(adminId, userId);
 		boolean pending = user.isPending();
+		String studentNo = user.getStudentNo();
+		// 아래에서 무엇이든 지우기 전에 확인한다(인스턴스 기록을 지울 때 한 번 더 확인한다)
+		if (userRepository.countActiveInstancesByUser(List.of(userId)).getOrDefault(userId, 0L) > 0) {
+			throw new ApiException(ErrorCode.USER_IN_USE);
+		}
+		int homes;
+		int instances;
 		try {
+			// 참조하는 쪽부터 지운다: 이벤트와 원장이 인스턴스를, 인스턴스가 계정을 참조한다
+			homes = homeService.releaseOf(userId);
+			eventService.deleteOf(userId);
+			creditService.deleteLedgerOf(userId);
+			instances = instanceService.deleteRecordsOf(userId);
 			userRepository.delete(user);
 			// 바로 DB에 보내, 삭제가 실패하면 여기서 알 수 있게 한다
 			userRepository.flush();
 		} catch (DataIntegrityViolationException e) {
 			if (DbConstraints.isForeignKeyViolation(e)) {
-				throw new ApiException(ErrorCode.USER_IN_USE);
+				throw new ApiException(ErrorCode.USER_IN_USE, "이 계정을 참조하는 기록이 남아 있어 삭제할 수 없습니다.");
 			}
 			throw e;
 		}
 		loginSessionService.revokeOthers(userId, null);
-		log.info("{} userId={} adminId={}", pending ? "가입 신청 거절" : "계정 삭제", userId, adminId);
+		if (!pending) {
+			eventService.recordUserDeleted(studentNo, adminId, instances, homes);
+		}
+		log.info("{} userId={} instances={} homes={} adminId={}", pending ? "가입 신청 거절" : "계정 삭제", userId, instances, homes,
+				adminId);
 	}
 
 	/**

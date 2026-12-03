@@ -7,9 +7,18 @@ export function creditsLeft(c?: CreditSummary | null): number | null {
 
 /**
  * Whether starting an instance will be refused for lack of credits. The backend refuses when the credit rule is on
- * and nothing is left (zero counts as nothing left); with the rule off the balance may go below zero.
+ * and nothing is left. A balance never goes below zero, with the rule on or off.
  */
 export function outOfCredits(c?: CreditSummary | null): boolean {
   const left = creditsLeft(c);
   return !!c?.enforced && left !== null && left <= 0;
+}
+
+/**
+ * True while instances are running and the credits will be gone within the hour, with the credit rule on: the
+ * platform stops the instances when they run out, so the user is told beforehand (the backend also leaves a
+ * notification at the same threshold).
+ */
+export function creditsEndingSoon(c?: CreditSummary | null): boolean {
+  return !!c?.enforced && !outOfCredits(c) && (c.burnRatePerHour ?? 0) > 0 && c.hoursLeft !== undefined && c.hoursLeft !== null && c.hoursLeft < 1;
 }
