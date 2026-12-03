@@ -184,7 +184,7 @@ const ERRORS: Record<string, string> = {
   NO_CAPACITY: 'This option is all in use right now. Choose another one, or try again later.',
   INSTANCE_LIMIT_EXCEEDED: 'You are running as many instances as you are allowed at once. Stop one first.',
   INSTANCE_NAME_DUPLICATED: 'You already have an active instance with this name.',
-  INSUFFICIENT_CREDIT: 'You do not have enough credits.',
+  INSUFFICIENT_CREDIT: 'You have no credits left. To start an instance, ask an administrator for credits.',
   INVALID_INSTANCE_STATE: 'The instance is not in a state that allows this.',
   HOME_IN_USE: 'An instance is using this home. Stop it first.',
   CAPTCHA_REQUIRED: 'Wait a moment and try again.',
