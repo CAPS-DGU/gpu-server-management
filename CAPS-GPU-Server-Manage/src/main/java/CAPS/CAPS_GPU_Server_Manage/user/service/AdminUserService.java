@@ -170,6 +170,7 @@ public class AdminUserService {
 		User user = lockForChange(adminId, userId);
 		boolean pending = user.isPending();
 		String studentNo = user.getStudentNo();
+		String name = user.getName();
 		// 아래에서 무엇이든 지우기 전에 확인한다(인스턴스 기록을 지울 때 한 번 더 확인한다)
 		if (userRepository.countActiveInstancesByUser(List.of(userId)).getOrDefault(userId, 0L) > 0) {
 			throw new ApiException(ErrorCode.USER_IN_USE);
@@ -193,7 +194,9 @@ public class AdminUserService {
 		}
 		loginSessionService.revokeOthers(userId, null);
 		if (!pending) {
-			eventService.recordUserDeleted(studentNo, adminId, instances, homes);
+			// 계정이 지워져 링크할 대상이 없으므로, 활동 기록에 보일 이름과 처리한 관리자를 함께 남긴다
+			String adminName = userRepository.findById(adminId).map(User::getName).orElse(null);
+			eventService.recordUserDeleted(studentNo, name, adminId, adminName, instances, homes);
 		}
 		log.info("{} userId={} instances={} homes={} adminId={}", pending ? "가입 신청 거절" : "계정 삭제", userId, instances, homes,
 				adminId);
