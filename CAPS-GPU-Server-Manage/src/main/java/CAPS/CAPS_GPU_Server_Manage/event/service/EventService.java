@@ -157,10 +157,12 @@ public class EventService {
 	 * instances는 함께 지운 인스턴스 기록의 수, homes는 삭제를 요청한 홈의 수다.
 	 */
 	@Transactional
-	public void recordUserDeleted(String studentNo, Long adminId, int instances, int homes) {
+	public void recordUserDeleted(String studentNo, String name, Long adminId, String adminName, int instances, int homes) {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("studentNo", studentNo);
+		payload.put("name", name);
 		payload.put("adminId", adminId);
+		payload.put("adminName", adminName);
 		payload.put("instances", instances);
 		payload.put("homes", homes);
 		save(EventType.USER_DELETED, null, null, null, EventMessages.userDeleted(studentNo), payload);
