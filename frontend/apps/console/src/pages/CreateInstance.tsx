@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { KeyRound, Upload } from 'lucide-react';
 import {
   Alert,
+  ApiError,
   ErrorAlert,
   Field,
   Loading,
@@ -13,6 +14,7 @@ import {
   errorCode,
   errorMessage,
   fmt,
+  outOfCredits,
   gpuShortName,
   type ImageSummary,
   type InstanceDetail,
@@ -23,7 +25,7 @@ import {
   useTierLabel,
 } from '@caps/shared';
 import { NoCreditsNotice } from '../credits';
-import { useConfig, useHomes, useImages, useRefreshInstances, useSshKeys, useTiers } from '../queries';
+import { useConfig, useCredits, useHomes, useImages, useRefreshInstances, useSshKeys, useTiers } from '../queries';
 import { CreateKeyDialog, ImportKeyDialog } from '../keys';
 import { openHelp } from '../help';
 
@@ -41,6 +43,7 @@ export function CreateInstancePage() {
   const config = useConfig();
   const homes = useHomes();
   const keys = useSshKeys();
+  const credits = useCredits();
   const refresh = useRefreshInstances();
 
   const [groupId, setGroupId] = useState<number | null>(null);
@@ -115,6 +118,12 @@ export function CreateInstancePage() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    // No credits: say so before asking for anything else (a key, a name). The balance is read again first,
+    // because an administrator may have granted credits since the page loaded
+    if (outOfCredits(credits.data) && outOfCredits((await credits.refetch()).data)) {
+      setError(new ApiError(409, 'INSUFFICIENT_CREDIT', ''));
+      return;
+    }
     setTried(true);
     if (!tier || !available(tier) || nameError || keyMissing || existingHome?.inUse) {
       // Show the user where the form stopped
@@ -144,7 +153,8 @@ export function CreateInstancePage() {
     <>
       <form onSubmit={submit} noValidate>
         <PageHeader crumbs={<Link to="/instances">{t('Instances')}</Link>} title={t('Create instance')} />
-        {/* Said before the form is filled in; the backend refuses the request itself (409 INSUFFICIENT_CREDIT) */}
+        {/* Said before the form is filled in. Create answers with the same reason beside the button, and the backend
+            refuses the request in any case (409 INSUFFICIENT_CREDIT) */}
         <NoCreditsNotice spaced />
         <div className="launch">
           <div className="stack">
