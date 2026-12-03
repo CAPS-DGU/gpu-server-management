@@ -29,6 +29,14 @@ public interface InstanceRepository extends JpaRepository<Instance, Long>, Insta
 
 	List<Instance> findByUserIdAndStatusIn(Long userId, Collection<InstanceStatus> statuses);
 
+	/**
+	 * 한 사용자의 인스턴스 기록을 모두 지운다. 계정을 삭제할 때만 쓰고, 활성 인스턴스가 없을 때만 호출한다.
+	 * 인스턴스를 참조하는 원장 항목과 이벤트를 먼저 지워야 한다. 카드 배정과 장애 기록의 연결은 DB가 함께 지운다(ON DELETE CASCADE)
+	 */
+	@org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+	@Query("delete from Instance i where i.user.id = :userId")
+	int deleteByUserId(@org.springframework.data.repository.query.Param("userId") Long userId);
+
 	/** 과금 중인(실행을 시작했고 아직 끝나지 않은, 요율이 0보다 큰) 인스턴스가 있는 사용자의 id */
 	@Query("select distinct i.user.id from Instance i where i.startedAt is not null and i.endedAt is null and i.creditPerHour > 0")
 	List<Long> findUserIdsCharging();

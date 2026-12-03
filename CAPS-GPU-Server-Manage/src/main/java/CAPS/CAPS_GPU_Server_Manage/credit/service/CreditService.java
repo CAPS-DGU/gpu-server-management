@@ -179,6 +179,15 @@ public class CreditService {
 	}
 
 	/**
+	 * 삭제하는 계정의 원장을 모두 지운다. 남은 잔액은 계정과 함께 사라진다.
+	 * 이 계정의 인스턴스 기록을 지우기 전에 호출한다(사용분 항목이 인스턴스를 참조한다). 지운 항목의 수를 반환한다.
+	 */
+	@Transactional
+	public int deleteLedgerOf(Long userId) {
+		return creditTransactionRepository.deleteByUserId(userId);
+	}
+
+	/**
 	 * 끝난 인스턴스의 사용분을 정산한다. 인스턴스가 끝나는 상태 전이(InstanceService.transit)와 같은 트랜잭션에서 호출된다.
 	 * 사용분은 요율 × (끝난 시각 − 실행을 시작한 시각)이고, 사용분(USAGE) 항목을 기록하고 잔액을 그만큼 줄인다.
 	 * 실행된 적이 없는 인스턴스(거절, 시작 실패, 실행 전의 종료)는 과금이 없어 아무것도 하지 않는다.

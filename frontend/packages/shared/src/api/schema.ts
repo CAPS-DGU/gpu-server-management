@@ -887,8 +887,11 @@ export interface paths {
         post?: never;
         /**
          * 사용자 삭제
-         * @description 가입 신청을 거절하거나 잘못 만든 계정을 삭제할 때 사용한다.
-         *     인스턴스 이력이나 크레딧 내역이 있는 계정, 크레딧을 부여하거나 조정한 적이 있는 관리자 계정은 삭제할 수 없다(`409 USER_IN_USE`). 이런 계정은 비활성화한다.
+         * @description 가입 신청을 거절하거나 필요 없는 계정을 삭제할 때 사용한다. 졸업이나 휴학처럼 잠시 떠난 사람의 계정은 삭제하지 않고 휴면으로 전환한다.
+         *     계정과 함께 인스턴스 기록, 크레딧 내역, 알림, SSH 키, 로그인이 삭제되며 복구할 수 없다. 홈은 삭제가 요청되어 Runner가 스토리지에서 지운다.
+         *     이 계정이 다른 사용자에게 지급한 크레딧은 받은 사용자의 내역에 남고, 지급한 사람만 비워진다.
+         *     실행 중이거나 종료 중인 인스턴스가 있으면 삭제할 수 없다(`409 USER_IN_USE`). 인스턴스를 먼저 종료한다.
+         *     같은 학번으로 계정을 다시 만들어도 이전 홈이 지워지기 전에는 같은 이름의 홈을 만들 수 없다(`409 HOME_BEING_DELETED`).
          *     자기 계정은 삭제할 수 없다(`403 FORBIDDEN`).
          */
         delete: operations["adminDeleteUser"];
@@ -1958,7 +1961,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -2365,9 +2368,10 @@ export interface components {
          *     - `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
          *     - `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
          *     - `CREDIT_STOPPED`: 크레딧을 다 써서 인스턴스를 중지함(대상 사용자의 알림으로도 표시)
+         *     - `USER_DELETED`: 관리자가 계정을 삭제함
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED" | "USER_DELETED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -2588,6 +2592,7 @@ export interface components {
          *     `sizeGb`는 홈의 크기(디스크 할당량), `usedMib`와 `totalMib`는 인스턴스가 실행 중일 때 Runner가 잰 사용량이다(한 번도 재지 않았으면 `null`).
          *     `inUse`는 이 홈을 쓰는 활성 인스턴스가 있는지, `deleteRequestedAt`은 삭제를 요청한 시각이며 요청이 없으면 `null`이다.
          *     `expiresAt`은 보존 기간이 끝나 삭제 요청이 자동으로 되는 시각이다.
+         *     관리자 API의 `owner`는 계정이 삭제되어 지워지기를 기다리는 홈에서는 `null`이다.
          */
         HomeResponse: {
             name?: string;
@@ -7379,7 +7384,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
-            /** @description `USER_IN_USE`: 인스턴스 이력이나 크레딧 내역이 있어 삭제할 수 없습니다. 대신 계정을 비활성화해 주세요. */
+            /** @description `USER_IN_USE`: 실행 중이거나 종료 중인 인스턴스가 있어 삭제할 수 없습니다. 인스턴스를 먼저 종료해 주세요. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8105,6 +8110,7 @@ export interface operations {
              *     - `INSTANCE_LIMIT_EXCEEDED`: 동시에 실행할 수 있는 인스턴스 수를 초과했습니다.
              *     - `INSTANCE_NAME_DUPLICATED`: 같은 이름의 인스턴스가 이미 있습니다.
              *     - `INSUFFICIENT_CREDIT`: 크레딧이 부족합니다.
+             *     - `HOME_BEING_DELETED`: 같은 이름의 이전 홈을 삭제하는 중입니다. 잠시 뒤에 다시 시도해 주세요.
              */
             409: {
                 headers: {
