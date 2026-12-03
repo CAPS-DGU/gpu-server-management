@@ -281,7 +281,8 @@ class AdminUserIntegrationTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM home_volume WHERE ssh_username = 'delinst01-old'", Integer.class)).isZero();
 		assertThat(jdbcTemplate.queryForMap("SELECT amount::text AS amount, created_by FROM credit_transaction WHERE user_id = ?", otherId))
 				.containsEntry("amount", "5.00").containsEntry("created_by", null);
-		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM event WHERE type = 'USER_DELETED' AND message = '계정 삭제: delinst01'",
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM event WHERE type = 'USER_DELETED' AND message = '계정 삭제: delinst01' "
+				+ "AND payload ->> 'studentNo' = 'delinst01' AND payload ->> 'name' IS NOT NULL AND payload ->> 'adminName' IS NOT NULL",
 				Integer.class)).isEqualTo(1);
 
 		// 같은 학번으로 계정을 다시 만들어도, 이전 홈이 지워지기 전에는 같은 이름의 홈을 이어받지 못한다

@@ -23,6 +23,10 @@ function detail(e: AdminEvent) {
   const p = payloadOf(e);
   if (!p) return null;
   try {
+    if (e.type === 'USER_DELETED') {
+      const what = `${fmt.plural(Number(p.instances ?? 0), '{n} instance record', '{n} instance records')} · ${fmt.plural(Number(p.homes ?? 0), '{n} home', '{n} homes')}`;
+      return p.adminName ? `${translate('by {name}', { name: String(p.adminName) })} · ${what}` : what;
+    }
     if (p.endMessage) return String(p.endMessage);
     if (p.endReason) return endReasonAdmin(p.endReason);
     if (p.error) return String(p.error);
@@ -42,9 +46,12 @@ function detail(e: AdminEvent) {
   }
 }
 
-/** A sign-up request has no account link (declining deletes the account); the name and student ID are in the payload. */
+/**
+ * A sign-up request has no account link (declining deletes the account) and neither has a deleted account;
+ * the name and student ID are in the payload.
+ */
 function applicant(e: AdminEvent): { name?: string; studentNo?: string } | null {
-  if (e.type !== 'USER_SIGNUP_REQUESTED') return null;
+  if (e.type !== 'USER_SIGNUP_REQUESTED' && e.type !== 'USER_DELETED') return null;
   const p = payloadOf(e);
   return p?.studentNo ? { name: p.name, studentNo: String(p.studentNo) } : null;
 }
