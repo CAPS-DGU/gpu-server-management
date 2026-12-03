@@ -15,7 +15,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		- `INIT_FAILED`: 컨테이너 또는 CUDA 초기화 실패
 		- `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
 		- `NODE_LOST`: 장비 재부팅, 전원 차단, 회수
-		- `TIME_LIMIT`: 카드를 나눠 쓰는 사양의 실행 시간 상한에 닿아 저절로 종료됨""")
+		- `TIME_LIMIT`: 카드를 나눠 쓰는 사양의 실행 시간 상한에 닿아 저절로 종료됨
+		- `CREDIT_EXHAUSTED`: 크레딧을 다 써서 플랫폼이 중지함""")
 public enum EndReason {
 
 	/** 사용자가 종료 */
@@ -37,7 +38,9 @@ public enum EndReason {
 	/** 장비 재부팅, 전원 차단, 회수 */
 	NODE_LOST(InstanceStatus.LOST),
 	/** 실행 시간 상한에 닿아 플랫폼이 종료함(카드를 나눠 쓰는 사양) */
-	TIME_LIMIT(InstanceStatus.STOPPED);
+	TIME_LIMIT(InstanceStatus.STOPPED),
+	/** 크레딧을 다 써서 플랫폼이 중지함(크레딧 강제가 켜져 있을 때) */
+	CREDIT_EXHAUSTED(InstanceStatus.STOPPED);
 
 	private final InstanceStatus endStatus;
 
@@ -50,9 +53,9 @@ public enum EndReason {
 		return endStatus;
 	}
 
-	/** 종료를 요청할 때 기록하는 사유인지(사용자의 종료, 관리자의 강제 종료) */
+	/** 종료를 요청할 때 기록하는 사유인지(사용자의 종료, 관리자의 강제 종료, 플랫폼의 중지) */
 	public boolean isStopRequest() {
-		return this == USER_STOP || this == ADMIN_STOP || this == TIME_LIMIT;
+		return this == USER_STOP || this == ADMIN_STOP || this == TIME_LIMIT || this == CREDIT_EXHAUSTED;
 	}
 
 	/**
@@ -60,6 +63,6 @@ public enum EndReason {
 	 * 그 밖의 사유에서는 Runner가 보낸 메시지가 기록되는데, 내부 사정이 들어 있을 수 있어 관리자에게만 보여 준다.
 	 */
 	public boolean messageVisibleToOwner() {
-		return this == ADMIN_STOP || this == RUNNER_TIMEOUT || this == TIME_LIMIT;
+		return this == ADMIN_STOP || this == RUNNER_TIMEOUT || this == TIME_LIMIT || this == CREDIT_EXHAUSTED;
 	}
 }

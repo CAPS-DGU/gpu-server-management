@@ -128,6 +128,7 @@ public class UserService {
 	/**
 	 * 잠가 둔 계정의 정산된 잔액에 amount를 더하고(음수면 줄인다) 바뀐 잔액을 반환한다.
 	 * 호출하는 쪽(크레딧)은 같은 트랜잭션에서 원장에 항목을 기록한다. 잔액을 바꾸는 곳은 여기 하나뿐이다.
+	 * 잔액이 0 아래로 내려가는 amount는 받지 않는다(IllegalStateException).
 	 * locked는 이 트랜잭션에서 lock이나 lockAll로 잠그고 조회한 계정이어야 한다.
 	 */
 	@Transactional

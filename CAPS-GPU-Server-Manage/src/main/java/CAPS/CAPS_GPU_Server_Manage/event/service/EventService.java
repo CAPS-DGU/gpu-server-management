@@ -124,12 +124,19 @@ public class EventService {
 
 	/** 크레딧이 1시간 안에 소진된다고 사용자에게 알린다. 판정에 사용한 값을 상세 정보에 남긴다. */
 	@Transactional
-	public void recordCreditLow(User user, BigDecimal balance, BigDecimal burnRatePerHour, BigDecimal hoursLeft) {
+	public void recordCreditLow(User user, BigDecimal balance, BigDecimal burnRatePerHour, BigDecimal hoursLeft,
+			boolean stops) {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("balance", balance);
 		payload.put("burnRatePerHour", burnRatePerHour);
 		payload.put("hoursLeft", hoursLeft);
-		save(EventType.CREDIT_LOW, null, null, user, EventMessages.creditLow(), payload);
+		save(EventType.CREDIT_LOW, null, null, user, EventMessages.creditLow(stops), payload);
+	}
+
+	/** 크레딧을 다 써서 플랫폼이 인스턴스를 중지했다고 소유자에게 알린다 */
+	@Transactional
+	public void recordCreditStopped(Instance instance) {
+		save(EventType.CREDIT_STOPPED, nodeOf(instance), instance, instance.getUser(), EventMessages.creditStopped(), Map.of());
 	}
 
 	/**

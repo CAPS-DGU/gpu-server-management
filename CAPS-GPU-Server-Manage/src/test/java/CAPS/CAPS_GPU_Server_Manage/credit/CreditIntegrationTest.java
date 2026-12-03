@@ -365,14 +365,14 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 		// 잔액 100: 통과
 		grant(admin, List.of((int) user), "GRANT", "100", null).andExpect(status().isCreated());
 		assertThatCode(() -> strict.requireCredit(userRepository.findById(user).orElseThrow())).doesNotThrowAnyException();
-		// 정산된 잔액은 100이지만 실행 중인 인스턴스가 이미 150을 사용했다(요율 50으로 3시간): 추정 잔액이 0 아래라 거절
+		// 정산된 잔액은 100이지만 실행 중인 인스턴스가 이미 150을 사용했다(요율 50으로 3시간): 다 썼으므로 거절. 추정 잔액은 0에서 멈춘다
 		jdbcTemplate.update("INSERT INTO instance (user_id, tier_id, image_id, gpu_id, name, ssh_username, status, usable_mib, "
 				+ "vram_limit_mib, credit_per_hour, disk_quota_gb, image_reference, started_at) VALUES (?, ?, ?, ?, 'busy', "
 				+ "'credstrict-busy', 'RUNNING', 1664, 1824, 50, 100, 'registry.test.example/credit:1', "
 				+ "now() - interval '3 hours')", user, tier, stage.imageId(), stage.gpuId());
 		assertThatThrownBy(() -> strict.requireCredit(userRepository.findById(user).orElseThrow()))
 				.isInstanceOf(ApiException.class);
-		assertThat(strict.summary(user).balance()).isNegative();
+		assertThat(strict.summary(user).balance()).isEqualByComparingTo("0");
 
 		// 강제가 꺼진 기본 설정에서는 같은 사용자가 그대로 만들 수 있다
 		assertThat(creditService.summary(user).enforced()).isFalse();
