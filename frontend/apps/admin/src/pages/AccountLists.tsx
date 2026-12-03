@@ -109,6 +109,8 @@ function useOutcome() {
         return { label: t('Initial password missing'), tone: 'danger' };
       case 'WEAK_PASSWORD':
         return { label: t('Initial password too weak'), tone: 'danger' };
+      case 'INVALID_CREDITS':
+        return { label: t('Starting credits not a valid amount'), tone: 'danger' };
       case 'DUPLICATE':
         return { label: t('Repeated in the file'), tone: 'neutral' };
       default:
@@ -144,8 +146,8 @@ function ListPanel({ op }: { op: Op }) {
     CREATE: {
       intro: [
         t('For freshmen and others who should not have to request an account. Each account is ready at once with an initial password; at the first sign-in the person chooses their own password and agrees to the personal-information notice.'),
-        // With the credit rule on, an account made from a list cannot start an instance until it has credits
-        creditRule.data ? t('New accounts have no credits. Grant a privilege or credits so that they can start instances.') : '',
+        // With the credit rule on, an account made without starting credits cannot start an instance until it has some
+        creditRule.data ? t('An account created without starting credits cannot start an instance until it gets a privilege or credits.') : '',
       ].filter(Boolean).join(' '),
       placeholder: t('e.g. 2027 freshmen'),
       chips: [] as string[],
@@ -204,7 +206,13 @@ function ListPanel({ op }: { op: Op }) {
     fileName,
     role: op === 'CREATE' ? role : undefined,
     sharedPassword: op === 'CREATE' && passwordMode === 'shared' ? shared : undefined,
-    rows: list.map((r) => ({ row: r.row, studentNo: r.studentNo, name: r.name, password: op === 'CREATE' && passwordMode === 'file' ? r.password : null })),
+    rows: list.map((r) => ({
+      row: r.row,
+      studentNo: r.studentNo,
+      name: r.name,
+      password: op === 'CREATE' && passwordMode === 'file' ? r.password : null,
+      credits: op === 'CREATE' ? r.credits : null,
+    })),
   });
   const missing = op === 'PRIVILEGE' && !privilege ? t('Choose the privilege first.') : op !== 'PRIVILEGE' && !label.trim() ? t('Give the list a name first.') : list.length === 0 ? t('Choose a file with at least one student ID.') : op === 'CREATE' && passwordMode === 'shared' && !shared ? t('Enter the initial password for everyone.') : null;
 
@@ -226,6 +234,10 @@ function ListPanel({ op }: { op: Op }) {
   };
 
   const applicable = preview?.applicable ?? 0;
+  // Starting credits the list will grant: only rows that will be created carry an amount
+  const granted = (preview?.rows ?? []).filter((r) => r.outcome === 'CREATED' && (r.credits ?? 0) > 0);
+  const grantedTotal = granted.reduce((sum, r) => sum + (r.credits ?? 0), 0);
+  const withCredits = op === 'CREATE' && (preview?.rows ?? []).some((r) => (r.credits ?? 0) > 0);
   const shown = (preview?.rows ?? []).filter((r) => !onlySkipped || !['CREATED', 'MADE_DORMANT', 'ACTIVATED'].includes(r.outcome ?? '')).slice(0, 300);
   const counts = Object.entries(preview?.counts ?? {}) as [BatchOutcome, number][];
   const applyLabel =
@@ -240,7 +252,10 @@ function ListPanel({ op }: { op: Op }) {
     t('Fill one person per row under the header. Keep the header row; title rows above it are fine.'),
     t('Student ID: lowercase letters and digits. Name: as in the department’s records (rows whose name differs from the account are skipped).'),
     ...(op === 'CREATE'
-      ? [t('Initial password: at least 8 characters with a letter and a digit, or leave the column empty and give everyone the same one on the page. It works for 14 days and must be changed at the first sign-in.')]
+      ? [
+          t('Initial password: at least 8 characters with a letter and a digit, or leave the column empty and give everyone the same one on the page. It works for 14 days and must be changed at the first sign-in.'),
+          t('Starting credits: optional. The number of credits the account starts with, for example 10. Leave the cell empty to create the account without credits.'),
+        ]
       : []),
     t('Upload it on the Account lists page of the admin console; it shows what will happen before anything changes.'),
   ];
@@ -252,7 +267,7 @@ function ListPanel({ op }: { op: Op }) {
 
         <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
           <div className="small muted">
-            {t('Columns')}: <b>{op === 'CREATE' ? t('Student ID, name, initial password') : t('Student ID, name')}</b>
+            {t('Columns')}: <b>{op === 'CREATE' ? t('Student ID, name, initial password, starting credits (optional)') : t('Student ID, name')}</b>
           </div>
           <button type="button" className="btn btn-sm" onClick={() => downloadTemplate(op, text.template, notes)}>
             <Download size={15} aria-hidden="true" /> {t('Download template (.xlsx)')}
@@ -321,7 +336,7 @@ function ListPanel({ op }: { op: Op }) {
         </Field>
         {!sheets && (
           <Field label={t('Or paste rows')} htmlFor="al-paste" help={t('Copy the columns from a spreadsheet and paste them here.')}>
-            <textarea id="al-paste" className="textarea" rows={3} value={paste} placeholder={op === 'CREATE' ? '학번\t이름\t초기 비밀번호\n2027123456\t홍길동\t...' : '학번\t이름\n2021123456\t홍길동'} onChange={(e) => setPaste(e.target.value)} />
+            <textarea id="al-paste" className="textarea" rows={3} value={paste} placeholder={op === 'CREATE' ? '학번\t이름\t초기 비밀번호\t가입 크레딧\n2027123456\t홍길동\t...\t10' : '학번\t이름\n2021123456\t홍길동'} onChange={(e) => setPaste(e.target.value)} />
             {paste.trim() && (
               <button type="button" className="btn btn-sm" style={{ marginTop: 6, alignSelf: 'flex-start' }} onClick={() => load([{ name: t('Pasted rows'), rows: parseDelimited(paste) }], null)}>
                 {t('Read pasted rows')}
@@ -358,6 +373,14 @@ function ListPanel({ op }: { op: Op }) {
                 </select>
               </Field>
             )}
+            {op === 'CREATE' && (
+              <Field label={t('Starting credits column')} htmlFor="al-crcol" help={t('Optional. An empty cell means no credits for that person.')}>
+                <select id="al-crcol" className="select" value={cols.creditsCol} onChange={(e) => { setCols({ ...cols, creditsCol: Number(e.target.value) }); setPreview(null); }}>
+                  <option value={-1}>{t('None')}</option>
+                  {Array.from({ length: width }, (_, i) => <option key={i} value={i}>{colName(i)}</option>)}
+                </select>
+              </Field>
+            )}
           </div>
         )}
 
@@ -389,6 +412,7 @@ function ListPanel({ op }: { op: Op }) {
                     <th>{t('Student ID')}</th>
                     <th>{t('Name')}</th>
                     {op !== 'CREATE' && <th>{t('Account now')}</th>}
+                    {withCredits && <th className="num">{t('Starting credits')}</th>}
                     <th>{t('Result')}</th>
                   </tr>
                 </thead>
@@ -405,6 +429,7 @@ function ListPanel({ op }: { op: Op }) {
                             {r.currentStatus ? `${r.currentName ?? ''} · ${userStatus(r.currentStatus).label}` : <span className="subtle">—</span>}
                           </td>
                         )}
+                        {withCredits && <td className="num" data-label={t('Starting credits')}>{(r.credits ?? 0) > 0 ? fmt.credits(r.credits ?? 0) : <span className="subtle">—</span>}</td>}
                         <td data-label={t('Result')}><Badge tone={x.tone}>{x.label}</Badge></td>
                       </tr>
                     );
@@ -412,6 +437,11 @@ function ListPanel({ op }: { op: Op }) {
                 </tbody>
               </table>
             </div>
+            {granted.length > 0 && (
+              <p className="small" style={{ margin: 0 }}>
+                {fmt.plural(granted.length, '{n} account starts with credits', '{n} accounts start with credits')} · {t('{total} credits in total', { total: fmt.credits(grantedTotal) })}
+              </p>
+            )}
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className={`btn ${op === 'DORMANT' ? 'btn-danger' : 'btn-primary'}`} disabled={busy || applicable === 0} onClick={() => (op === 'CREATE' ? apply() : setConfirming(true))}>
                 {applyLabel}
@@ -500,10 +530,15 @@ function BatchDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const batch = useQuery({ queryKey: ['account-batch', id], queryFn: () => api.get<BatchResponse>(`/api/v1/admin/account-batches/${id}`) });
   const b = batch.data;
   const items: BatchItem[] = b?.items ?? [];
+  // Lists that granted starting credits show them per row, in the table and in the file
+  const withCredits = items.some((i) => (i.credits ?? 0) > 0);
   const csv = () =>
     saveCsv(
       `account-list-${id}.csv`,
-      toCsv([[t('Row'), t('Student ID'), t('Name'), t('Result')], ...items.map((i) => [i.row ?? '', i.studentNo ?? '', i.name ?? '', outcome(i.outcome, true).label])]),
+      toCsv([
+        [t('Row'), t('Student ID'), t('Name'), ...(withCredits ? [t('Starting credits')] : []), t('Result')],
+        ...items.map((i) => [i.row ?? '', i.studentNo ?? '', i.name ?? '', ...(withCredits ? [i.credits ?? ''] : []), outcome(i.outcome, true).label]),
+      ]),
     );
   return (
     <Modal
@@ -528,7 +563,7 @@ function BatchDialog({ id, onClose }: { id: number; onClose: () => void }) {
           </p>
           <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
             <table className="table">
-              <thead><tr><th className="num">{t('Row')}</th><th>{t('Student ID')}</th><th>{t('Name')}</th><th>{t('Result')}</th></tr></thead>
+              <thead><tr><th className="num">{t('Row')}</th><th>{t('Student ID')}</th><th>{t('Name')}</th>{withCredits && <th className="num">{t('Starting credits')}</th>}<th>{t('Result')}</th></tr></thead>
               <tbody>
                 {items.map((i, k) => {
                   const x = outcome(i.outcome, true);
@@ -537,6 +572,7 @@ function BatchDialog({ id, onClose }: { id: number; onClose: () => void }) {
                       <td className="num subtle">{i.row ?? ''}</td>
                       <td className="mono">{i.studentNo}</td>
                       <td>{i.name ?? <span className="subtle">—</span>}</td>
+                      {withCredits && <td className="num">{(i.credits ?? 0) > 0 ? fmt.credits(i.credits ?? 0) : <span className="subtle">—</span>}</td>}
                       <td><Badge tone={x.tone}>{x.label}</Badge></td>
                     </tr>
                   );

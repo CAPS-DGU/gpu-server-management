@@ -1982,6 +1982,7 @@ export interface components {
             outcome?: components["schemas"]["BatchOutcome"];
             /** Format: int64 */
             userId?: number;
+            credits?: number;
         };
         /**
          * @description 명단 일괄 처리의 종류.
@@ -2007,13 +2008,14 @@ export interface components {
          *     - `INVALID_STUDENT_NO`: 학번 형식이 아님(영소문자와 숫자 4~20자)
          *     - `MISSING_NAME`, `INVALID_NAME`: 이름이 없거나 쓸 수 없는 글자가 있음
          *     - `MISSING_PASSWORD`, `WEAK_PASSWORD`: 초기 비밀번호가 없거나 규칙(영문과 숫자를 포함한 8~72자)에 맞지 않음
+         *     - `INVALID_CREDITS`: 가입 크레딧이 0 이상 1,000,000 이하의 숫자(소수 둘째 자리까지)가 아님
          *     - `DUPLICATE`: 파일 안에서 같은 학번이 앞에 이미 있음
          * @enum {string}
          */
-        BatchOutcome: "CREATED" | "MADE_DORMANT" | "ACTIVATED" | "PRIVILEGED" | "EXISTS" | "UNKNOWN" | "NAME_MISMATCH" | "ALREADY" | "NOT_DORMANT" | "NOT_ACTIVE" | "ADMIN" | "INVALID_STUDENT_NO" | "MISSING_NAME" | "INVALID_NAME" | "MISSING_PASSWORD" | "WEAK_PASSWORD" | "DUPLICATE";
+        BatchOutcome: "CREATED" | "MADE_DORMANT" | "ACTIVATED" | "PRIVILEGED" | "EXISTS" | "UNKNOWN" | "NAME_MISMATCH" | "ALREADY" | "NOT_DORMANT" | "NOT_ACTIVE" | "ADMIN" | "INVALID_STUDENT_NO" | "MISSING_NAME" | "INVALID_NAME" | "MISSING_PASSWORD" | "WEAK_PASSWORD" | "INVALID_CREDITS" | "DUPLICATE";
         /**
          * @description 미리 보기(아무것도 바꾸지 않음). 줄마다 적용하면 어떻게 되는지와, 이미 있는 계정이면 지금 이름과 상태를 보인다.
-         *     `counts`는 결과별 줄 수, `applicable`은 적용될 줄 수다.
+         *     `counts`는 결과별 줄 수, `applicable`은 적용될 줄 수다. `credits`는 그 줄의 계정을 만들 때 줄 가입 크레딧이다(주지 않으면 `null`).
          */
         BatchPreview: {
             rows?: components["schemas"]["BatchPreviewRow"][];
@@ -2031,12 +2033,15 @@ export interface components {
             outcome?: components["schemas"]["BatchOutcome"];
             currentName?: string;
             currentStatus?: components["schemas"]["UserStatus"];
+            credits?: number;
         };
         /**
          * @description 명단 일괄 처리. 화면이 엑셀이나 CSV에서 읽은 줄을 `rows`로 보낸다(파일은 보내지 않는다).
          *     `label`은 무엇 때문인지를 적는 이름이다(예: 2027 신입생, 2026 전기 졸업, 2027-1 휴학). 기록에 남는다.
          *     `CREATE`(계정 만들기)는 `role`(기본 `STUDENT`)과 초기 비밀번호가 필요하다: `sharedPassword`가 있으면 모두 같게, 없으면 줄마다 `password`.
          *     초기 비밀번호는 첫 로그인에서 바꿔야 하고 14일 안에 쓰지 않으면 관리자가 다시 정해야 한다. 비밀번호는 기록에 남지 않는다.
+         *     `CREATE`의 줄에는 `credits`(가입 크레딧, 선택)를 줄 수 있다. 파일의 칸에 적힌 그대로 보내고, 비어 있거나 0이면 크레딧 없이 만든다.
+         *     0 이상 1,000,000 이하의 숫자(소수 둘째 자리까지)가 아니면 그 줄은 `INVALID_CREDITS`로 건너뛴다. 준 크레딧은 계정의 크레딧 내역에 부여로 남는다.
          *     `PRIVILEGE`(혜택 주기)는 `privilegeId`가 필요하다(관리자의 혜택 화면에서 먼저 만든다).
          *     `row`는 파일의 줄 번호(메시지에 씀)이며 생략할 수 있다. 계정 만들기는 한 번에 1,000줄, 그 밖에는 5,000줄까지다.
          */
@@ -2050,7 +2055,7 @@ export interface components {
             privilegeId?: number;
             rows: components["schemas"]["BatchRow"][];
         };
-        /** @description 일괄 처리 기록. `items`는 기록 하나를 조회할 때만 있다(목록에서는 `null`). */
+        /** @description 일괄 처리 기록. `items`는 기록 하나를 조회할 때만 있다(목록에서는 `null`). 항목의 `credits`는 그 줄에서 준 가입 크레딧이다(주지 않았으면 `null`). */
         BatchResponse: {
             /** Format: int64 */
             id?: number;
@@ -2074,6 +2079,7 @@ export interface components {
             studentNo: string;
             name?: string;
             password?: string;
+            credits?: string;
         };
         /**
          * @description 측정한 카드 하나. `index`는 장비 안의 카드 번호, `totalMib`는 카드의 전체 메모리, `poolMib`는 인스턴스에 나눠 줄 수 있는 양이다.
