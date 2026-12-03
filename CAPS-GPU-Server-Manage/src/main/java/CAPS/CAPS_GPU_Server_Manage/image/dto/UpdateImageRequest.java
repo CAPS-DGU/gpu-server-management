@@ -48,6 +48,22 @@ public class UpdateImageRequest {
 
 	private Boolean enabled;
 
+	/** 배포판 계열(UBUNTU, DEBIAN, RHEL …) */
+	@Size(max = 20, message = "배포판 계열은 20자까지 입력할 수 있습니다.")
+	@Pattern(regexp = "^[A-Z0-9_]+$", message = "배포판 계열은 영문 대문자, 숫자, 밑줄로 입력해 주세요.")
+	private String osFamily;
+
+	/** 배포판 이름(예: Ubuntu 24.04) */
+	@Size(min = 1, max = 40, message = "배포판 이름은 1~40자로 입력해 주세요.")
+	@Pattern(regexp = TextRules.NO_CONTROL, message = "배포판 이름에 줄바꿈이나 탭 같은 제어 문자는 사용할 수 없습니다.")
+	private String osName;
+
+	/** 기본 패키지 포함 여부 */
+	private Boolean packages;
+
+	/** 보정 결과를 대신 쓸 이미지. 0이면 자기 보정 결과를 쓰게 되돌린다 */
+	private Long calibrationImageId;
+
 	/** 요청으로 직접 설정할 수 없도록, getter와 setter를 만들지 않는다 */
 	@Getter(AccessLevel.NONE)
 	@Setter(AccessLevel.NONE)

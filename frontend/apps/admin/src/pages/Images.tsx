@@ -15,7 +15,7 @@ export function ImagesPage() {
     <>
       <PageHeader
         title={t('Images')}
-        description={t('Software environments users can start instances from. Each image must be present and calibrated on the GPU servers that should run it.')}
+        description={t('Software images users start instances from. An image must be loaded on every GPU server that should run it.')}
         actions={<button type="button" className="btn btn-primary" onClick={() => setEditing('new')}><Plus size={16} aria-hidden="true" />{t('New image')}</button>}
       />
       <section className="card">
@@ -42,8 +42,12 @@ export function ImagesPage() {
                 {rows.map((i) => (
                   <tr key={i.id}>
                     <td data-label={t('Image')}>
-                      <b>{i.name}</b> {i.isDefault && <Badge tone="accent" dot={false}>{t('Default')}</Badge>}
-                      <div className="small muted">{i.kind === 'DEV' ? t('Development') : t('Runtime')} · {t('built {d}', { d: fmt.date(i.builtAt) })}</div>
+                      <b>{i.osName}</b>{i.name !== i.osName && <> · {i.name}</>} {i.isDefault && <Badge tone="accent" dot={false}>{t('Default')}</Badge>}
+                      <div className="small muted">
+                        {i.packages ? t('Default packages') : t('Operating system only')}
+                        {i.calibrationImageId ? ` · ${t('calibrated as {name}', { name: rows.find((r) => r.id === i.calibrationImageId)?.name ?? `#${i.calibrationImageId}` })}` : ''}
+                        {i.builtAt ? ` · ${t('built {d}', { d: fmt.date(i.builtAt) })}` : ''}
+                      </div>
                     </td>
                     <td className="mono small" data-label={t('Reference')} style={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{i.reference}</td>
                     <td className="small" data-label={t('Libraries')} style={{ maxWidth: 260 }}>{i.libraries ?? '—'}</td>
@@ -57,12 +61,12 @@ export function ImagesPage() {
           </div>
         )}
       </section>
-      {editing && <ImageDialog image={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <ImageDialog image={editing === 'new' ? null : editing} all={rows} onClose={() => setEditing(null)} />}
     </>
   );
 }
 
-function ImageDialog({ image, onClose }: { image: ImageResponse | null; onClose: () => void }) {
+function ImageDialog({ image, all, onClose }: { image: ImageResponse | null; all: ImageResponse[]; onClose: () => void }) {
   const t = useT();
   const { run, busy } = useAction();
   const [f, setF] = useState({
@@ -72,10 +76,17 @@ function ImageDialog({ image, onClose }: { image: ImageResponse | null; onClose:
     libraries: image?.libraries ?? '',
     isDefault: image?.isDefault ?? false,
     enabled: image?.enabled ?? true,
+    osFamily: image?.osFamily ?? 'UBUNTU',
+    osName: image?.osName ?? 'Ubuntu 24.04',
+    packages: image?.packages ?? true,
+    calibrationImageId: image?.calibrationImageId ?? 0,
   });
+  // Images that can lend their calibration: measured themselves, with the packages the probe needs
+  const lenders = all.filter((i) => i.id !== image?.id && i.packages && !i.calibrationImageId);
   const refOk = DIGEST.test(f.reference.trim());
   const save = async () => {
-    const body = { ...f, name: f.name.trim(), reference: f.reference.trim(), libraries: f.libraries.trim() || null };
+    const calibrationImageId = Number(f.calibrationImageId) || (image ? 0 : undefined);
+    const body = { ...f, name: f.name.trim(), reference: f.reference.trim(), libraries: f.libraries.trim() || null, osName: f.osName.trim(), calibrationImageId };
     const ok = image
       ? await run(() => api.patch(`/api/v1/admin/images/${image.id}`, body), t('Image saved.'), ['images'])
       : await run(() => api.post('/api/v1/admin/images', body), t('Image added.'), ['images']);
@@ -105,6 +116,28 @@ function ImageDialog({ image, onClose }: { image: ImageResponse | null; onClose:
             </select>
           </Field>
         </div>
+        <div className="grid-2">
+          <Field label={t('Operating system family')} htmlFor="im-osf">
+            <select id="im-osf" className="select" value={f.osFamily} onChange={set('osFamily')}>
+              <option value="UBUNTU">Ubuntu</option>
+              <option value="DEBIAN">Debian</option>
+              <option value="RHEL">Red Hat</option>
+              <option value="OTHER">{t('Other')}</option>
+            </select>
+          </Field>
+          <Field label={t('Operating system')} htmlFor="im-os" help={t('Shown on the tile, e.g. Ubuntu 24.04')}>
+            <input id="im-os" className="input" maxLength={40} value={f.osName} onChange={set('osName')} />
+          </Field>
+        </div>
+        <label className="checkbox"><input type="checkbox" checked={f.packages} onChange={set('packages')} /> {t('Default packages included (Python, PyTorch, JupyterLab)')}</label>
+        <Field label={t('Calibration')} htmlFor="im-cal" help={t('An image without the packages cannot be measured; it uses the calibration of another image.')}>
+          <select id="im-cal" className="select" value={f.calibrationImageId} onChange={set('calibrationImageId')}>
+            <option value={0}>{t('Its own')}</option>
+            {lenders.map((i) => (
+              <option key={i.id} value={i.id}>{i.name === i.osName ? i.osName : `${i.osName} · ${i.name}`}</option>
+            ))}
+          </select>
+        </Field>
         <Field label={t('Reference')} htmlFor="im-ref" help={t('Pinned by digest: repository@sha256:… The runner runs digest references only.')} error={f.reference && !refOk ? t('Not a digest reference. Instances from it would fail to start.') : undefined}>
           <input id="im-ref" className="input mono" spellCheck={false} value={f.reference} onChange={set('reference')} />
         </Field>
@@ -113,7 +146,7 @@ function ImageDialog({ image, onClose }: { image: ImageResponse | null; onClose:
         </Field>
         <label className="checkbox"><input type="checkbox" checked={f.isDefault} onChange={set('isDefault')} /> {t('Default image')}</label>
         <label className="checkbox"><input type="checkbox" checked={f.enabled} onChange={set('enabled')} /> {t('Offered to users')}</label>
-        <Alert tone="info">{t('After adding an image, load it on every GPU server and run tfx-runner calibrate for it there; servers skip instances of images they have not calibrated.')}</Alert>
+        <Alert tone="info">{t('Load the image on every GPU server and add its reference to the runner’s image list there. A server skips instances of an image it has no calibration for.')}</Alert>
       </div>
     </Modal>
   );

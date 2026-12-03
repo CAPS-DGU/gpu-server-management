@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Brand, Field, NoticeBanners, SecondStepForm, checkStudentNo, errorCode, errorMessage, useAuth, LanguageSwitch, useServiceStatus, useT } from '@caps/shared';
+import { Alert, Brand, Field, Modal, NoticeBanners, SecondStepForm, checkStudentNo, errorCode, errorMessage, useAuth, LanguageSwitch, useServiceStatus, useT } from '@caps/shared';
 
 export function LoginPage() {
   const t = useT();
@@ -15,6 +15,7 @@ export function LoginPage() {
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
   const [touched, setTouched] = useState(false);
   const [challenge, setChallenge] = useState<string | null>(null);
+  const [forgot, setForgot] = useState(false);
 
   const idError = touched ? checkStudentNo(studentNo.trim()) : undefined;
 
@@ -49,20 +50,8 @@ export function LoginPage() {
             <SecondStepForm challenge={challenge} onDone={() => navigate(from, { replace: true })} onRestart={() => setChallenge(null)} />
           ) : (
           <form className="card-body stack" onSubmit={submit} noValidate>
-            <div>
-              <h1 style={{ fontSize: 20 }}>{t('Sign in')}</h1>
-              <p className="muted">{t('Use your student ID and the password you chose when you requested your account.')}</p>
-            </div>
-            {error && (
-              <Alert tone={error.code === 'ACCOUNT_PENDING' ? 'info' : 'danger'} title={error.code === 'ACCOUNT_PENDING' ? t('Not approved yet') : undefined}>
-                {error.text}
-                {error.code === 'ACCOUNT_PENDING' && (
-                  <div className="small" style={{ marginTop: 4 }}>
-                    {t('Approval is done by hand, so it can take a while. There is no e-mail: try signing in again later.')}
-                  </div>
-                )}
-              </Alert>
-            )}
+            <h1 style={{ fontSize: 20 }}>{t('Sign in')}</h1>
+            {error && <Alert tone={error.code === 'ACCOUNT_PENDING' ? 'info' : 'danger'}>{error.code === 'ACCOUNT_PENDING' ? t('This account is waiting for approval.') : error.text}</Alert>}
             <Field label={t('Student ID')} htmlFor="studentNo" error={idError}>
               <input
                 id="studentNo"
@@ -92,17 +81,24 @@ export function LoginPage() {
               {busy && <span className="spinner" style={{ width: 16, height: 16 }} aria-hidden="true" />}
               {t('Sign in')}
             </button>
-            <p className="small muted">{t('Forgot your password? Ask an administrator to reset it.')}</p>
           </form>
           )}
         </div>
-        <div className="auth-foot"><LanguageSwitch compact /></div>
-        <p className="auth-foot">
-          {t('No account yet?')} <Link to="/signup">{t('Request an account')}</Link>
+        <p className="auth-foot auth-links">
+          <Link to="/signup">{t('Request an account')}</Link>
+          <button type="button" className="link-btn" onClick={() => setForgot(true)}>
+            {t('Forgot password')}
+          </button>
         </p>
+        <div className="auth-foot"><LanguageSwitch compact /></div>
         <p className="auth-foot small">
           <Link to="/status">{t('Service status')}</Link>
         </p>
+        {forgot && (
+          <Modal title={t('Forgot password')} onClose={() => setForgot(false)} footer={<button type="button" className="btn btn-primary" onClick={() => setForgot(false)}>{t('Close')}</button>}>
+            <p>{t('An administrator resets passwords. Tell the administrator your student ID and name.')}</p>
+          </Modal>
+        )}
       </div>
     </div>
   );

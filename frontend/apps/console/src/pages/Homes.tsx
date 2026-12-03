@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { HardDrive } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Badge, ConfirmDialog, EmptyState, ErrorAlert, Loading, Meter, PageHeader, api, errorMessage, fmt, type Home, useT, useToast } from '@caps/shared';
+import { Alert, Badge, EmptyState, ErrorAlert, Field, Loading, Meter, Modal, PageHeader, api, errorMessage, fmt, type Home, useT, useToast } from '@caps/shared';
 import { useHomes } from '../queries';
 
 export function HomesPage() {
@@ -11,19 +11,23 @@ export function HomesPage() {
   const toast = useToast();
   const [target, setTarget] = useState<Home | null>(null);
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState('');
+  const closeDialog = () => {
+    setTarget(null);
+    setTyped('');
+  };
 
   const remove = async () => {
     if (!target) return;
     setBusy(true);
     try {
       await api.del(`/api/v1/users/me/homes/${encodeURIComponent(target.name!)}`);
-      toast.show(t('The home {name} will be deleted in a few seconds.', { name: target.name }));
       qc.invalidateQueries({ queryKey: ['homes'] });
     } catch (e) {
       toast.show(errorMessage(e), 'danger');
     } finally {
       setBusy(false);
-      setTarget(null);
+      closeDialog();
     }
   };
 
@@ -32,7 +36,7 @@ export function HomesPage() {
     <>
       <PageHeader
         title={t('Storage')}
-        description={t('Each instance name has its own home directory on the department NAS. It is kept after the instance stops and is mounted again, on any GPU server, when you create an instance with the same name.')}
+        description={t('The home directory of each instance name. A home is kept when its instance stops.')}
       />
       <section className="card">
         {homes.isLoading ? (
@@ -42,8 +46,8 @@ export function HomesPage() {
             <ErrorAlert error={homes.error} />
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState icon={<HardDrive size={24} />} title={t('No homes yet')}>
-            {t('A home is created the first time you create an instance with a name.')}
+          <EmptyState icon={<HardDrive size={24} />} title={t('No homes')}>
+            {t('A home is created with your first instance.')}
           </EmptyState>
         ) : (
           <div className="table-wrap">
@@ -54,7 +58,7 @@ export function HomesPage() {
                   <th>{t('Used')}</th>
                   <th>{t('Quota')}</th>
                   <th>{t('Last used')}</th>
-                  <th>{t('Status')}</th>
+                  <th>{t('Kept until')}</th>
                   <th className="actions">
                     <span className="sr-only">{t('Actions')}</span>
                   </th>
@@ -71,14 +75,12 @@ export function HomesPage() {
                         <>
                           <Meter value={h.usedMib} max={h.totalMib} label={t('Space used')} />
                           <div className="meter-label">
-                            <span>{fmt.mib(h.usedMib)}</span>
+                            <span>{fmt.gpuMem(h.usedMib)}</span>
                             <span>{fmt.percent((h.usedMib / h.totalMib) * 100)}</span>
                           </div>
                         </>
                       ) : (
-                        <span className="subtle" title={t('Measured while an instance uses the home')}>
-                          {t('Not measured yet')}
-                        </span>
+                        <span className="subtle">—</span>
                       )}
                     </td>
                     <td className="num" data-label={t('Quota')}>
@@ -87,17 +89,17 @@ export function HomesPage() {
                     <td data-label={t('Last used')} title={fmt.dateTime(h.lastUsedAt)}>
                       {fmt.relative(h.lastUsedAt)}
                     </td>
-                    <td data-label={t('Status')}>
+                    <td className="nowrap" data-label={t('Kept until')}>
                       {h.inUse ? (
                         <Badge tone="ok">{t('In use')}</Badge>
                       ) : h.deleteRequestedAt ? (
                         <Badge tone="warn">{t('Being deleted')}</Badge>
                       ) : (
-                        <span className="small muted">{t('Kept until {date}', { date: fmt.date(h.expiresAt) })}</span>
+                        fmt.date(h.expiresAt)
                       )}
                     </td>
                     <td className="actions">
-                      <button type="button" className="btn btn-sm btn-danger-outline" disabled={!!h.inUse || !!h.deleteRequestedAt} onClick={() => setTarget(h)} title={h.inUse ? t('Stop the instance using it first') : undefined}>
+                      <button type="button" className="btn btn-sm btn-danger-outline" disabled={!!h.inUse || !!h.deleteRequestedAt} onClick={() => setTarget(h)}>
                         {t('Delete')}
                       </button>
                     </td>
@@ -109,12 +111,32 @@ export function HomesPage() {
         )}
       </section>
       <p className="small muted" style={{ marginTop: 12 }}>
-        {t('A home that is not used for 90 days is deleted automatically. The home size is the largest home quota of the choices you used it with.')}
+        {t('A home that is not used for 90 days is deleted.')}
       </p>
       {target && (
-        <ConfirmDialog title={t('Delete the home {name}?', { name: target.name })} confirmLabel={t('Delete home')} danger busy={busy} onConfirm={remove} onClose={() => setTarget(null)}>
-          <p>{t('All files in it are deleted for good. This cannot be undone.')}</p>
-        </ConfirmDialog>
+        <Modal
+          title={t('Delete home')}
+          onClose={closeDialog}
+          footer={
+            <>
+              <button type="button" className="btn" onClick={closeDialog} disabled={busy}>
+                {t('Cancel')}
+              </button>
+              <button type="button" className="btn btn-danger" onClick={remove} disabled={busy || typed.trim() !== target.name}>
+                {busy && <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" />}
+                {t('Delete')}
+              </button>
+            </>
+          }
+        >
+          <div className="stack">
+            <p>{t('Permanently delete the home {name}? You cannot undo this.', { name: target.name ?? '' })}</p>
+            <Alert tone="warn">{t('All files in the home are deleted.')}</Alert>
+            <Field label={t('To confirm, enter the name of the home.')} htmlFor="home-confirm">
+              <input id="home-confirm" className="input mono" value={typed} placeholder={target.name ?? ''} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
+            </Field>
+          </div>
+        </Modal>
       )}
     </>
   );

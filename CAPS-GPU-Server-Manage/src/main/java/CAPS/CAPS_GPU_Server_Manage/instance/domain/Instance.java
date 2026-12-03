@@ -189,7 +189,8 @@ public class Instance {
 		instance.creditPerHour = tier.getCreditPerHour();
 		instance.diskQuotaGb = tier.getDiskQuotaGb();
 		instance.imageReference = image.getReference();
-		instance.jupyterEnabled = true;
+		// 기본 패키지가 없는 이미지에는 JupyterLab이 없다
+		instance.jupyterEnabled = image.isWithPackages();
 		instance.tensorboardEnabled = false;
 		instance.jupyterToken = jupyterToken;
 		return instance;

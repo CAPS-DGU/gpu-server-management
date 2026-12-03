@@ -21,7 +21,7 @@ export function AccountPage() {
             <dt>{t('Member since')}</dt>
             <dd>{fmt.date(me?.createdAt)}</dd>
           </dl>
-          <p className="small muted" style={{ marginTop: 12 }}>{t('An administrator changes the name, role and lab.')}</p>
+          <p className="small muted" style={{ marginTop: 12 }}>{t('Name, role and lab are changed by an administrator.')}</p>
         </Card>
         <PasswordCard />
         <Card title={t('Two-step sign-in')}>
@@ -69,7 +69,7 @@ function PasswordCard() {
         <Field label={t('Current password')} htmlFor="ac-cur" error={show('current')}>
           <input id="ac-cur" type="password" className="input" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} />
         </Field>
-        <Field label={t('New password')} htmlFor="ac-new" error={show('next')} help={t('8–72 characters, with at least one letter and one digit.')}>
+        <Field label={t('New password')} htmlFor="ac-new" error={show('next')} help={t('8–72 characters, with a letter and a digit.')}>
           <input id="ac-new" type="password" className="input" autoComplete="new-password" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} />
         </Field>
         <Field label={t('Confirm new password')} htmlFor="ac-new2" error={show('confirm')}>

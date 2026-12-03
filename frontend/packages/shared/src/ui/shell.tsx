@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, LogOut, Menu as MenuIcon, UserRound } from 'lucide-react';
+import { ChevronDown, LogOut, Menu as MenuIcon, PanelLeftClose, UserRound } from 'lucide-react';
 import { LanguageSwitch, useT } from '../i18n';
 
 export type NavItem = { to: string; label: string; icon?: ReactNode; end?: boolean; count?: number };
@@ -20,68 +20,108 @@ export function Brand({ sub }: { sub?: string }) {
   );
 }
 
+/** Wide windows keep the navigation beside the page; narrower ones open it over the page. */
+const WIDE = '(min-width: 1100px)';
+const NAV_PREF = 'caps.nav';
+
+function useWide() {
+  const [wide, setWide] = useState(() => (typeof window === 'undefined' || !window.matchMedia ? true : window.matchMedia(WIDE).matches));
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia(WIDE);
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+/**
+ * Console frame: a top bar (navigation toggle, brand, tools) over a navigation pane and the page.
+ * The toggle is there at every width. In a wide window it shows or hides the pane beside the page and the
+ * choice is remembered; in a narrower window the pane starts closed and opens over the page.
+ */
 export function Shell({ sub, sections, topbar, footer, children }: { sub?: string; sections: NavSection[]; topbar?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const wide = useWide();
+  const [pinned, setPinned] = useState(() => {
+    try {
+      return localStorage.getItem(NAV_PREF) !== 'closed';
+    } catch {
+      return true;
+    }
+  });
+  const [drawer, setDrawer] = useState(false);
   const location = useLocation();
   const asideRef = useRef<HTMLElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => setOpen(false), [location.pathname]);
-  // Narrow screens: the navigation is a drawer. Focus goes into it when it opens and back to the
-  // menu button when it closes; Escape closes it.
+  const open = wide ? pinned : drawer;
+  useEffect(() => setDrawer(false), [location.pathname, wide]);
+  // Over the page: focus goes into the pane when it opens and back to the toggle when it closes; Escape closes it.
   useEffect(() => {
-    if (!open) return;
+    if (wide || !drawer) return;
     requestAnimationFrame(() => asideRef.current?.querySelector<HTMLElement>('nav a')?.focus());
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
+        setDrawer(false);
         menuBtnRef.current?.focus();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [wide, drawer]);
+  const toggle = () => {
+    if (!wide) return setDrawer((o) => !o);
+    setPinned((o) => {
+      try {
+        localStorage.setItem(NAV_PREF, o ? 'closed' : 'open');
+      } catch {
+        /* private mode: the choice lasts for this visit */
+      }
+      return !o;
+    });
+  };
   return (
-    <div className={`shell${open ? ' nav-open' : ''}`}>
+    <div className={`shell${open ? ' nav-open' : ' nav-closed'}`}>
       {/* First thing a keyboard user reaches: jump past the navigation (WCAG 2.4.1) */}
       <a className="skip-link" href="#main">
         {t('Skip to main content')}
       </a>
-      <aside className="sidebar" id="app-sidebar" ref={asideRef} aria-label={t('Main navigation')}>
+      <header className="topbar">
+        <button
+          type="button"
+          ref={menuBtnRef}
+          className="btn btn-ghost btn-icon menu-btn"
+          onClick={toggle}
+          aria-label={open ? t('Close navigation') : t('Open navigation')}
+          aria-expanded={open}
+          aria-controls="app-sidebar"
+        >
+          {open && wide ? <PanelLeftClose size={18} aria-hidden="true" /> : <MenuIcon size={18} aria-hidden="true" />}
+        </button>
         <Brand sub={sub} />
-        <nav className="nav">
-          {sections.map((s, i) => (
-            <div key={i} className="stack-sm" style={{ gap: 2 }}>
-              {s.title && <div className="nav-section">{s.title}</div>}
-              {s.items.map((it) => (
-                <NavLink key={it.to} to={it.to} end={it.end}>
-                  {it.icon}
-                  <span>{it.label}</span>
-                  {!!it.count && <span className="count">{it.count}</span>}
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </nav>
-        {footer && <div className="sidebar-foot">{footer}</div>}
-      </aside>
-      <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
-      <div className="main">
-        <header className="topbar">
-          <button
-            type="button"
-            ref={menuBtnRef}
-            className="btn btn-ghost btn-icon menu-btn"
-            onClick={() => setOpen(true)}
-            aria-label={t('Open navigation')}
-            aria-expanded={open}
-            aria-controls="app-sidebar"
-          >
-            <MenuIcon size={18} aria-hidden="true" />
-          </button>
-          <div className="spacer" />
-          {topbar}
-        </header>
+        <div className="spacer" />
+        {topbar}
+      </header>
+      <div className="shell-body">
+        <aside className="sidebar" id="app-sidebar" ref={asideRef} aria-label={t('Main navigation')}>
+          <nav className="nav">
+            {sections.map((s, i) => (
+              <div key={i} className="nav-group">
+                {s.title && <div className="nav-section">{s.title}</div>}
+                {s.items.map((it) => (
+                  <NavLink key={it.to} to={it.to} end={it.end}>
+                    {it.icon}
+                    <span>{it.label}</span>
+                    {!!it.count && <span className="count">{it.count}</span>}
+                  </NavLink>
+                ))}
+              </div>
+            ))}
+          </nav>
+          {footer && <div className="sidebar-foot">{footer}</div>}
+        </aside>
+        <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
         <main className="content" id="main" tabIndex={-1}>
           {children}
         </main>

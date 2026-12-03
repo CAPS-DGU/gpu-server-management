@@ -201,7 +201,7 @@ func (r *Runner) finish(ctx context.Context, s *session, ins *dockerapi.Containe
 		})
 		shares := make([]spec.DeviceShare, len(s.devices))
 		for i, u := range s.devices {
-			p, err := r.profileFor(u, s.create.Image)
+			p, err := r.profileFor(u, s.create.ProfileImage())
 			if err != nil {
 				retry = false
 				break

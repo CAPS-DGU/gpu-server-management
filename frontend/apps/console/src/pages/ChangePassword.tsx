@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Brand, Field, api, checkPassword, errorMessage, fmt, useAuth, useT } from '@caps/shared';
+import { Alert, Brand, Field, api, checkPassword, errorMessage, useAuth, useT } from '@caps/shared';
 import { ConsentCheck } from '../consent';
 
 /**
@@ -35,7 +35,7 @@ export function ChangePasswordPage() {
     try {
       await api.patch('/api/v1/users/me/password', { currentPassword: form.current, newPassword: form.next, consent: me?.consentNeeded ? consent : undefined });
       await reloadMe();
-      navigate('/instances', { replace: true });
+      navigate('/', { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -50,21 +50,18 @@ export function ChangePasswordPage() {
         <div className="card">
           <form className="card-body stack" onSubmit={submit} noValidate>
             <div>
-              <h1 style={{ fontSize: 20 }}>{fromList ? t('Welcome! Choose your password') : t('Choose a new password')}</h1>
+              <h1 style={{ fontSize: 20 }}>{t('Change your password')}</h1>
               <p className="muted">
                 {fromList
-                  ? t('The department created the account {id} for you. Enter the initial password you were given and choose your own; only you will know it.', { id: me?.studentNo ?? '' })
-                  : t('An administrator reset the password of {id}. Enter the temporary password and choose your own.', { id: me?.studentNo ?? '' })}
+                  ? t('This is your first sign-in to {id}. Change the initial password to continue.', { id: me?.studentNo ?? '' })
+                  : t('An administrator reset the password of {id}. Change the temporary password to continue.', { id: me?.studentNo ?? '' })}
               </p>
-              {fromList && me?.initialPasswordExpiresAt && (
-                <p className="small muted">{t('The initial password works until {time}.', { time: fmt.dateTime(me.initialPasswordExpiresAt) })}</p>
-              )}
             </div>
             {error && <Alert tone="danger">{error}</Alert>}
             <Field label={fromList ? t('Initial password') : t('Temporary password')} htmlFor="cp-cur" error={show('current')}>
               <input id="cp-cur" type="password" className="input" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} autoFocus />
             </Field>
-            <Field label={t('New password')} htmlFor="cp-new" error={show('next')} help={t('8–72 characters, with at least one letter and one digit.')}>
+            <Field label={t('New password')} htmlFor="cp-new" error={show('next')} help={t('8–72 characters, with a letter and a digit.')}>
               <input id="cp-new" type="password" className="input" autoComplete="new-password" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} />
             </Field>
             <Field label={t('Confirm new password')} htmlFor="cp-new2" error={show('confirm')}>

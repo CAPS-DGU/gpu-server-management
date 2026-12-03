@@ -484,6 +484,14 @@ func (a *Adapter) calibrationReport(snap api.Snapshot) CalibrationReport {
 	return r
 }
 
+// profileImage is the image whose calibration profile an instance uses.
+func profileImage(s Spec) string {
+	if s.CalibrationImage != "" {
+		return s.CalibrationImage
+	}
+	return s.Image
+}
+
 // bestProfile picks, for a card model and driver, the profile with the
 // largest warm loss among the allowed images (the safest numbers).
 func (a *Adapter) bestProfile(model, driver string) (profile.Profile, bool) {
@@ -684,7 +692,7 @@ func (a *Adapter) claim(ctx context.Context, snap api.Snapshot, self *SyncNode, 
 			if freeMiB[g.Index] < need {
 				continue
 			}
-			if _, ok := a.d.Profiles.Get(profile.Key{Model: d.Model, Driver: snap.Host.Driver, ImageDigest: config.ImageDigest(in.Spec.Image)}); !ok {
+			if _, ok := a.d.Profiles.Get(profile.Key{Model: d.Model, Driver: snap.Host.Driver, ImageDigest: config.ImageDigest(profileImage(in.Spec))}); !ok {
 				a.d.Log.Debug("image not calibrated on this card; leaving the instance to other nodes",
 					"instance", in.InstanceID, "image", in.Spec.Image, "gpu", g.Index)
 				continue
@@ -783,6 +791,7 @@ func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndexes []in
 		Kind:              api.KindInteractive,
 		User:              api.User{ID: strconv.FormatInt(in.Spec.User.UserID, 10), Name: in.Spec.SSHUsername, UID: in.Spec.User.UID, GID: in.Spec.User.UID},
 		Image:             in.Spec.Image,
+		CalibrationImage:  in.Spec.CalibrationImage,
 		Devices:           devices,
 		SSHAuthorizedKeys: in.SSHPublicKeys,
 		TunnelRemotePort:  tunnelPort,

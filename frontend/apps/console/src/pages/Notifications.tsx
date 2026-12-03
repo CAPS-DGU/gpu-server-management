@@ -10,7 +10,7 @@ function notificationText(n: NotificationRow, t: (s: string, v?: Record<string, 
   const name = n.instance?.sshUsername ?? '';
   switch (n.type) {
     case 'INSTANCE_REJECTED':
-      return t('{name} did not start: no GPU server of its tier had room for it.', { name });
+      return t('{name} did not start: every GPU of its tier was in use.', { name });
     case 'INSTANCE_START_FAILED':
       return t('{name} failed to start.', { name });
     case 'INSTANCE_TERMINATED':
@@ -22,9 +22,9 @@ function notificationText(n: NotificationRow, t: (s: string, v?: Record<string, 
     case 'CREDIT_LOW':
       return t('Your credits will run out within an hour.');
     case 'ACCESS_ENDING':
-      return t('The access period of your account is ending (see Account settings for the date). Ask your instructor or an administrator if you need longer, and copy what you need from your home before then.');
+      return t('The access period of your account is ending. Account settings shows the date.');
     case 'SIGNIN_PAUSED':
-      return t('Sign-in to your account was paused for a while after several wrong passwords. If this was not you, change your password and turn on two-step sign-in (Account settings).');
+      return t('Sign-in was paused for a while after several wrong passwords. If this was not you, change your password.');
     default:
       return eventType(n.type);
   }
@@ -46,7 +46,7 @@ export function NotificationsPage() {
   const rows = list.data?.content ?? [];
   return (
     <>
-      <PageHeader title={t('Notifications')} description={t('Things that happened to your instances and credits.')} />
+      <PageHeader title={t('Notifications')} />
       <section className="card">
         {list.isLoading ? (
           <Loading />
@@ -55,9 +55,7 @@ export function NotificationsPage() {
             <ErrorAlert error={list.error} />
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState icon={<Bell size={24} />} title={t('No notifications')}>
-            {t('You will be told here if an instance fails to start, ends unexpectedly or your credits run low.')}
-          </EmptyState>
+          <EmptyState icon={<Bell size={24} />} title={t('No notifications')} />
         ) : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {rows.map((n) => (

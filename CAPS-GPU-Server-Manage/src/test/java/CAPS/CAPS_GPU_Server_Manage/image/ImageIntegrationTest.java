@@ -172,6 +172,53 @@ class ImageIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$[0].id").value(hidden));
 	}
 
+	@Test
+	@DisplayName("이미지는 배포판과 기본 패키지 여부를 가지며, 패키지가 없는 이미지는 다른 이미지의 보정 결과를 쓴다")
+	void distributionPackagesAndCalibrationImage() throws Exception {
+		insertUser("imgadmin4", "ADMIN", "ACTIVE", false);
+		insertUser("imguser04", "STUDENT", "ACTIVE", false);
+		String admin = accessToken(login("imgadmin4", PASSWORD));
+		String student = accessToken(login("imguser04", PASSWORD));
+
+		// 배포판을 적지 않으면 Ubuntu 24.04, 기본 패키지 포함이다
+		int full = idOf(create(admin, body("배포판 시험 가", false, true))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.osFamily").value("UBUNTU"))
+				.andExpect(jsonPath("$.osName").value("Ubuntu 24.04"))
+				.andExpect(jsonPath("$.packages").value(true))
+				.andExpect(jsonPath("$.calibrationImageId").value((Object) null)));
+		int base = idOf(create(admin, """
+				{"name": "배포판 시험 나", "kind": "RUNTIME", "reference": "registry.test.example/debian-base:1",
+				 "osFamily": "DEBIAN", "osName": "Debian 12", "packages": false, "calibrationImageId": %d}""".formatted(full))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.osFamily").value("DEBIAN"))
+				.andExpect(jsonPath("$.packages").value(false))
+				.andExpect(jsonPath("$.calibrationImageId").value(full)));
+
+		// 사용자용 목록에도 배포판과 패키지 여부가 나온다
+		mockMvc.perform(get(IMAGES).header(HttpHeaders.AUTHORIZATION, bearer(student)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.id == %d)].osName".formatted(base)).value(contains("Debian 12")))
+				.andExpect(jsonPath("$[?(@.id == %d)].packages".formatted(base)).value(contains(false)));
+
+		// 보정 이미지는 자기 자신, 패키지가 없는 이미지, 다른 이미지의 보정 결과를 쓰는 이미지일 수 없다
+		update(admin, full, "{\"calibrationImageId\": %d}".formatted(full)).andExpect(status().isBadRequest());
+		create(admin, """
+				{"name": "배포판 시험 다", "kind": "RUNTIME", "reference": "registry.test.example/rhel-base:1",
+				 "osFamily": "RHEL", "osName": "Red Hat UBI 9", "packages": false, "calibrationImageId": %d}""".formatted(base))
+				.andExpect(status().isBadRequest());
+		create(admin, """
+				{"name": "배포판 시험 라", "kind": "RUNTIME", "reference": "registry.test.example/x:1", "osFamily": "ubuntu"}""")
+				.andExpect(status().isBadRequest());
+
+		// 0을 보내면 자기 보정 결과를 쓰게 되돌린다. 배포판 값도 고칠 수 있다
+		update(admin, base, "{\"calibrationImageId\": 0, \"osName\": \"Debian 12 (bookworm)\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.calibrationImageId").value((Object) null))
+				.andExpect(jsonPath("$.osName").value("Debian 12 (bookworm)"))
+				.andExpect(jsonPath("$.packages").value(false));
+	}
+
 	private static String body(String name, boolean isDefault, boolean enabled) {
 		return """
 				{"name": "%s", "kind": "RUNTIME", "reference": "registry.test.example/image:1",

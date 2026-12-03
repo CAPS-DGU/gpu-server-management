@@ -112,6 +112,7 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.instances[0].placement").doesNotExist())
 				.andExpect(jsonPath("$.instances[0].createdAt").exists())
 				.andExpect(jsonPath("$.instances[0].spec.image").value(IMAGE))
+				.andExpect(jsonPath("$.instances[0].spec.calibrationImage").doesNotExist())
 				// 홈은 접속 이름마다 NAS에 하나이고 크기는 디스크 할당량이다
 				.andExpect(jsonPath("$.instances[0].spec.home.name").value("flowuser1"))
 				.andExpect(jsonPath("$.instances[0].spec.home.sizeGb").value(50))

@@ -13,6 +13,7 @@ import {
   type Page,
   type SshKey,
   type TierList,
+  downloadedKeys,
   isActive,
 } from '@caps/shared';
 
@@ -64,6 +65,33 @@ export function useSshKeys() {
   return useQuery({ queryKey: ['ssh-keys'], queryFn: () => api.get<SshKey[]>('/api/v1/users/me/ssh-keys') });
 }
 
+/**
+ * Where and how to ssh in: the address, and the command for a user name. A key that was made in this browser was
+ * saved as a file, so the command names that file (`ssh -i "laptop.pem" …`), on every page alike.
+ */
+export function useSshTarget() {
+  const config = useConfig();
+  const keys = useSshKeys();
+  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
+  const registered = keys.data ?? [];
+  const mine = downloadedKeys().find((k) => registered.some((r) => r.name === k.name));
+  return {
+    host,
+    registered,
+    keyFile: mine?.file,
+    command: (user: string) => (mine ? `ssh -i "${mine.file}" ${user}@${host}` : `ssh ${user}@${host}`),
+  };
+}
+
+/**
+ * Whether a software image can still be chosen. An administrator may stop offering an image; a stopped instance
+ * that used it cannot start again as it was. (While the list is loading the answer is yes: the server decides.)
+ */
+export function useImageOffered() {
+  const images = useImages();
+  return (id?: number | null) => !images.data || id == null || images.data.some((i) => i.id === id);
+}
+
 export function useHomes() {
   return useQuery({ queryKey: ['homes'], queryFn: () => api.get<Home[]>('/api/v1/users/me/homes'), refetchInterval: 20000 });
 }
@@ -92,6 +120,16 @@ export function useStopInstance() {
   const refresh = useRefreshInstances();
   return useMutation({
     mutationFn: (id: number) => api.del<InstanceSummary>(`/api/v1/instances/${id}`),
+    onSuccess: refresh,
+  });
+}
+
+/** Start again what a stopped instance was: same name (so the same home), same choice, same image. */
+export function useStartAgain() {
+  const refresh = useRefreshInstances();
+  return useMutation({
+    mutationFn: (i: { name?: string | null; tierId?: number; imageId?: number }) =>
+      api.post<InstanceDetail>('/api/v1/instances', { tierId: i.tierId, imageId: i.imageId ?? null, name: i.name || null }),
     onSuccess: refresh,
   });
 }

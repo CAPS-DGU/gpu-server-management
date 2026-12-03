@@ -1,294 +1,46 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, Check, Circle, ExternalLink, LineChart, Loader2, RotateCcw, Square } from 'lucide-react';
+import { BookOpen, ExternalLink, Play, Plug, Square } from 'lucide-react';
 import {
   Alert,
   Card,
   ConfirmDialog,
-  GpuMemoryUse,
   CopyBox,
   ErrorAlert,
+  GpuMemoryUse,
   Loading,
   PageHeader,
+  Summary,
   TierName,
+  api,
   endReason,
   errorMessage,
   fmt,
   isActive,
-  api,
   type InstanceDetail,
   type NotebookLink,
   useT,
   useToast,
 } from '@caps/shared';
-import { useConfig, useInstance, useStopInstance } from '../queries';
+import { useImageOffered, useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
-import { SshTroubleshooting, ToolsGuide } from '../guides';
+import { imageLabel } from './CreateInstance';
 
-export function InstanceDetailPage() {
+/** "Shared GPU", "1 GPU", "2 GPUs": how the instance holds its graphics cards. */
+export function useGpuShare() {
   const t = useT();
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const instance = useInstance(Number(id));
-  const stop = useStopInstance();
-  const toast = useToast();
-  const [confirm, setConfirm] = useState(false);
-
-  if (instance.isLoading) return <Loading />;
-  if (instance.error || !instance.data)
-    return (
-      <>
-        <PageHeader crumbs={<Link to="/instances">{t('Instances')}</Link>} title={t('Instance')} />
-        <ErrorAlert error={instance.error} />
-      </>
-    );
-  const i = instance.data;
-  const whole = i.tier?.kind === 'WHOLE';
-  const cards = i.tier?.cardCount ?? 1;
-  const canStop = i.status === 'REQUESTED' || i.status === 'PROVISIONING' || i.status === 'RUNNING';
-  const ended = !isActive(i.status);
-
-  const doStop = async () => {
-    try {
-      await stop.mutateAsync(i.id!);
-      toast.show(t('Stopping {name}. Files in its home are kept.', { name: i.sshUsername }));
-    } catch (e) {
-      toast.show(errorMessage(e), 'danger');
-    } finally {
-      setConfirm(false);
-    }
-  };
-
-  return (
-    <>
-      <PageHeader
-        crumbs={<Link to="/instances">{t('Instances')}</Link>}
-        title={
-          <span className="row" style={{ gap: 12 }}>
-            <span className="mono">{i.sshUsername}</span>
-            <InstanceStatusBadge status={i.status} />
-          </span>
-        }
-        description={i.name ? t('Instance “{name}”', { name: i.name }) : t('Your default instance')}
-        actions={
-          <>
-            {canStop && (
-              <button type="button" className="btn btn-danger-outline" onClick={() => setConfirm(true)}>
-                <Square size={14} aria-hidden="true" />
-                {t('Stop')}
-              </button>
-            )}
-            {ended && (
-              <button type="button" className="btn btn-primary" onClick={() => navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}`)}>
-                <RotateCcw size={14} aria-hidden="true" />
-                {t('Launch again')}
-              </button>
-            )}
-          </>
-        }
-      />
-
-      <div className="stack">
-        {i.serverResponding === false && (
-          <Alert tone={i.lost ? 'danger' : 'warn'} title={i.lost ? t('Lost contact with the GPU server') : t('The GPU server is not responding')}>
-            <div className="stack-sm">
-              <p>
-                {t('The server running this instance has not reported since {when}. SSH and JupyterLab may not work meanwhile.', {
-                  when: fmt.relative(i.serverLastSeenAt),
-                })}
-              </p>
-              <p className="muted">
-                {t('You are not charged while the server is silent. This is usually a network or power problem in the lab. The instance continues when the server is back; files saved in your home are kept.')}
-              </p>
-              {i.lost && (
-                <p className="muted">
-                  {t('It no longer counts toward your instance limit, so you can start a new one on another server. Its home stays with it until the server returns, to keep the files safe; a new instance with a different name gets its own home.')}
-                </p>
-              )}
-            </div>
-          </Alert>
-        )}
-        {i.stopsAt && (
-          <Alert tone={new Date(i.stopsAt).getTime() - Date.now() < 30 * 60_000 ? 'warn' : 'info'} title={t('Stops automatically at {time}', { time: fmt.dateTime(i.stopsAt) })}>
-            {t('Instances on a shared graphics card have a run-time limit, so classmates get their turn. You get a notification beforehand. Files in your home are kept; you can start again afterwards.')}
-          </Alert>
-        )}
-        {(i.status === 'REQUESTED' || i.status === 'PROVISIONING') && <StartProgress status={i.status} />}
-        {i.status === 'STOPPING' && <Alert tone="info">{t('Stopping. The GPU share is released as soon as the container ends.')}</Alert>}
-        {ended && <EndedNotice instance={i} />}
-        {i.status === 'RUNNING' && i.connection?.jupyterUrl && <NotebookCard instance={i} />}
-        {i.status === 'RUNNING' && <ConnectCard instance={i} />}
-
-        <div className="grid-2">
-          <Card title={t('Details')}>
-            <dl className="kv">
-              <dt>{t('Instance tier')}</dt>
-              <dd>
-                <TierName name={i.tier?.name} color={i.tier?.color} />
-              </dd>
-              <dt>{t('GPU memory')}</dt>
-              <dd>
-                {whole
-                  ? cards > 1
-                    ? t('{n} whole cards, {mem} each', { n: cards, mem: fmt.mib(i.usableMib) })
-                    : t('Whole card ({mem})', { mem: fmt.mib(i.usableMib) })
-                  : t('{mem} on a shared card', { mem: fmt.mib(i.usableMib) })}
-              </dd>
-              {i.status === 'RUNNING' && (
-                <>
-                  <dt>{t('In use now')}</dt>
-                  <dd>
-                    <GpuMemoryUse usage={i.gpuMemory} limitMib={i.usableMib} />
-                    <div className="small subtle" style={{ marginTop: 4 }}>
-                      {i.gpuMemory?.reportedAt
-                        ? t('Measured on the GPU server {when}. Includes CUDA’s own working memory, so it can read a little above your share. Very short spikes between measurements are not seen.', { when: fmt.relative(i.gpuMemory.reportedAt) })
-                        : t('Shown after your first program uses the GPU.')}
-                    </div>
-                  </dd>
-                </>
-              )}
-              <dt>{t('Home')}</dt>
-              <dd>
-                <span className="mono">{i.sshUsername}</span> · {fmt.gb(i.diskQuotaGb)} ·{' '}
-                <Link to="/homes">{t('Storage')}</Link>
-              </dd>
-              <dt>{t('Software image')}</dt>
-              <dd>{i.image?.name ?? '—'}</dd>
-              <dt>{t('Shared datasets')}</dt>
-              <dd>
-                <span className="mono">/datasets</span> <span className="muted">({t('read-only')})</span>
-              </dd>
-            </dl>
-          </Card>
-          <Card title={t('Usage')}>
-            <dl className="kv">
-              <dt>{t('Requested')}</dt>
-              <dd>{fmt.dateTime(i.createdAt)}</dd>
-              <dt>{t('Started')}</dt>
-              <dd>{fmt.dateTime(i.startedAt)}</dd>
-              {i.endedAt && (
-                <>
-                  <dt>{t('Ended')}</dt>
-                  <dd>{fmt.dateTime(i.endedAt)}</dd>
-                </>
-              )}
-              <dt>{t('Running time')}</dt>
-              <dd className="num">{i.startedAt ? fmt.duration(i.startedAt, i.endedAt) : '—'}</dd>
-              <dt>{t('Price')}</dt>
-              <dd>{fmt.creditsPerHour(i.creditPerHour)}</dd>
-              <dt>{t('Credits used')}</dt>
-              <dd className="num">
-                {fmt.credits(i.accruedCredit)}
-                {(i.unbilledSeconds ?? 0) > 0 && (
-                  <div className="small muted">{t('Not charged: {time} while the server was not reporting', { time: fmt.seconds(i.unbilledSeconds) })}</div>
-                )}
-              </dd>
-            </dl>
-          </Card>
-        </div>
-
-        <Card title={t('What to expect')}>
-          <ul className="stack-sm" style={{ margin: 0, paddingLeft: 18 }}>
-            {whole ? (
-              <>
-                <li>
-                  {cards > 1
-                    ? t('Inside the instance, nvidia-smi shows {n} GPUs. They are yours alone; nobody else runs on them while the instance runs.', { n: cards })
-                    : t('Inside the instance, nvidia-smi shows the whole GPU. It is yours alone; nobody else runs on it while the instance runs.')}
-                </li>
-                {cards > 1 && <li>{t('Use them together with PyTorch DDP or torchrun (e.g. torchrun --nproc_per_node={n} train.py), or one per program with CUDA_VISIBLE_DEVICES.', { n: cards })}</li>}
-                <li>{t('Whole-card instances have no run-time limit, but they cost more per hour: stop the instance when you are done.')}</li>
-              </>
-            ) : (
-              <>
-                <li>{t('Inside the instance, nvidia-smi shows a GPU with about {mem} of memory: that is your share, not the whole card.', { mem: fmt.mib(i.usableMib) })}</li>
-                <li>{t('Asking for more GPU memory than your share gives a normal out-of-memory error. Lower the batch size or free memory, and continue.')}</li>
-                <li>{t('Other people may use the same GPU at the same time. Their programs cannot see yours, but the GPU’s speed is shared.')}</li>
-              </>
-            )}
-            <li>{t('Only your home ({home}) is kept after the instance stops. /tmp and anything outside your home are discarded.', { home: '~' })}</li>
-            <li>{t('JupyterLab runs inside the same instance: same GPU share, same home, same files as your SSH sessions.')}</li>
-          </ul>
-        </Card>
-      </div>
-
-      {confirm && (
-        <ConfirmDialog title={t('Stop {name}?', { name: i.sshUsername })} confirmLabel={t('Stop instance')} danger busy={stop.isPending} onConfirm={doStop} onClose={() => setConfirm(false)}>
-          <div className="stack-sm">
-            <p>{t('Running programs end and the GPU share goes back to the pool. Charging stops.')}</p>
-            <p className="muted">{t('Files in your home are kept. Create an instance with the same name to continue where you left off.')}</p>
-          </div>
-        </ConfirmDialog>
-      )}
-    </>
-  );
+  return (kind?: string, cards = 1) => (kind === 'WHOLE' ? (cards > 1 ? t('{n} GPUs', { n: cards }) : t('1 GPU')) : t('Shared GPU'));
 }
 
-function StartProgress({ status }: { status: InstanceDetail['status'] }) {
-  const t = useT();
-  const steps = [
-    { key: 'REQUESTED', label: t('Request received') },
-    { key: 'PLACING', label: t('Finding a GPU server with room') },
-    { key: 'PROVISIONING', label: t('Starting the container and mounting your home') },
-    { key: 'RUNNING', label: t('Ready to connect') },
-  ];
-  const at = status === 'REQUESTED' ? 1 : 2;
-  return (
-    <Card title={t('Starting your instance')}>
-      <ol className="stack-sm" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-        {steps.map((s, idx) => (
-          <li key={s.key} className="row" style={{ color: idx > at ? 'var(--text-subtle)' : undefined }}>
-            {idx < at ? (
-              <Check size={16} color="var(--ok)" aria-hidden="true" />
-            ) : idx === at ? (
-              <Loader2 size={16} className="spin" style={{ animation: 'spin 1s linear infinite' }} aria-hidden="true" />
-            ) : (
-              <Circle size={16} aria-hidden="true" />
-            )}
-            {s.label}
-          </li>
-        ))}
-      </ol>
-      <p className="small muted" style={{ marginTop: 10 }}>{t('This usually takes 10–20 seconds. The page updates by itself.')}</p>
-    </Card>
-  );
-}
-
-function EndedNotice({ instance: i }: { instance: InstanceDetail }) {
-  const t = useT();
-  const reason = endReason(i.endReason);
-  const bad = i.status === 'FAILED' || i.status === 'LOST' || i.status === 'REJECTED' || (i.endReason && !['USER_STOP', 'ADMIN_STOP'].includes(i.endReason));
-  return (
-    <Alert tone={bad ? 'warn' : 'info'} title={reason || t('This instance has ended')}>
-      <div className="stack-sm">
-        {/* Only an administrator's own words are shown; for other reasons the label above says it in the user's language */}
-        {i.endReason === 'ADMIN_STOP' && i.endMessage && (
-          <p>
-            <b>{t('Message from the administrator:')}</b> {i.endMessage}
-          </p>
-        )}
-        {i.endReason === 'RUNNER_TIMEOUT' && <p>{t('Nothing was charged. Try again; another GPU server may take it.')}</p>}
-        {i.status === 'FAILED' && i.endReason === 'INIT_FAILED' && <p>{t('Nothing was charged. Try again; if it fails again, tell an administrator the instance name.')}</p>}
-        {i.status === 'LOST' && <p>{t('Files in your home were saved up to the moment the server went away.')}</p>}
-        <p className="muted">{t('Your files are kept in the home {home}. Launch again with the same name to continue.', { home: i.sshUsername })}</p>
-      </div>
-    </Alert>
-  );
-}
-
-/**
- * Opens JupyterLab (or TensorBoard inside it) in a new tab. The tab is opened during the click so that popup blockers
- * allow it, then sent to the one-time ticket URL; the new page gets no handle back to the console.
- */
-function NotebookCard({ instance: i }: { instance: InstanceDetail }) {
-  const t = useT();
+/** Opens JupyterLab or TensorBoard in a new tab. The tab opens during the click so popup blockers allow it. */
+export function useOpenNotebook(id?: number) {
   const toast = useToast();
   const [busy, setBusy] = useState<'lab' | 'tensorboard' | null>(null);
   const open = async (target: 'lab' | 'tensorboard') => {
     const tab = window.open('about:blank', '_blank');
     setBusy(target);
     try {
-      const link = await api.post<NotebookLink>(`/api/v1/instances/${i.id}/notebook${target === 'tensorboard' ? '?target=tensorboard' : ''}`);
+      const link = await api.post<NotebookLink>(`/api/v1/instances/${id}/notebook${target === 'tensorboard' ? '?target=tensorboard' : ''}`);
       if (tab) {
         tab.opener = null;
         tab.location.href = link.url!;
@@ -302,60 +54,176 @@ function NotebookCard({ instance: i }: { instance: InstanceDetail }) {
       setBusy(null);
     }
   };
+  return { open, busy };
+}
+
+// The instance page: a header with the state and the actions, then the facts as label/value pairs
+// (the AWS instance summary). How to connect is its own page (Connect).
+export function InstanceDetailPage() {
+  const t = useT();
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const instance = useInstance(Number(id));
+  const target = useSshTarget();
+  const stop = useStopInstance();
+  const start = useStartAgain();
+  const offered = useImageOffered();
+  const toast = useToast();
+  const gpuShare = useGpuShare();
+  const notebook = useOpenNotebook(Number(id));
+  const [confirm, setConfirm] = useState(false);
+
+  if (instance.isLoading) return <Loading />;
+  if (instance.error || !instance.data)
+    return (
+      <>
+        <PageHeader crumbs={<Link to="/instances">{t('Instances')}</Link>} title={t('Instance')} />
+        <ErrorAlert error={instance.error} />
+      </>
+    );
+  const i = instance.data;
+  const running = i.status === 'RUNNING';
+  const starting = i.status === 'REQUESTED' || i.status === 'PROVISIONING';
+  const canStop = running || starting;
+  const ended = !isActive(i.status);
+  const notCharged = i.status === 'FAILED' || i.status === 'REJECTED' || i.endReason === 'RUNNER_TIMEOUT' || i.endReason === 'INIT_FAILED';
+  const createLink = `/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}`;
+
+  const doStop = async () => {
+    try {
+      await stop.mutateAsync(i.id!);
+    } catch (e) {
+      toast.show(errorMessage(e), 'danger');
+    } finally {
+      setConfirm(false);
+    }
+  };
+  const doStart = async () => {
+    if (!offered(i.image?.id)) return navigate(`${createLink}&image=gone`);
+    try {
+      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId: i.image?.id });
+      navigate(`/instances/${created.id}`);
+    } catch (e) {
+      toast.show(errorMessage(e), 'danger');
+    }
+  };
+
   return (
-    <Card title={t('JupyterLab')}>
+    <>
+      <PageHeader
+        crumbs={<Link to="/instances">{t('Instances')}</Link>}
+        title={
+          <span className="row" style={{ gap: 12 }}>
+            <span className="mono">{i.sshUsername}</span>
+            <InstanceStatusBadge status={i.status} />
+          </span>
+        }
+        actions={
+          <>
+            {running && i.connection?.jupyterUrl && (
+              <button type="button" className="btn" onClick={() => notebook.open('lab')} disabled={notebook.busy !== null}>
+                <BookOpen size={15} aria-hidden="true" />
+                {t('Open JupyterLab')}
+                <ExternalLink size={13} aria-hidden="true" />
+              </button>
+            )}
+            {running && (
+              <Link to={`/instances/${i.id}/connect`} className="btn btn-primary">
+                <Plug size={15} aria-hidden="true" />
+                {t('Connect')}
+              </Link>
+            )}
+            {canStop && (
+              <button type="button" className="btn btn-danger-outline" onClick={() => setConfirm(true)}>
+                <Square size={14} aria-hidden="true" />
+                {t('Stop')}
+              </button>
+            )}
+            {ended && (
+              <>
+                <Link to={createLink} className="btn">
+                  {t('Start with another tier')}
+                </Link>
+                <button type="button" className="btn btn-primary" onClick={doStart} disabled={start.isPending}>
+                  {start.isPending ? <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+                  {t('Start')}
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
+
       <div className="stack">
-        <div className="row" style={{ flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" onClick={() => open('lab')} disabled={busy !== null}>
-            {busy === 'lab' ? <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" /> : <BookOpen size={15} aria-hidden="true" />}
-            {t('Open JupyterLab')}
-            <ExternalLink size={13} aria-hidden="true" />
-          </button>
-          <button type="button" className="btn" onClick={() => open('tensorboard')} disabled={busy !== null}>
-            {busy === 'tensorboard' ? <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" /> : <LineChart size={15} aria-hidden="true" />}
-            {t('Open TensorBoard')}
-            <ExternalLink size={13} aria-hidden="true" />
-          </button>
-        </div>
-        <p className="small muted">
-          {t('Opens in a new tab, signed in, in your home. No SSH key or port forwarding needed. Only you can open it.')}
-        </p>
-        <div className="stack-sm">
-          <p className="small muted">{t('For TensorBoard, start it first in a JupyterLab terminal or over SSH, then open it here:')}</p>
-          <CopyBox text="tensorboard --logdir runs" label={t('TensorBoard command')} />
-        </div>
+        {i.serverResponding === false && (
+          <Alert tone={i.lost ? 'danger' : 'warn'} title={i.lost ? t('Lost contact with the GPU server') : t('The GPU server is not responding')}>
+            {i.lost
+              ? t('No report since {when}. You are not charged, and files saved in your home are kept. To keep working now, create an instance with a different name.', { when: fmt.relative(i.serverLastSeenAt) })
+              : t('No report since {when}. You are not charged meanwhile.', { when: fmt.relative(i.serverLastSeenAt) })}
+          </Alert>
+        )}
+        {starting && <Alert tone="info">{t('Starting. This usually takes 10–20 seconds.')}</Alert>}
+        {running && i.stopsAt && new Date(i.stopsAt).getTime() - Date.now() < 30 * 60_000 && (
+          <Alert tone="warn" title={t('Stops automatically at {time}', { time: fmt.dateTime(i.stopsAt) })} />
+        )}
+        {ended && notCharged && (
+          <Alert tone="warn" title={endReason(i.endReason) || t('The instance did not start')}>
+            {t('Nothing was charged.')}
+          </Alert>
+        )}
+        {ended && i.endReason === 'ADMIN_STOP' && i.endMessage && (
+          <Alert tone="info" title={t('Message from the administrator')}>
+            {i.endMessage}
+          </Alert>
+        )}
+
+        <Card title={t('Instance summary')}>
+          <Summary
+            items={[
+              ...(running ? [{ label: t('SSH command'), value: <CopyBox text={target.command(i.sshUsername ?? '')} label={t('SSH command')} />, wide: true }] : []),
+              { label: t('Instance tier'), value: <TierName name={i.tier?.name} color={i.tier?.color} /> },
+              { label: t('GPU'), value: gpuShare(i.tier?.kind, i.tier?.cardCount ?? 1) },
+              {
+                label: t('GPU memory'),
+                value: running ? <GpuMemoryUse usage={i.gpuMemory} limitMib={i.usableMib} /> : fmt.gpuMem(i.usableMib),
+              },
+              { label: t('Software image'), value: i.image ? imageLabel(i.image) : '—' },
+              {
+                label: t('Home'),
+                value: (
+                  <>
+                    <Link to="/homes" className="mono">{i.sshUsername}</Link> · {fmt.gb(i.diskQuotaGb)}
+                  </>
+                ),
+              },
+              { label: t('Datasets'), value: <><span className="mono">/datasets</span> <span className="muted">({t('read-only')})</span></> },
+              { label: t('Started'), value: fmt.dateTime(i.startedAt) },
+              ...(i.endedAt ? [{ label: t('Stopped at'), value: fmt.dateTime(i.endedAt) }] : []),
+              { label: t('Run time'), value: <span className="num">{i.startedAt ? fmt.duration(i.startedAt, i.endedAt) : '—'}</span> },
+              ...(running && i.stopsAt ? [{ label: t('Automatic stop'), value: fmt.dateTime(i.stopsAt) }] : []),
+              { label: t('Price'), value: fmt.creditsPerHour(i.creditPerHour) },
+              {
+                label: t('Credits used'),
+                value: (
+                  <span className="num">
+                    {fmt.credits(i.accruedCredit)}
+                    {(i.unbilledSeconds ?? 0) > 0 && <span className="small muted"> · {t('{time} not charged', { time: fmt.seconds(i.unbilledSeconds) })}</span>}
+                  </span>
+                ),
+              },
+              ...(ended && i.endReason && !notCharged ? [{ label: t('Stop reason'), value: endReason(i.endReason) }] : []),
+            ]}
+          />
+        </Card>
       </div>
-    </Card>
+
+      {confirm && (
+        <ConfirmDialog title={t('Stop {name}?', { name: i.sshUsername })} confirmLabel={t('Stop')} danger busy={stop.isPending} onConfirm={doStop} onClose={() => setConfirm(false)}>
+          <p>{t('Running programs end, and files outside your home (~) are deleted.')}</p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }
 
-function ConnectCard({ instance: i }: { instance: InstanceDetail }) {
-  const t = useT();
-  const config = useConfig();
-  const host = config.data?.accessHost ?? 'dongguk-gpu.com';
-  const user = i.sshUsername ?? '';
-  return (
-    <Card title={t('Connect with SSH')}>
-      <div className="stack">
-        <div className="stack-sm">
-          <CopyBox text={i.sshCommand ?? `ssh ${user}@${host}`} label={t('SSH command')} />
-          <p className="small muted">
-            {t('Run it in a terminal (PowerShell on Windows). The key you registered is used; there is no password. The first time, answer “yes” to trust {host}; it is the same for every instance.', { host })}
-          </p>
-        </div>
-        <ToolsGuide user={user} host={host} />
-        <div className="stack-sm">
-          <div className="label" style={{ fontWeight: 600 }}>{t('Port forwarding')}</div>
-          <p className="small muted">{t('For other web apps you start yourself, forward their port and open http://localhost:<port>:')}</p>
-          <CopyBox text={`ssh -L 8080:localhost:8080 ${user}@${host}`} label={t('Port forwarding command')} />
-        </div>
-        <details className="faq">
-          <summary>{t('Trouble connecting?')}</summary>
-          <div>
-            <SshTroubleshooting host={host} />
-          </div>
-        </details>
-      </div>
-    </Card>
-  );
-}
+export type { InstanceDetail };

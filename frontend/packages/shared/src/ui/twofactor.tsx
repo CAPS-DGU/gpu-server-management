@@ -41,7 +41,7 @@ function RecoveryCodesView({ codes, onDone }: { codes: string[]; onDone: () => v
   return (
     <div className="stack">
       <Alert tone="warn" title={t('Save your recovery codes now')}>
-        {t('If you lose your phone, each code lets you sign in once instead of the 6-digit code. They are shown only this time.')}
+        {t('Each code signs you in once if you lose your phone. They are shown only now.')}
       </Alert>
       <CopyBox text={text} multiline label={t('Recovery codes')} />
       <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -100,7 +100,7 @@ export function TwoFactorPanel({ onEnabled }: { onEnabled?: () => void }) {
       return (
         <div className="stack">
           <p className="muted">
-            {t('Protect your account with a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password and others). After your password, you enter the 6-digit code the app shows.')}
+            {t('When you sign in, you also enter a 6-digit code from an authenticator app on your phone.')}
           </p>
           {error && <Alert tone="danger">{error}</Alert>}
           <div>

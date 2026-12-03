@@ -18,8 +18,8 @@ export function GpuMemoryUse({ usage, limitMib, compact }: { usage?: GpuMemoryUs
     <div style={{ minWidth: compact ? 130 : 200, maxWidth: 360 }}>
       <Meter value={used} max={max} tone="accent" label={t('GPU memory in use')} />
       <div className="meter-label">
-        <span>{limitMib ? t('{used} of {limit}', { used: fmt.mib(used), limit: fmt.mib(limitMib) }) : fmt.mib(used)}</span>
-        {usage.peakMib !== undefined && usage.peakMib !== null && <span>{t('peak {peak}', { peak: fmt.mib(usage.peakMib) })}</span>}
+        <span>{limitMib ? t('{used} of {limit}', { used: fmt.gpuMem(used), limit: fmt.gpuMem(limitMib) }) : fmt.gpuMem(used)}</span>
+        {usage.peakMib !== undefined && usage.peakMib !== null && <span>{t('peak {peak}', { peak: fmt.gpuMem(usage.peakMib) })}</span>}
       </div>
     </div>
   );

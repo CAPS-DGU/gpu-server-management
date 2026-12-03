@@ -28,10 +28,10 @@ public record InstanceDetail(Long id, String name, String sshUsername, InstanceS
 		Instant stopsAt, Instant createdAt, Instant startedAt, Instant endedAt) {
 
 	/** 인스턴스 응답에 포함되는 이미지 요약 정보 */
-	public record ImageRef(Long id, String name, ImageKind kind) {
+	public record ImageRef(Long id, String name, ImageKind kind, String osName, boolean packages) {
 
 		static ImageRef from(Image image) {
-			return new ImageRef(image.getId(), image.getName(), image.getKind());
+			return new ImageRef(image.getId(), image.getName(), image.getKind(), image.getOsName(), image.isWithPackages());
 		}
 	}
 

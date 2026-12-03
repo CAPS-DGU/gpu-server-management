@@ -154,6 +154,9 @@ type CreateSpec struct {
 	Kind      SessionKind `json:"kind"`
 	User      User        `json:"user"`
 	Image     string      `json:"image"` // repo@sha256:...
+	// CalibrationImage is the image whose calibration profile applies to
+	// this session; empty means Image's own.
+	CalibrationImage string `json:"calibration_image,omitempty"`
 	Devices   []DeviceReq `json:"devices"`
 
 	HostMemMiB int64 `json:"host_mem_mib,omitempty"`
@@ -293,3 +296,11 @@ const (
 )
 
 func ResultID(requestID, phase string) string { return requestID + ":" + phase }
+
+// ProfileImage is the image whose calibration profile the session uses.
+func (c *CreateSpec) ProfileImage() string {
+	if c.CalibrationImage != "" {
+		return c.CalibrationImage
+	}
+	return c.Image
+}

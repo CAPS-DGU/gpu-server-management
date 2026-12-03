@@ -22,7 +22,7 @@ export function instanceStatus(s: InstanceStatus | undefined): { label: string; 
     case 'FAILED':
       return { label: t('Failed'), tone: 'danger' };
     case 'LOST':
-      return { label: t('Lost'), tone: 'danger' };
+      return { label: t('Lost contact'), tone: 'danger' };
     default:
       return { label: '—', tone: 'neutral' };
   }
@@ -40,15 +40,15 @@ export function endReason(r: EndReason | undefined | null): string {
     case 'HOST_OOM':
       return t('Ran out of system memory (RAM)');
     case 'KILLED':
-      return t('The instance exited on its own');
+      return t('The instance ended by itself');
     case 'VRAM_OVERUSE':
       return t('GPU memory went over the limit');
     case 'NO_CAPACITY':
-      return t('No room for that choice');
+      return t('The option was all in use');
     case 'INIT_FAILED':
       return t('The instance could not start');
     case 'RUNNER_TIMEOUT':
-      return t('No GPU server picked up the request in time');
+      return t('No GPU server took the request in time');
     case 'NODE_LOST':
       return t('The GPU server restarted or went offline');
     case 'TIME_LIMIT':
@@ -159,13 +159,13 @@ const ERRORS: Record<string, string> = {
   INVALID_CREDENTIALS: 'Incorrect student ID or password.',
   TOKEN_EXPIRED: 'Your session has expired. Sign in again.',
   TOKEN_INVALID: 'Your session has ended. Sign in again.',
-  ACCOUNT_PENDING: 'Your account is waiting for an administrator to approve it.',
+  ACCOUNT_PENDING: 'This account is waiting for approval.',
   ACCOUNT_DISABLED: 'This account has been disabled. Contact an administrator.',
-  ACCOUNT_DORMANT: 'This account is dormant (for example after graduation or a leave of absence). Ask an administrator to reactivate it; your files are kept.',
-  INITIAL_PASSWORD_EXPIRED: 'The initial password from the department has expired. Ask an administrator for a new one.',
+  ACCOUNT_DORMANT: 'This account is dormant. Ask an administrator to reactivate it.',
+  INITIAL_PASSWORD_EXPIRED: 'The initial password has expired. Ask an administrator for a new one.',
   PASSWORD_CHANGE_REQUIRED: 'Change your password to continue.',
   FORBIDDEN: 'You do not have permission to do that.',
-  TIER_NOT_ALLOWED: 'You cannot use this size.',
+  TIER_NOT_ALLOWED: 'You cannot use this option.',
   NOT_FOUND: 'Not found. It may have been removed.',
   STUDENT_NO_DUPLICATED: 'An account with this student ID already exists.',
   USER_NOT_PENDING: 'This account is not waiting for approval.',
@@ -181,20 +181,20 @@ const ERRORS: Record<string, string> = {
   TIER_NAME_DUPLICATED: 'A size with this name already exists.',
   GPU_PLAN_TOO_LARGE: 'These seats do not fit on the GPU.',
   GPU_TIER_IN_USE: 'You cannot remove seats that are in use.',
-  NO_CAPACITY: 'No free capacity for this size right now. Try a smaller size or try again later.',
-  INSTANCE_LIMIT_EXCEEDED: 'You have reached the number of instances you can run at once. Stop one first.',
+  NO_CAPACITY: 'This option is all in use right now. Choose another one, or try again later.',
+  INSTANCE_LIMIT_EXCEEDED: 'You are running as many instances as you are allowed at once. Stop one first.',
   INSTANCE_NAME_DUPLICATED: 'You already have an active instance with this name.',
   INSUFFICIENT_CREDIT: 'You do not have enough credits.',
   INVALID_INSTANCE_STATE: 'The instance is not in a state that allows this.',
   HOME_IN_USE: 'An instance is using this home. Stop it first.',
-  CAPTCHA_REQUIRED: 'Please wait a moment and try again; the page checks that you are a person.',
-  CAPTCHA_INVALID: 'The check that you are a person expired. Please try again.',
-  TWO_FACTOR_CODE_INVALID: 'That code is not right. Use the current 6-digit code from your authenticator app, or a recovery code.',
+  CAPTCHA_REQUIRED: 'Wait a moment and try again.',
+  CAPTCHA_INVALID: 'The check expired. Try again.',
+  TWO_FACTOR_CODE_INVALID: 'The code is not correct. Enter the current 6-digit code from your authenticator app.',
   TWO_FACTOR_CHALLENGE_EXPIRED: 'Sign-in took too long or had too many wrong codes. Start again with your password.',
   TWO_FACTOR_SETUP_REQUIRED: 'Administrators must set up two-step sign-in first.',
   TWO_FACTOR_REQUIRED: 'Two-step sign-in is required for administrators and cannot be turned off.',
   TWO_FACTOR_STATE: 'Two-step sign-in changed meanwhile. Reload the page.',
-  NOTEBOOK_UNAVAILABLE: 'JupyterLab is not available for this instance right now. It works for running instances only.',
+  NOTEBOOK_UNAVAILABLE: 'JupyterLab is not available for this instance.',
   TOO_MANY_REQUESTS: 'Too many attempts. Wait a moment and try again.',
   INTERNAL_ERROR: 'Something went wrong on our side. Try again.',
 };
@@ -213,4 +213,19 @@ export function errorMessage(e: unknown): string {
 
 export function errorCode(e: unknown): string | undefined {
   return e instanceof ApiError ? e.code : undefined;
+}
+
+/**
+ * The descriptions of the seeded instance tiers are data (an administrator can rewrite them), shown through
+ * t(description). Naming them here keeps their translations in the locale tables.
+ */
+export function seededTierNotes(): string[] {
+  return [
+    t('Older small cards (GTX 16, RTX 20). Practice and small models.'),
+    t('RTX 30 series. Classes, practice and small training runs.'),
+    t('RTX 40 series. Everyday training and inference.'),
+    t('RTX 50 series. The newest consumer cards.'),
+    t('Workstation cards with large memory. Research.'),
+    t('Data-centre cards for large models.'),
+  ];
 }

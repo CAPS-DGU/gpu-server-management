@@ -235,6 +235,10 @@ type Spec struct {
 	SSHUsername     string            `json:"sshUsername"`
 	User            SpecUser          `json:"user"`
 	Image           string            `json:"image"`
+	// CalibrationImage, when set, is the image whose calibration profile is
+	// used for this instance instead of Image's own (images without the
+	// probe's packages, or that differ only in the distribution).
+	CalibrationImage string `json:"calibrationImage,omitempty"`
 	TierID          int64             `json:"tierId"`
 	UsableMiB       int64             `json:"usableMib"`
 	// Whole asks for whole cards (CardCount of them, on one node, same

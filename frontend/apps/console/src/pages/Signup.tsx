@@ -54,12 +54,7 @@ export function SignupPage() {
             <div className="card-body stack" style={{ alignItems: 'center', textAlign: 'center' }}>
               <CheckCircle2 size={36} color="var(--ok)" aria-hidden="true" />
               <h1 style={{ fontSize: 20 }}>{t('Request sent')}</h1>
-              <p className="muted">
-                {t('An administrator will review your request for {id}. You can sign in once it is approved.', { id: done.studentNo })}
-              </p>
-              <p className="small muted" style={{ margin: 0 }}>
-                {t('Approval is done by hand, so it can take a while. There is no e-mail: try signing in again later.')}
-              </p>
+              <p className="muted">{t('Your account is waiting for approval. You can sign in after an administrator approves it.')}</p>
               <Link to="/login" className="btn btn-primary btn-block">
                 {t('Back to sign in')}
               </Link>
@@ -79,16 +74,16 @@ export function SignupPage() {
           <form className="card-body stack" onSubmit={submit} noValidate>
             <div>
               <h1 style={{ fontSize: 20 }}>{t('Request an account')}</h1>
-              <p className="muted">{t('Accounts are for students and researchers of the department. Freshmen get an account from the department and do not need to request one. Requests are approved by an administrator.')}</p>
+              <p className="muted">{t('Freshmen: sign in with the account you received from the department.')}</p>
             </div>
             {error && <Alert tone="danger">{error}</Alert>}
-            <Field label={t('Student ID')} htmlFor="su-id" error={show('studentNo')} help={t('Lowercase letters and digits. It becomes your SSH user name.')}>
+            <Field label={t('Student ID')} htmlFor="su-id" error={show('studentNo')}>
               <input id="su-id" className="input" autoComplete="username" autoCapitalize="none" spellCheck={false} value={form.studentNo} onChange={set('studentNo')} aria-invalid={!!show('studentNo')} autoFocus />
             </Field>
             <Field label={t('Name')} htmlFor="su-name" error={show('name')}>
               <input id="su-name" className="input" autoComplete="name" value={form.name} onChange={set('name')} aria-invalid={!!show('name')} />
             </Field>
-            <Field label={t('Password')} htmlFor="su-pw" error={show('password')} help={t('8–72 characters, with at least one letter and one digit.')}>
+            <Field label={t('Password')} htmlFor="su-pw" error={show('password')} help={t('8–72 characters, with a letter and a digit.')}>
               <input id="su-pw" type="password" className="input" autoComplete="new-password" value={form.password} onChange={set('password')} aria-invalid={!!show('password')} />
             </Field>
             <Field label={t('Confirm password')} htmlFor="su-pw2" error={show('confirm')}>
@@ -97,14 +92,14 @@ export function SignupPage() {
             <ConsentCheck checked={consent} onChange={setConsent} error={show('consent')} />
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
               {busy && <span className="spinner" style={{ width: 16, height: 16 }} aria-hidden="true" />}
-              {checking ? t('Checking that you are a person…') : t('Send request')}
+              {checking ? t('Checking that you are a person…') : t('Request account')}
             </button>
           </form>
         </div>
-        <div className="auth-foot"><LanguageSwitch compact /></div>
-        <p className="auth-foot">
-          {t('Already have an account?')} <Link to="/login">{t('Sign in')}</Link>
+        <p className="auth-foot auth-links">
+          <Link to="/login">{t('Sign in')}</Link>
         </p>
+        <div className="auth-foot"><LanguageSwitch compact /></div>
       </div>
     </div>
   );

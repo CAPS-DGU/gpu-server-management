@@ -1,18 +1,15 @@
 // Service status, public like a cloud provider's status page: is it working now, how did it go over the last 90 days,
-// what the operators announced. Signed out it shows only counts and the whole fleet (no server names); signed in it
-// adds one row per server and the free seats per size.
+// what the operators announced. Signed out it shows the whole fleet (no server names); signed in it adds one row
+// per server. What can start now is on the create page, not here (no status page shows capacity).
 import { CheckCircle2, AlertTriangle, XCircle, MinusCircle } from 'lucide-react';
 import {
   Card,
   ErrorAlert,
   Loading,
   PageHeader,
-  Stat,
-  TierName,
   UptimeLegend,
   UptimeRow,
   fmt,
-  gpuShortName,
   noticeTone,
   useAuth,
   useNoticeHeading,
@@ -22,7 +19,6 @@ import {
   useT,
   type Notice,
 } from '@caps/shared';
-import { useTiers } from '../queries';
 
 export function StatusPage() {
   const t = useT();
@@ -52,10 +48,7 @@ export function StatusPage() {
 
   return (
     <>
-      <PageHeader
-        title={t('Service status')}
-        description={t('Whether the website and the GPU servers are working, how they did over the last 90 days, and notices from the operators.')}
-      />
+      <PageHeader title={t('Service status')} />
       {status.isLoading ? (
         <Loading />
       ) : (
@@ -96,14 +89,9 @@ export function StatusPage() {
                   </div>
                 )}
                 <UptimeLegend days={history.data?.components?.[0]?.days?.length ?? 90} />
-                <p className="small muted" style={{ margin: '10px 0 0' }}>
-                  {t('A GPU server counts as down while it does not report; the website while the backend is not running. Days before records began are grey.')}
-                </p>
               </>
             )}
           </Card>
-
-          {signedIn && <Seats servers={s} />}
 
           <Card title={t('Past incidents')}>
             {past.length === 0 ? (
@@ -133,51 +121,5 @@ function NoticeList({ notices }: { notices: Notice[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** What can start now, per choice (signed in: the choices this user can make) */
-function Seats({ servers }: { servers?: { online?: number; total?: number; maintenance?: number } }) {
-  const t = useT();
-  const tiers = useTiers();
-  const groups = tiers.data?.tiers ?? [];
-  const options = groups.flatMap((g) => g.options ?? []);
-  const startable = options.filter((o) => o.state === 'AVAILABLE').length;
-  return (
-    <>
-      <div className="grid-3 kpi-2">
-        <Stat label={t('GPU servers responding')} value={servers ? `${servers.online ?? 0} / ${servers.total ?? 0}` : '—'} />
-        <Stat label={t('In maintenance')} value={servers ? String(servers.maintenance ?? 0) : '—'} hint={t('Not taking new instances')} />
-        <Stat label={t('Choices you can start now')} value={tiers.data ? `${startable} / ${options.length}` : '—'} hint={t('Instance tier and GPU memory')} />
-      </div>
-      {options.length > 0 && (
-        <Card title={t('Room by instance tier')} flush>
-          <div className="table-wrap">
-            <table className="table responsive">
-              <thead>
-                <tr>
-                  <th>{t('Choice')}</th>
-                  <th>{t('Card')}</th>
-                  <th className="num">{t('Can start now')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {options.map((x) => (
-                  <tr key={x.id}>
-                    <td data-label={t('Choice')}><TierName name={x.name} color={x.color} /></td>
-                    <td data-label={t('Card')} className="muted">
-                      {x.hint?.model ? `${(x.hint.cards ?? 1) > 1 ? `${x.hint.cards} × ` : ''}${gpuShortName(x.hint.model)}` : '—'}
-                    </td>
-                    <td className="num" data-label={t('Can start now')}>
-                      {x.state === 'AVAILABLE' ? x.room : x.state === 'FULL' ? <span className="muted">{t('In use right now')}</span> : <span className="muted">{t('No server for this yet')}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-    </>
   );
 }

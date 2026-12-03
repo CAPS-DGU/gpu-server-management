@@ -1,0 +1,195 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { BookOpen, ExternalLink, KeyRound, LineChart } from 'lucide-react';
+import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, useT } from '@caps/shared';
+import { useInstance, useSshKeys, useSshTarget } from '../queries';
+import { InstanceStatusBadge } from './Instances';
+import { useOpenNotebook } from './InstanceDetail';
+import { CreateKeyDialog, ImportKeyDialog } from '../keys';
+import { openHelp } from '../help';
+
+type Tab = 'browser' | 'ssh' | 'vscode';
+
+// Connect to instance: its own page with tabs, as the AWS console has it (web browser | SSH client),
+// plus VS Code. The SSH tab is the one place with numbered steps.
+export function ConnectPage() {
+  const t = useT();
+  const { id } = useParams();
+  const instance = useInstance(Number(id));
+  const target = useSshTarget();
+  const keys = useSshKeys();
+  const notebook = useOpenNotebook(Number(id));
+  const [tab, setTab] = useState<Tab>('ssh');
+  const [keyDialog, setKeyDialog] = useState<'create' | 'import' | null>(null);
+
+  if (instance.isLoading) return <Loading />;
+  const i = instance.data;
+  const crumbs = (
+    <>
+      <Link to="/instances">{t('Instances')}</Link> / <Link to={`/instances/${id}`} className="mono">{i?.sshUsername ?? id}</Link>
+    </>
+  );
+  if (instance.error || !i)
+    return (
+      <>
+        <PageHeader crumbs={crumbs} title={t('Connect to instance')} />
+        <ErrorAlert error={instance.error} />
+      </>
+    );
+
+  const host = target.host;
+  const user = i.sshUsername ?? '';
+  const registered = target.registered;
+  // A key made in this browser was saved as a file: name it in the commands
+  const mine = target.keyFile ? { file: target.keyFile } : undefined;
+  const ssh = target.command(user);
+  const alias = `dgu-gpu${i.name ? `-${i.name}` : ''}`;
+  const entry = `Host ${alias}\n  HostName ${host}\n  User ${user}${mine ? `\n  IdentityFile ~/.ssh/${mine.file}` : ''}`;
+  const browserTools = !!i.connection?.jupyterUrl;
+
+  return (
+    <>
+      <PageHeader crumbs={crumbs} title={t('Connect to instance')} description={browserTools || i.status !== 'RUNNING' ? t('Use a web browser, or an SSH client on your computer.') : t('Use an SSH client or VS Code on your computer.')} />
+      <div className="stack">
+        <Card>
+          <Summary
+            items={[
+              { label: t('Instance'), value: <CopyValue text={user} label={t('User name')} /> },
+              { label: t('Status'), value: <InstanceStatusBadge status={i.status} /> },
+            ]}
+          />
+        </Card>
+
+        {i.status !== 'RUNNING' ? (
+          <Alert tone="warn" title={t('The instance is not running')} action={<Link to={`/instances/${i.id}`} className="btn btn-sm">{t('Open instance')}</Link>}>
+            {t('Start it to connect.')}
+          </Alert>
+        ) : (
+          <>
+            <Tabs
+              label={t('Ways to connect')}
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { id: 'ssh', label: t('SSH client') },
+                { id: 'vscode', label: 'VS Code' },
+                { id: 'browser', label: t('Web browser') },
+              ]}
+            />
+
+            {tab === 'ssh' && (
+              <div className="stack" role="tabpanel" id="panel-ssh" aria-labelledby="tab-ssh">
+                <Card title={t('SSH details')}>
+                  <Summary
+                    items={[
+                      { label: t('SSH keys'), value: registered.length ? registered.map((k) => k.name).join(', ') : t('None') },
+                      { label: t('Address'), value: <CopyValue text={host} label={t('Address')} /> },
+                      { label: t('User name'), value: <CopyValue text={user} label={t('User name')} /> },
+                    ]}
+                  />
+                </Card>
+                {!keys.isLoading && registered.length === 0 && (
+                  <Alert
+                    tone="warn"
+                    title={t('No SSH key is registered')}
+                    action={
+                      <span className="row">
+                        <button type="button" className="btn btn-sm" onClick={() => setKeyDialog('import')}>
+                          {t('Import public key')}
+                        </button>
+                        <button type="button" className="btn btn-sm btn-primary" onClick={() => setKeyDialog('create')}>
+                          <KeyRound size={14} aria-hidden="true" />
+                          {t('Create SSH key')}
+                        </button>
+                      </span>
+                    }
+                  >
+                    {t('Add a key to connect with SSH.')}
+                  </Alert>
+                )}
+                <Card title={t('How to connect')}>
+                  <ol className="steps-plain">
+                    <li>{mine ? t('Open a terminal in the folder where the private key file is.') : t('Open a terminal.')}</li>
+                    {mine && (
+                      <li>
+                        {t('Make the private key file readable only by you (macOS, Linux).')}
+                        <CopyBox text={`chmod 400 "${mine.file}"`} label={t('Command')} />
+                      </li>
+                    )}
+                    <li>
+                      {t('Connect.')}
+                      <CopyBox text={ssh} label={t('SSH command')} />
+                    </li>
+                  </ol>
+                  <p className="small" style={{ marginTop: 14 }}>
+                    <button type="button" className="link-btn" onClick={openHelp}>
+                      {t('Trouble connecting?')}
+                    </button>
+                  </p>
+                </Card>
+              </div>
+            )}
+
+            {tab === 'vscode' && (
+              <div role="tabpanel" id="panel-vscode" aria-labelledby="tab-vscode">
+                <Card title={t('How to connect')}>
+                  <ol className="steps-plain">
+                    <li>
+                      {t('Add this host to the file ~/.ssh/config on your computer.')}
+                      <CopyBox text={entry} multiline label={t('SSH config entry')} />
+                    </li>
+                    <li>{t('In VS Code, open the Command Palette (F1), run “Remote-SSH: Connect to Host…” and choose the host ({alias}).', { alias })}</li>
+                  </ol>
+                </Card>
+              </div>
+            )}
+
+            {tab === 'browser' && (
+              <div role="tabpanel" id="panel-browser" aria-labelledby="tab-browser">
+                <Card>
+                  {browserTools ? (
+                    <>
+                      <div className="option-row">
+                        <div>
+                          <div className="title">JupyterLab</div>
+                          <div className="small muted">{t('Notebooks, a terminal and a file browser, in a new tab.')}</div>
+                        </div>
+                        <button type="button" className="btn btn-primary" onClick={() => notebook.open('lab')} disabled={notebook.busy !== null}>
+                          <BookOpen size={15} aria-hidden="true" />
+                          {t('Open JupyterLab')}
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </button>
+                      </div>
+                      <div className="option-row">
+                        <div className="grow stack-sm">
+                          <div>
+                            <div className="title">TensorBoard</div>
+                            <div className="small muted">{t('Start it in the instance, then open it.')}</div>
+                          </div>
+                          <CopyBox text="tensorboard --logdir runs" label={t('Command')} />
+                        </div>
+                        <button type="button" className="btn" onClick={() => notebook.open('tensorboard')} disabled={notebook.busy !== null}>
+                          <LineChart size={15} aria-hidden="true" />
+                          {t('Open TensorBoard')}
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="muted">
+                      {i.image?.packages === false
+                        ? t('This instance’s software image has no JupyterLab. To work in a web browser, start an instance with the default packages.')
+                        : t('This instance has no tools for the web browser.')}
+                    </p>
+                  )}
+                </Card>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      {keyDialog === 'create' && <CreateKeyDialog onClose={() => setKeyDialog(null)} />}
+      {keyDialog === 'import' && <ImportKeyDialog onClose={() => setKeyDialog(null)} />}
+    </>
+  );
+}
