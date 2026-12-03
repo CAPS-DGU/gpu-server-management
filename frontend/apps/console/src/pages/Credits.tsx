@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Coins } from 'lucide-react';
-import { Alert, Card, EmptyState, ErrorAlert, Loading, PageHeader, Pagination, Stat, fmt, type CreditType, useT } from '@caps/shared';
+import { Card, EmptyState, ErrorAlert, Loading, PageHeader, Pagination, Stat, creditsLeft, fmt, type CreditType, useT } from '@caps/shared';
+import { NoCreditsNotice } from '../credits';
 import { useCreditTransactions, useCredits } from '../queries';
 import { UsageStatement } from './Usage';
 
@@ -34,17 +35,13 @@ function CreditsTab() {
   const tx = useCreditTransactions(page);
   const c = credits.data;
   const rows = tx.data?.content ?? [];
-  const total = c ? (c.balance ?? 0) + (c.allowanceLeft ?? 0) : null;
+  const total = creditsLeft(c);
   const monthly = (c?.monthlyAllowance ?? 0) > 0;
 
   return (
       <div className="stack">
         <ErrorAlert error={credits.error} />
-        {c && total !== null && total < 0 && c.enforced && (
-          <Alert tone="warn" title={t('Your balance is below zero')}>
-            {t('New instances cannot start until an administrator grants credits.')}
-          </Alert>
-        )}
+        <NoCreditsNotice />
         <div className="grid-3">
           <Stat label={t('Credits left')} value={total === null ? '—' : fmt.credits(total)} />
           <Stat label={t('Using now')} value={c ? fmt.creditsPerHour(c.burnRatePerHour ?? 0) : '—'} />

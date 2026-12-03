@@ -108,7 +108,8 @@ app:
   credit:
     # 크레딧 강제. 켜면 추정 잔액이 0 이하인 사용자는 새 인스턴스를 만들 수 없다. 끄면 잔액과 관계없이 만들 수 있다.
     # 사용분은 어느 쪽이든 잔액에서 차감하고, 실행 중에는 잔액이 0 아래로 내려갈 수 있다
-    enforce: false
+    # 배포에서는 CREDIT_ENFORCE=true로 켠다(deploy/compose.yaml의 기본값)
+    enforce: ${CREDIT_ENFORCE:false}
   storage:
     # 사용자 홈(NAS)의 보존 기간(일). 마지막으로 쓴 뒤 이 기간이 지나고 쓰는 인스턴스가 없는 홈은 삭제를 요청한다
     home-retention-days: 90
