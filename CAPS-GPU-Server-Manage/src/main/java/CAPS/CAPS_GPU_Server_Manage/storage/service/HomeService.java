@@ -31,12 +31,21 @@ public class HomeService {
 	private final AppProperties properties;
 	private final Clock clock;
 
-	/** 인스턴스를 만들 때 호출한다. 홈이 없으면 만들고, 있으면 크기를 키우고 삭제 요청을 취소한다. */
+	/**
+	 * 인스턴스를 만들 때 호출한다. 홈이 없으면 만들고, 있으면 크기를 키우고 삭제 요청을 취소한다.
+	 * 삭제한 계정의 홈이 같은 이름으로 아직 지워지지 않았으면(같은 학번으로 계정을 다시 만든 직후) 409 HOME_BEING_DELETED다.
+	 * 삭제 요청을 취소해 이어받으면 삭제한 계정의 파일이 새 계정에 넘어가기 때문이다.
+	 */
 	@Transactional
 	public void prepareFor(User user, String sshUsername, int diskQuotaGb) {
 		Instant now = clock.instant();
 		homeRepository.findWithLockBySshUsername(sshUsername).ifPresentOrElse(
-				home -> home.reuse(diskQuotaGb, now),
+				home -> {
+					if (home.getUser() == null) {
+						throw new ApiException(ErrorCode.HOME_BEING_DELETED);
+					}
+					home.reuse(diskQuotaGb, now);
+				},
 				() -> homeRepository.save(HomeVolume.of(user, sshUsername, diskQuotaGb, now)));
 	}
 
@@ -60,6 +69,12 @@ public class HomeService {
 		homeRepository.findWithLockBySshUsername(sshUsername).ifPresent(home -> {
 			if (home.getDeleteRequestedAt() == null || home.isDeleted() || homeRepository.hasActiveInstance(sshUsername)) {
 				log.warn("홈 삭제 보고를 반영하지 않음 home={} deleteRequestedAt={}", sshUsername, home.getDeleteRequestedAt());
+				return;
+			}
+			if (home.getUser() == null) {
+				// 삭제한 계정의 홈: 이미지가 지워졌으므로 행도 지운다. 같은 이름을 다시 쓸 수 있게 된다
+				homeRepository.delete(home);
+				log.info("삭제한 계정의 홈 삭제 home={}", sshUsername);
 				return;
 			}
 			home.markDeleted(clock.instant());
@@ -86,7 +101,7 @@ public class HomeService {
 	@Transactional
 	public HomeResponse requestDelete(Long actorId, boolean admin, String sshUsername) {
 		HomeVolume home = homeRepository.findWithLockBySshUsername(sshUsername)
-				.filter(h -> !h.isDeleted() && (admin || h.getUser().getId().equals(actorId)))
+				.filter(h -> !h.isDeleted() && (admin || (h.getUser() != null && h.getUser().getId().equals(actorId))))
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "홈을 찾을 수 없습니다."));
 		if (homeRepository.hasActiveInstance(sshUsername)) {
 			throw new ApiException(ErrorCode.HOME_IN_USE);
@@ -94,6 +109,29 @@ public class HomeService {
 		home.requestDelete(clock.instant());
 		log.info("홈 삭제 요청 home={} actorId={} admin={}", sshUsername, actorId, admin);
 		return toResponse(home, admin);
+	}
+
+	/**
+	 * 계정을 삭제할 때 호출한다(활성 인스턴스가 없는 계정에서만). 남아 있는 홈은 삭제를 요청하고 소유자를 비운다.
+	 * NAS의 이미지는 Runner가 다음 동기화에서 지우고, 그 보고를 받으면 행도 지운다(markDeleted). 이미 지운 홈의 행은 바로 지운다.
+	 * 삭제를 요청한 홈의 수를 반환한다.
+	 */
+	@Transactional
+	public int releaseOf(Long userId) {
+		Instant now = clock.instant();
+		int requested = 0;
+		for (HomeVolume home : homeRepository.findAllByUserId(userId)) {
+			if (home.isDeleted()) {
+				homeRepository.delete(home);
+				continue;
+			}
+			home.release(now);
+			requested++;
+		}
+		if (requested > 0) {
+			log.info("삭제하는 계정의 홈 삭제 요청 userId={} count={}", userId, requested);
+		}
+		return requested;
 	}
 
 	/** 보존 기간이 지난 홈에 삭제를 요청한다. HomeRetentionJob이 호출한다. */

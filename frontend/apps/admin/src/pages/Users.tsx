@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Users as UsersIcon } from 'lucide-react';
-import { Alert, Badge, CopyBox, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, api, fmt, role, userStatus, type AdminUser, type Role, type UserStatus, useT } from '@caps/shared';
+import { Alert, Badge, ConfirmDialog, CopyBox, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, api, fmt, role, userStatus, type AdminUser, type Role, type UserStatus, useT } from '@caps/shared';
 import { useAction } from '../action';
 import { useCreditRule, useLabs, useUsers } from '../queries';
 
@@ -121,6 +121,7 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
   const [reason, setReason] = useState('');
   const [temp, setTemp] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [typedId, setTypedId] = useState('');
   const creditRule = useCreditRule();
   const [start, setStart] = useState('');
   const startN = start.trim() === '' ? 0 : Number(start);
@@ -154,6 +155,43 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
     if (res?.temporaryPassword) setTemp(res.temporaryPassword);
   };
   const remove = () => run(() => api.del(`/api/v1/admin/users/${user.id}`), pending ? t('Request declined.') : t('Account deleted.'), keys).then((ok) => ok !== undefined && onClose());
+
+  if (confirmDelete) {
+    const active = user.activeInstances ?? 0;
+    return (
+      <ConfirmDialog
+        title={t('Delete the account {id}?', { id: user.studentNo ?? '' })}
+        confirmLabel={t('Delete account')}
+        danger
+        busy={busy}
+        confirmDisabled={active > 0 || typedId.trim() !== user.studentNo}
+        onConfirm={remove}
+        onClose={() => {
+          setConfirmDelete(false);
+          setTypedId('');
+        }}
+      >
+        <div className="stack">
+          {active > 0 && (
+            <Alert tone="warn" title={t('This account has an active instance')}>
+              {t('Stop its instances first, then delete the account.')}
+            </Alert>
+          )}
+          <p>{t('The following are deleted together with the account of {name}. This cannot be undone.', { name: user.name ?? '' })}</p>
+          <ul>
+            <li>{t('Instance records')}</li>
+            <li>{t('Credit history and the remaining credits')}</li>
+            <li>{t('SSH keys')}</li>
+            <li>{t('Homes on the storage, with every file in them')}</li>
+          </ul>
+          <p className="small muted">{t('For a graduate or someone on a leave of absence, set the status to Dormant instead. The files are kept and the account can be reactivated.')}</p>
+          <Field label={t('To confirm, enter the student ID {id}.', { id: user.studentNo ?? '' })} htmlFor="u-del-id">
+            <input id="u-del-id" className="input mono" value={typedId} onChange={(e) => setTypedId(e.target.value)} autoComplete="off" disabled={active > 0} />
+          </Field>
+        </div>
+      </ConfirmDialog>
+    );
+  }
 
   return (
     <Modal
@@ -265,13 +303,9 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
             <div className="row-between">
               <div>
                 <b>{t('Delete account')}</b>
-                <p className="small muted">{t('Only accounts without instance or credit history can be deleted. Disable the others.')}</p>
+                <p className="small muted">{t('Deletes the account with its instance records, credit history and homes. For a graduate or someone on a leave of absence, use Dormant instead.')}</p>
               </div>
-              {confirmDelete ? (
-                <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>{t('Confirm delete')}</button>
-              ) : (
-                <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmDelete(true)}>{t('Delete')}</button>
-              )}
+              <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmDelete(true)}>{t('Delete')}</button>
             </div>
           </>
         )}

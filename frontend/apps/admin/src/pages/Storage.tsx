@@ -49,7 +49,7 @@ export function StoragePage() {
                   {rows.map((h) => (
                     <tr key={h.name}>
                       <td className="mono" data-label={t('Home')}>{h.name}</td>
-                      <td data-label={t('Owner')}>{h.owner?.name} <span className="small muted">{h.owner?.studentNo}</span></td>
+                      <td data-label={t('Owner')}>{h.owner ? <>{h.owner.name} <span className="small muted">{h.owner.studentNo}</span></> : <span className="small muted">{t('Deleted account')}</span>}</td>
                       <td data-label={t('Used')} style={{ minWidth: 140 }}>
                         {h.usedMib !== undefined && h.usedMib !== null && h.totalMib ? (
                           <>

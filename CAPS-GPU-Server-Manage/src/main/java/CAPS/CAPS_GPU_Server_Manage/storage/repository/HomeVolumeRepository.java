@@ -31,8 +31,12 @@ public interface HomeVolumeRepository extends JpaRepository<HomeVolume, String> 
 	@Query("select h from HomeVolume h where h.user.id = :userId and h.deletedAt is null order by h.lastUsedAt desc nulls last")
 	List<HomeVolume> findLiveByUserId(@Param("userId") Long userId);
 
-	/** 모든 홈(지운 것 제외)과 소유자. 최근에 쓴 것부터 */
-	@Query("select h from HomeVolume h join fetch h.user where h.deletedAt is null order by h.lastUsedAt desc nulls last")
+	/** 사용자의 홈 전부(지운 것 포함). 계정을 삭제할 때 쓴다 */
+	@Query("select h from HomeVolume h where h.user.id = :userId")
+	List<HomeVolume> findAllByUserId(@Param("userId") Long userId);
+
+	/** 모든 홈(지운 것 제외)과 소유자. 최근에 쓴 것부터. 계정이 삭제되어 지워지기를 기다리는 홈은 소유자가 없다 */
+	@Query("select h from HomeVolume h left join fetch h.user where h.deletedAt is null order by h.lastUsedAt desc nulls last")
 	List<HomeVolume> findLiveWithUser();
 
 	/** Runner에 보낼 삭제 목록: 삭제를 요청했고, 아직 지우지 않았고, 쓰는 활성 인스턴스가 없는 홈 */

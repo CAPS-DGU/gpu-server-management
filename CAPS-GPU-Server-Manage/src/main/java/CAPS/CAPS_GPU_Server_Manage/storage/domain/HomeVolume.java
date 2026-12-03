@@ -22,6 +22,7 @@ import lombok.NoArgsConstructor;
  * 사용자 홈. NAS에 접속 이름마다 하나씩 있는 디스크 이미지이고, 그 이름의 인스턴스가 실행되는 장비에서 마운트된다.
  * 이미지는 Runner가 만들고 지운다. 백엔드는 크기, 사용량, 마지막 사용 시각, 삭제 요청을 기록한다.
  * 삭제된 홈의 행은 남겨 두고, 같은 접속 이름으로 다시 만들면 빈 홈으로 다시 쓴다.
+ * 소유자의 계정을 삭제하면 소유자가 없는 채로 삭제가 요청되고, Runner가 이미지를 지웠다고 알리면 행도 지운다.
  */
 @Entity
 @Table(name = "home_volume")
@@ -35,8 +36,9 @@ public class HomeVolume {
 	@Column(name = "ssh_username", length = 45)
 	private String sshUsername;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "user_id", nullable = false, updatable = false)
+	/** 소유자. 계정이 삭제되어 이미지가 지워지기를 기다리는 홈에는 없다(null) */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "user_id")
 	private User user;
 
 	/** 이미지 크기(GB). 그 이름으로 만든 인스턴스의 디스크 할당량 중 가장 큰 값이다 */
@@ -101,6 +103,12 @@ public class HomeVolume {
 		if (deletedAt == null && deleteRequestedAt == null) {
 			this.deleteRequestedAt = now;
 		}
+	}
+
+	/** 소유자의 계정이 삭제된다: 삭제를 요청하고 소유자를 비운다 */
+	public void release(Instant now) {
+		requestDelete(now);
+		this.user = null;
 	}
 
 	public void markDeleted(Instant now) {

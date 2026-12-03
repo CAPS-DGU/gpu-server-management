@@ -86,6 +86,10 @@ public final class EventMessages {
 		return "가입 신청: %s %s".formatted(studentNo, name);
 	}
 
+	/** 계정이 없어지므로, 어느 계정이었는지를 학번으로 문장에 남겨 둔다. 이름은 남기지 않는다 */
+	public static String userDeleted(String studentNo) {
+		return "계정 삭제: %s".formatted(studentNo);
+	}
 	public static String signinPaused(String studentNo, long minutes) {
 		return "%s 계정의 비밀번호가 여러 번 틀려 로그인을 %d분 동안 멈췄습니다".formatted(studentNo, minutes);
 	}

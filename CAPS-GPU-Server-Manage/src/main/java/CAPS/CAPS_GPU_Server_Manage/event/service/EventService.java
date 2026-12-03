@@ -152,6 +152,26 @@ public class EventService {
 				payload);
 	}
 
+	/**
+	 * 관리자가 계정을 삭제했다. 관리자 피드에만 남는다. 계정이 없어지므로 대상 사용자를 지정하지 않고 학번만 남긴다.
+	 * instances는 함께 지운 인스턴스 기록의 수, homes는 삭제를 요청한 홈의 수다.
+	 */
+	@Transactional
+	public void recordUserDeleted(String studentNo, Long adminId, int instances, int homes) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("studentNo", studentNo);
+		payload.put("adminId", adminId);
+		payload.put("instances", instances);
+		payload.put("homes", homes);
+		save(EventType.USER_DELETED, null, null, null, EventMessages.userDeleted(studentNo), payload);
+	}
+
+	/** 삭제하는 계정의 알림과 이벤트(계정이 대상이거나 그 계정의 인스턴스에 관한 것)를 지운다. 지운 수를 반환한다 */
+	@Transactional
+	public int deleteOf(Long userId) {
+		return eventRepository.deleteByUserOrItsInstances(userId);
+	}
+
 	/** 비밀번호를 여러 번 틀려 계정의 로그인을 멈췄다. 관리자 피드와 계정 주인의 알림에 남는다 */
 	@Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
 	public void recordSigninPaused(User user, long minutes) {
