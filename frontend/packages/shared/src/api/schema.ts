@@ -1160,7 +1160,7 @@ export interface paths {
          *     - `imageId`를 생략하면 기본 이미지를 사용한다.
          *     - `name`을 생략하면 이름 없는 기본 인스턴스가 된다. 활성 상태인 내 인스턴스와 이름이 같으면 `409 INSTANCE_NAME_DUPLICATED`를 반환한다. 끝난 인스턴스의 이름은 다시 사용할 수 있다.
          *     - 동시에 둘 수 있는 활성 인스턴스는 기본 설정에서 수강생 1개, 그 밖의 역할 3개다.
-         *     - 잔액이 없을 때 생성을 거절하는 설정(크레딧 강제)은 기본으로 꺼져 있다. 켜져 있을 때만 `409 INSUFFICIENT_CREDIT`을 반환한다.
+         *     - 크레딧 강제(`CREDIT_ENFORCE`)가 켜져 있으면 남은 크레딧이 없을 때 `409 INSUFFICIENT_CREDIT`을 반환하고, 실행 중에 크레딧을 다 쓰면 플랫폼이 인스턴스를 중지한다(`endReason`이 `CREDIT_EXHAUSTED`). 로컬 실행의 기본값은 꺼짐, 배포의 기본값은 켜짐이다.
          *     - 크기, 요율, 디스크 할당량, 이미지는 생성 시점의 값으로 고정된다. 티어나 이미지를 나중에 수정해도 바뀌지 않는다.
          *     - 없는 티어나 선택할 수 없는 이미지를 지정하면 `400 VALIDATION_FAILED`를 반환한다.
          */
@@ -2265,9 +2265,9 @@ export interface components {
             enabled?: boolean;
         };
         /**
-         * @description 내 크레딧. `balance`는 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 지금까지 사용분을 뺀 값), `settledBalance`는 정산된 잔액이다.
+         * @description 내 크레딧. `balance`는 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 지금까지 사용분을 뺀 값), `settledBalance`는 정산된 잔액이다. 둘 다 0 아래로 내려가지 않는다.
          *     `burnRatePerHour`는 과금 중인 인스턴스의 시간당 요율 합계이고, `hoursLeft`는 남은 시간이다(`burnRatePerHour`가 0이면 `null`).
-         *     `enforced`가 `true`이면 남은 혜택과 추정 잔액의 합이 0 이하일 때 인스턴스 생성을 거절한다.
+         *     `enforced`가 `true`이면 남은 혜택과 추정 잔액의 합이 0일 때 인스턴스 생성을 거절하고, 실행 중에 0이 되면 플랫폼이 인스턴스를 중지한다.
          *     `monthlyAllowance`는 이번 달 혜택(수업, 연구과제 등으로 매달 받는 크레딧, 여럿이면 가장 큰 것)이고 없으면 0이다.
          *     `allowanceLeft`는 그중 남은 양(과금 중인 사용분을 먼저 뺀 추정), `allowanceResetsOn`은 다시 채워지는 날(서울 날짜), `privileges`는 쓸 수 있는 혜택의 이름이다.
          *     사용분은 남은 혜택에서 먼저 나가고, 모자라면 잔액에서 나간다. `hoursLeft`는 둘을 합해 계산한다.
@@ -2324,9 +2324,10 @@ export interface components {
          *     - `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
          *     - `NODE_LOST`: 장비 재부팅, 전원 차단, 회수
          *     - `TIME_LIMIT`: 카드를 나눠 쓰는 사양의 실행 시간 상한에 닿아 저절로 종료됨
+         *     - `CREDIT_EXHAUSTED`: 크레딧을 다 써서 플랫폼이 중지함
          * @enum {string}
          */
-        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT";
+        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT" | "CREDIT_EXHAUSTED";
         EventInstanceRef: {
             /** Format: int64 */
             id?: number;
@@ -2357,9 +2358,10 @@ export interface components {
          *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
          *     - `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
          *     - `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
+         *     - `CREDIT_STOPPED`: 크레딧을 다 써서 인스턴스를 중지함(대상 사용자의 알림으로도 표시)
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
