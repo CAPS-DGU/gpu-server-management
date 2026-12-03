@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound, Plug, Server } from 'lucide-react';
 import { PageHeader, useAuth, useT } from '@caps/shared';
+import { NoCreditsNotice } from '../credits';
 import { useInstances } from '../queries';
 
 // The first page of an account with no instance yet, and the first item of the menu: a welcome line and
@@ -16,6 +17,7 @@ export function GettingStartedPage() {
     <>
       <PageHeader title={t('Getting started')} description={t('Run your code on the department’s GPU servers: create an instance, then connect with SSH or JupyterLab.')} />
       <div className="stack">
+        <NoCreditsNotice />
         <StartCard
           icon={<Server size={22} />}
           title={t('Create an instance')}
