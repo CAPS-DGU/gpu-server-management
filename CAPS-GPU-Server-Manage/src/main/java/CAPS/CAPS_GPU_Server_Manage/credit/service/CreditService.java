@@ -46,6 +46,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class CreditService {
 
+	/**
+	 * 가입 크레딧의 사유. 관리자 콘솔이 가입을 승인하면서 주는 가입 크레딧과 같은 문자열이고,
+	 * 사용자 콘솔은 사유가 이 값인 부여를 "가입 크레딧"으로 표시한다
+	 */
+	public static final String STARTING_MEMO = "Starting credits";
+
 	/** 잔액 컬럼(NUMERIC(12,2))에 저장할 수 있는 최댓값 */
 	private static final BigDecimal MAX_BALANCE = new BigDecimal("9999999999.99");
 
@@ -154,6 +160,22 @@ public class CreditService {
 		log.info("크레딧 {} count={} amount={} userIds={} adminId={}", type == CreditType.GRANT ? "부여" : "조정",
 				users.size(), amount, users.stream().map(User::getId).toList(), adminId);
 		return new GrantResult(users.size(), amount.multiply(BigDecimal.valueOf(users.size())));
+	}
+
+	/**
+	 * 계정을 만들면서 함께 주는 가입 크레딧(명단 일괄 처리). 원장에는 부여로 남는다.
+	 * created는 같은 트랜잭션에서 방금 저장한 계정이어서 다른 요청이 수정할 수 없으므로 잠그지 않는다. amount는 0보다 커야 한다.
+	 */
+	@Transactional
+	public void grantStarting(User created, BigDecimal amount, User admin) {
+		BigDecimal credits = amount.setScale(2);
+		if (credits.signum() <= 0) {
+			throw new IllegalArgumentException("가입 크레딧은 0보다 커야 한다");
+		}
+		BigDecimal balanceAfter = userService.addCredit(created, credits);
+		creditTransactionRepository.save(CreditTransaction.byAdmin(created, CreditType.GRANT, credits, balanceAfter,
+				STARTING_MEMO, admin));
+		log.info("가입 크레딧 부여 userId={} amount={} adminId={}", created.getId(), credits, admin.getId());
 	}
 
 	/**

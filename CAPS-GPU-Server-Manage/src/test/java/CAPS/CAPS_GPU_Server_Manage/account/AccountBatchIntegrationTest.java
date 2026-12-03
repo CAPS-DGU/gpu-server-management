@@ -99,6 +99,57 @@ class AccountBatchIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("가입 크레딧: 파일에 적은 줄만 그만큼 주고 크레딧 내역에 부여로 남긴다. 비었거나 0이면 주지 않고, 숫자가 아니면 그 줄은 만들지 않는다")
+	void startingCreditsFromTheFile() throws Exception {
+		List<Map<String, Object>> rows = List.of(
+				creditRow(2, "credone", "크레딧 하나", "10"),
+				creditRow(3, "credtwo", "크레딧 둘", "1,250.5"),
+				creditRow(4, "crednone", "크레딧 없음", ""),
+				creditRow(5, "credzero", "크레딧 영", "0"),
+				creditRow(6, "credbad", "크레딧 글자", "많이"),
+				creditRow(7, "credneg", "크레딧 음수", "-5"),
+				creditRow(8, "credfine", "크레딧 소수", "0.123"),
+				creditRow(9, "credhuge", "크레딧 초과", "1000000.01"));
+		Map<String, Object> body = Map.of("operation", "CREATE", "label", "2027 신입생 크레딧", "sharedPassword", "Dongguk2027",
+				"rows", rows);
+		call(post(BATCHES + "/preview"), body)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.applicable").value(4))
+				.andExpect(jsonPath("$.rows[0].outcome").value("CREATED"))
+				.andExpect(jsonPath("$.rows[0].credits").value(10.0))
+				.andExpect(jsonPath("$.rows[1].credits").value(1250.5))
+				.andExpect(jsonPath("$.rows[2].outcome").value("CREATED"))
+				.andExpect(jsonPath("$.rows[2].credits").doesNotExist())
+				.andExpect(jsonPath("$.rows[3].credits").doesNotExist())
+				.andExpect(jsonPath("$.rows[4].outcome").value("INVALID_CREDITS"))
+				.andExpect(jsonPath("$.rows[5].outcome").value("INVALID_CREDITS"))
+				.andExpect(jsonPath("$.rows[6].outcome").value("INVALID_CREDITS"))
+				.andExpect(jsonPath("$.rows[7].outcome").value("INVALID_CREDITS"));
+		assertThat(count("credone")).isZero();
+
+		int batch = objectMapper.readTree(call(post(BATCHES), body).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.applied").value(4)).andReturn().getResponse().getContentAsString()).get("id").asInt();
+		assertThat(balance("credone")).isEqualByComparingTo("10");
+		assertThat(balance("credtwo")).isEqualByComparingTo("1250.50");
+		assertThat(balance("crednone")).isEqualByComparingTo("0");
+		assertThat(balance("credzero")).isEqualByComparingTo("0");
+		assertThat(count("credbad") + count("credneg") + count("credfine") + count("credhuge")).isZero();
+		// 원장에는 부여로 남고, 사유는 승인할 때의 가입 크레딧과 같다. 주지 않은 계정에는 항목이 없다
+		assertThat(jdbcTemplate.queryForMap("SELECT t.type, t.amount::text AS amount, t.balance_after::text AS balance_after, t.memo, "
+				+ "a.student_no AS by FROM credit_transaction t JOIN users u ON u.id = t.user_id JOIN users a ON a.id = t.created_by "
+				+ "WHERE u.student_no = 'credone'"))
+				.containsEntry("type", "GRANT").containsEntry("amount", "10.00").containsEntry("balance_after", "10.00")
+				.containsEntry("memo", "Starting credits").containsEntry("by", "batchadm");
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM credit_transaction t JOIN users u ON u.id = t.user_id "
+				+ "WHERE u.student_no IN ('crednone', 'credzero')", Integer.class)).isZero();
+		// 기록에도 줄마다 준 크레딧이 남는다
+		call(get(BATCHES + "/" + batch), null).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].credits").value(10.0))
+				.andExpect(jsonPath("$.items[2].credits").doesNotExist())
+				.andExpect(jsonPath("$.items[4].outcome").value("INVALID_CREDITS"));
+	}
+
+	@Test
 	@DisplayName("휴면: 졸업 명단으로 바꾸면 실행 중인 인스턴스를 멈추고 로그인과 토큰을 거절한다. 이름이 다르거나 관리자면 건너뛰고, 복학 명단으로 다시 활성화한다")
 	void dormantAndBack() throws Exception {
 		insertUser("grad1", "STUDENT", "ACTIVE", false);
@@ -174,6 +225,16 @@ class AccountBatchIntegrationTest extends IntegrationTestSupport {
 		m.put("name", name);
 		m.put("password", password);
 		return m;
+	}
+
+	private static Map<String, Object> creditRow(int row, String studentNo, String name, String credits) {
+		Map<String, Object> m = row(row, studentNo, name, null);
+		m.put("credits", credits);
+		return m;
+	}
+
+	private java.math.BigDecimal balance(String studentNo) {
+		return jdbcTemplate.queryForObject("SELECT credit_balance FROM users WHERE student_no = ?", java.math.BigDecimal.class, studentNo);
 	}
 
 	private int count(String studentNo) {

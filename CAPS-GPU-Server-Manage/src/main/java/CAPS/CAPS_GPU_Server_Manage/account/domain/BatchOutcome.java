@@ -17,6 +17,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		- `INVALID_STUDENT_NO`: 학번 형식이 아님(영소문자와 숫자 4~20자)
 		- `MISSING_NAME`, `INVALID_NAME`: 이름이 없거나 쓸 수 없는 글자가 있음
 		- `MISSING_PASSWORD`, `WEAK_PASSWORD`: 초기 비밀번호가 없거나 규칙(영문과 숫자를 포함한 8~72자)에 맞지 않음
+		- `INVALID_CREDITS`: 가입 크레딧이 0 이상 1,000,000 이하의 숫자(소수 둘째 자리까지)가 아님
 		- `DUPLICATE`: 파일 안에서 같은 학번이 앞에 이미 있음""")
 public enum BatchOutcome {
 	CREATED,
@@ -35,6 +36,7 @@ public enum BatchOutcome {
 	INVALID_NAME,
 	MISSING_PASSWORD,
 	WEAK_PASSWORD,
+	INVALID_CREDITS,
 	DUPLICATE;
 
 	public boolean applies() {
