@@ -139,8 +139,9 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .stat .hint { color: var(--text-subtle); font-size: 12.5px; margin-top: 2px; }
 
 /* ── Tables ── */
-/* The box scrolls sideways when the table is wider (the page does not), and a narrow box turns rows into cards */
-.table-wrap { overflow-x: auto; container: tablebox / inline-size; }
+/* The box scrolls sideways when the table is wider (the page does not), and a narrow box turns rows into cards.
+   position: relative keeps absolutely placed screen-reader labels inside the scroll box, so they cannot widen the page. */
+.table-wrap { position: relative; overflow-x: auto; container: tablebox / inline-size; }
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { padding: 10px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
 .table th { font-size: 12px; font-weight: 600; color: var(--text-muted); background: var(--surface-2); white-space: nowrap; }
@@ -149,7 +150,13 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 .table td.actions { text-align: right; white-space: nowrap; }
 .table .primary-cell a { font-weight: 600; }
 .table-empty { padding: 28px; text-align: center; color: var(--text-muted); }
-@container tablebox (max-width: 620px) {
+/* A long value under the row's name (the SSH command) is cut with an ellipsis instead of widening the column;
+   the copy button beside it still copies the whole value */
+.table .cell-clip { max-width: 28cqi; }
+/* The row's buttons stay in view when the table is wider than its box */
+.table td.actions, .table th.actions { position: sticky; right: 0; }
+.table td.actions { background: var(--surface); }
+@container tablebox (max-width: 760px) {
   .table.responsive thead { display: none; }
   .table.responsive, .table.responsive tbody, .table.responsive tfoot, .table.responsive tr, .table.responsive td, .table.responsive tfoot th { display: block; width: 100%; }
   .table.responsive tfoot th { border: 0; padding: 4px 14px; text-align: left; }
@@ -163,7 +170,8 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
   .table.responsive td.primary-cell::before, .table.responsive td.actions::before { display: none; }
   .table.responsive td.block-cell::before { position: static; display: block; width: auto; margin-bottom: 2px; }
   .table.responsive td.primary-cell { padding-bottom: 6px; }
-  .table.responsive td.actions { text-align: left; padding-top: 6px; }
+  .table.responsive td.actions { position: static; text-align: left; padding-top: 6px; }
+  .table.responsive .cell-clip { max-width: 100%; }
   .table.responsive td.actions:empty { display: none; }
 }
 

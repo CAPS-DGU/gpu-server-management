@@ -48,6 +48,15 @@ export function dateTime(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
+/** A moment that is usually near, for list rows: the time alone when it falls today ("3:16 PM", kept on one line),
+ *  the date and time otherwise. */
+export function timeOrDateTime(iso: string | null | undefined, now = Date.now()): string {
+  if (!iso) return '—';
+  const at = new Date(iso);
+  if (at.toDateString() !== new Date(now).toDateString()) return dateTime(iso);
+  return new Intl.DateTimeFormat(intlLocale(), { timeStyle: 'short' }).format(at).replace(/\s/g, '\u00a0');
+}
+
 /** A span of time, the date written once when both ends are on the same day: "Nov 30, 2026, 3:38 – 3:39 PM". */
 export function dateTimeRange(startIso: string | null | undefined, endIso: string | null | undefined): string {
   if (!startIso) return '—';
