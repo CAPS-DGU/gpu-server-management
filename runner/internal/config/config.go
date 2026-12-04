@@ -214,8 +214,12 @@ func (m Monitor) Ignored(comm string) bool {
 
 type Enforce struct {
 	// KillOnOverage stops a session whose physical usage exceeds
-	// limit + margin + KillSlackMiB. Off by default: turn it on once the
-	// monitor→kill latency has been measured on the node's card.
+	// limit + margin + KillSlackMiB. On by default: a program started
+	// without the HAMi library can take the whole card, and this is the
+	// only thing that stops it. KillSlackMiB is the room left for honest
+	// use, because every process that opens the GPU holds some memory
+	// HAMi does not count (measured: up to 368 MiB over the limit with
+	// eight processes on a full 4 GB share).
 	KillOnOverage bool  `json:"kill_on_overage"`
 	KillSlackMiB  int64 `json:"kill_slack_mib"`
 }
@@ -271,7 +275,7 @@ func Default() Config {
 			ExternalPolicy: ExternalDrain,
 			SystemInterval: Duration{30 * time.Second},
 		},
-		Enforce: Enforce{KillSlackMiB: 0},
+		Enforce: Enforce{KillOnOverage: true, KillSlackMiB: 512},
 		Start: Start{
 			Interval:       Duration{1 * time.Second},
 			OOMRetryWindow: Duration{30 * time.Second},

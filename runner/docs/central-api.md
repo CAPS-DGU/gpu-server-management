@@ -133,7 +133,7 @@ Content-Type: application/json
 | `host_oom` | 컨테이너 RAM 상한 초과 |
 | `timeout` | `max_duration_sec` 경과 |
 | `cancelled` | `stop_session` |
-| `gpu_overage` | 물리 사용량이 몫과 여유분을 넘어 종료함(`enforce.kill_on_overage`를 켰을 때만) |
+| `gpu_overage` | 물리 사용량이 몫과 여유분에 `enforce.kill_slack_mib`를 더한 값을 넘어 종료함(`enforce.kill_on_overage`, 기본 켬) |
 | `system_full` | sudo를 쓰는 인스턴스가 시스템 영역에 기록한 크기가 `session.system_mib`를 넘어 종료함 |
 | `node_reboot` | 노드가 재부팅됨. `ended_at`은 Docker 기록이 아니라 마지막 heartbeat 시각 |
 | `killed_external` | runner가 보내지 않은 신호로 종료됨 |

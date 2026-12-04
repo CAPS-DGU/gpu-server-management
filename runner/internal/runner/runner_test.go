@@ -360,6 +360,7 @@ func TestPowerLossClassifiedAsReboot(t *testing.T) {
 
 func TestMonitorOverageExternalAndBilling(t *testing.T) {
 	h := newHarness(t)
+	h.cfg.Enforce.KillOnOverage = false
 	h.init()
 	h.central.push(createCmd("r1", "s1", share(dev0, 2048)))
 	h.step()
@@ -384,7 +385,7 @@ func TestMonitorOverageExternalAndBilling(t *testing.T) {
 		t.Errorf("events %s", k)
 	}
 	if h.docker.byName("tfx-s1") == nil {
-		t.Error("kill must be off by default")
+		t.Error("the session must stay when the stop is switched off")
 	}
 	snap := h.r.Snapshot()
 	g := snap.Sessions[0].Devices[0]
@@ -407,13 +408,22 @@ func TestMonitorOverageExternalAndBilling(t *testing.T) {
 	}
 }
 
-func TestKillOnOverageWhenEnabled(t *testing.T) {
+func TestKillOnOverageByDefault(t *testing.T) {
 	h := newHarness(t)
-	h.cfg.Enforce.KillOnOverage = true
+	if !h.cfg.Enforce.KillOnOverage || h.cfg.Enforce.KillSlackMiB != 512 {
+		t.Fatalf("defaults %+v", h.cfg.Enforce)
+	}
 	h.init()
 	h.central.push(createCmd("r1", "s1", share(dev0, 2048)))
 	h.step()
 	c := h.docker.byName("tfx-s1")
+	// Honest use: several processes each hold a little memory HAMi does not count. Within the slack it is
+	// marked as over, not stopped.
+	h.gpu.SetProcesses(dev0, gpu.Process{PID: c.state.Pid, UsedMiB: 2048 + 400})
+	h.r.MonitorOnce(context.Background())
+	if !h.docker.running("tfx-s1") || h.docker.kills != 0 {
+		t.Fatal("usage within the slack must not stop the session")
+	}
 	h.gpu.SetProcesses(dev0, gpu.Process{PID: c.state.Pid, UsedMiB: 4000})
 	h.r.MonitorOnce(context.Background())
 	waitFor(t, func() bool { return !h.docker.running("tfx-s1") })

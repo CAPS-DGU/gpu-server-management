@@ -84,7 +84,7 @@ VRAM 상한은 HAMi-core가 각 프로세스의 환경변수와 공유 파일에
 
 - **측정:** 호스트 NVML을 0.1초 간격으로 읽고, cgroup 경로로 컨테이너에 대응합니다. 이 값이 과금의 근거입니다.
 - **경고:** 몫의 90 %, 97 %에서 경고하고 증가 속도로 남은 시간을 추정합니다.
-- **물리 초과:** 기본은 "초과 표시 + 그 장치 신규 배정 중지"만 합니다. `enforce.kill_on_overage`를 켜면 몫+여유분을 넘는 세션을 즉시 SIGKILL합니다. 감시에서 종료까지의 지연과 그 사이 최대 점유량을 측정한 뒤에 켜는 것을 권합니다.
+- **물리 초과:** 몫+여유분을 넘으면 초과로 표시하고 그 장치의 신규 배정을 멈춥니다. 여기에 `enforce.kill_slack_mib`(기본 512MiB)까지 넘으면 세션을 즉시 SIGKILL합니다(`enforce.kill_on_overage`, 기본 켬). HAMi 라이브러리 없이 시작한 프로그램은 카드 전체를 쓸 수 있고 이것을 막는 장치는 이 종료뿐입니다. 여유를 두는 까닭은 GPU를 여는 프로세스마다 HAMi가 세지 않는 메모리가 조금씩 잡히기 때문입니다(측정값은 `docs/operations.md`).
 - **Xid:** 커널 Xid가 나오면 그 장치를 drain합니다.
 
 연산 제한(`CUDA_DEVICE_SM_LIMIT`)은 기본으로 걸지 않고, 소유 연구실 작업을 앞세우는 경합 상황에만 씁니다.
@@ -155,5 +155,4 @@ ssh node 'sudo systemctl enable --now tfx-runner'
 
 - 백엔드 Runner 연동 API에 맞추기: `docs/backend-integration.md`(runner가 API를 쓰는 방법, 백엔드에 필요한 변경, 연산 상한·홈 디렉터리·접속 경로처럼 함께 정할 것).
 - NAS 쓰기 권한과 SMB 마운트 옵션(uid 대응).
-- `kill_on_overage` 기본값: 각 노드 카드에서 감시→종료 지연을 측정한 뒤 결정.
 - 노드에서 EC2로 TCP 443이 되는지(실제 EC2 주소로 확인). 막혀 있으면 `central.control_forward`로 요청 경로를 SSH 터널 안에 넣을 수 있습니다.
