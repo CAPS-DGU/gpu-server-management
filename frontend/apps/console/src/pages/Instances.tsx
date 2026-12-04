@@ -136,6 +136,7 @@ export function InstancesPage() {
                       <tr key={i.id}>
                         <td className="primary-cell" data-label={t('Name')}>
                           <Link to={`/instances/${i.id}`} className="mono">{i.sshUsername}</Link>
+                          {i.memo && <div className="small muted cell-clip" title={i.memo}>{i.memo}</div>}
                           {running && (
                             <div className="small muted cell-clip">
                               <CopyValue text={target.command(i.sshUsername ?? '')} label={t('SSH command')} />

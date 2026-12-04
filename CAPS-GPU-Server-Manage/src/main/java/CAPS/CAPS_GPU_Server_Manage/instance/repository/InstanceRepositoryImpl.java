@@ -4,6 +4,7 @@ import static CAPS.CAPS_GPU_Server_Manage.image.domain.QImage.image;
 import static CAPS.CAPS_GPU_Server_Manage.instance.domain.QInstance.instance;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QGpu.gpu;
 import static CAPS.CAPS_GPU_Server_Manage.node.domain.QNode.node;
+import static CAPS.CAPS_GPU_Server_Manage.storage.domain.QHomeVolume.homeVolume;
 import static CAPS.CAPS_GPU_Server_Manage.tier.domain.QTier.tier;
 import static CAPS.CAPS_GPU_Server_Manage.user.domain.QUser.user;
 
@@ -87,6 +88,7 @@ public class InstanceRepositoryImpl implements InstanceRepositoryCustom {
 	/**
 	 * 접속 이름마다 가장 최근에 끝난 인스턴스 하나(끝난 인스턴스 중 id가 가장 큰 것).
 	 * 같은 접속 이름의 활성 인스턴스가 있으면 뺀다. 그 이름으로는 활성 인스턴스가 이미 목록에 나오기 때문이다.
+	 * 홈을 지운 이름도 뺀다.
 	 */
 	private BooleanExpression latestEnded(Long userId) {
 		QInstance ended = new QInstance("ended");
@@ -101,6 +103,13 @@ public class InstanceRepositoryImpl implements InstanceRepositoryCustom {
 						.from(alive)
 						.where(alive.user.id.eq(userId), alive.sshUsername.eq(instance.sshUsername),
 								alive.status.in(InstanceStatus.ACTIVE))
+						.notExists())
+				// 홈을 지웠거나 지우는 중인 이름은 뺀다: 사용자가 지운 인스턴스다(기록은 scope=all에 남는다)
+				.and(JPAExpressions
+						.selectOne()
+						.from(homeVolume)
+						.where(homeVolume.sshUsername.eq(instance.sshUsername),
+								homeVolume.deletedAt.isNotNull().or(homeVolume.deleteRequestedAt.isNotNull()))
 						.notExists());
 	}
 

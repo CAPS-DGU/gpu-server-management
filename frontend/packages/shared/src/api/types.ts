@@ -26,6 +26,7 @@ export type RecoveryCodes = S['RecoveryCodes'];
 export type ClientConfig = S['ClientConfigResponse'];
 export type InstanceSummary = S['InstanceSummary'];
 export type InstanceDetail = S['InstanceDetail'];
+export type InstanceSettings = S['InstanceSettings'];
 export type GpuMemoryUsage = S['GpuMemoryUsage'];
 export type NotebookLink = S['NotebookLink'];
 export type InstanceConnection = S['InstanceConnection'];

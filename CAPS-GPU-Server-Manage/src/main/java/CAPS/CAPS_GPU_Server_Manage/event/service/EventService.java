@@ -56,17 +56,17 @@ public class EventService {
 				EventMessages.instanceEnded(type, instance.getEndReason()), payload);
 	}
 
-	/** 실행 시간 제한으로 곧 중지된다고 소유자에게 알린다 */
+	/** 실행 시간 제한이나 자동 중지 설정(own)으로 곧 중지된다고 소유자에게 알린다 */
 	@Transactional
-	public void recordRunTimeWarning(Instance instance, long minutes, long hours) {
-		save(EventType.RUN_TIME_WARNING, nodeOf(instance), instance, instance.getUser(), EventMessages.runTimeWarning(minutes, hours),
-				Map.of("minutes", minutes, "hours", hours));
+	public void recordRunTimeWarning(Instance instance, long minutes, long hours, boolean own) {
+		save(EventType.RUN_TIME_WARNING, nodeOf(instance), instance, instance.getUser(), EventMessages.runTimeWarning(minutes, hours, own),
+				Map.of("minutes", minutes, "hours", hours, "own", own));
 	}
 
 	@Transactional
-	public void recordRunTimeStopped(Instance instance, long hours) {
-		save(EventType.RUN_TIME_STOPPED, nodeOf(instance), instance, instance.getUser(), EventMessages.runTimeStopped(hours),
-				Map.of("hours", hours));
+	public void recordRunTimeStopped(Instance instance, long hours, boolean own) {
+		save(EventType.RUN_TIME_STOPPED, nodeOf(instance), instance, instance.getUser(), EventMessages.runTimeStopped(hours, own),
+				Map.of("hours", hours, "own", own));
 	}
 
 	/** 관리자의 강제 종료 접수를 남기고 소유자에게 알린다. 관리자가 입력한 사유(end_message)는 소유자에게 표시되는 문장에 포함된다. */

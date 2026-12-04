@@ -39,8 +39,8 @@ public class HomeController {
 	}
 
 	@Operation(operationId = "deleteMyHome", summary = "내 홈 삭제", description = """
-			홈의 파일을 모두 지우도록 요청한다. 이 홈을 쓰는 인스턴스가 실행 중이면 `409 HOME_IN_USE`다. 실제 삭제는 몇 초 안에 GPU 서버가 한다.""")
-	@ApiErrors({ ErrorCode.NOT_FOUND, ErrorCode.HOME_IN_USE })
+			홈의 파일을 모두 지우도록 요청한다. 이 홈을 쓰는 인스턴스가 실행 중이면 `409 HOME_IN_USE`, 인스턴스 설정의 삭제 방지가 켜져 있으면 `409 DELETE_PROTECTED`다. 실제 삭제는 몇 초 안에 GPU 서버가 한다.""")
+	@ApiErrors({ ErrorCode.NOT_FOUND, ErrorCode.HOME_IN_USE, ErrorCode.DELETE_PROTECTED })
 	@ApiResponse(responseCode = "202", description = "접수됨")
 	@DeleteMapping("/{name}")
 	public ResponseEntity<HomeResponse> delete(@AuthenticationPrincipal AuthUser me, @PathVariable String name) {

@@ -56,6 +56,7 @@ public enum ErrorCode {
 	INSUFFICIENT_CREDIT(HttpStatus.CONFLICT, "크레딧이 부족합니다."),
 	INVALID_INSTANCE_STATE(HttpStatus.CONFLICT, "현재 인스턴스 상태에서는 처리할 수 없는 요청입니다."),
 	HOME_IN_USE(HttpStatus.CONFLICT, "이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요."),
+	DELETE_PROTECTED(HttpStatus.CONFLICT, "삭제 방지가 켜져 있습니다. 인스턴스 설정에서 끈 뒤 삭제해 주세요."),
 	/** 삭제한 계정의 홈이 같은 이름으로 아직 지워지지 않았다(같은 학번으로 계정을 다시 만든 직후) */
 	HOME_BEING_DELETED(HttpStatus.CONFLICT, "같은 이름의 이전 홈을 삭제하는 중입니다. 잠시 뒤에 다시 시도해 주세요."),
 	/** 노트북을 열 수 없는 인스턴스(실행 중이 아니거나 노트북이 없음) */

@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 1분마다 실행 중인 인스턴스의 실행 시간 제한을 확인한다. 알림 시간(기본 30분) 전에 한 번 알리고, 제한 시간이 지나면 보통의 종료처럼 중지한다.
+ * 1분마다 실행 중인 인스턴스의 실행 시간 제한과 자동 중지 설정을 확인한다. 알림 시간(기본 30분) 전에 한 번 알리고, 시간이 지나면 보통의 종료처럼 중지한다.
  * 홈은 그대로라 사용자는 다시 시작할 수 있다. 한 건이 실패해도 나머지는 처리하고, 실패한 건은 다음 차례에 다시 확인한다.
  */
 @Slf4j
@@ -56,20 +56,22 @@ public class RunTimeLimitJob {
 		if (stopsAt == null) {
 			return;
 		}
-		long hours = limitService.limitHours(instance);
+		RunTimeLimitService.Limit limit = limitService.limit(instance);
+		long hours = limit.hours();
 		if (!now.isBefore(stopsAt)) {
 			InstanceService.Transit result = instanceService.transit(instanceId,
-					InstanceTransition.stopping(EndReason.TIME_LIMIT, CAPS.CAPS_GPU_Server_Manage.event.domain.EventMessages.runTimeStopped(hours)));
+					InstanceTransition.stopping(limit.own() ? EndReason.AUTO_STOP : EndReason.TIME_LIMIT,
+							CAPS.CAPS_GPU_Server_Manage.event.domain.EventMessages.runTimeStopped(hours, limit.own())));
 			if (result.applied()) {
-				eventService.recordRunTimeStopped(instance, hours);
-				log.info("실행 시간 제한으로 중지 instanceId={} hours={}", instanceId, hours);
+				eventService.recordRunTimeStopped(instance, hours, limit.own());
+				log.info("실행 시간 제한으로 중지 instanceId={} hours={} own={}", instanceId, hours, limit.own());
 			}
 			return;
 		}
 		Duration warning = settingService.runTimeWarning();
 		if (instance.getRunLimitWarnedAt() == null && !warning.isZero() && !now.isBefore(stopsAt.minus(warning))) {
 			instance.markRunLimitWarned(now);
-			eventService.recordRunTimeWarning(instance, Math.max(1, Duration.between(now, stopsAt).toMinutes()), hours);
+			eventService.recordRunTimeWarning(instance, Math.max(1, Duration.between(now, stopsAt).toMinutes()), hours, limit.own());
 			log.info("실행 시간 제한 예고 instanceId={} stopsAt={}", instanceId, stopsAt);
 		}
 	}

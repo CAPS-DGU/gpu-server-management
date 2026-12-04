@@ -72,6 +72,8 @@ export function endReason(r: EndReason | undefined | null): string {
       return t("The GPU server restarted or went offline");
     case "TIME_LIMIT":
       return t("Reached the run-time limit");
+    case "AUTO_STOP":
+      return t("Stopped by the automatic stop setting");
     case "CREDIT_EXHAUSTED":
       return t("Credits ran out");
     default:
@@ -187,9 +189,9 @@ export function eventType(e: EventType | undefined): string {
     case "SSH_KEY_EXPIRED":
       return t("SSH key expired");
     case "RUN_TIME_WARNING":
-      return t("Run-time limit soon");
+      return t("Automatic stop soon");
     case "RUN_TIME_STOPPED":
-      return t("Stopped at the run-time limit");
+      return t("Stopped automatically");
     case "CREDIT_STOPPED":
       return t("Stopped when credits ran out");
     case "USER_DELETED":

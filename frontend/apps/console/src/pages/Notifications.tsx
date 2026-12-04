@@ -19,6 +19,10 @@ function notificationText(n: NotificationRow, t: (s: string, v?: Record<string, 
       return t('An administrator stopped {name}.', { name });
     case 'INSTANCE_LOST':
       return t('{name} ended because its GPU server went offline.', { name });
+    case 'RUN_TIME_WARNING':
+      return t('{name} stops automatically soon. Save your work; files in your home (~) are kept.', { name });
+    case 'RUN_TIME_STOPPED':
+      return t('{name} was stopped automatically. Files in your home (~) are kept, and you can start it again.', { name });
     case 'CREDIT_LOW':
       return stopsAtZero
         ? t('Your credits will run out within an hour. Running instances stop then; files in your home (~) are kept.')
