@@ -117,6 +117,17 @@ public class InstanceSettingService {
 			home.requestSystemReset(request.resetSystem());
 			log.info("시스템 초기화 {} name={} userId={}", request.resetSystem() ? "요청" : "취소", name, userId);
 		}
+		if (request.env() != null) {
+			Map<String, String> wanted = checkedEnv(request.env());
+			if (!wanted.equals(setting.getEnv())) {
+				if (homeRepository.hasActiveInstance(name)) {
+					throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE, "인스턴스를 중지한 뒤에 변경할 수 있습니다.");
+				}
+				setting.changeEnv(wanted);
+				// 값은 기록하지 않는다
+				log.info("환경 변수 변경 name={} count={} userId={}", name, wanted.size(), userId);
+			}
+		}
 		changeKeys(userId, setting, request);
 		settingRepository.save(setting);
 		log.info("인스턴스 설정 변경 name={} deleteProtected={} autoStopHours={} jupyter={} restrictKeys={} userId={}", name,
@@ -166,6 +177,49 @@ public class InstanceSettingService {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "등록한 SSH 키 중에서 골라 주세요.");
 		}
 		setting.allowOnly(wanted);
+	}
+
+	private static final java.util.regex.Pattern ENV_NAME = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,63}");
+
+	/** 플랫폼이 정하는 이름. Runner가 거부하는 이름(GPU 한도, 라이브러리 주입, 분산 학습 포트)과 셸·홈·JupyterLab에 쓰는 이름이다 */
+	private static final List<String> ENV_RESERVED_PREFIXES = List.of("CUDA_DEVICE_", "CUDA_MODULE_LOADING", "CUDA_VISIBLE_DEVICES",
+			"GPU_CORE_UTILIZATION_POLICY", "ACTIVE_OOM_KILLER", "LD_", "NVIDIA_", "PYTORCH_CUDA_ALLOC_CONF", "PYTORCH_ALLOC_CONF",
+			"MASTER_ADDR", "MASTER_PORT", "LIBCUDA_", "TFX_", "JUPYTER_TOKEN");
+	private static final Set<String> ENV_RESERVED_NAMES = Set.of("PATH", "HOME", "USER", "LOGNAME", "SHELL", "HOSTNAME", "PWD",
+			"OLDPWD", "SHLVL", "TERM", "_");
+	private static final int ENV_VALUE_MAX = 1000;
+
+	/** 환경 변수 검사: 이름의 모양과 중복, 플랫폼이 정하는 이름, 값의 길이와 쓸 수 없는 문자 */
+	private Map<String, String> checkedEnv(List<InstanceSettings.EnvVar> env) {
+		Map<String, String> result = new LinkedHashMap<>();
+		for (InstanceSettings.EnvVar entry : env) {
+			String key = entry == null || entry.name() == null ? "" : entry.name().strip();
+			String value = entry == null || entry.value() == null ? "" : entry.value();
+			if (!ENV_NAME.matcher(key).matches()) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED,
+						"환경 변수 이름은 영문자나 밑줄로 시작하고 영문자, 숫자, 밑줄만 쓸 수 있습니다(64자 이하): " + key);
+			}
+			if (ENV_RESERVED_NAMES.contains(key) || ENV_RESERVED_PREFIXES.stream().anyMatch(key::startsWith)) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "플랫폼이 정하는 이름이라 쓸 수 없습니다: " + key);
+			}
+			if (result.containsKey(key)) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "같은 이름이 두 번 있습니다: " + key);
+			}
+			if (value.length() > ENV_VALUE_MAX) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "값은 %d자 이하여야 합니다: %s".formatted(ENV_VALUE_MAX, key));
+			}
+			if (value.chars().anyMatch(ch -> ch == '"' || Character.isISOControl(ch))) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "값에 줄바꿈과 큰따옴표는 쓸 수 없습니다: " + key);
+			}
+			result.put(key, value);
+		}
+		return result;
+	}
+
+	/** 이 이름의 인스턴스를 시작할 때 넣을 환경 변수. 없으면 빈 맵 */
+	@Transactional(readOnly = true)
+	public Map<String, String> envOf(String sshUsername) {
+		return settingRepository.findById(sshUsername).map(setting -> Map.copyOf(setting.getEnv())).orElse(Map.of());
 	}
 
 	/** 목록에서 바로 시작할 때 쓸, 설정에서 고른 이미지. 고르지 않았으면 null */

@@ -373,6 +373,65 @@ class InstanceSettingIntegrationTest extends IntegrationTestSupport {
 				userId(s.studentNo()));
 	}
 
+	@Test
+	@DisplayName("환경 변수: 실행 중에는 바꿀 수 없고, 쓸 수 없는 이름과 값은 400이며, 저장한 것은 그 이름으로 시작한 인스턴스의 sync에 실린다")
+	void env() throws Exception {
+		Stage s = stage("isv", null);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		int nodeId = jdbcTemplate.queryForObject("SELECT node_id FROM gpu WHERE id = ?", Integer.class, s.gpu());
+		setHeartbeatSecondsAgo(nodeId, 0);
+		String token = "tfxn_isv_" + Long.toHexString(System.nanoTime());
+		jdbcTemplate.update("UPDATE node SET token_hash = ? WHERE id = ?", NodeTokens.hash(token), nodeId);
+		int option = insertTestOption("isv.option", 2048, "1", s.gpu());
+		int running = running(s, 10);
+		Map<String, Object> wandb = Map.of("name", "WANDB_PROJECT", "value", "thesis run 1");
+
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("env", List.of(wandb)))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", running);
+		for (Map<String, Object> bad : List.of(Map.<String, Object>of("name", "1BAD", "value", "x"),
+				Map.<String, Object>of("name", "LD_PRELOAD", "value", "/tmp/x.so"),
+				Map.<String, Object>of("name", "CUDA_DEVICE_MEMORY_LIMIT", "value", "0"),
+				Map.<String, Object>of("name", "PATH", "value", "/tmp"),
+				Map.<String, Object>of("name", "QUOTED", "value", "a\"b"),
+				Map.<String, Object>of("name", "LINES", "value", "a\nb"))) {
+			mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("env", List.of(bad)))
+					.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+					.andExpect(status().isBadRequest());
+		}
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("env", List.of(wandb, wandb)))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"),
+				Map.of("env", List.of(wandb, Map.of("name", "HF_HOME", "value", "/home/user/.cache/hf"))))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.env.length()").value(2))
+				.andExpect(jsonPath("$.env[0].name").value("HF_HOME"))
+				.andExpect(jsonPath("$.env[1].value").value("thesis run 1"));
+
+		// 그 이름으로 시작한 인스턴스의 sync에 실린다. JupyterLab 토큰은 그대로 함께 있다
+		String created = mockMvc.perform(json(post("/api/v1/instances"), Map.of("tierId", option, "imageId", s.image(), "name", "work"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		int next = JsonPath.read(created, "$.id");
+		mockMvc.perform(get("/internal/runner/sync").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.instances[?(@.instanceId == " + next + ")].spec.env.WANDB_PROJECT").value(hasItem("thesis run 1")))
+				.andExpect(jsonPath("$.instances[?(@.instanceId == " + next + ")].spec.env.HF_HOME").value(hasItem("/home/user/.cache/hf")))
+				.andExpect(jsonPath("$.instances[?(@.instanceId == " + next + ")].spec.env.JUPYTER_TOKEN").exists());
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE user_id = ? AND status IN ('REQUESTED', 'PROVISIONING')",
+				userId(s.studentNo()));
+		// 빈 배열을 보내면 모두 지운다
+		mockMvc.perform(json(patch("/api/v1/instances/" + next + "/settings"), Map.of("env", List.of()))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.env.length()").value(0));
+	}
+
 	private record Stage(int gpu, int tier, int image, String studentNo) {
 	}
 

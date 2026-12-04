@@ -112,7 +112,8 @@ public class RunnerSyncService {
 		List<SyncInstance> syncInstances = instances.stream()
 				.map(instance -> toSync(instance, placedCards.getOrDefault(instance.getId(), List.of()),
 						properties.notebook().enabled(),
-						withGatewayKey(keys.getOrDefault(instance.getId(), List.of()), gatewayKey)))
+						withGatewayKey(keys.getOrDefault(instance.getId(), List.of()), gatewayKey),
+						instanceSettingService.envOf(instance.getSshUsername())))
 				.toList();
 
 		List<SyncResponse.GpuModelConstants> models = cards.stream()
@@ -137,8 +138,18 @@ public class RunnerSyncService {
 		return all;
 	}
 
+	/** 컨테이너에 넣을 환경 변수: 사용자가 인스턴스 설정에 정한 것에 플랫폼이 정하는 것을 더한다(같은 이름이면 플랫폼 쪽) */
+	private static Map<String, String> envOf(Instance instance, Map<String, String> userEnv) {
+		if (instance.getJupyterToken() == null) {
+			return userEnv;
+		}
+		Map<String, String> env = new LinkedHashMap<>(userEnv);
+		env.put("JUPYTER_TOKEN", instance.getJupyterToken());
+		return env;
+	}
+
 	private static SyncInstance toSync(Instance instance, List<Gpu> placedCards, boolean notebookEnabled,
-			List<String> sshPublicKeys) {
+			List<String> sshPublicKeys, Map<String, String> userEnv) {
 		User user = instance.getUser();
 		Gpu gpu = instance.getGpu();
 		// 첫 카드(instance.gpu)를 앞에 두고, 나머지는 카드 번호순
@@ -158,7 +169,7 @@ public class RunnerSyncService {
 				instance.getUsableMib(),
 				instance.getTier().isWhole(), instance.getTier().isWhole() ? instance.getTier().getCardCount() : 1,
 				instance.getVramLimitMib(), instance.getComputeLimitPct(), instance.getDiskQuotaGb(),
-				instance.getJupyterToken() == null ? Map.of() : Map.of("JUPYTER_TOKEN", instance.getJupyterToken()),
+				envOf(instance, userEnv),
 				new SyncSpec.Home(instance.getSshUsername(), instance.getDiskQuotaGb(), instance.isSystemReset()),
 				notebookEnabled && instance.isJupyterEnabled() && instance.getJupyterToken() != null
 						? new SyncSpec.Notebook(AppProperties.Notebook.basePath(instance.getId())) : null);

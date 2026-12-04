@@ -31,7 +31,7 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
   const active = isActive(i.status);
   const limit = s.runTimeLimitHours ?? null;
   const maxHours = limit ?? 720;
-  const [editing, setEditing] = useState<'memo' | 'stop' | 'keys' | null>(null);
+  const [editing, setEditing] = useState<'memo' | 'stop' | 'keys' | 'env' | null>(null);
   const [keyChoice, setKeyChoice] = useState<{ only: boolean; ids: number[] }>({ only: false, ids: [] });
   // keys that still open a connection; an expired key cannot be chosen
   const usableKeys = (useSshKeys().data ?? []).filter((k) => !keyExpired(k));
@@ -49,6 +49,20 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
   const image = nextImage ?? i.image;
   const imageGone = !!images.data && image?.id != null && !images.data.some((x) => x.id === image.id);
   const [typed, setTyped] = useState('');
+  // Environment variables (정상원, 12-03 C): rows of name and value, edited as a whole and saved, as in Runpod's
+  // "Edit Pod" and the AWS Lambda console. They reach the instance when it starts, so they are a stopped-only setting.
+  const [envRows, setEnvRows] = useState<{ name: string; value: string }[]>([]);
+  const envProblem = (row: { name: string; value: string }, at: number): string | null => {
+    const name = row.name.trim();
+    if (!name) return t('Enter a name.');
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name)) return t('Use letters, digits and underscores, and do not start with a digit.');
+    if (envRows.findIndex((x) => x.name.trim() === name) !== at) return t('This name is already in the list.');
+    if (/["\n\r]/.test(row.value)) return t('A value cannot contain a double quote or a line break.');
+    return null;
+  };
+  // a row left empty is simply not saved
+  const envFilled = (row: { name: string; value: string }) => row.name.trim() !== '' || row.value !== '';
+  const envInvalid = envRows.some((row, at) => envFilled(row) && envProblem(row, at) !== null);
   const createLink = `/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}`;
   const hours = Number(stop.hours);
   const stopValid = !stop.on || (Number.isInteger(hours) && hours >= 1 && hours <= maxHours);
@@ -223,6 +237,55 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
           }
         >
           {image?.packages === false ? <span className="muted">{t('Not included in this image')}</span> : s.jupyter ? t('On') : t('Off')}
+        </Row>
+
+        <Row
+          name={t('Environment variables')}
+          note={
+            editing === 'env'
+              ? t('Values are saved as text, not as secrets. Keep a password or a key you cannot revoke in a file in your home (~) instead.')
+              : active ? stoppedOnly
+              : t('Set in the instance when it starts, for SSH sessions and JupyterLab. Applies the next time the instance starts.')
+          }
+          action={
+            editing === 'env' ? undefined : (
+              <button type="button" className="btn btn-sm" disabled={active || update.isPending} onClick={() => { setEnvRows((s.env ?? []).map((x) => ({ name: x.name ?? '', value: x.value ?? '' }))); setEditing('env'); }}>
+                {t('Edit')}
+              </button>
+            )
+          }
+        >
+          {editing === 'env' ? (
+            <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); save({ env: envRows.filter(envFilled).map((x) => ({ name: x.name.trim(), value: x.value })) }, t('Saved.')); }}>
+              {envRows.length === 0 && <span className="muted">{t('No environment variables.')}</span>}
+              {envRows.map((row, at) => {
+                const problem = envFilled(row) ? envProblem(row, at) : null;
+                return (
+                  <div className="env-row" key={at}>
+                    <input className="input mono" value={row.name} maxLength={64} placeholder={t('Name')} aria-label={t('Name')} aria-invalid={!!problem} autoComplete="off" autoCapitalize="off" spellCheck={false} autoFocus={at === envRows.length - 1 && !row.name}
+                      onChange={(e) => setEnvRows(envRows.map((x, n) => (n === at ? { ...x, name: e.target.value } : x)))} />
+                    <input className="input mono" value={row.value} maxLength={1000} placeholder={t('Value')} aria-label={t('Value')} autoComplete="off" autoCapitalize="off" spellCheck={false}
+                      onChange={(e) => setEnvRows(envRows.map((x, n) => (n === at ? { ...x, value: e.target.value } : x)))} />
+                    <button type="button" className="btn btn-sm" onClick={() => setEnvRows(envRows.filter((_, n) => n !== at))}>{t('Remove')}</button>
+                    {problem && <div className="field-error env-row-error">{problem}</div>}
+                  </div>
+                );
+              })}
+              <div>
+                <button type="button" className="btn btn-sm" disabled={envRows.length >= 32} onClick={() => setEnvRows([...envRows, { name: '', value: '' }])}>
+                  {t('Add environment variable')}
+                </button>
+              </div>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <button type="submit" className="btn btn-primary" disabled={update.isPending || envInvalid}>{t('Save')}</button>
+                <button type="button" className="btn" onClick={() => setEditing(null)}>{t('Cancel')}</button>
+              </div>
+            </form>
+          ) : s.env?.length ? (
+            <span className="mono" style={{ overflowWrap: 'anywhere' }}>{s.env.map((x) => x.name).join(', ')}</span>
+          ) : (
+            <span className="muted">{t('None')}</span>
+          )}
         </Row>
 
         {/* The system disk: what the user installed with sudo outside the home. Kept between runs since 12-04
