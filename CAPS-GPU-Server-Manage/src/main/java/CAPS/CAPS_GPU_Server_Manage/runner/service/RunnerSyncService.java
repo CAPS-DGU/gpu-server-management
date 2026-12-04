@@ -35,9 +35,7 @@ import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardUse;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.Tier;
 import CAPS.CAPS_GPU_Server_Manage.tier.repository.TierRepository;
 import CAPS.CAPS_GPU_Server_Manage.tier.service.PlacementService;
-import CAPS.CAPS_GPU_Server_Manage.user.domain.SshKey;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
-import CAPS.CAPS_GPU_Server_Manage.user.repository.SshKeyRepository;
 import CAPS.CAPS_GPU_Server_Manage.node.service.NodeUpdateService;
 import lombok.RequiredArgsConstructor;
 
@@ -57,7 +55,7 @@ public class RunnerSyncService {
 	private final PlacementService placementService;
 	private final TierRepository tierRepository;
 	private final InstanceRepository instanceRepository;
-	private final SshKeyRepository sshKeyRepository;
+	private final CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceSettingService instanceSettingService;
 	private final NodeUpdateService nodeUpdateService;
 	private final ImageRepository imageRepository;
 	private final HomeService homeService;
@@ -99,10 +97,8 @@ public class RunnerSyncService {
 						.map(Tier::getId)
 						.collect(Collectors.toSet());
 		List<Instance> instances = instanceRepository.findForRunner(node.getId(), tierIds);
-		Map<Long, List<String>> keys = sshKeyRepository
-				.findUsableByUserIdIn(instances.stream().map(i -> i.getUser().getId()).distinct().toList(), clock.instant())
-				.stream()
-				.collect(Collectors.groupingBy(SshKey::getUserId, Collectors.mapping(SshKey::getPublicKey, Collectors.toList())));
+		// 사용 기간이 남은 키 중에서, 인스턴스 설정에서 키를 골랐으면 그 키만
+		Map<Long, List<String>> keys = instanceSettingService.publicKeysOf(instances);
 		// 여러 카드를 쓰는 인스턴스의 카드(첫 카드가 먼저)
 		Map<Long, List<Gpu>> placedCards = new LinkedHashMap<>();
 		for (CardUse card : cards) {
@@ -116,7 +112,7 @@ public class RunnerSyncService {
 		List<SyncInstance> syncInstances = instances.stream()
 				.map(instance -> toSync(instance, placedCards.getOrDefault(instance.getId(), List.of()),
 						properties.notebook().enabled(),
-						withGatewayKey(keys.getOrDefault(instance.getUser().getId(), List.of()), gatewayKey)))
+						withGatewayKey(keys.getOrDefault(instance.getId(), List.of()), gatewayKey)))
 				.toList();
 
 		List<SyncResponse.GpuModelConstants> models = cards.stream()

@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Card, Field, Modal, OsLogo, TierName, errorMessage, isActive, type InstanceDetail, useT, useToast } from '@caps/shared';
-import { useDeleteHome, useUpdateInstanceSettings } from '../queries';
+import { keyExpired, useDeleteHome, useSshKeys, useUpdateInstanceSettings } from '../queries';
 import { imageLabel } from './CreateInstance';
 
 function Row({ name, children, action, note }: { name: string; children: ReactNode; action?: ReactNode; note?: ReactNode }) {
@@ -31,7 +31,11 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
   const active = isActive(i.status);
   const limit = s.runTimeLimitHours ?? null;
   const maxHours = limit ?? 720;
-  const [editing, setEditing] = useState<'memo' | 'stop' | null>(null);
+  const [editing, setEditing] = useState<'memo' | 'stop' | 'keys' | null>(null);
+  const [keyChoice, setKeyChoice] = useState<{ only: boolean; ids: number[] }>({ only: false, ids: [] });
+  // keys that still open a connection; an expired key cannot be chosen
+  const usableKeys = (useSshKeys().data ?? []).filter((k) => !keyExpired(k));
+  const chosenKeys = s.sshKeyIds ? usableKeys.filter((k) => s.sshKeyIds!.includes(k.id!)) : usableKeys;
   const [memo, setMemo] = useState('');
   const [stop, setStop] = useState({ on: false, hours: '' });
   const [deleting, setDeleting] = useState(false);
@@ -40,7 +44,7 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
   const hours = Number(stop.hours);
   const stopValid = !stop.on || (Number.isInteger(hours) && hours >= 1 && hours <= maxHours);
 
-  const save = async (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number }, done: string) => {
+  const save = async (body: Parameters<typeof update.mutateAsync>[0], done: string) => {
     try {
       await update.mutateAsync(body);
       toast.show(done);
@@ -136,6 +140,57 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
         </Row>
 
         <Row
+          name={t('SSH keys')}
+          note={t('The SSH keys that can connect to this instance. A change applies within a few seconds, also while the instance is running.')}
+          action={
+            editing === 'keys' ? undefined : (
+              <button type="button" className="btn btn-sm" onClick={() => { setKeyChoice({ only: !!s.sshKeyIds, ids: s.sshKeyIds ? chosenKeys.map((k) => k.id!) : [] }); setEditing('keys'); }}>
+                {t('Change')}
+              </button>
+            )
+          }
+        >
+          {editing === 'keys' ? (
+            <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); save(keyChoice.only ? { sshKeyIds: keyChoice.ids } : { allSshKeys: true }, t('Saved.')); }}>
+              <label className="check">
+                <input type="radio" name="is-keys" checked={!keyChoice.only} onChange={() => setKeyChoice({ ...keyChoice, only: false })} />
+                <span>{t('All my SSH keys')}</span>
+              </label>
+              <label className="check">
+                <input type="radio" name="is-keys" checked={keyChoice.only} onChange={() => setKeyChoice({ ...keyChoice, only: true })} />
+                <span>{t('Only the keys I choose')}</span>
+              </label>
+              {keyChoice.only && (
+                <div className="stack" style={{ gap: 6, paddingLeft: 24 }}>
+                  {usableKeys.length === 0 && <span className="small muted">{t('You have no usable SSH key.')} <Link to="/ssh-keys">{t('SSH keys')}</Link></span>}
+                  {usableKeys.map((k) => (
+                    <label key={k.id} className="check">
+                      <input
+                        type="checkbox"
+                        checked={keyChoice.ids.includes(k.id!)}
+                        onChange={(e) => setKeyChoice({ only: true, ids: e.target.checked ? [...keyChoice.ids, k.id!] : keyChoice.ids.filter((id) => id !== k.id) })}
+                      />
+                      <span>{k.name}</span>
+                    </label>
+                  ))}
+                  {usableKeys.length > 0 && keyChoice.ids.length === 0 && <div className="small" style={{ color: 'var(--danger)' }}>{t('Choose at least one key.')}</div>}
+                </div>
+              )}
+              <div className="row" style={{ gap: 8 }}>
+                <button type="submit" className="btn btn-primary" disabled={update.isPending || (keyChoice.only && keyChoice.ids.length === 0)}>{t('Save')}</button>
+                <button type="button" className="btn" onClick={() => setEditing(null)}>{t('Cancel')}</button>
+              </div>
+            </form>
+          ) : !s.sshKeyIds ? (
+            t('All my SSH keys')
+          ) : chosenKeys.length > 0 ? (
+            <span style={{ overflowWrap: 'anywhere' }}>{chosenKeys.map((k) => k.name).join(', ')}</span>
+          ) : (
+            <span style={{ color: 'var(--danger)' }}>{t('None of the chosen keys can be used any more. Choose again.')}</span>
+          )}
+        </Row>
+
+        <Row
           name={t('Deletion protection')}
           note={t('While it is on, this instance and its home cannot be deleted. A home that is not used for 90 days is still deleted.')}
           action={
@@ -145,6 +200,20 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
           }
         >
           {s.deleteProtected ? t('On') : t('Off')}
+        </Row>
+
+        <Row
+          name="JupyterLab"
+          note={i.image?.packages === false ? undefined : active ? stoppedOnly : t('Applies the next time the instance starts. While it is off, JupyterLab and TensorBoard cannot be opened in the web browser.')}
+          action={
+            i.image?.packages === false ? undefined : (
+              <button type="button" className="btn btn-sm" disabled={active || update.isPending} onClick={() => save({ jupyter: !s.jupyter }, t('Saved.'))}>
+                {s.jupyter ? t('Turn off') : t('Turn on')}
+              </button>
+            )
+          }
+        >
+          {i.image?.packages === false ? <span className="muted">{t('Not included in this image')}</span> : s.jupyter ? t('On') : t('Off')}
         </Row>
 
         <Row

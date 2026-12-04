@@ -16,7 +16,7 @@ export function ConnectPage() {
   const t = useT();
   const { id } = useParams();
   const instance = useInstance(Number(id));
-  const target = useSshTarget();
+  const target = useSshTarget(instance.data?.settings?.sshKeyIds);
   const keys = useSshKeys();
   const notebook = useOpenNotebook(Number(id));
   const [tab, setTab] = useState<Tab>('ssh');
@@ -87,7 +87,12 @@ export function ConnectPage() {
                     ]}
                   />
                 </Card>
-                {!keys.isLoading && registered.length === 0 && (
+                {!keys.isLoading && target.chosenGone && (
+                  <Alert tone="warn" title={t('No SSH key can connect to this instance')} action={<Link to={`/instances/${i.id}`} className="btn btn-sm">{t('Open instance')}</Link>}>
+                    {t('None of the chosen keys can be used any more. Choose again.')}
+                  </Alert>
+                )}
+                {!keys.isLoading && !target.chosenGone && registered.length === 0 && (
                   <Alert
                     tone="warn"
                     title={target.expiredOnly ? t('All of your SSH keys have expired') : t('No SSH key is registered')}
@@ -176,9 +181,16 @@ export function ConnectPage() {
                     </>
                   ) : (
                     <p className="muted">
-                      {i.image?.packages === false
-                        ? t('This instance’s software image has no JupyterLab. To work in a web browser, start an instance with the default packages.')
-                        : t('This instance has no tools for the web browser.')}
+                      {i.image?.packages === false ? (
+                        t('This instance’s software image has no JupyterLab. To work in a web browser, start an instance with the default packages.')
+                      ) : i.settings?.jupyter === false ? (
+                        <>
+                          {t('JupyterLab is turned off in this instance’s settings. To work in a web browser, turn it on and start the instance again.')}{' '}
+                          <Link to={`/instances/${i.id}`}>{t('Open instance')}</Link>
+                        </>
+                      ) : (
+                        t('This instance has no tools for the web browser.')
+                      )}
                     </p>
                   )}
                 </Card>

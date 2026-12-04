@@ -2,6 +2,12 @@ package CAPS.CAPS_GPU_Server_Manage.instance.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,11 +23,13 @@ import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
 import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceSettingRepository;
 import CAPS.CAPS_GPU_Server_Manage.storage.domain.HomeVolume;
 import CAPS.CAPS_GPU_Server_Manage.storage.repository.HomeVolumeRepository;
+import CAPS.CAPS_GPU_Server_Manage.user.domain.SshKey;
+import CAPS.CAPS_GPU_Server_Manage.user.repository.SshKeyRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 인스턴스 설정(메모, 삭제 방지, 자동 중지). 접속 이름마다 하나라서 그 이름의 어느 인스턴스로 요청해도 같은 설정을 바꾼다.
+ * 인스턴스 설정(메모, 삭제 방지, 자동 중지, JupyterLab, 접속에 쓸 SSH 키). 접속 이름마다 하나라서 그 이름의 어느 인스턴스로 요청해도 같은 설정을 바꾼다.
  * 홈을 지웠거나 지우는 중인 이름에는 설정이 없다.
  */
 @Slf4j
@@ -33,6 +41,7 @@ public class InstanceSettingService {
 	private final InstanceRepository instanceRepository;
 	private final HomeVolumeRepository homeRepository;
 	private final RunTimeLimitService runTimeLimitService;
+	private final SshKeyRepository sshKeyRepository;
 	private final Clock clock;
 
 	/** 이 인스턴스의 설정. 홈을 지웠거나 지우는 중이면 null */
@@ -77,9 +86,16 @@ public class InstanceSettingService {
 				instance.clearRunLimitWarned();
 			}
 		}
+		if (request.jupyter() != null && request.jupyter() != setting.isJupyter()) {
+			if (homeRepository.hasActiveInstance(name)) {
+				throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE, "인스턴스를 중지한 뒤에 변경할 수 있습니다.");
+			}
+			setting.changeJupyter(request.jupyter());
+		}
+		changeKeys(userId, setting, request);
 		settingRepository.save(setting);
-		log.info("인스턴스 설정 변경 name={} deleteProtected={} autoStopHours={} userId={}", name, setting.isDeleteProtected(),
-				setting.getAutoStopHours(), userId);
+		log.info("인스턴스 설정 변경 name={} deleteProtected={} autoStopHours={} jupyter={} restrictKeys={} userId={}", name,
+				setting.isDeleteProtected(), setting.getAutoStopHours(), setting.isJupyter(), setting.isRestrictKeys(), userId);
 		return InstanceSettings.of(setting, instance.getTier().getRunTimeLimitHours());
 	}
 
@@ -100,6 +116,60 @@ public class InstanceSettingService {
 				throw new ApiException(ErrorCode.VALIDATION_FAILED, "이미 그보다 오래 실행했습니다. 더 긴 시간을 입력해 주세요.");
 			}
 		}
+	}
+
+	/** 접속에 쓸 키: 모든 키로 되돌리거나, 고른 키로만. 고른 키는 내 키여야 하고 하나 이상이어야 한다 */
+	private void changeKeys(Long userId, InstanceSetting setting, UpdateInstanceSettingsRequest request) {
+		if (Boolean.TRUE.equals(request.allSshKeys())) {
+			if (request.sshKeyIds() != null) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "모든 키와 고른 키를 함께 보낼 수 없습니다.");
+			}
+			setting.allowAllKeys();
+			return;
+		}
+		if (request.sshKeyIds() == null) {
+			return;
+		}
+		Set<Long> wanted = new java.util.LinkedHashSet<>(request.sshKeyIds());
+		wanted.remove(null);
+		if (wanted.isEmpty()) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "SSH 키를 하나 이상 골라 주세요.");
+		}
+		Set<Long> mine = sshKeyRepository.findByUserIdOrderByIdAsc(userId).stream().map(SshKey::getId)
+				.collect(Collectors.toSet());
+		if (!mine.containsAll(wanted)) {
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "등록한 SSH 키 중에서 골라 주세요.");
+		}
+		setting.allowOnly(wanted);
+	}
+
+	/** 새 인스턴스를 이 이름으로 시작할 때 JupyterLab을 켤지(설정이 없으면 켠다) */
+	@Transactional(readOnly = true)
+	public boolean jupyterWanted(String sshUsername) {
+		return settingRepository.findById(sshUsername).map(InstanceSetting::isJupyter).orElse(true);
+	}
+
+	/**
+	 * 인스턴스마다 접속에 쓸 수 있는 공개 키(인스턴스 id → 키). 사용 기간이 남은 키 중에서, 설정에서 키를 골랐으면 그 키만이다.
+	 * SSH 게이트웨이와 Runner에 내주는 목록을 여기서 만든다.
+	 */
+	@Transactional(readOnly = true)
+	public Map<Long, List<String>> publicKeysOf(Collection<Instance> instances) {
+		Map<Long, List<SshKey>> byUser = sshKeyRepository
+				.findUsableByUserIdIn(instances.stream().map(i -> i.getUser().getId()).distinct().toList(), clock.instant())
+				.stream().collect(Collectors.groupingBy(SshKey::getUserId));
+		Map<String, Set<Long>> chosen = settingRepository
+				.findAllById(instances.stream().map(Instance::getSshUsername).distinct().toList()).stream()
+				.filter(InstanceSetting::isRestrictKeys)
+				.collect(Collectors.toMap(InstanceSetting::getSshUsername, InstanceSetting::getKeyIds));
+		Map<Long, List<String>> result = new LinkedHashMap<>();
+		for (Instance instance : instances) {
+			Set<Long> only = chosen.get(instance.getSshUsername());
+			result.put(instance.getId(), byUser.getOrDefault(instance.getUser().getId(), List.of()).stream()
+					.filter(key -> only == null || only.contains(key.getId()))
+					.map(SshKey::getPublicKey).toList());
+		}
+		return result;
 	}
 
 	private HomeVolume liveHome(String sshUsername) {

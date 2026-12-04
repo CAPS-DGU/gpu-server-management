@@ -2,7 +2,6 @@ package CAPS.CAPS_GPU_Server_Manage.gateway.service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,8 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import CAPS.CAPS_GPU_Server_Manage.gateway.dto.GatewayRoutes;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
 import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
-import CAPS.CAPS_GPU_Server_Manage.user.domain.SshKey;
-import CAPS.CAPS_GPU_Server_Manage.user.repository.SshKeyRepository;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -24,8 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class GatewayService {
 
 	private final InstanceRepository instanceRepository;
-	private final SshKeyRepository sshKeyRepository;
-	private final java.time.Clock clock;
+	private final CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceSettingService instanceSettingService;
 
 	@Transactional(readOnly = true)
 	public GatewayRoutes routes() {
@@ -33,14 +29,11 @@ public class GatewayService {
 		List<Instance> running = instanceRepository.findRunningWithTunnel().stream()
 				.filter(instance -> instance.getUser().getStatus() == CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus.ACTIVE)
 				.toList();
-		Map<Long, List<String>> keys = sshKeyRepository
-				.findUsableByUserIdIn(running.stream().map(i -> i.getUser().getId()).distinct().toList(), clock.instant())
-				.stream()
-				.collect(Collectors.groupingBy(SshKey::getUserId,
-						Collectors.mapping(SshKey::getPublicKey, Collectors.toList())));
+		// 사용 기간이 남은 키 중에서, 인스턴스 설정에서 키를 골랐으면 그 키만
+		Map<Long, List<String>> keys = instanceSettingService.publicKeysOf(running);
 		return new GatewayRoutes(running.stream()
 				.map(instance -> new GatewayRoutes.Route(instance.getSshUsername(), instance.getTunnelPort(),
-						keys.getOrDefault(instance.getUser().getId(), List.of())))
+						keys.getOrDefault(instance.getId(), List.of())))
 				.toList());
 	}
 }
