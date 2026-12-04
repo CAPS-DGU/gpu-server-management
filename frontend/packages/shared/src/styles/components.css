@@ -98,8 +98,16 @@ code, pre { font-family: var(--font-mono); font-size: 13px; }
 
 /* ── Page header ── */
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
-.page-header .crumbs { font-size: 12.5px; color: var(--text-muted); margin-bottom: 4px; }
-.page-header .crumbs a { color: var(--text-muted); }
+.page-header .crumbs { font-size: 14px; margin-bottom: 8px; }
+.page-header .crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; list-style: none; margin: 0; padding: 0; }
+.page-header .crumbs li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.page-header .crumbs li + li::before { content: '›'; color: var(--text-subtle); }
+.page-header .crumbs [aria-current] { color: var(--text-muted); overflow-wrap: anywhere; }
+.page-header .crumbs-back { display: none; align-items: center; gap: 6px; min-height: 32px; font-weight: 600; }
+@media (max-width: 640px) {
+  .page-header .crumbs ol { display: none; }
+  .page-header .crumbs-back { display: inline-flex; }
+}
 .page-header .desc { color: var(--text-muted); margin-top: 4px; max-width: 760px; }
 .page-header .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 

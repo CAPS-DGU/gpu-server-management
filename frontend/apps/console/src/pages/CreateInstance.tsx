@@ -152,7 +152,7 @@ export function CreateInstancePage() {
   return (
     <>
       <form onSubmit={submit} noValidate>
-        <PageHeader crumbs={<Link to="/instances">{t('Instances')}</Link>} title={t('Create instance')} />
+        <PageHeader crumbs={[{ to: '/instances', label: t('Instances') }]} current={t('Create instance')} title={t('Create instance')} />
         {/* Said before the form is filled in. Create answers with the same reason beside the button, and the backend
             refuses the request in any case (409 INSUFFICIENT_CREDIT) */}
         <NoCreditsNotice spaced />

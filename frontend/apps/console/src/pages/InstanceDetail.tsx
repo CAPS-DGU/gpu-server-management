@@ -78,7 +78,7 @@ export function InstanceDetailPage() {
   if (instance.error || !instance.data)
     return (
       <>
-        <PageHeader crumbs={<Link to="/instances">{t('Instances')}</Link>} title={t('Instance')} />
+        <PageHeader crumbs={[{ to: '/instances', label: t('Instances') }]} title={t('Instance')} />
         <ErrorAlert error={instance.error} />
       </>
     );
@@ -112,7 +112,9 @@ export function InstanceDetailPage() {
   return (
     <>
       <PageHeader
-        crumbs={<Link to="/instances">{t('Instances')}</Link>}
+        crumbs={[{ to: '/instances', label: t('Instances') }]}
+        current={<span className="mono">{i.sshUsername}</span>}
+        tab={i.sshUsername ?? t('Instance')}
         title={
           <span className="row" style={{ gap: 12 }}>
             <span className="mono">{i.sshUsername}</span>
@@ -187,7 +189,22 @@ export function InstanceDetailPage() {
         <Card title={t('Instance summary')}>
           <Summary
             items={[
-              ...(running ? [{ label: t('SSH command'), value: <CopyBox text={target.command(i.sshUsername ?? '')} label={t('SSH command')} />, wide: true }] : []),
+              ...(running
+                ? [
+                    {
+                      label: t('SSH command'),
+                      value: (
+                        <>
+                          <CopyBox text={target.command(i.sshUsername ?? '')} label={t('SSH command')} />
+                          <p className="small muted" style={{ marginTop: 6 }}>
+                            {t('Connecting for the first time? Set the permissions of the key file first.')} <Link to={`/instances/${i.id}/connect`}>{t('How to connect')}</Link>
+                          </p>
+                        </>
+                      ),
+                      wide: true,
+                    },
+                  ]
+                : []),
               { label: t('Instance tier'), value: <TierName name={i.tier?.name} color={i.tier?.color} /> },
               { label: t('GPU'), value: gpuShare(i.tier?.kind, i.tier?.cardCount ?? 1) },
               {
