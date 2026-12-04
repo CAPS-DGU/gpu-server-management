@@ -113,9 +113,10 @@ export function InstanceDetailPage() {
     }
   };
   const doStart = async () => {
-    if (!offered(i.image?.id)) return navigate(`${createLink}&image=gone`);
+    const imageId = i.settings?.imageId ?? i.image?.id;
+    if (!offered(imageId)) return navigate(`${createLink}&image=gone`);
     try {
-      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId: i.image?.id });
+      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId });
       navigate(`/instances/${created.id}`);
     } catch (e) {
       toast.show(errorMessage(e), 'danger');

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.image.domain.Image;
+import CAPS.CAPS_GPU_Server_Manage.image.service.ImageService;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceSetting;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
@@ -42,6 +44,7 @@ public class InstanceSettingService {
 	private final HomeVolumeRepository homeRepository;
 	private final RunTimeLimitService runTimeLimitService;
 	private final SshKeyRepository sshKeyRepository;
+	private final ImageService imageService;
 	private final Clock clock;
 
 	/** 이 인스턴스의 설정. 홈을 지웠거나 지우는 중이면 null */
@@ -93,6 +96,19 @@ public class InstanceSettingService {
 				throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE, "인스턴스를 중지한 뒤에 변경할 수 있습니다.");
 			}
 			setting.changeJupyter(request.jupyter());
+		}
+		if (request.imageId() != null) {
+			// 마지막으로 실행한 이미지를 고르면 선택을 없앤다
+			Long wanted = request.imageId().equals(instance.getImage().getId()) ? null : request.imageId();
+			if (!java.util.Objects.equals(wanted, setting.getImageId())) {
+				if (homeRepository.hasActiveInstance(name)) {
+					throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE, "인스턴스를 중지한 뒤에 변경할 수 있습니다.");
+				}
+				if (wanted != null && imageService.findById(wanted).filter(Image::isEnabled).isEmpty()) {
+					throw new ApiException(ErrorCode.VALIDATION_FAILED, "선택할 수 없는 이미지입니다.");
+				}
+				setting.changeImage(wanted);
+			}
 		}
 		if (request.resetSystem() != null && request.resetSystem() != home.isSystemReset()) {
 			if (!home.isSystemKept()) {
@@ -150,6 +166,18 @@ public class InstanceSettingService {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "등록한 SSH 키 중에서 골라 주세요.");
 		}
 		setting.allowOnly(wanted);
+	}
+
+	/** 목록에서 바로 시작할 때 쓸, 설정에서 고른 이미지. 고르지 않았으면 null */
+	public Long nextImageId(String sshUsername) {
+		return settingRepository.findById(sshUsername).map(InstanceSetting::getImageId).orElse(null);
+	}
+
+	/** 이 이름으로 인스턴스를 시작했다. 설정에서 고른 이미지는 쓰였거나 다른 이미지로 대체됐으므로 비운다 */
+	@Transactional
+	public void imageStarted(String sshUsername) {
+		settingRepository.findById(sshUsername).filter(setting -> setting.getImageId() != null)
+				.ifPresent(setting -> setting.changeImage(null));
 	}
 
 	/** 새 인스턴스를 이 이름으로 시작할 때 JupyterLab을 켤지(설정이 없으면 켠다) */

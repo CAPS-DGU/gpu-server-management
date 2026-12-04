@@ -3036,6 +3036,7 @@ export interface components {
          *     `runTimeLimitHours`는 이 인스턴스의 선택지에 정해진 실행 시간 제한이며 없으면 `null`이다. 자동 중지 시간은 이 값 이하로만 정할 수 있다.
          *     `jupyter`는 다음에 시작할 때 JupyterLab을 켤지다. 기본 패키지가 없는 이미지에는 JupyterLab이 없어 이 값과 관계없이 켜지지 않는다.
          *     `sshKeyIds`는 이 인스턴스에 접속할 수 있게 고른 SSH 키이며, `null`이면 계정의 모든 키로 접속할 수 있다.
+         *     `imageId`는 다음에 시작할 때 쓰도록 고른 소프트웨어 이미지이며, 고르지 않았으면 `null`이다(마지막으로 실행한 이미지 그대로).
          *     `system`은 sudo로 홈 밖에 설치하거나 바꾼 것(시스템 변경 내용)의 보존 상태이며, GPU 서버가 이 인스턴스의 시스템을 보존하지 않으면 `null`이다.
          */
         InstanceSettings: {
@@ -3047,6 +3048,8 @@ export interface components {
             runTimeLimitHours?: number;
             jupyter?: boolean;
             sshKeyIds?: number[];
+            /** Format: int64 */
+            imageId?: number;
             system?: components["schemas"]["SavedSystem"];
         };
         /**
@@ -3074,6 +3077,7 @@ export interface components {
          *     `stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며, 둘 다 없거나 실행 중이 아니면 `null`이다.
          *     `memo`는 인스턴스 설정의 메모이며 없으면 `null`이다.
          *     `keepsSystem`은 이 실행에서 sudo로 홈 밖에 설치하거나 바꾼 것이 중지할 때 저장되는지다(GPU 서버가 시스템을 보존하는 인스턴스).
+         *     `nextImageId`는 인스턴스 설정에서 다음에 시작할 때 쓰도록 고른 소프트웨어 이미지이며, 고르지 않았으면 `null`이다.
          */
         InstanceSummary: {
             /** Format: int64 */
@@ -3095,6 +3099,8 @@ export interface components {
             stopsAt?: string;
             memo?: string;
             keepsSystem?: boolean;
+            /** Format: int64 */
+            nextImageId?: number;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -4237,6 +4243,8 @@ export interface components {
          *     선택지에 실행 시간 제한이 있으면 그 값 이하여야 하고, 실행 중이면 이미 실행한 시간보다 길어야 한다.
          *     `sshKeyIds`를 보내면 그 키로만 접속할 수 있다(내 키여야 하고 하나 이상이어야 한다). `allSshKeys`를 `true`로 보내면 계정의 모든 키로 되돌린다.
          *     둘 다 실행 중에도 바꿀 수 있고 몇 초 안에 적용된다. `jupyter`는 다음에 시작할 때 JupyterLab을 켤지이며, 인스턴스를 중지한 뒤에만 바꿀 수 있다.
+         *     `imageId`는 다음에 시작할 때 쓸 소프트웨어 이미지이며, 인스턴스를 중지한 뒤에만 바꿀 수 있다. 제공 중인 이미지여야 한다.
+         *     마지막으로 실행한 이미지를 보내면 선택을 없앤다.
          *     `resetSystem`을 `true`로 보내면 시스템 초기화를 요청한다: 다음에 시작할 때 sudo로 홈 밖에 설치하거나 바꾼 것을 지우고 이미지 그대로 시작한다.
          *     홈의 파일은 그대로다. 시작하기 전에 `false`를 보내면 취소한다. 시스템을 보존하지 않는 인스턴스에는 쓸 수 없다(409).
          */
@@ -4246,6 +4254,8 @@ export interface components {
             /** Format: int32 */
             autoStopHours?: number;
             jupyter?: boolean;
+            /** Format: int64 */
+            imageId?: number;
             resetSystem?: boolean;
             allSshKeys?: boolean;
             sshKeyIds?: number[];

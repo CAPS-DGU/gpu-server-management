@@ -324,6 +324,55 @@ class InstanceSettingIntegrationTest extends IntegrationTestSupport {
 				.header(HttpHeaders.AUTHORIZATION, bearer(token)));
 	}
 
+	@Test
+	@DisplayName("소프트웨어 이미지: 실행 중에는 바꿀 수 없고, 중지 후 고른 이미지는 목록과 설정에 나오며 그 이름으로 시작하면 비워진다")
+	void imageChange() throws Exception {
+		Stage s = stage("isi", null);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		setHeartbeatSecondsAgo(jdbcTemplate.queryForObject("SELECT node_id FROM gpu WHERE id = ?", Integer.class, s.gpu()), 0);
+		int option = insertTestOption("isi.option", 2048, "1", s.gpu());
+		int other = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) VALUES ('is isi other', 'RUNTIME', 'r.example/is:2') RETURNING id",
+				Integer.class);
+		int disabled = jdbcTemplate.queryForObject(
+				"INSERT INTO image (name, kind, reference, enabled) VALUES ('is isi off', 'RUNTIME', 'r.example/is:3', FALSE) RETURNING id", Integer.class);
+		int running = running(s, 10);
+
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", other))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", running);
+		// 제공하지 않는 이미지는 고를 수 없다
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", disabled))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", other))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageId").value(other));
+		mockMvc.perform(get("/api/v1/instances?scope=latest").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[?(@.id == " + running + ")].nextImageId").value(hasItem(other)));
+		// 마지막으로 실행한 이미지를 고르면 선택이 없어진다
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", s.image()))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageId").doesNotExist());
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", other))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk());
+
+		// 그 이름으로 시작하면 고른 이미지는 비워지고, 그 인스턴스의 이미지가 기준이 된다
+		mockMvc.perform(json(post("/api/v1/instances"), Map.of("tierId", option, "imageId", other, "name", "work"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.settings.imageId").doesNotExist());
+		assertThat(jdbcTemplate.queryForObject("SELECT image_id FROM instance_setting WHERE ssh_username = ?", Long.class,
+				s.studentNo() + "-work")).isNull();
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE user_id = ? AND status = 'REQUESTED'",
+				userId(s.studentNo()));
+	}
+
 	private record Stage(int gpu, int tier, int image, String studentNo) {
 	}
 

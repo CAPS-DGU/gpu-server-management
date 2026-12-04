@@ -61,9 +61,10 @@ export function InstancesPage() {
   };
   const startAgain = async (i: InstanceSummary) => {
     // Its image is no longer offered: choose another on the create page, with the same name (and so the same home)
-    if (!offered(i.imageId)) return navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${encodeURIComponent(i.name ?? '')}&image=gone`);
+    const imageId = i.nextImageId ?? i.imageId;
+    if (!offered(imageId)) return navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${encodeURIComponent(i.name ?? '')}&image=gone`);
     try {
-      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId: i.imageId });
+      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId });
       navigate(`/instances/${created.id}`);
     } catch (e) {
       toast.show(errorMessage(e), 'danger');
