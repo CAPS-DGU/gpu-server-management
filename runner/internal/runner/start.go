@@ -87,6 +87,12 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 	cfg := r.cfg
 
 	var storageDir string
+	if c.StorageSubdir != "" || c.Home != nil {
+		// Never into the empty mount point of a share that is not mounted.
+		if err := cfg.Storage.Mounted(); err != nil {
+			return nil, fail(api.EndStorageFailed, err)
+		}
+	}
 	if c.StorageSubdir != "" {
 		storageDir = filepath.Join(cfg.Storage.Root, c.StorageSubdir)
 		if err := r.d.StorageCheck(storageDir); err != nil {
@@ -186,11 +192,21 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 		}
 		s.sudo = labels[spec.LabelSudo] == "1"
 	}
+	if c.Home != nil {
+		s.home = c.Home.Name
+		if r.d.System != nil && s.sudo {
+			// The saved system belongs to this disk image of the home.
+			if s.homeID, err = r.d.Homes.ID(c.Home.Name); err != nil {
+				return s, fail(api.EndStorageFailed, fmt.Errorf("identity of the home: %w", err))
+			}
+		}
+	}
 	name, body, err := spec.Build(cfg, spec.Input{
 		RequestID: j.requestID, Create: c, Shares: j.shares, BootID: r.bootID, LocalPort: s.localPort, NotebookLocalPort: s.nbLocalPort,
 		PreloadFile: r.preloadPath(), HomeDir: home, AuthKeysFile: authKeys, StorageDir: storageDir, Now: r.now(),
 		DatasetsDir: cfg.Storage.DatasetsRoot,
 		PasswdFile:  passwdFile, GroupFile: groupFile, Sudo: s.sudo, SudoPreloadFile: r.sudoPreloadPath(),
+		HomeID: s.homeID,
 	})
 	if err != nil {
 		return s, fail(api.EndStartFailed, err)
@@ -205,9 +221,27 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 	r.mu.Lock()
 	s.containerID = id
 	r.mu.Unlock()
+	var system *api.SystemInfo
+	var deleted []string
+	if r.keepsSystem(s) && c.Home.ResetSystem {
+		// The user asked for the system of the image.
+		if err := r.d.System.Delete(s.home); err != nil {
+			return s, fail(api.EndStartFailed, fmt.Errorf("reset the saved system: %w", err))
+		}
+		r.log.Info("saved system deleted on request", "session", s.id, "home", s.home)
+	}
+	if r.keepsSystem(s) {
+		// What the user changed in the system during earlier runs goes in
+		// before the container starts. A start that cannot apply it fails:
+		// a clean start would replace the saved system when it ends.
+		if system, deleted, err = r.restoreSystem(ctx, s, c.Image); err != nil {
+			return s, fail(api.EndStartFailed, fmt.Errorf("saved system: %w", err))
+		}
+	}
 	if err := r.d.Docker.Start(ctx, id); err != nil {
 		return s, fail(api.EndStartFailed, fmt.Errorf("start: %w", err))
 	}
+	r.removeDeleted(ctx, s, deleted)
 	ins, err := r.d.Docker.Inspect(ctx, id)
 	if err != nil {
 		return s, fail(api.EndStartFailed, err)
@@ -263,7 +297,7 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 	if j.retry > 0 {
 		detail = strings.TrimPrefix(detail+fmt.Sprintf("; retry %d after CUDA OOM at start", j.retry), "; ")
 	}
-	r.addResult(api.Result{RequestID: j.requestID, SessionID: s.id, Phase: api.PhaseReady, Detail: detail, Usable: r.usable(s)})
+	r.addResult(api.Result{RequestID: j.requestID, SessionID: s.id, Phase: api.PhaseReady, Detail: detail, Usable: r.usable(s), System: system})
 	r.log.Info("session ready", "session", s.id, "devices", strings.Join(s.devices, ","), "port", s.localPort)
 	return s, nil
 }

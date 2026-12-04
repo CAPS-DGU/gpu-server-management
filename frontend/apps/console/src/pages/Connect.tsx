@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, ExternalLink, KeyRound, LineChart, Play } from 'lucide-react';
-import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, errorMessage, isActive, useT, useToast } from '@caps/shared';
+import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, errorMessage, fmt, isActive, useT, useToast } from '@caps/shared';
 import { useImageOffered, useInstance, useSshKeys, useSshTarget, useStartAgain } from '../queries';
 import { InstanceStatusBadge } from './Instances';
-import { useOpenNotebook } from './InstanceDetail';
+import { savedSystemToRestore, useOpenNotebook } from './InstanceDetail';
 import { CreateKeyDialog, ImportKeyDialog } from '../keys';
 import { openHelp } from '../help';
 
@@ -79,6 +79,8 @@ export function ConnectPage() {
         {starting ? (
           <Alert tone="info" title={t('The instance is starting')}>
             {t('The ways to connect appear here when it is running.')}
+            {savedSystemToRestore(i) > 0 &&
+              ' ' + t('The saved system disk ({size}) is restored first, so this takes longer than usual.', { size: fmt.gpuMem(savedSystemToRestore(i) / 1048576) })}
           </Alert>
         ) : i.status !== 'RUNNING' ? (
           <Alert

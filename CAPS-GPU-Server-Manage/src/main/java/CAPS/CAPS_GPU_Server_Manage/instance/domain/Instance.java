@@ -126,6 +126,20 @@ public class Instance {
 	@Column(name = "tensorboard_enabled", nullable = false)
 	private boolean tensorboardEnabled;
 
+	/** 시스템 초기화. 만들 때 홈의 요청을 복사하며, Runner가 시작하기 전에 저장해 둔 시스템 변경 내용을 지운다 */
+	@Column(name = "system_reset", nullable = false)
+	private boolean systemReset;
+
+	/** 시작할 때 저장해 둔 시스템 변경 내용에 일어난 일. Runner가 시스템을 보존하지 않는 인스턴스는 null */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "system_start", length = 20)
+	private SystemOutcome systemStart;
+
+	/** 끝날 때 시스템 변경 내용에 일어난 일. 실행 중이거나 Runner가 시스템을 보존하지 않는 인스턴스는 null */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "system_end", length = 20)
+	private SystemOutcome systemEnd;
+
 	/** 웹 도구에 접속할 때 사용하는 토큰. 만들 때 발급해 Runner에 전달한다 */
 	@Column(name = "jupyter_token", updatable = false, length = 64)
 	private String jupyterToken;
@@ -306,6 +320,20 @@ public class Instance {
 
 	public void markRunLimitWarned(Instant now) {
 		this.runLimitWarnedAt = now;
+	}
+
+	/** 사용자가 시스템 초기화를 요청해 둔 홈으로 만들었다 */
+	public void resetSystem() {
+		this.systemReset = true;
+	}
+
+	/** Runner가 알린 시스템 변경 내용의 결과. 시작할 때의 것과 끝날 때의 것을 따로 둔다 */
+	public void recordSystem(SystemOutcome outcome) {
+		if (outcome.atStart()) {
+			this.systemStart = outcome;
+		} else {
+			this.systemEnd = outcome;
+		}
 	}
 
 	/** 인스턴스 설정에서 JupyterLab을 껐다: 이 실행에서는 켜지 않는다 */

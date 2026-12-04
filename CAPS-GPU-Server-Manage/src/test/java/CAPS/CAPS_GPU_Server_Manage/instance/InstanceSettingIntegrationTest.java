@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -21,6 +22,7 @@ import org.springframework.http.HttpHeaders;
 
 import com.jayway.jsonpath.JsonPath;
 
+import CAPS.CAPS_GPU_Server_Manage.global.security.NodeTokens;
 import CAPS.CAPS_GPU_Server_Manage.instance.service.RunTimeLimitJob;
 import CAPS.CAPS_GPU_Server_Manage.storage.service.HomeService;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
@@ -244,6 +246,82 @@ class InstanceSettingIntegrationTest extends IntegrationTestSupport {
 		List<List<String>> keys = JsonPath.read(body, "$.routes[?(@.sshUsername == '" + sshUsername + "')].authorizedKeys");
 		assertThat(keys).hasSize(1);
 		return keys.get(0);
+	}
+
+	@Test
+	@DisplayName("시스템 변경 내용: Runner가 보고한 저장 결과가 설정과 상세에 보이고, 초기화를 요청하면 다음 인스턴스에 전달되어 실행된 뒤 꺼진다")
+	void savedSystem() throws Exception {
+		Stage s = stage("ise", null);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		int node = jdbcTemplate.queryForObject("SELECT node_id FROM gpu WHERE id = ?", Integer.class, s.gpu());
+		setHeartbeatSecondsAgo(node, 0);
+		String token = "tfxn_ise_" + Long.toHexString(System.nanoTime());
+		jdbcTemplate.update("UPDATE node SET token_hash = ? WHERE id = ?", NodeTokens.hash(token), node);
+		int option = insertTestOption("ise.option", 2048, "1", s.gpu());
+
+		// Runner가 시스템을 보존한다고 알린 적이 없는 이름: system이 없고 초기화를 요청할 수 없다
+		int first = running(s, 10);
+		mockMvc.perform(get("/api/v1/instances/" + first).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.settings.system").value((Object) null))
+				.andExpect(jsonPath("$.systemStart").value((Object) null));
+		mockMvc.perform(json(patch("/api/v1/instances/" + first + "/settings"), Map.of("resetSystem", true))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
+
+		// 끝나면서 저장했다고 보고한다. 시작할 때의 결과는 종료 보고에서 받지 않는다
+		report(token, first, """
+				{"status": "STOPPED", "endReason": "KILLED", "occurredAt": "%s",
+				 "system": {"outcome": "SAVED", "bytes": 314572800, "archiveBytes": 104857600, "onNas": true}}"""
+				.formatted(Instant.now())).andExpect(status().isOk());
+		mockMvc.perform(get("/api/v1/instances/" + first).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.systemEnd").value("SAVED"))
+				.andExpect(jsonPath("$.systemStart").value((Object) null))
+				.andExpect(jsonPath("$.settings.system.savedBytes").value(314572800))
+				.andExpect(jsonPath("$.settings.system.savedAt").isNotEmpty())
+				.andExpect(jsonPath("$.settings.system.resetRequested").value(false));
+
+		// 초기화를 요청하면 다음에 만든 인스턴스의 sync에 실려 Runner에 전달된다
+		mockMvc.perform(json(patch("/api/v1/instances/" + first + "/settings"), Map.of("resetSystem", true))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.system.resetRequested").value(true));
+		String created = mockMvc.perform(json(post("/api/v1/instances"), Map.of("tierId", option, "imageId", s.image(), "name", "work"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.settings.system.resetRequested").value(true))
+				.andReturn().getResponse().getContentAsString();
+		int second = JsonPath.read(created, "$.id");
+		mockMvc.perform(get("/internal/runner/sync").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.instances[?(@.instanceId == " + second + ")].spec.home.resetSystem").value(hasItem(true)));
+
+		// 실행되면 요청이 꺼지고 저장 기록도 지워진다(Runner가 지우고 이미지 그대로 시작했다)
+		jdbcTemplate.update("UPDATE instance SET status = 'PROVISIONING', gpu_id = ? WHERE id = ?", s.gpu(), second);
+		report(token, second, """
+				{"status": "RUNNING", "accessInfo": {"sshHost": "127.0.0.1", "sshPort": 50001}, "occurredAt": "%s",
+				 "system": {"outcome": "NONE"}}""".formatted(Instant.now())).andExpect(status().isOk());
+		mockMvc.perform(get("/api/v1/instances/" + second).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.systemStart").value("NONE"))
+				.andExpect(jsonPath("$.settings.system.resetRequested").value(false))
+				.andExpect(jsonPath("$.settings.system.savedBytes").value((Object) null));
+		// 그다음 인스턴스에는 전달되지 않는다
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", second);
+		String next = mockMvc.perform(json(post("/api/v1/instances"), Map.of("tierId", option, "imageId", s.image(), "name", "work"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		int third = JsonPath.read(next, "$.id");
+		mockMvc.perform(get("/internal/runner/sync").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+				.andExpect(jsonPath("$.instances[?(@.instanceId == " + third + ")].spec.home.resetSystem").value(hasItem(false)));
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE user_id = ? AND status = 'REQUESTED'",
+				userId(s.studentNo()));
+	}
+
+	private org.springframework.test.web.servlet.ResultActions report(String token, int instanceId, String body) throws Exception {
+		return mockMvc.perform(post("/internal/runner/instances/{id}/status", instanceId)
+				.contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body)
+				.header(HttpHeaders.AUTHORIZATION, bearer(token)));
 	}
 
 	private record Stage(int gpu, int tier, int image, String studentNo) {

@@ -74,6 +74,9 @@ type Homes interface {
 	Attach(ctx context.Context, name string, sizeGB, uid, gid int, mountpoint string) error
 	Detach(ctx context.Context, mountpoint string) error
 	Mounted(mountpoint string) (loop string, ok bool)
+	// ID identifies the disk image of a home; it changes when the home is
+	// deleted and created again.
+	ID(name string) (string, error)
 }
 
 type Deps struct {
@@ -102,6 +105,9 @@ type Deps struct {
 	// Homes is nil on nodes without a NAS; sessions then get scratch homes.
 	Homes     Homes
 	HomeUsage func(mountpoint string) (usedMiB, totalMiB int64, err error)
+	// System keeps what the user of an instance with sudo changed in the
+	// system between runs (system.go). Nil: every start is a clean image.
+	System System
 }
 
 type session struct {
@@ -133,6 +139,10 @@ type session struct {
 	finishing    bool
 	// sudo: started as root with a writable system layer (spec.Input.Sudo).
 	sudo bool
+	// home and homeID: the NAS home and the identity of its disk image, ""
+	// without one. The saved system belongs to them.
+	home   string
+	homeID string
 }
 
 type startJob struct {
@@ -432,7 +442,7 @@ func (r *Runner) setHeadcountCap() {
 // left running on exit; the next runner adopts them.
 func (r *Runner) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
-	loops := []func(context.Context){r.syncLoop, r.startLoop, r.watchLoop, r.monitorLoop, r.systemLoop, r.heartbeatLoop, r.xidLoop, r.smokeOnce}
+	loops := []func(context.Context){r.syncLoop, r.startLoop, r.watchLoop, r.monitorLoop, r.systemLoop, r.keepLoop, r.heartbeatLoop, r.xidLoop, r.smokeOnce}
 	for _, f := range loops {
 		wg.Add(1)
 		go func(f func(context.Context)) { defer wg.Done(); f(ctx) }(f)

@@ -85,12 +85,20 @@ type ContainerSummary struct {
 }
 
 type ContainerJSON struct {
-	ID     string         `json:"Id"`
-	Name   string         `json:"Name"`
-	State  ContainerState `json:"State"`
+	ID    string         `json:"Id"`
+	Name  string         `json:"Name"`
+	State ContainerState `json:"State"`
+	// Image is the ID of the image the container was created from.
+	Image  string `json:"Image"`
 	Config struct {
+		// Image is the reference the container was created with.
+		Image  string            `json:"Image"`
 		Labels map[string]string `json:"Labels"`
 	} `json:"Config"`
+	// Mounts are the bind mounts, volumes and tmpfs of the container.
+	Mounts []struct {
+		Destination string `json:"Destination"`
+	} `json:"Mounts"`
 	NetworkSettings struct {
 		Networks map[string]struct {
 			IPAddress string `json:"IPAddress"`
@@ -109,3 +117,16 @@ type ContainerState struct {
 	StartedAt  time.Time `json:"StartedAt"`
 	FinishedAt time.Time `json:"FinishedAt"`
 }
+
+// Change is one entry of a container's file system changes (docker diff).
+type Change struct {
+	Path string `json:"Path"`
+	// Kind is ChangeModified, ChangeAdded or ChangeDeleted.
+	Kind int `json:"Kind"`
+}
+
+const (
+	ChangeModified = 0
+	ChangeAdded    = 1
+	ChangeDeleted  = 2
+)

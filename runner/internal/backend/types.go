@@ -148,6 +148,19 @@ type StatusReport struct {
 	Message    string      `json:"message,omitempty"`
 	ExitCode   *int        `json:"exitCode,omitempty"`
 	OccurredAt time.Time   `json:"occurredAt"`
+	// System, with RUNNING and STOPPED of an instance with sudo: what
+	// happened to the system saved for its home.
+	System *SystemReport `json:"system,omitempty"`
+}
+
+// SystemReport: Outcome is APPLIED, NONE or IMAGE_CHANGED with RUNNING and
+// SAVED, TOO_LARGE, SYSTEM_FULL or FAILED with STOPPED (api.SystemInfo).
+// Bytes is the size before compression, ArchiveBytes the size on the NAS.
+type SystemReport struct {
+	Outcome      string `json:"outcome"`
+	Bytes        int64  `json:"bytes,omitempty"`
+	ArchiveBytes int64  `json:"archiveBytes,omitempty"`
+	OnNAS        bool   `json:"onNas,omitempty"`
 }
 
 type AccessInfo struct {
@@ -301,6 +314,9 @@ type NotebookRef struct {
 type HomeRef struct {
 	Name   string `json:"name"`
 	SizeGB int    `json:"sizeGb"`
+	// ResetSystem: the user asked for the system as the image has it. The
+	// system saved for this home is deleted before the instance starts.
+	ResetSystem bool `json:"resetSystem,omitempty"`
 }
 
 type SpecUser struct {

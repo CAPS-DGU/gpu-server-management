@@ -25,6 +25,7 @@ import CAPS.CAPS_GPU_Server_Manage.global.security.RunnerNode;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.SystemOutcome;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceTransition;
 import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
 import CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceService;
@@ -134,7 +135,23 @@ public class RunnerReportService {
 		if (!result.applied()) {
 			throw invalidTransition(result.from(), report.status());
 		}
+		recordSystem(result.instance(), report, at);
 		return reply(result.instance());
+	}
+
+	/** 시스템 변경 내용의 결과를 그 실행과 홈에 적는다. 실행 보고에는 시작할 때의 결과만, 종료 보고에는 끝날 때의 결과만 받는다 */
+	private void recordSystem(Instance instance, StatusReport report, Instant at) {
+		StatusReport.SystemReport system = report.system();
+		if (system == null || system.outcome().atStart() != (report.status() == InstanceStatus.RUNNING)
+				|| (report.status() != InstanceStatus.RUNNING && report.status() != InstanceStatus.STOPPED)) {
+			return;
+		}
+		instance.recordSystem(system.outcome());
+		homeService.recordSystem(instance.getSshUsername(), system.outcome(), instance.isSystemReset(), system.bytes(), at);
+		if (system.outcome() != SystemOutcome.APPLIED && system.outcome() != SystemOutcome.NONE
+				&& system.outcome() != SystemOutcome.SAVED) {
+			log.info("시스템 변경 내용 결과 instanceId={} outcome={}", instance.getId(), system.outcome());
+		}
 	}
 
 	/**

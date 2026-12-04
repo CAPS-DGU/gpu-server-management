@@ -120,7 +120,10 @@ func (r *Runner) storageOK() bool {
 		return ok
 	}
 	r.mu.Unlock()
-	err := r.d.StorageCheck(r.cfg.Storage.Root)
+	err := r.cfg.Storage.Mounted()
+	if err == nil {
+		err = r.d.StorageCheck(r.cfg.Storage.Root)
+	}
 	r.mu.Lock()
 	prev, first := r.storageLast, r.storageAt.IsZero()
 	r.storageLast, r.storageAt = err == nil, r.now()

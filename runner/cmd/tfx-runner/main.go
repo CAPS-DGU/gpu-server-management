@@ -30,6 +30,7 @@ import (
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/runner"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/shaper"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/state"
+	"github.com/CAPS-DGU/gpu-server-management/runner/internal/sysstate"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/tunnel"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/update"
 )
@@ -160,6 +161,17 @@ func cmdRun(args []string) error {
 	if p := cfg.Storage.HomesPath(); p != "" {
 		hm = homes.New(p)
 	}
+	// What a user with sudo changes in the system is kept between runs: on
+	// this node, and on the NAS next to the homes so it follows the home.
+	var sys *sysstate.Store
+	if hm != nil && cfg.Session.KeepsSystem() {
+		sys = &sysstate.Store{Local: filepath.Join(cfg.StateDir, "system"), NAS: cfg.Storage.SystemPath(),
+			MaxBytes: cfg.Session.KeepSystemBytes(), Docker: dk,
+			// A copy on this node makes the next start here faster, when
+			// the disk has room for it.
+			KeepLocal: func() bool { return freeBytes(cfg.StateDir) >= cfg.Storage.SystemCacheFreeBytes() },
+			Ready:     cfg.Storage.Mounted}
+	}
 	// The team backend's Runner API by default; the legacy command protocol
 	// only for tfx-fakecentral.
 	var cc central.Syncer
@@ -181,7 +193,11 @@ func cmdRun(args []string) error {
 				Exit: func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) }}
 		}
 		if hm != nil {
-			ad.Homes = hm
+			ad.Homes = homeStore{hm, sys, cfg.Storage.Mounted}
+		}
+		if sys != nil {
+			// No update while a system is being saved or waits for the NAS.
+			ad.Busy = sys.Busy
 		}
 		cc = backend.NewAdapter(ad)
 	} else {
@@ -207,7 +223,7 @@ func cmdRun(args []string) error {
 		Config: cfg, Docker: dk, GPU: nv, ContainerOf: gpu.ProcContainerID("/proc"), ProcName: gpu.ProcName("/proc"), Central: cc,
 		Tunnels: tm, Shaper: shaper.New(host), Host: host, Profiles: profiles, State: st,
 		Log: log, Version: version, Smoke: smokeFunc(cfg, profiles, nv, cal),
-		Homes: homesOrNil(hm), HomeUsage: homes.Usage,
+		Homes: homesOrNil(hm), HomeUsage: homes.Usage, System: systemOrNil(sys),
 	})
 	if err := r.Init(ctx); err != nil {
 		return err
@@ -566,6 +582,43 @@ func cmdCheck(args []string) error {
 	}
 	fmt.Printf("config ok: node %s, central %s, tunnel %s@%s:%d\n", cfg.NodeID, cfg.Central.URL, cfg.Tunnel.User, cfg.Tunnel.Host, cfg.Tunnel.Port)
 	return nil
+}
+
+func freeBytes(dir string) int64 {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return 0
+	}
+	return int64(st.Bavail) * int64(st.Bsize)
+}
+
+// homeStore deletes a home together with the system saved for it.
+type homeStore struct {
+	homes  *homes.Manager
+	system *sysstate.Store
+	// mounted fails while the NAS share is not mounted: the home is then
+	// not there to delete, and must not be reported as deleted.
+	mounted func() error
+}
+
+func (h homeStore) Delete(ctx context.Context, name string) error {
+	if err := h.mounted(); err != nil {
+		return err
+	}
+	if err := h.homes.Delete(ctx, name); err != nil {
+		return err
+	}
+	if h.system != nil {
+		return h.system.Delete(name)
+	}
+	return nil
+}
+
+func systemOrNil(s *sysstate.Store) runner.System {
+	if s == nil {
+		return nil
+	}
+	return s
 }
 
 // homesOrNil keeps the runner's Homes interface nil (not a typed nil) on

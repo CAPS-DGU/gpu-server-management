@@ -4,7 +4,7 @@
 // reason on it; the settings that can change at any time are simply editable.
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Alert, Card, Field, Modal, OsLogo, TierName, errorMessage, isActive, type InstanceDetail, useT, useToast } from '@caps/shared';
+import { Alert, Card, ConfirmDialog, Field, Modal, OsLogo, TierName, errorMessage, fmt, isActive, type InstanceDetail, useT, useToast } from '@caps/shared';
 import { keyExpired, useDeleteHome, useSshKeys, useUpdateInstanceSettings } from '../queries';
 import { imageLabel } from './CreateInstance';
 
@@ -39,6 +39,7 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
   const [memo, setMemo] = useState('');
   const [stop, setStop] = useState({ on: false, hours: '' });
   const [deleting, setDeleting] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [typed, setTyped] = useState('');
   const createLink = `/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}`;
   const hours = Number(stop.hours);
@@ -216,6 +217,32 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
           {i.image?.packages === false ? <span className="muted">{t('Not included in this image')}</span> : s.jupyter ? t('On') : t('Off')}
         </Row>
 
+        {/* The system disk: what the user installed with sudo outside the home. Kept between runs since 12-04
+            (정상원, 12-03 I); "Reset" is the way back to the image (AWS "Replace root volume" → "Launch state"). */}
+        {s.system && (
+          <Row
+            name={t('System disk')}
+            note={t('Software you install with sudo and files you change outside your home (~) are saved when the instance stops and are there again at the next start, on any GPU server.')}
+            action={
+              s.system.resetRequested ? (
+                <button type="button" className="btn btn-sm" disabled={update.isPending} onClick={() => save({ resetSystem: false }, t('Reset cancelled.'))}>
+                  {t('Cancel reset')}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-sm" disabled={update.isPending} onClick={() => setResetting(true)}>
+                  {t('Reset')}
+                </button>
+              )
+            }
+          >
+            {s.system.resetRequested
+              ? t('Resets at the next start')
+              : s.system.savedAt
+                ? t('{size} saved · {when}', { size: fmt.gpuMem(Math.max(1, (s.system.savedBytes ?? 0) / 1048576)), when: fmt.dateTime(s.system.savedAt) })
+                : t('Nothing saved yet')}
+          </Row>
+        )}
+
         <Row
           name={t('Instance tier')}
           note={active ? stoppedOnly : undefined}
@@ -256,6 +283,20 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
           {t('Deletes this instance and every file in its home (~). This cannot be undone.')}
         </Row>
       </div>
+
+      {resetting && (
+        <ConfirmDialog
+          title={t('Reset the system disk of {name}?', { name: i.sshUsername ?? '' })}
+          confirmLabel={t('Reset at the next start')}
+          danger
+          busy={update.isPending}
+          onConfirm={async () => { await save({ resetSystem: true }, t('The system disk resets at the next start.')); setResetting(false); }}
+          onClose={() => setResetting(false)}
+        >
+          <p>{t('The next time this instance starts, everything you installed with sudo and every file you changed outside your home (~) is removed, and the instance starts from its software image. This cannot be undone once it has started.')}</p>
+          <p>{t('Files in your home (~) are kept.')}</p>
+        </ConfirmDialog>
+      )}
 
       {deleting && (
         <Modal

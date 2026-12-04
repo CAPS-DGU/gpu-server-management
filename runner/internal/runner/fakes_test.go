@@ -65,8 +65,13 @@ func (f *fakeDocker) Inspect(_ context.Context, id string) (*dockerapi.Container
 	if !ok {
 		return nil, dockerapi.ErrNotFound
 	}
-	j := &dockerapi.ContainerJSON{ID: c.id, Name: "/" + c.name, State: c.state}
-	j.Config.Labels = c.body.Labels
+	j := &dockerapi.ContainerJSON{ID: c.id, Name: "/" + c.name, State: c.state, Image: "sha256:" + c.body.Image}
+	j.Config.Labels, j.Config.Image = c.body.Labels, c.body.Image
+	for _, m := range c.body.HostConfig.Mounts {
+		j.Mounts = append(j.Mounts, struct {
+			Destination string `json:"Destination"`
+		}{m.Target})
+	}
 	return j, nil
 }
 

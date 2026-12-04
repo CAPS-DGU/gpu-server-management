@@ -14,6 +14,7 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceSetting;
 import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
 import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceSettingRepository;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.SystemOutcome;
 import CAPS.CAPS_GPU_Server_Manage.storage.domain.HomeVolume;
 import CAPS.CAPS_GPU_Server_Manage.storage.dto.HomeResponse;
 import CAPS.CAPS_GPU_Server_Manage.storage.repository.HomeVolumeRepository;
@@ -42,16 +43,35 @@ public class HomeService {
 	 * 삭제 요청을 취소해 이어받으면 삭제한 계정의 파일이 새 계정에 넘어가기 때문이다.
 	 */
 	@Transactional
-	public void prepareFor(User user, String sshUsername, int diskQuotaGb) {
+	public boolean prepareFor(User user, String sshUsername, int diskQuotaGb) {
 		Instant now = clock.instant();
-		homeRepository.findWithLockBySshUsername(sshUsername).ifPresentOrElse(
+		return homeRepository.findWithLockBySshUsername(sshUsername).map(
 				home -> {
 					if (home.getUser() == null) {
 						throw new ApiException(ErrorCode.HOME_BEING_DELETED);
 					}
 					home.reuse(diskQuotaGb, now);
-				},
-				() -> homeRepository.save(HomeVolume.of(user, sshUsername, diskQuotaGb, now)));
+					return home.isSystemReset();
+				})
+				.orElseGet(() -> {
+					homeRepository.save(HomeVolume.of(user, sshUsername, diskQuotaGb, now));
+					return false;
+				});
+	}
+
+	/**
+	 * Runner가 상태 보고와 함께 알린 시스템 변경 내용의 결과를 홈에 적는다.
+	 * 시작할 때의 보고면 보존 대상임을 적고, 초기화를 요청해 둔 채로 시작했으면 요청과 저장 기록을 지운다. `SAVED`면 크기와 시각을 적는다.
+	 */
+	@Transactional
+	public void recordSystem(String sshUsername, SystemOutcome outcome, boolean reset, Long bytes, Instant at) {
+		homeRepository.findWithLockBySshUsername(sshUsername).filter(home -> !home.isDeleted()).ifPresent(home -> {
+			if (outcome.atStart()) {
+				home.systemStarted(reset);
+			} else if (outcome == SystemOutcome.SAVED) {
+				home.systemSaved(bytes == null ? 0 : bytes, at);
+			}
+		});
 	}
 
 	/** Runner가 하트비트로 알린 사용량 */
