@@ -84,6 +84,10 @@ const (
 	// LabelSudo marks a container started in sudo mode and, on an image,
 	// that its entry point supports that mode.
 	LabelSudo = "tfx.sudo"
+	// LabelHome and LabelHomeID name the NAS home of the session and the
+	// identity of its disk image, for saving the system when it ends.
+	LabelHome   = "tfx.home"
+	LabelHomeID = "tfx.home_id"
 )
 
 var (
@@ -148,6 +152,9 @@ type Input struct {
 	StorageDir  string // resolved NAS dir, "" if none
 	DatasetsDir string // read-only datasets mount, "" if none
 	Now         time.Time
+	// HomeID identifies the disk image of the NAS home (homes.Manager.ID);
+	// "" when unknown or when the session has no NAS home.
+	HomeID string
 }
 
 func ContainerName(sessionID string) string { return ContainerPrefix + sessionID }
@@ -495,6 +502,12 @@ func Build(cfg *config.Config, in Input) (string, *dockerapi.CreateBody, error) 
 	if in.Sudo {
 		b.Labels[LabelSudo] = "1"
 	}
+	if c.Home != nil {
+		b.Labels[LabelHome] = c.Home.Name
+		if in.HomeID != "" {
+			b.Labels[LabelHomeID] = in.HomeID
+		}
+	}
 	if c.Kind == api.KindInteractive {
 		b.Labels[LabelLocalPort] = strconv.Itoa(in.LocalPort)
 		b.Labels[LabelRemotePort] = strconv.Itoa(c.TunnelRemotePort)
@@ -553,6 +566,9 @@ type Parsed struct {
 	NbRemotePort int
 	Created      time.Time
 	Deadline     time.Time
+	// Home and HomeID: the NAS home, "" for a session without one.
+	Home   string
+	HomeID string
 }
 
 func splitInts(s string) ([]int64, error) {
@@ -609,6 +625,7 @@ func ParseLabels(l map[string]string) (Parsed, error) {
 	p.NbRemotePort, _ = strconv.Atoi(l[LabelNbRemotePort])
 	p.Created, _ = time.Parse(time.RFC3339Nano, l[LabelCreated])
 	p.Deadline, _ = time.Parse(time.RFC3339, l[LabelDeadline])
+	p.Home, p.HomeID = l[LabelHome], l[LabelHomeID]
 	return p, nil
 }
 

@@ -50,6 +50,9 @@ func (a *Adapter) maintain(ctx context.Context, snap api.Snapshot, self *SyncNod
 	if len(snap.Sessions) > 0 || len(desired.Instances) > 0 || commands > 0 {
 		return
 	}
+	if a.d.Busy != nil && a.d.Busy() {
+		return
+	}
 	now := a.d.Now()
 	newer := plan.RunnerVersion != "" && plan.RunnerVersion != a.d.Version
 	// When the system's updates are due is the node's own record: the

@@ -41,6 +41,9 @@ type harness struct {
 	gpu      *gpu.Fake
 	profiles *profile.Store
 	r        *Runner
+	// Optional: NAS homes and the saved systems (system_test.go).
+	homes  Homes
+	system System
 }
 
 func newHarness(t *testing.T) *harness {
@@ -53,6 +56,8 @@ func newHarness(t *testing.T) *harness {
 	cfg.Central.URL = "https://central.example"
 	cfg.Tunnel.Host, cfg.Tunnel.User = "ec2.example", "tfx-node"
 	cfg.Storage.Root = filepath.Join(dir, "nas")
+	plainDir := false
+	cfg.Storage.RequireMount = &plainDir
 	cfg.Start.Interval = config.Duration{Duration: time.Millisecond}
 	cfg.HeadcountCap = 0
 	if err := os.MkdirAll(filepath.Join(cfg.Storage.Root, "users", "u1"), 0o755); err != nil {
@@ -95,6 +100,8 @@ func (h *harness) newRunner() *Runner {
 		Config: h.cfg, Docker: h.docker, GPU: h.gpu, Central: h.central, Tunnels: h.tunnels,
 		Shaper: h.shaper, Host: h.host, Profiles: h.profiles, State: st, Version: "test",
 		Now:        h.clk.Now,
+		Homes:      h.homes,
+		System:     h.system,
 		PortFree:   func(int) bool { return true },
 		PortOpen:   func(int) bool { return true },
 		Chown:      func(string, int, int) error { return nil },
