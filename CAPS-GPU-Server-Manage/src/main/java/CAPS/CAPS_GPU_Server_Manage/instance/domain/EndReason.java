@@ -46,7 +46,13 @@ public enum EndReason {
 	/** 사용자가 인스턴스에 정한 자동 중지 시간이 지나 플랫폼이 종료함 */
 	AUTO_STOP(InstanceStatus.STOPPED),
 	/** 크레딧을 다 써서 플랫폼이 중지함(크레딧 강제가 켜져 있을 때) */
-	CREDIT_EXHAUSTED(InstanceStatus.STOPPED);
+	CREDIT_EXHAUSTED(InstanceStatus.STOPPED),
+	/** 연구실의 이번 주 크레딧을 다 써서 플랫폼이 중지함(연구실 크레딧으로 실행한 인스턴스) */
+	LAB_CREDIT_EXHAUSTED(InstanceStatus.STOPPED),
+	/** 연구실 책임자가 정한 이 구성원의 주 한도에 닿아 플랫폼이 중지함 */
+	LAB_LIMIT_REACHED(InstanceStatus.STOPPED),
+	/** 연구실 구성원에서 빠진 뒤 예고한 시각이 되어 플랫폼이 중지함 */
+	LAB_REMOVED(InstanceStatus.STOPPED);
 
 	private final InstanceStatus endStatus;
 
@@ -61,7 +67,13 @@ public enum EndReason {
 
 	/** 종료를 요청할 때 기록하는 사유인지(사용자의 종료, 관리자의 강제 종료, 플랫폼의 중지) */
 	public boolean isStopRequest() {
-		return this == USER_STOP || this == ADMIN_STOP || this == TIME_LIMIT || this == AUTO_STOP || this == CREDIT_EXHAUSTED;
+		return this == USER_STOP || this == ADMIN_STOP || this == TIME_LIMIT || this == AUTO_STOP || this == CREDIT_EXHAUSTED
+				|| isLabStop();
+	}
+
+	/** 연구실 크레딧 때문에 플랫폼이 중지한 사유인지 */
+	public boolean isLabStop() {
+		return this == LAB_CREDIT_EXHAUSTED || this == LAB_LIMIT_REACHED || this == LAB_REMOVED;
 	}
 
 	/**
@@ -69,6 +81,7 @@ public enum EndReason {
 	 * 그 밖의 사유에서는 Runner가 보낸 메시지가 기록되는데, 내부 사정이 들어 있을 수 있어 관리자에게만 보여 준다.
 	 */
 	public boolean messageVisibleToOwner() {
-		return this == ADMIN_STOP || this == RUNNER_TIMEOUT || this == TIME_LIMIT || this == AUTO_STOP || this == CREDIT_EXHAUSTED;
+		return this == ADMIN_STOP || this == RUNNER_TIMEOUT || this == TIME_LIMIT || this == AUTO_STOP || this == CREDIT_EXHAUSTED
+				|| isLabStop();
 	}
 }

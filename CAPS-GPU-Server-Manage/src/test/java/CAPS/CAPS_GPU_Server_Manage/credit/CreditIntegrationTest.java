@@ -78,6 +78,9 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 	private CAPS.CAPS_GPU_Server_Manage.privilege.service.AllowanceService allowanceService;
 
 	@Autowired
+	private CAPS.CAPS_GPU_Server_Manage.credit.service.LabCreditService labCreditService;
+
+	@Autowired
 	private InstanceService instanceService;
 
 	@Autowired
@@ -355,7 +358,7 @@ class CreditIntegrationTest extends IntegrationTestSupport {
 		AppProperties enforcing = mock(AppProperties.class);
 		when(enforcing.credit()).thenReturn(new AppProperties.Credit(true));
 		CreditService strict = new CreditService(creditTransactionRepository, userService, enforcing, clock, outageService,
-				allowanceService);
+				allowanceService, labCreditService);
 
 		// 잔액 0: 거절
 		assertThatThrownBy(() -> strict.requireCredit(userRepository.findById(user).orElseThrow()))

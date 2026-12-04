@@ -44,6 +44,16 @@ public interface UserRepository extends JpaRepository<User, Long>, UserRepositor
 
 	boolean existsByStudentNo(String studentNo);
 
+	/** 연구실의 구성원. 책임자가 먼저, 그 안에서는 이름순이다 */
+	List<User> findByLabIdOrderByLabHeadDescNameAscIdAsc(Long labId);
+
+	/** 연구실의 책임자. 이름순 */
+	List<User> findByLabIdAndLabHeadTrueOrderByNameAscIdAsc(Long labId);
+
+	/** 모든 연구실의 책임자. 연구실을 함께 조회한다 */
+	@EntityGraph(attributePaths = "lab")
+	List<User> findByLabHeadTrueOrderByNameAscIdAsc();
+
 	/** 명단 일괄 처리: 학번들의 계정 */
 	java.util.List<User> findAllByStudentNoIn(java.util.Collection<String> studentNos);
 }

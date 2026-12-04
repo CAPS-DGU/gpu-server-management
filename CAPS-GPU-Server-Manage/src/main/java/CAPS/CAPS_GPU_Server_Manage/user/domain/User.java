@@ -59,6 +59,14 @@ public class User {
 	@JoinColumn(name = "lab_id")
 	private Lab lab;
 
+	/** 연구실 책임자. 구성원을 초대하고 내보내며 구성원의 주 한도를 정한다. 소속이 바뀌면 해제된다 */
+	@Column(name = "lab_head", nullable = false)
+	private boolean labHead;
+
+	/** 책임자가 정한, 연구실 크레딧에서 한 주에 쓸 수 있는 한도. null이면 제한 없음 */
+	@Column(name = "lab_weekly_limit", precision = 12, scale = 2)
+	private java.math.BigDecimal labWeeklyLimit;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private UserStatus status;
@@ -174,7 +182,7 @@ public class User {
 	public void approve(Role role, Lab lab) {
 		this.status = UserStatus.ACTIVE;
 		this.role = role;
-		this.lab = lab;
+		changeLab(lab);
 	}
 
 	public void changeRole(Role role) {
@@ -183,7 +191,23 @@ public class User {
 
 	/** 소속을 바꾼다. null이면 소속 없음 */
 	public void changeLab(Lab lab) {
+		boolean same = this.lab != null && lab != null && this.lab.getId().equals(lab.getId());
 		this.lab = lab;
+		if (!same) {
+			// 책임자 지정과 주 한도는 연구실 안에서의 것이라 소속이 바뀌면 없어진다
+			this.labHead = false;
+			this.labWeeklyLimit = null;
+		}
+	}
+
+	/** 연구실 책임자로 지정하거나 해제한다. 소속이 있어야 한다 */
+	public void appointLabHead(boolean head) {
+		this.labHead = head && this.lab != null;
+	}
+
+	/** 연구실 크레딧의 주 한도. null이면 제한 없음 */
+	public void changeLabWeeklyLimit(java.math.BigDecimal limit) {
+		this.labWeeklyLimit = limit == null ? null : limit.setScale(2, java.math.RoundingMode.HALF_UP);
 	}
 
 	public void rename(String name) {

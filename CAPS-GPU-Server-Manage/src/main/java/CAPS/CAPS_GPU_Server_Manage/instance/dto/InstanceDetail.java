@@ -29,8 +29,8 @@ public record InstanceDetail(Long id, String name, String sshUsername, InstanceS
 		String endMessage, TierRef tier, ImageRef image, int usableMib, int diskQuotaGb, BigDecimal creditPerHour,
 		BigDecimal accruedCredit, Tools tools, String sshCommand, InstanceConnection connection,
 		GpuMemoryUsage gpuMemory, Boolean serverResponding, Instant serverLastSeenAt, Boolean lost, long unbilledSeconds,
-		Instant stopsAt, InstanceSettings settings, SystemOutcome systemStart, SystemOutcome systemEnd, Instant createdAt,
-		Instant startedAt, Instant endedAt) {
+		Instant stopsAt, InstanceSettings settings, SystemOutcome systemStart, SystemOutcome systemEnd,
+		CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef paidLab, Instant payEndsAt, Instant createdAt, Instant startedAt, Instant endedAt) {
 
 	/** 인스턴스 응답에 포함되는 이미지 요약 정보 */
 	public record ImageRef(Long id, String name, ImageKind kind, String osName, boolean packages) {
@@ -56,7 +56,8 @@ public record InstanceDetail(Long id, String name, String sshUsername, InstanceS
 				connection == null ? null : connection.sshCommand(), connection,
 				instance.isActive() ? GpuMemoryUsage.of(instance) : null, serverResponding,
 				serverResponding == null ? null : instance.getGpu().getNode().getLastHeartbeatAt(), lost, unbilledSeconds,
-				stopsAt, settings, instance.getSystemStart(), instance.getSystemEnd(), instance.getCreatedAt(),
+				stopsAt, settings, instance.getSystemStart(), instance.getSystemEnd(),
+				CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef.from(instance.getPaidLab()), instance.getPayEndsAt(), instance.getCreatedAt(),
 				instance.getStartedAt(), instance.getEndedAt());
 	}
 }

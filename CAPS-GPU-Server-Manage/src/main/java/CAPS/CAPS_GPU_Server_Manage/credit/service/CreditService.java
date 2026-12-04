@@ -39,6 +39,7 @@ import lombok.extern.slf4j.Slf4j;
  * 그래서 한 사용자의 원장을 모두 더하면 항상 정산된 잔액과 같다. 실행 중에는 원장을 건드리지 않고 추정 잔액을 계산해 반환한다.
  * 잔액은 0 아래로 내려가지 않는다(정상원 결정, 2026-12-03): 조정은 잔액보다 많이 차감할 수 없고, 정산은 남은 잔액까지만 차감한다.
  * 크레딧 강제가 켜져 있으면 크레딧을 다 쓴 사용자의 인스턴스는 플랫폼이 중지한다(instance 도메인의 CreditStopJob).
+ * 연구실이 내는 인스턴스(instance.paid_lab_id)는 사용자의 잔액과 혜택을 줄이지 않는다. 추정에서 빠지고, 정산은 연구실 크레딧에서 한다(LabCreditService).
  * 로그에는 사용자와 인스턴스의 id, 금액만 남기고 사유 내용은 남기지 않는다.
  */
 @Slf4j
@@ -61,6 +62,7 @@ public class CreditService {
 	private final Clock clock;
 	private final OutageService outageService;
 	private final AllowanceService allowanceService;
+	private final LabCreditService labCreditService;
 
 	/**
 	 * 내 크레딧: 추정 잔액, 정산된 잔액, 감소 속도, 남은 시간. 과금 중인 인스턴스가 지금까지 사용한 크레딧을 빼서 계산한다.
@@ -207,6 +209,10 @@ public class CreditService {
 		BigDecimal used = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(), instance.getEndedAt(), unbilled);
 		// 같은 사용자의 부여나 조정, 다른 인스턴스의 정산과 겹쳐도 잔액 변경이 유실되지 않게, 사용자의 행을 잠그고 수정한다
 		User user = userService.lock(instance.getUser().getId());
+		if (instance.getPaidLab() != null) {
+			settleByLab(instance, user, used);
+			return;
+		}
 		// 이번 주 혜택에서 먼저 쓰고, 모자란 만큼 잔액에서 뺀다(혜택은 매주 월요일에 다시 채워진다)
 		BigDecimal fromAllowance = used.min(allowanceService.of(user.getId(), clock.instant()).remaining());
 		BigDecimal overAllowance = used.subtract(fromAllowance);
@@ -217,6 +223,20 @@ public class CreditService {
 				fromAllowance.negate()));
 		log.info("크레딧 정산 instanceId={} userId={} amount={} allowance={} uncharged={}", instance.getId(), user.getId(),
 				fromBalance.negate(), fromAllowance.negate(), overAllowance.subtract(fromBalance));
+	}
+
+	/**
+	 * 연구실이 내는 인스턴스의 정산. 연구실의 이번 주 남은 크레딧까지만 원장에 기록하고(lab_amount), 사용자의 잔액과 혜택은 바꾸지 않는다.
+	 * 남은 양을 넘은 사용분(다 쓴 시점부터 실제로 멈출 때까지)은 기록하지 않고 로그에만 남긴다. 사용자의 잔액으로 넘기지 않는다.
+	 * 같은 연구실의 다른 정산과 겹쳐도 남은 양을 넘겨 쓰지 않게 연구실의 행을 잠근다(잠그는 순서는 사용자, 연구실이다).
+	 */
+	private void settleByLab(Instance instance, User user, BigDecimal used) {
+		CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab = labCreditService.lock(instance.getPaidLab().getId());
+		BigDecimal fromLab = used.min(labCreditService.settledRemaining(lab, clock.instant()));
+		creditTransactionRepository.save(CreditTransaction.labUsage(user, instance, lab, fromLab.negate(),
+				user.getCreditBalance()));
+		log.info("크레딧 정산(연구실) instanceId={} userId={} labId={} amount={} uncharged={}", instance.getId(),
+				user.getId(), lab.getId(), fromLab.negate(), used.subtract(fromLab));
 	}
 
 	/**

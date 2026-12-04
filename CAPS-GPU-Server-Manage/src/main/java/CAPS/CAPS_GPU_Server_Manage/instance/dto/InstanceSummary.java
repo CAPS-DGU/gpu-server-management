@@ -25,8 +25,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`nextImageId`는 인스턴스 설정에서 다음에 시작할 때 쓰도록 고른 소프트웨어 이미지이며, 고르지 않았으면 `null`이다.""")
 public record InstanceSummary(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		TierRef tier, Long imageId, int usableMib, BigDecimal creditPerHour, String sshCommand, Boolean serverResponding, Boolean lost,
-		Instant stopsAt, String memo, boolean keepsSystem, Long nextImageId, Instant createdAt,
-		Instant startedAt, Instant endedAt) {
+		Instant stopsAt, String memo, boolean keepsSystem, Long nextImageId, CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef paidLab,
+		Instant payEndsAt, Instant createdAt, Instant startedAt, Instant endedAt) {
 
 	/**
 	 * 인스턴스 응답에 포함되는 VRAM 선택지 요약 정보. 화면은 배지에 이름과 색을 표시한다.
@@ -46,7 +46,8 @@ public record InstanceSummary(Long id, String name, String sshUsername, Instance
 			Instant stopsAt, String memo, Long nextImageId) {
 		return new InstanceSummary(instance.getId(), instance.getName(), instance.getSshUsername(), instance.getStatus(),
 				instance.getEndReason(), TierRef.from(instance.getTier()), instance.getImage().getId(), instance.getUsableMib(),
-				instance.getCreditPerHour(), sshCommand, serverResponding, lost, stopsAt, memo, instance.getSystemStart() != null, nextImageId, instance.getCreatedAt(), instance.getStartedAt(),
+				instance.getCreditPerHour(), sshCommand, serverResponding, lost, stopsAt, memo, instance.getSystemStart() != null, nextImageId,
+				CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef.from(instance.getPaidLab()), instance.getPayEndsAt(), instance.getCreatedAt(), instance.getStartedAt(),
 				instance.getEndedAt());
 	}
 }

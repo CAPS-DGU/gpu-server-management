@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import CAPS.CAPS_GPU_Server_Manage.credit.service.CreditService;
+import CAPS.CAPS_GPU_Server_Manage.credit.service.LabCreditService;
+import CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab;
 import CAPS.CAPS_GPU_Server_Manage.event.domain.EventType;
 import CAPS.CAPS_GPU_Server_Manage.event.service.EventService;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
@@ -60,6 +62,7 @@ public class InstanceService {
 	private final TierService tierService;
 	private final ImageService imageService;
 	private final CreditService creditService;
+	private final LabCreditService labCreditService;
 	private final EventService eventService;
 	private final HomeService homeService;
 	private final AppProperties properties;
@@ -101,10 +104,17 @@ public class InstanceService {
 			// 자리가 찬 것과 서버가 점검 중인 것을 구분해 알린다
 			throw new ApiException(tierService.inMaintenance(tier) ? ErrorCode.SERVER_MAINTENANCE : ErrorCode.NO_CAPACITY);
 		}
-		// 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다
-		creditService.requireCredit(user);
+		// 사용분을 낼 연구실(자신의 크레딧에서 내면 null). 연구실이 낼 차례인데 남은 크레딧이 없으면 409 LAB_CREDIT_UNAVAILABLE 예외를 던진다
+		String sshUsername = Instance.sshUsernameOf(user.getStudentNo(), request.name());
+		Lab paidLab = labCreditService.payerFor(user, request.payer(), instanceSettingService.paysPersonal(sshUsername),
+				clock.instant());
+		if (paidLab == null) {
+			// 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다
+			creditService.requireCredit(user);
+		}
 
 		Instance requested = Instance.request(user, tier, image, request.name(), newToken());
+		requested.payByLab(paidLab);
 		if (!instanceSettingService.jupyterWanted(requested.getSshUsername())) {
 			requested.disableJupyter();
 		}
@@ -115,8 +125,12 @@ public class InstanceService {
 			// 사용자가 시스템 초기화를 요청해 두었다: Runner가 저장해 둔 시스템 변경 내용을 지우고 시작한다
 			instance.resetSystem();
 		}
-		log.info("인스턴스 생성 접수 instanceId={} userId={} tierId={} imageId={}", instance.getId(), userId, tier.getId(),
-				image.getId());
+		if (request.payer() != null && !Boolean.TRUE.equals(request.payerOnce())) {
+			// 만들면서 고른 것은 이 이름의 설정으로 남긴다(다시 시작할 때도 같다)
+			instanceSettingService.payerChosen(instance.getSshUsername(), request.payer() == CAPS.CAPS_GPU_Server_Manage.credit.domain.Payer.PERSONAL);
+		}
+		log.info("인스턴스 생성 접수 instanceId={} userId={} tierId={} imageId={} paidLabId={}", instance.getId(), userId,
+				tier.getId(), image.getId(), paidLab == null ? null : paidLab.getId());
 		return instanceQueryService.toDetail(instance);
 	}
 

@@ -128,6 +128,9 @@ public class InstanceSettingService {
 				log.info("환경 변수 변경 name={} count={} userId={}", name, wanted.size(), userId);
 			}
 		}
+		if (request.payPersonal() != null) {
+			setting.changePayPersonal(request.payPersonal());
+		}
 		changeKeys(userId, setting, request);
 		settingRepository.save(setting);
 		log.info("인스턴스 설정 변경 name={} deleteProtected={} autoStopHours={} jupyter={} restrictKeys={} userId={}", name,
@@ -232,6 +235,22 @@ public class InstanceSettingService {
 	public void imageStarted(String sshUsername) {
 		settingRepository.findById(sshUsername).filter(setting -> setting.getImageId() != null)
 				.ifPresent(setting -> setting.changeImage(null));
+	}
+
+	/** 이 이름의 인스턴스는 연구실 크레딧을 쓸 수 있어도 사용자 자신의 크레딧에서 내는지(설정이 없으면 아니다) */
+	@Transactional(readOnly = true)
+	public boolean paysPersonal(String sshUsername) {
+		return settingRepository.findById(sshUsername).map(InstanceSetting::isPayPersonal).orElse(false);
+	}
+
+	/** 인스턴스를 만들면서 누가 낼지 골랐다. 그 이름의 설정으로 남겨, 다시 시작할 때도 같게 한다. 홈을 준비한 뒤에 호출한다 */
+	@Transactional
+	public void payerChosen(String sshUsername, boolean personal) {
+		InstanceSetting setting = settingRepository.findById(sshUsername).orElseGet(() -> InstanceSetting.of(sshUsername));
+		if (setting.isPayPersonal() != personal) {
+			setting.changePayPersonal(personal);
+			settingRepository.save(setting);
+		}
 	}
 
 	/** 새 인스턴스를 이 이름으로 시작할 때 JupyterLab을 켤지(설정이 없으면 켠다) */

@@ -39,7 +39,7 @@ public class LabRepositoryImpl implements LabRepositoryCustom {
 	/** 조건이 null이면 전체를 조회한다. */
 	private List<LabResponse> select(Predicate condition) {
 		List<Tuple> rows = queryFactory
-				.select(lab.id, lab.name,
+				.select(lab.id, lab.name, lab.weeklyCredits,
 						// 각 연구실에 속한 사용자의 수와 정산된 잔액 합
 						JPAExpressions.select(user.count()).from(user).where(user.lab.eq(lab)),
 						JPAExpressions.select(user.creditBalance.sumBigDecimal()).from(user).where(user.lab.eq(lab)),
@@ -50,8 +50,9 @@ public class LabRepositoryImpl implements LabRepositoryCustom {
 				.orderBy(lab.id.asc())
 				.fetch();
 		return rows.stream()
-				.map(row -> new LabResponse(row.get(lab.id), row.get(lab.name), row.get(2, Long.class),
-						row.get(4, Long.class), row.get(3, BigDecimal.class)))
+				// 이번 주에 쓴 양과 책임자는 LabService가 채운다
+				.map(row -> new LabResponse(row.get(lab.id), row.get(lab.name), row.get(3, Long.class),
+						row.get(5, Long.class), row.get(4, BigDecimal.class), row.get(lab.weeklyCredits), null, null))
 				.toList();
 	}
 }

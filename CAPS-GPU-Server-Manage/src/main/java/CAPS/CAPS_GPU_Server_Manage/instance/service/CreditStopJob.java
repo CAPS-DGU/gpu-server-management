@@ -64,7 +64,8 @@ public class CreditStopJob {
 		}
 		int stopped = 0;
 		for (Instance instance : instanceRepository.findByUserIdAndStatusIn(userId, InstanceStatus.ACTIVE)) {
-			if (instance.getCreditPerHour().signum() == 0) {
+			// 요율이 0인 것과 연구실이 내는 것은 사용자의 크레딧과 관계가 없다(연구실이 내는 것은 LabPayStopJob이 확인한다)
+			if (instance.getCreditPerHour().signum() == 0 || instance.getPaidLab() != null) {
 				continue;
 			}
 			// 이미 종료 중인 인스턴스에는 적용되지 않는다(applied가 false다)
