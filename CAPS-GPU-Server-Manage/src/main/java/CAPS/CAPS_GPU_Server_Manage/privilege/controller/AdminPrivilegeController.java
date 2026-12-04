@@ -27,7 +27,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** 혜택(관리자): 수업, 연구과제 등으로 매달 주는 크레딧 */
+/** 혜택(관리자): 수업, 연구과제 등으로 매주 주는 크레딧 */
 @Tag(name = ApiTags.ADMIN_PRIVILEGE)
 @RestController
 @RequestMapping("/api/v1/admin/privileges")
@@ -49,7 +49,7 @@ public class AdminPrivilegeController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(privilegeService.create(admin.userId(), request));
 	}
 
-	@Operation(operationId = "adminUpdatePrivilege", summary = "혜택 수정", description = "이름, 월 크레딧, 끝나는 날, 메모를 바꾼다.")
+	@Operation(operationId = "adminUpdatePrivilege", summary = "혜택 수정", description = "이름, 주간 크레딧, 끝나는 날, 메모를 바꾼다.")
 	@ApiErrors({ ErrorCode.NOT_FOUND, ErrorCode.VALIDATION_FAILED })
 	@PatchMapping("/{privilegeId}")
 	public PrivilegeResponse update(@PathVariable Long privilegeId, @Valid @RequestBody PrivilegeRequest request) {

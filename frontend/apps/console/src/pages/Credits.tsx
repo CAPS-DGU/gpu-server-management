@@ -36,7 +36,7 @@ function CreditsTab() {
   const c = credits.data;
   const rows = tx.data?.content ?? [];
   const total = creditsLeft(c);
-  const monthly = (c?.monthlyAllowance ?? 0) > 0;
+  const weekly = (c?.weeklyAllowance ?? 0) > 0;
 
   return (
       <div className="stack">
@@ -47,7 +47,7 @@ function CreditsTab() {
           <Stat label={t('Using now')} value={c ? fmt.creditsPerHour(c.burnRatePerHour ?? 0) : '—'} />
           <Stat label={t('Lasts about')} value={c?.hoursLeft !== undefined && c?.hoursLeft !== null && c.hoursLeft > 0 ? t('{h} h', { h: fmt.number(c.hoursLeft, 1) }) : '—'} />
         </div>
-        {c && monthly && (
+        {c && weekly && (
           <Card title={t('Active credits')} flush>
             <div className="table-wrap">
               <table className="table responsive">
@@ -62,10 +62,10 @@ function CreditsTab() {
                 <tbody>
                   <tr>
                     <td className="primary-cell" data-label={t('Source')}>
-                      {t('Monthly credits')}
+                      {t('Weekly credits')}
                       <div className="small muted">{(c.privileges ?? []).join(', ')}</div>
                     </td>
-                    <td className="num" data-label={t('Amount')} style={{ textAlign: 'right' }}>{fmt.credits(c.monthlyAllowance)}</td>
+                    <td className="num" data-label={t('Amount')} style={{ textAlign: 'right' }}>{fmt.credits(c.weeklyAllowance)}</td>
                     <td className="num" data-label={t('Remaining')} style={{ textAlign: 'right' }}>{fmt.credits(c.allowanceLeft)}</td>
                     <td data-label={t('Refills on')}>{fmt.date(c.allowanceResetsOn)}</td>
                   </tr>
@@ -105,7 +105,7 @@ function CreditsTab() {
                       <td data-label={t('Details')}>
                         {r.instance ? <Link to={`/instances/${r.instance.id}`} className="mono">{r.instance.sshUsername}</Link> : r.memo === 'Starting credits' ? t('Starting credits') : r.memo ?? '—'}
                         {(r.allowanceAmount ?? 0) < 0 && (
-                          <div className="small muted">{t('{n} from the monthly credits', { n: fmt.credits(-(r.allowanceAmount ?? 0)) })}</div>
+                          <div className="small muted">{t('{n} from the weekly credits', { n: fmt.credits(-(r.allowanceAmount ?? 0)) })}</div>
                         )}
                       </td>
                       <td className="num" data-label={t('Amount')} style={{ textAlign: 'right', color: (r.amount ?? 0) < 0 ? 'var(--danger)' : 'var(--ok)' }}>
