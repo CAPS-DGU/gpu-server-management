@@ -13,6 +13,9 @@ import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
 import CAPS.CAPS_GPU_Server_Manage.global.openapi.ApiErrors;
 import CAPS.CAPS_GPU_Server_Manage.global.security.RunnerNode;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.CalibrationReport;
+import CAPS.CAPS_GPU_Server_Manage.runner.dto.NodeUpdateReport;
+import CAPS.CAPS_GPU_Server_Manage.runner.dto.NodeUpdateReply;
+import CAPS.CAPS_GPU_Server_Manage.node.service.NodeUpdateService;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.ConnectReply;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.ConnectReport;
 import CAPS.CAPS_GPU_Server_Manage.runner.dto.HeartbeatReport;
@@ -34,6 +37,7 @@ import lombok.RequiredArgsConstructor;
 public class RunnerReportController {
 
 	private final RunnerReportService runnerReportService;
+	private final NodeUpdateService nodeUpdateService;
 
 	@Operation(operationId = "runnerReportInstanceStatus", summary = "인스턴스 상태 보고", description = """
 			인스턴스의 상태가 바뀔 때마다 Runner가 한 번 보낸다. 장비별 토큰으로 호출하며, 자기 장비에 배치된 인스턴스만 보고할 수 있다.
@@ -67,6 +71,17 @@ public class RunnerReportController {
 	public NodeReply reportCalibration(@AuthenticationPrincipal RunnerNode runner, @PathVariable Long nodeId,
 			@Valid @RequestBody CalibrationReport report) {
 		return runnerReportService.reportCalibration(runner, nodeId, report);
+	}
+
+	@Operation(operationId = "runnerReportNodeUpdate", summary = "자동 업데이트 보고", description = """
+			Runner가 장비를 업데이트하기 전에 `REQUEST`로 묻고, 마친 뒤 `FINISHED`나 `FAILED`를 보낸다.
+			`REQUEST`는 그 장비에 활성 인스턴스가 없을 때만 허락하며(`granted`), 허락한 때부터 `FINISHED`가 올 때까지
+			그 장비에는 새 인스턴스를 배치하지 않는다. `FAILED` 뒤에는 관리자가 해제할 때까지 배치하지 않는다.""")
+	@ApiErrors({ ErrorCode.NOT_FOUND })
+	@PostMapping("/nodes/{nodeId}/update")
+	public NodeUpdateReply reportUpdate(@AuthenticationPrincipal RunnerNode runner, @PathVariable Long nodeId,
+			@Valid @RequestBody NodeUpdateReport report) {
+		return nodeUpdateService.report(runner.nodeId(), nodeId, report);
 	}
 
 	@Operation(operationId = "runnerHomeDeleted", summary = "홈 삭제 보고", description = """

@@ -80,6 +80,14 @@ class OutageIntegrationTest extends IntegrationTestSupport {
 		heartbeat(restart, Instant.now(), BOOTED).andExpect(status().isNoContent());
 		assertThat(outage(restart.nodeId())).containsEntry("cause", "RUNNER_RESTART");
 
+		// 자동 업데이트 중에 재부팅한 장비의 끊김은 원인이 자동 업데이트다
+		Stage update = stage("out-update");
+		heartbeat(update, RUNNER_STARTED, BOOTED);
+		jdbcTemplate.update("UPDATE node SET update_state = 'UPDATING', update_started_at = now() WHERE id = ?", update.nodeId());
+		setHeartbeatSecondsAgo(update.nodeId(), 120);
+		heartbeat(update, Instant.now(), Instant.now().minusSeconds(90)).andExpect(status().isNoContent());
+		assertThat(outage(update.nodeId())).containsEntry("cause", "UPDATE");
+
 		// 끊김 기준(30초)보다 짧은 간격은 남기지 않는다
 		Stage brief = stage("out-brief");
 		heartbeat(brief, RUNNER_STARTED, BOOTED);

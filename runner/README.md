@@ -143,6 +143,35 @@ ssh node 'sudo systemctl enable --now tfx-runner'
 
 `install.sh`는 무엇이든 바꾸기 전에 패키지·그룹·서비스·네트워크·방화벽·tc 상태를 스냅샷으로 저장하고, 바꾼 파일을 매니페스트에 남깁니다. `uninstall.sh`는 매니페스트대로 되돌리고, 세션 컨테이너가 남아 있으면 `--purge` 없이는 멈춥니다. sshd, 사용자, 그룹, 패키지, 방화벽은 건드리지 않습니다. 소유자가 따로 있는 장비에 설치하고 되돌릴 수 있게 하기 위해서입니다.
 
+### 패키지 고정
+
+Ubuntu는 보안 업데이트를 스스로 설치합니다(unattended-upgrades). 인스턴스가 실행 중일 때 NVIDIA 드라이버가 바뀌면 그 인스턴스는 재부팅 전까지 GPU를 쓰지 못하고, Docker가 바뀌면 데몬이 다시 시작하면서 인스턴스가 모두 끝납니다. 카드 상수도 드라이버 버전 하나로 측정한 값입니다. 그래서 `install.sh --pin-packages`(설치한 뒤에는 `sudo ./pin-packages.sh`)는 NVIDIA 드라이버, NVIDIA Container Toolkit, Docker, containerd, runc를 설치된 버전에 고정합니다(`apt-mark hold`). 고정한 목록은 `/var/lib/tfx-runner-install/held-packages`에 남고 `uninstall.sh`나 `pin-packages.sh --release`가 풉니다.
+
+NVIDIA 커널 모듈을 Ubuntu 패키지(`linux-modules-nvidia-*`)로 받는 장비에서는 커널의 메타 패키지(`linux-generic`, `linux-image-generic` 등)도 함께 고정합니다. 이 모듈은 저장소의 최신 드라이버에 맞춰 빌드되므로, 드라이버만 고정하면 그 뒤에 오는 커널에는 고정한 드라이버의 모듈이 없고, 그 커널로 부팅한 장비에서는 GPU가 보이지 않습니다. 모듈을 DKMS로 빌드하는 장비에서는 새 커널마다 모듈이 다시 빌드되므로 커널을 고정하지 않습니다.
+
+고정은 선택 사항입니다. 소유자가 패키지를 직접 관리하는 장비에서는 소유자와 정한 뒤에 켭니다. 고정한 패키지를 새 버전으로 옮기는 절차는 `docs/operations.md` 6-1에 있습니다.
+
+### 자동 업데이트
+
+설정의 `maintenance`로 켭니다. 기본은 모두 꺼져 있습니다.
+
+| 값 | 뜻 |
+|---|---|
+| `enabled` | 관리자가 승인한 릴리스의 runner로 스스로 바꿉니다 |
+| `system_update` | 시스템의 보안 업데이트도 적용합니다(`unattended-upgrade`). 패키지를 고정한 뒤에 켭니다 |
+| `reboot` | 업데이트가 재부팅을 요구하면 재부팅합니다. 플랫폼 밖에서 다른 사람이 쓰는 장비에서는 끕니다 |
+
+runner는 장비에 인스턴스가 없고(시스템 업데이트는 플랫폼 밖의 GPU 프로세스도 없어야 함), 마지막 시스템 업데이트 뒤 백엔드가 알려 준 간격이 지났거나 승인한 릴리스가 지금 버전과 다르면 백엔드에 허락을 구합니다. 마지막 시스템 업데이트 시각은 장비가 상태 디렉터리의 `system-updated`에 기억하고, runner만 바꾼 작업은 세지 않습니다. 허락한 뒤로 백엔드는 그 장비에 인스턴스를 배치하지 않습니다. 순서는 다음과 같습니다.
+
+1. 승인한 릴리스의 설치 묶음을 내려받아 SHA-256을 승인한 값과 비교하고, 그 안의 runner가 승인한 버전인지와 이 장비의 설정 파일을 받아들이는지(`check-config`) 확인합니다. 하나라도 틀리면 아무것도 바꾸지 않고 그만둡니다.
+2. 시스템 업데이트를 할 차례이면 `apt-get update`와 `unattended-upgrade`를 별도의 systemd 단위(`tfx-runner-update-list`, `tfx-runner-update-packages`)로 실행합니다. runner를 멈춰도 dpkg가 도중에 끊기지 않게 하기 위해서입니다. Ubuntu의 매일 실행(`apt-daily`, `apt-daily-upgrade`)이나 앞선 실행이 돌고 있으면 끝날 때까지 기다립니다. 고정한 패키지는 그대로입니다.
+   - Ubuntu는 패키지를 설치한 뒤 바뀐 라이브러리를 쓰는 서비스를 다시 시작합니다(needrestart). 작업 도중에 runner가 다시 시작되면 작업이 끊기므로, 실행하는 동안만 `/etc/needrestart/conf.d/tfx-runner.conf`로 runner를 그 대상에서 빼고, 바뀐 라이브러리를 runner가 쓰고 있으면 작업 끝에 runner가 스스로 다시 시작합니다.
+3. runner 파일을 바꿉니다(이전 파일은 `tfx-runner.prev`).
+4. 재부팅이 필요하고 허용되어 있으면, 다음에 부팅할 커널에 지금 드라이버와 같은 버전의 NVIDIA 모듈이 있는지 확인한 뒤 재부팅합니다. 없으면 재부팅하지 않고 그 사실을 보고합니다(관리자 콘솔의 '확인 필요').
+5. 다시 시작한 runner가 GPU 수, 드라이버, 자기 버전을 업데이트 전과 비교해 보고합니다. 맞지 않으면 관리자가 운영을 재개할 때까지 그 장비는 인스턴스를 받지 않습니다.
+
+HAMi 라이브러리가 바뀌는 릴리스는 1의 `check-config`에서 걸리므로 자동으로 넘어가지 않습니다. `install.sh`로 다시 설치합니다. 작업 이미지는 자동 업데이트의 대상이 아닙니다.
+
 ## 작업 이미지 규약
 
 - 레지스트리 digest로만 실행합니다. 설정의 `images`가 허용 목록입니다.

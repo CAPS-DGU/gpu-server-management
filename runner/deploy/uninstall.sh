@@ -57,6 +57,13 @@ while read -r f; do
 	esac
 done <"$MAN"
 rmdir /usr/local/lib/tfx 2>/dev/null || true
+# What the runner's own package run leaves when it is stopped in the middle.
+rm -f /etc/needrestart/conf.d/tfx-runner.conf
+# Package holds set by install.sh --pin-packages (pin-packages.sh).
+HOLDS=/var/lib/tfx-runner-install/held-packages
+if [ -s "$HOLDS" ] && command -v apt-mark >/dev/null 2>&1; then
+	xargs apt-mark unhold <"$HOLDS" && rm -f "$HOLDS"
+fi
 if [ "$PURGE" -eq 1 ]; then
 	rm -rf /etc/tfx-runner
 else

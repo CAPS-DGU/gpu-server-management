@@ -3,6 +3,7 @@
 #
 #   sudo ./install.sh --binary ./tfx-runner --libvgpu ./libvgpu.so --config ./config.json \
 #        [--nas //server/share/folder --nas-credentials ./nas.cred [--datasets datasets]]
+#        [--pin-packages]
 #
 # The release bundle (tfx-runner-<version>-linux-amd64.tar.gz) contains the
 # binary and the validated libvgpu.so, so inside the unpacked bundle
@@ -25,13 +26,20 @@
 #   /etc/systemd/system/*.mount (NAS mounts, only with --nas)
 #   docker network tfx-net      (created by the runner on first start)
 #
-# It does not touch sshd, users, groups, packages or the firewall. Before
+# With --pin-packages it holds the NVIDIA driver, the NVIDIA container
+# toolkit, Docker, containerd and runc at their installed versions
+# (pin-packages.sh, which says why), so that neither the system's automatic
+# updates nor the runner's own (config: maintenance) change them under
+# running instances. uninstall.sh releases the holds it set.
+#
+# It does not touch sshd, users, groups or the firewall, and no package
+# beyond those holds. Before
 # changing anything it saves the node's prior state (packages, groups,
 # services, network, firewall, tc) under /var/lib/tfx-runner-install/<time>/
 # so an owner lab can compare after removal.
 set -eu
 
-BIN= LIB= CONF= START=0 NAS= NASCRED= DATASETS=
+BIN= LIB= CONF= START=0 NAS= NASCRED= DATASETS= PIN=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--binary) BIN=$2; shift 2 ;;
@@ -41,6 +49,7 @@ while [ $# -gt 0 ]; do
 	--nas) NAS=$2; shift 2 ;;
 	--nas-credentials) NASCRED=$2; shift 2 ;;
 	--datasets) DATASETS=$2; shift 2 ;;
+	--pin-packages) PIN=1; shift ;;
 	*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 done
@@ -158,6 +167,9 @@ if command -v selinuxenabled >/dev/null && selinuxenabled; then
 fi
 echo "$SNAP" >"$MAN.snapshot"
 mv "$MAN.new" "$MAN"
+if [ "$PIN" -eq 1 ]; then
+	sh "$HERE/pin-packages.sh"
+fi
 
 systemctl daemon-reload
 /usr/local/bin/tfx-runner check-config --config /etc/tfx-runner/config.json || \

@@ -36,6 +36,29 @@ type fakeBackend struct {
 	calibs     []CalibrationReport
 	heartbeatE error
 	deleted    []string
+	updates    []UpdateReport
+	refuse     bool
+	updateE    error
+}
+
+func (f *fakeBackend) Update(ctx context.Context, nodeID int64, r UpdateReport) (*UpdateReply, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.updateE != nil {
+		return nil, f.updateE
+	}
+	f.updates = append(f.updates, r)
+	return &UpdateReply{Granted: !f.refuse}, nil
+}
+
+func (f *fakeBackend) updatePhases() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for _, u := range f.updates {
+		out = append(out, u.Phase)
+	}
+	return out
 }
 
 func (f *fakeBackend) HomeDeleted(ctx context.Context, name string) error {

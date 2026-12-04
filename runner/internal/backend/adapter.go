@@ -50,6 +50,7 @@ type Backend interface {
 	Calibration(ctx context.Context, nodeID int64, r CalibrationReport) (*NodeReply, error)
 	Status(ctx context.Context, instanceID int64, r StatusReport) (*StatusReply, error)
 	HomeDeleted(ctx context.Context, name string) error
+	Update(ctx context.Context, nodeID int64, r UpdateReport) (*UpdateReply, error)
 }
 
 // HomeStore deletes NAS homes (internal/homes).
@@ -79,6 +80,10 @@ type Deps struct {
 	// Homes is nil on nodes without a NAS: they neither run sessions with
 	// a home nor delete homes.
 	Homes HomeStore
+	// Version is this runner's version; Update the node's update job
+	// (nil: the node neither updates itself nor reports a finished update).
+	Version string
+	Update  Updater
 }
 
 // Adapter implements central.Syncer on top of the backend Runner API.
@@ -100,6 +105,10 @@ type Adapter struct {
 	// booted (zero if unknown). Both go with every heartbeat.
 	startedAt time.Time
 	bootedAt  time.Time
+	// updating is set while an update job runs; updateNotBefore holds the
+	// next one back after a refusal or a job that stopped early.
+	updating        bool
+	updateNotBefore time.Time
 }
 
 func NewAdapter(d Deps) *Adapter {
@@ -174,6 +183,7 @@ func (a *Adapter) Sync(ctx context.Context, req *api.SyncRequest) (*api.SyncResp
 	}
 	out.Commands = a.plan(ctx, req.Snapshot, self, desired)
 	a.deleteHomes(ctx, desired.HomesToDelete)
+	a.maintain(ctx, req.Snapshot, self, desired, len(out.Commands))
 	return out, nil
 }
 
@@ -377,7 +387,7 @@ func (a *Adapter) heartbeat(ctx context.Context, snap api.Snapshot) error {
 	if !due {
 		return nil
 	}
-	beat := NodeBeat{NodeID: a.NodeID(), Reachable: true, RunnerStartedAt: &a.startedAt}
+	beat := NodeBeat{NodeID: a.NodeID(), Reachable: true, RunnerStartedAt: &a.startedAt, RunnerVersion: a.d.Version}
 	if !a.bootedAt.IsZero() {
 		beat.BootedAt = &a.bootedAt
 	}

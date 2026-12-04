@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,6 +38,7 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 	private static final String NODES = "/api/v1/admin/nodes";
 	private static final String ADMIN_TIERS = "/api/v1/admin/tiers";
 	private static final String INSTANCES = "/api/v1/instances";
+	private static final String UPDATE = "/internal/runner/nodes/{nodeId}/update";
 	private static final String IMAGE = "registry.test.example/work@sha256:" + "a".repeat(64);
 
 	@Test
@@ -194,6 +196,10 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.gpuMemory.usedMib").value(1500))
 				.andExpect(jsonPath("$.gpuMemory.peakMib").value(1700));
 		call(admin, get("/api/v1/admin/instances")).andExpect(jsonPath("$.content[0].gpuMemory.usedMib").value(1500));
+		// 자동 업데이트는 활성 인스턴스가 있는 동안에는 허락되지 않는다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.granted").value(false));
 		assertThat(jdbcTemplate.queryForObject("SELECT vram_used_mib FROM instance WHERE id = ?", Integer.class,
 				instanceId)).isEqualTo(1500);
 
@@ -214,6 +220,67 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.formatted(Instant.now()))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_TRANSITION"));
+
+		// 자동 업데이트: 간격과 승인한 릴리스가 동기화에 실리고, 비어 있는 장비는 허락받는다
+		String sha = "b".repeat(64);
+		String bundle = "https://github.com/CAPS-DGU/gpu-server-management/releases/download/v9.9.9/tfx-runner-v9.9.9-linux-amd64.tar.gz";
+		call(admin, put("/api/v1/admin/node-updates/interval"), "{\"intervalHours\": 24}")
+				.andExpect(jsonPath("$.intervalHours").value(24));
+		call(admin, post("/api/v1/admin/node-updates/approved"),
+				"{\"version\": \"v9.9.9\", \"bundleUrl\": \"https://example.com/tfx-runner.tar.gz\", \"sha256\": \"%s\"}".formatted(sha))
+				.andExpect(status().isBadRequest());
+		call(admin, post("/api/v1/admin/node-updates/approved"),
+				"{\"version\": \"v9.9.9\", \"bundleUrl\": \"%s\", \"sha256\": \"%s\"}".formatted(bundle, sha))
+				.andExpect(jsonPath("$.approved.version").value("v9.9.9"));
+		runner(token, get(SYNC))
+				.andExpect(jsonPath("$.update.intervalHours").value(24))
+				.andExpect(jsonPath("$.update.runnerVersion").value("v9.9.9"))
+				.andExpect(jsonPath("$.update.bundleUrl").value(bundle))
+				.andExpect(jsonPath("$.update.bundleSha256").value(sha));
+		// 다른 장비의 토큰으로는 보고할 수 없다
+		runner(other, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(status().isNotFound());
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\", \"runnerVersion\": \"v9.9.8\"}")
+				.andExpect(jsonPath("$.granted").value(true));
+		assertThat(jdbcTemplate.queryForObject("SELECT update_state FROM node WHERE id = ?", String.class, nodeId))
+				.isEqualTo("UPDATING");
+		// 허락받은 동안에는 이 장비의 선택지로 인스턴스를 만들 수 없다
+		call(user, post(INSTANCES), "{\"tierId\": %d, \"imageId\": %d}".formatted(tierId, imageId))
+				.andExpect(status().is4xxClientError());
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"FINISHED\", \"runnerVersion\": \"v9.9.9\"}")
+				.andExpect(jsonPath("$.granted").value(true));
+		assertThat(jdbcTemplate.queryForMap("SELECT update_state, runner_version, last_update_at FROM node WHERE id = ?", nodeId))
+				.containsEntry("update_state", null)
+				.containsEntry("runner_version", "v9.9.9")
+				.doesNotContainEntry("last_update_at", null);
+		// 마쳤지만 볼 일이 남으면(재부팅을 미룸) 그 말이 장비에 남고, 장비는 막히지 않는다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(true));
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"FINISHED\", \"message\": \"reboot held back: no NVIDIA module\"}")
+				.andExpect(status().isOk());
+		assertThat(jdbcTemplate.queryForMap("SELECT update_state, update_message FROM node WHERE id = ?", nodeId))
+				.containsEntry("update_state", null)
+				.containsEntry("update_message", "reboot held back: no NVIDIA module");
+		// 아무것도 바꾸지 못하고 그만두면 막지 않고, 마지막 업데이트 시각도 그대로다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(true));
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"ABORTED\", \"message\": \"sha256 mismatch\"}")
+				.andExpect(status().isOk());
+		assertThat(jdbcTemplate.queryForObject("SELECT update_state FROM node WHERE id = ?", String.class, nodeId)).isNull();
+		// 진행 중인 업데이트는 2시간 안에는 관리자가 해제할 수 없다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(true));
+		call(admin, post("/api/v1/admin/nodes/{id}/update/clear", nodeId)).andExpect(status().isConflict());
+		// 점검에 실패하면 관리자가 해제할 때까지 막혀 있다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"FAILED\", \"message\": \"GPU 1장이 보이지 않습니다\"}")
+				.andExpect(status().isOk());
+		call(admin, get("/api/v1/admin/nodes"))
+				.andExpect(jsonPath("$[?(@.id == %d)].updateState".formatted(nodeId)).value("FAILED"))
+				.andExpect(jsonPath("$[?(@.id == %d)].updateMessage".formatted(nodeId)).value("GPU 1장이 보이지 않습니다"));
+		// 실패한 장비는 관리자가 해제하기 전에는 다시 업데이트를 허락받지 못한다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(false));
+		call(admin, post("/api/v1/admin/nodes/{id}/update/clear", nodeId)).andExpect(status().isOk());
+		assertThat(jdbcTemplate.queryForObject("SELECT update_state FROM node WHERE id = ?", String.class, nodeId)).isNull();
+		call(admin, post("/api/v1/admin/nodes/{id}/update/clear", nodeId))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INVALID_NODE_STATE"));
+		call(admin, delete("/api/v1/admin/node-updates/approved")).andExpect(jsonPath("$.approved").doesNotExist());
 	}
 
 	@Test

@@ -118,7 +118,7 @@ jobs:
         run: |
           cd dist
           tar -czf "../tfx-runner-$VERSION-linux-amd64.tar.gz" tfx-runner libvgpu.so HAMi-core-LICENSE HAMi-core-NOTICE \
-            install.sh uninstall.sh tfx-runner.service config.example.json
+            install.sh uninstall.sh pin-packages.sh tfx-runner.service config.example.json
           cd ..
           sha256sum "tfx-runner-$VERSION-linux-amd64.tar.gz" dist/tfx-runner dist/libvgpu.so > "tfx-runner-$VERSION.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -100,12 +100,28 @@ cd /opt/caps-gpu && sudo ./deploy.sh "$V"
 
 1. 서버에 Docker, NVIDIA 드라이버, NVIDIA Container Toolkit, `cifs-utils`가 있어야 합니다.
 2. 릴리스의 `tfx-runner-<버전>-linux-amd64.tar.gz`를 풀고(안에 `tfx-runner`, `libvgpu.so`, 설치 스크립트가 있음) 설정 파일을 `config.example.json`을 고쳐 만듭니다. 설정에는 중앙 서버 주소, 터널 주소, `RUNNER_API_TOKEN`을 넣습니다(`hami.sha256`은 예시에 이미 들어 있음).
-3. 설치: `sudo ./install.sh --config config.json --nas //<NAS>/<공유>/<폴더> --nas-credentials nas.cred`. 설치 전 서버 상태를 `/var/lib/tfx-runner-install/<시각>/`에 남기고, `uninstall.sh`로 되돌릴 수 있습니다. sshd, 사용자, 패키지, 방화벽은 건드리지 않습니다.
+3. 설치: `sudo ./install.sh --config config.json --nas //<NAS>/<공유>/<폴더> --nas-credentials nas.cred`. 설치 전 서버 상태를 `/var/lib/tfx-runner-install/<시각>/`에 남기고, `uninstall.sh`로 되돌릴 수 있습니다. sshd, 사용자, 패키지, 방화벽은 건드리지 않습니다. 끝에 `--pin-packages`를 붙이면 NVIDIA 드라이버와 Docker 패키지를 지금 버전에 고정합니다(6-1).
 4. 터널 키의 공개 키를 EC2 `/opt/caps-gpu/tunnel/keys/tfx-node-<이름>.pub`에 넣습니다.
 5. 작업 이미지를 서버에 받아 두고 설정의 `images`에 주소를 적습니다(9-3).
 6. `sudo systemctl enable --now tfx-runner` → 관리자 콘솔 **GPU 서버**에 '등록 대기'로 나타납니다 → 이름과 소유 연구실을 정해 등록 → runner가 측정(1분 이내) → '운영 전'에서 카드에 인스턴스 티어가 있는지 확인하고(카드 모델 이름 규칙으로 정해짐, 9-2) **운영 시작**.
 
 자세한 것은 `runner/README.md`와 `runner/docs/`.
+
+## 6-1. GPU 서버 자동 업데이트
+
+GPU 서버는 실행 중인 인스턴스가 없을 때 스스로 업데이트합니다. 업데이트하는 동안에는 그 서버에 인스턴스를 배치하지 않고, 실행 중인 인스턴스를 업데이트 때문에 끝내는 일은 없습니다.
+
+- **간격:** 관리자 콘솔 **GPU 서버 → 자동 업데이트**에서 시간으로 정합니다(기본 72). 서버가 마지막으로 시스템 업데이트를 한 뒤 이 시간이 지나고 비면 시스템 보안 업데이트를 적용합니다(runner만 바꾼 업데이트는 세지 않음). 0이면 자동 업데이트를 모두 끕니다.
+- **Runner 릴리스 승인:** 같은 곳의 **릴리스 선택**에서 릴리스를 승인하면 서버마다 비는 대로 그 릴리스의 runner로 바뀝니다. 승인하지 않은 릴리스는 서버에 가지 않습니다. 목록은 백엔드가 GitHub에서 읽어 오고(5분 동안 기억), runner는 내려받은 파일의 SHA-256이 승인한 값과 같을 때만 설치합니다. 이전 릴리스를 승인하면 서버가 그 버전으로 돌아갑니다.
+- **서버별 설정:** 서버가 무엇을 허용하는지는 runner 설정(`/etc/tfx-runner/config.json`)의 `maintenance`에 있습니다(`enabled`, `system_update`, `reboot`, 기본은 모두 끔). 고친 뒤 `sudo systemctl restart tfx-runner`. 다른 사람이 플랫폼 밖에서 쓰는 서버는 `enabled`만 켭니다. 그러면 runner만 바뀌고 패키지와 재부팅은 그대로입니다.
+- **패키지 고정:** `system_update`를 켜기 전에 `sudo ./pin-packages.sh`로 NVIDIA 드라이버, NVIDIA Container Toolkit, Docker, containerd, runc를 고정합니다(설치할 때의 `install.sh --pin-packages`와 같음). Ubuntu가 스스로 설치하는 보안 업데이트(unattended-upgrades)도 고정한 패키지는 건드리지 않습니다. NVIDIA 커널 모듈을 Ubuntu 패키지(`linux-modules-nvidia-*`)로 받는 서버에서는 커널도 함께 고정됩니다. 이 모듈은 저장소의 최신 드라이버에 맞춰 나오므로, 드라이버만 고정하면 그 뒤에 오는 커널에는 맞는 모듈이 없고 그 커널로 부팅한 서버에서는 GPU가 보이지 않기 때문입니다. 커널 보안 업데이트는 아래 절차로 드라이버와 함께 옮깁니다.
+- **상태 보기:** 같은 카드에 서버별 runner 버전, 마지막 업데이트, 지금 상태가 나옵니다.
+  - '업데이트 중': 보통 몇 분 안에 끝납니다. 2시간이 넘으면 **운영 재개** 버튼이 생깁니다. 서버가 재부팅됐는지, `systemctl status tfx-runner`가 정상인지 본 뒤에 누릅니다.
+  - '업데이트 실패': 업데이트 뒤의 점검(GPU 수, 드라이버, runner 버전)에 맞지 않은 것이고 사유가 함께 나옵니다. 서버를 고치고 **운영 재개**를 누르기 전에는 인스턴스를 받지 않습니다.
+  - '확인 필요': 업데이트는 마쳤고 서버도 운영 중이지만 볼 일이 남은 것입니다. 대표적으로 새 커널에 지금 드라이버의 NVIDIA 모듈이 없어 재부팅을 미룬 경우이고, 아래 절차로 드라이버를 옮기면 풀립니다.
+- **고정한 패키지 옮기기(드라이버, 커널, Docker):** 인스턴스가 없을 때 서버에서 손으로 합니다. 관리자 콘솔에서 서버를 **점검 모드로 전환** → `sudo ./pin-packages.sh --release` → `sudo apt-get update && sudo apt-get dist-upgrade` → 재부팅 → `nvidia-smi` 확인 → 드라이버가 바뀌었으면 `sudo systemctl stop tfx-runner`, `sudo tfx-runner calibrate --config /etc/tfx-runner/config.json`, `sudo systemctl start tfx-runner` 뒤 관리자 콘솔에서 **재보정** → `sudo ./pin-packages.sh` → **운영 재개**. 릴리스를 시험한 버전은 `pin-packages.sh` 머리말에 있습니다.
+- **자동으로 하지 않는 것:** HAMi 라이브러리가 바뀌는 릴리스(runner가 설정 검사에서 거절하므로 `install.sh`로 다시 설치), 작업 이미지(9-3), 고정한 패키지.
+- **기록:** 시작, 완료, 실패, 릴리스 승인이 **이벤트**에 남고, 업데이트로 보고가 끊긴 시간은 중단 기록에 원인 '자동 업데이트'로 남습니다.
 
 ## 7. 비밀 값 바꾸기
 
