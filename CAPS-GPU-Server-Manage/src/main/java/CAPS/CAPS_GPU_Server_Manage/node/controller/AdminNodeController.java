@@ -94,6 +94,14 @@ public class AdminNodeController {
 		return nodeService.drain(admin.userId(), nodeId);
 	}
 
+	@Operation(operationId = "adminClearNodeUpdateFailure", summary = "자동 업데이트 실패 해제", description = """
+			업데이트 뒤의 점검에 실패한 장비(`updateState`가 `FAILED`)를 확인한 뒤 다시 인스턴스를 받게 한다.""")
+	@ApiErrors({ ErrorCode.NOT_FOUND, ErrorCode.INVALID_NODE_STATE })
+	@PostMapping("/{nodeId}/update/clear")
+	public NodeResponse clearUpdateFailure(@AuthenticationPrincipal AuthUser admin, @PathVariable Long nodeId) {
+		return nodeService.clearUpdateFailure(admin.userId(), nodeId);
+	}
+
 	@Operation(operationId = "adminResumeNode", summary = "비우기 해제")
 	@ApiErrors({ ErrorCode.NOT_FOUND, ErrorCode.INVALID_NODE_STATE })
 	@PostMapping("/{nodeId}/resume")

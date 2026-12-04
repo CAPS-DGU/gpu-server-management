@@ -98,6 +98,26 @@ public class Node {
 	@Column(name = "booted_at")
 	private Instant bootedAt;
 
+	/** runner 프로그램의 버전(하트비트가 알려 준 최근 값) */
+	@Column(name = "runner_version", length = 40)
+	private String runnerVersion;
+
+	/** 자동 업데이트 상태. null이면 평소 상태이고, null이 아니면 새 인스턴스를 받지 않는다 */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "update_state", length = 20)
+	private NodeUpdateState updateState;
+
+	/** 업데이트가 실패한 사유(runner가 보낸 문장) */
+	@Column(name = "update_message", length = 300)
+	private String updateMessage;
+
+	@Column(name = "update_started_at")
+	private Instant updateStartedAt;
+
+	/** 마지막으로 업데이트를 마친 시각. 다음 업데이트까지의 간격을 여기서부터 센다 */
+	@Column(name = "last_update_at")
+	private Instant lastUpdateAt;
+
 	/** 장비별 토큰의 SHA-256(16진수). 원문은 저장하지 않는다. 비어 있으면 다음 연결 보고가 새 토큰을 발급한다 */
 	@Column(name = "token_hash", unique = true, length = 64)
 	private String tokenHash;
@@ -236,6 +256,50 @@ public class Node {
 		if (bootedAt != null) {
 			this.bootedAt = bootedAt;
 		}
+	}
+
+	public void recordRunnerVersion(String version) {
+		if (version != null && !version.isBlank()) {
+			this.runnerVersion = version.strip();
+		}
+	}
+
+	/** 업데이트 중이거나 업데이트에 실패해 새 인스턴스를 받지 않는지 */
+	public boolean isUpdateBlocked() {
+		return updateState != null;
+	}
+
+	public boolean isUpdating() {
+		return updateState == NodeUpdateState.UPDATING;
+	}
+
+	public void beginUpdate(Instant now) {
+		this.updateState = NodeUpdateState.UPDATING;
+		this.updateMessage = null;
+		this.updateStartedAt = now;
+	}
+
+	public void finishUpdate(Instant now) {
+		this.updateState = null;
+		this.updateMessage = null;
+		this.updateStartedAt = null;
+		this.lastUpdateAt = now;
+	}
+
+	public void failUpdate(String message) {
+		this.updateState = NodeUpdateState.FAILED;
+		this.updateMessage = message == null || message.isBlank() ? null
+				: message.strip().substring(0, Math.min(message.strip().length(), 300));
+	}
+
+	/** 실패한 업데이트를 관리자가 확인하고 해제한다. 장비가 다시 인스턴스를 받는다 */
+	public void clearUpdateFailure() {
+		if (updateState != NodeUpdateState.FAILED) {
+			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "업데이트에 실패한 장비가 아닙니다.");
+		}
+		this.updateState = null;
+		this.updateMessage = null;
+		this.updateStartedAt = null;
 	}
 
 	/** 마지막 보고가 offlineSeconds초 안에 있었는지. 응답의 online, 운영 시작, 빈 자리 계산이 같은 판정을 사용한다 */
