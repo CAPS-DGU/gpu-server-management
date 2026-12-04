@@ -1,0 +1,195 @@
+package CAPS.CAPS_GPU_Server_Manage.instance;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+
+import com.jayway.jsonpath.JsonPath;
+
+import CAPS.CAPS_GPU_Server_Manage.instance.service.RunTimeLimitJob;
+import CAPS.CAPS_GPU_Server_Manage.storage.service.HomeService;
+import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
+import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
+
+/**
+ * 인스턴스 설정: 메모, 삭제 방지, 자동 중지. 접속 이름마다 하나라서 다시 시작해도 이어지고, 홈을 지우면 함께 지워진다.
+ * 인스턴스는 SQL로 넣고 홈은 HomeService로 준비한다.
+ */
+class InstanceSettingIntegrationTest extends IntegrationTestSupport {
+
+	@Autowired
+	private RunTimeLimitJob job;
+
+	@Autowired
+	private HomeService homeService;
+
+	@Autowired
+	private UserRepository userRepository;
+
+	@AfterEach
+	void reset() {
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE status = 'RUNNING'");
+	}
+
+	@Test
+	@DisplayName("메모와 삭제 방지: 상세와 목록에 보이고, 삭제 방지가 켜져 있으면 홈을 지울 수 없다. 홈을 지우면 목록에서 빠지고 설정도 지워진다")
+	void memoAndDeleteProtection() throws Exception {
+		Stage s = stage("isa", null);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		int ended = ended(s, 30);
+		String name = s.studentNo() + "-work";
+
+		mockMvc.perform(get("/api/v1/instances/" + ended).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.settings.memo").value((Object) null))
+				.andExpect(jsonPath("$.settings.deleteProtected").value(false))
+				.andExpect(jsonPath("$.settings.autoStopHours").value((Object) null));
+		mockMvc.perform(json(patch("/api/v1/instances/" + ended + "/settings"), Map.of("memo", "  졸업 논문 실험  ", "deleteProtected", true))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.memo").value("졸업 논문 실험"))
+				.andExpect(jsonPath("$.deleteProtected").value(true));
+		mockMvc.perform(json(patch("/api/v1/instances/" + ended + "/settings"), Map.of("memo", "가".repeat(201)))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(get("/api/v1/instances?scope=latest").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.content[?(@.id == " + ended + ")].memo").value(hasItem("졸업 논문 실험")));
+		mockMvc.perform(get("/api/v1/users/me/homes").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$[0].deleteProtected").value(true))
+				.andExpect(jsonPath("$[0].instanceId").value(ended));
+
+		// 다른 사용자의 인스턴스는 없는 것과 같다
+		insertUser("isaother", "RESEARCHER", "ACTIVE", false);
+		String other = accessToken(login("isaother", PASSWORD));
+		mockMvc.perform(json(patch("/api/v1/instances/" + ended + "/settings"), Map.of("memo", "x"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(other)))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(delete("/api/v1/users/me/homes/" + name).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("DELETE_PROTECTED"));
+		// 메모를 지우고 삭제 방지를 끈다
+		mockMvc.perform(json(patch("/api/v1/instances/" + ended + "/settings"), Map.of("memo", "", "deleteProtected", false))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.memo").value((Object) null));
+		mockMvc.perform(delete("/api/v1/users/me/homes/" + name).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isAccepted());
+
+		// 지우는 중인 이름: 목록에서 빠지고 설정은 없다
+		mockMvc.perform(get("/api/v1/instances?scope=latest").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.content[*].id").value(not(hasItem(ended))));
+		mockMvc.perform(get("/api/v1/instances?scope=all").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.content[*].id").value(hasItem(ended)));
+		mockMvc.perform(get("/api/v1/instances/" + ended).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.settings").value((Object) null));
+		mockMvc.perform(json(patch("/api/v1/instances/" + ended + "/settings"), Map.of("memo", "x"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isNotFound());
+
+		String nodeToken = connectNode("isa-machine");
+		mockMvc.perform(post("/internal/runner/homes/" + name + "/deleted").header(HttpHeaders.AUTHORIZATION, bearer(nodeToken)))
+				.andExpect(status().isNoContent());
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM instance_setting WHERE ssh_username = ?", Integer.class, name))
+				.isZero();
+	}
+
+	@Test
+	@DisplayName("자동 중지: 선택지의 실행 시간 제한 이하로만 정할 수 있고, 이미 지난 시간은 받지 않는다. 시간이 지나면 AUTO_STOP으로 중지한다")
+	void autoStop() throws Exception {
+		Stage s = stage("isb", 4);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		int running = running(s, 150);
+
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("autoStopHours", 5))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+		// 2시간 30분을 실행했으므로 2시간은 받지 않는다
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("autoStopHours", 2))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("autoStopHours", 3))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.autoStopHours").value(3))
+				.andExpect(jsonPath("$.runTimeLimitHours").value(4));
+		String stopsAt = JsonPath.read(mockMvc.perform(get("/api/v1/instances/" + running).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andReturn().getResponse().getContentAsString(), "$.stopsAt");
+		String startedAt = jdbcTemplate.queryForObject("SELECT to_char(started_at + interval '3 hours', 'YYYY-MM-DD\"T\"HH24:MI') FROM instance WHERE id = ?",
+				String.class, running);
+		assertThat(stopsAt).startsWith(startedAt);
+
+		// 30분 전부터 한 번 알린다
+		job.run();
+		job.run();
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM event WHERE type = 'RUN_TIME_WARNING' AND instance_id = ?",
+				Integer.class, running)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForObject("SELECT message FROM event WHERE type = 'RUN_TIME_WARNING' AND instance_id = ?",
+				String.class, running)).contains("자동 중지 설정(3시간)");
+
+		jdbcTemplate.update("UPDATE instance SET started_at = now() - interval '181 minutes' WHERE id = ?", running);
+		job.run();
+		assertThat(jdbcTemplate.queryForMap("SELECT status, end_reason FROM instance WHERE id = ?", running))
+				.containsEntry("status", "STOPPING").containsEntry("end_reason", "AUTO_STOP");
+
+		// 끄면(0) 선택지의 제한만 남는다
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", running);
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("autoStopHours", 0))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.autoStopHours").value((Object) null));
+	}
+
+	private record Stage(int gpu, int tier, int image, String studentNo) {
+	}
+
+	private Stage stage(String key, Integer limitHours) {
+		int node = insertNode(key, "ACTIVE", null, 8);
+		int model = insertGpuModel("IS card " + key, 12288, 200, 64);
+		int gpu = insertGpu(node, model, 0, 12000);
+		int tier = jdbcTemplate.queryForObject("INSERT INTO tier (name, usable_mib, disk_quota_gb, credit_per_hour, run_time_limit_hours) VALUES (?, 4096, 20, 1, ?) RETURNING id",
+				Integer.class, key + ".small", limitHours);
+		int image = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) VALUES (?, 'RUNTIME', 'r.example/is:1') RETURNING id",
+				Integer.class, "is " + key);
+		insertUser(key + "u", "RESEARCHER", "ACTIVE", false);
+		homeService.prepareFor(userRepository.findById((long) userId(key + "u")).orElseThrow(), key + "u-work", 20);
+		return new Stage(gpu, tier, image, key + "u");
+	}
+
+	private int running(Stage s, int minutesAgo) {
+		return jdbcTemplate.queryForObject("INSERT INTO instance (user_id, tier_id, image_id, gpu_id, name, ssh_username, status, usable_mib, "
+				+ "vram_limit_mib, credit_per_hour, disk_quota_gb, image_reference, started_at) VALUES (?, ?, ?, ?, 'work', ?, 'RUNNING', 4096, 4296, 1, 20, "
+				+ "'r.example/is:1', now() - make_interval(mins => ?)) RETURNING id", Integer.class, userId(s.studentNo()), s.tier(), s.image(),
+				s.gpu(), s.studentNo() + "-work", minutesAgo);
+	}
+
+	private int ended(Stage s, int minutesAgo) {
+		return jdbcTemplate.queryForObject("INSERT INTO instance (user_id, tier_id, image_id, gpu_id, name, ssh_username, status, end_reason, usable_mib, "
+				+ "vram_limit_mib, credit_per_hour, disk_quota_gb, image_reference, started_at, ended_at) VALUES (?, ?, ?, ?, 'work', ?, 'STOPPED', 'USER_STOP', 4096, 4296, 1, 20, "
+				+ "'r.example/is:1', now() - make_interval(mins => ?), now()) RETURNING id", Integer.class, userId(s.studentNo()), s.tier(), s.image(),
+				s.gpu(), s.studentNo() + "-work", minutesAgo);
+	}
+
+	private String connectNode(String machineId) throws Exception {
+		String body = mockMvc.perform(json(post("/internal/runner/nodes/connect"), Map.of("machineId", machineId,
+				"hostname", machineId, "address", "192.168.0.31", "gpus", List.of()))
+				.header(HttpHeaders.AUTHORIZATION, bearer(RUNNER_TOKEN)))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		return JsonPath.read(body, "$.nodeToken");
+	}
+}

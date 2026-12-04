@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { HardDrive } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Badge, EmptyState, ErrorAlert, Field, Loading, Meter, Modal, PageHeader, api, errorMessage, fmt, type Home, useT, useToast } from '@caps/shared';
@@ -36,7 +37,7 @@ export function HomesPage() {
     <>
       <PageHeader
         title={t('Storage')}
-        description={t('The home directory of each instance name. A home is kept when its instance stops.')}
+        description={t('The home directory of each instance. A home is kept when its instance stops; the name opens the instance.')}
       />
       <section className="card">
         {homes.isLoading ? (
@@ -68,7 +69,8 @@ export function HomesPage() {
                 {rows.map((h) => (
                   <tr key={h.name}>
                     <td className="mono" data-label={t('Home')}>
-                      {h.name}
+                      {h.instanceId ? <Link to={`/instances/${h.instanceId}`}>{h.name}</Link> : h.name}
+                      {h.deleteProtected && <Badge>{t('Deletion protection')}</Badge>}
                     </td>
                     <td data-label={t('Used')} style={{ minWidth: 160 }}>
                       {h.usedMib !== undefined && h.usedMib !== null && h.totalMib ? (
@@ -99,7 +101,7 @@ export function HomesPage() {
                       )}
                     </td>
                     <td className="actions">
-                      <button type="button" className="btn btn-sm btn-danger-outline" disabled={!!h.inUse || !!h.deleteRequestedAt} onClick={() => setTarget(h)}>
+                      <button type="button" className="btn btn-sm btn-danger-outline" disabled={!!h.inUse || !!h.deleteRequestedAt || !!h.deleteProtected} title={h.deleteProtected ? t('Turn off deletion protection to delete it.') : undefined} onClick={() => setTarget(h)}>
                         {t('Delete')}
                       </button>
                     </td>

@@ -561,3 +561,18 @@ main.content:focus { outline: none; }
 /* Admin overview: earlier outages folded under one line */
 .incident-more > summary { cursor: pointer; color: var(--link); font-size: 13px; padding: 4px 2px; width: fit-content; }
 .incident-more[open] > summary { margin-bottom: 8px; }
+
+/* Settings: one row per setting — its name, its value, its control (instance settings) */
+.settings-list { display: flex; flex-direction: column; }
+.setting-row { display: grid; grid-template-columns: minmax(130px, 190px) minmax(0, 1fr) auto; gap: 6px 20px; align-items: start; padding: 14px 0; border-top: 1px solid var(--border); }
+.setting-row:first-child { border-top: 0; padding-top: 0; }
+.setting-row:last-child { padding-bottom: 0; }
+.setting-name { font-weight: 600; }
+.setting-body { min-width: 0; }
+.setting-note { color: var(--text-muted); font-size: 12.5px; margin-top: 4px; }
+.setting-action { justify-self: end; }
+.setting-action:empty { display: none; }
+@media (max-width: 640px) {
+  .setting-row { grid-template-columns: minmax(0, 1fr); }
+  .setting-action { justify-self: start; }
+}

@@ -1,0 +1,216 @@
+// The settings of an instance (정상원, 12-03 C). One row per setting: what it is, its value, its control (the layout of
+// Google Cloud's VM edit page and AWS "Instance settings"). Settings belong to the instance name, so they stay when the
+// instance is started again. A setting that needs a stopped instance stays visible while it runs, disabled, with the
+// reason on it; the settings that can change at any time are simply editable.
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Alert, Card, Field, Modal, OsLogo, TierName, errorMessage, isActive, type InstanceDetail, useT, useToast } from '@caps/shared';
+import { useDeleteHome, useUpdateInstanceSettings } from '../queries';
+import { imageLabel } from './CreateInstance';
+
+function Row({ name, children, action, note }: { name: string; children: ReactNode; action?: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="setting-row">
+      <div className="setting-name">{name}</div>
+      <div className="setting-body">
+        {children}
+        {note && <div className="setting-note">{note}</div>}
+      </div>
+      <div className="setting-action">{action}</div>
+    </div>
+  );
+}
+
+export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail }) {
+  const t = useT();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const update = useUpdateInstanceSettings(i.id!);
+  const remove = useDeleteHome();
+  const s = i.settings!;
+  const active = isActive(i.status);
+  const limit = s.runTimeLimitHours ?? null;
+  const maxHours = limit ?? 720;
+  const [editing, setEditing] = useState<'memo' | 'stop' | null>(null);
+  const [memo, setMemo] = useState('');
+  const [stop, setStop] = useState({ on: false, hours: '' });
+  const [deleting, setDeleting] = useState(false);
+  const [typed, setTyped] = useState('');
+  const createLink = `/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}`;
+  const hours = Number(stop.hours);
+  const stopValid = !stop.on || (Number.isInteger(hours) && hours >= 1 && hours <= maxHours);
+
+  const save = async (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number }, done: string) => {
+    try {
+      await update.mutateAsync(body);
+      toast.show(done);
+      setEditing(null);
+    } catch (e) {
+      toast.show(errorMessage(e), 'danger');
+    }
+  };
+  const doDelete = async () => {
+    try {
+      await remove.mutateAsync(i.sshUsername!);
+      toast.show(t('Deleted {name}.', { name: i.sshUsername ?? '' }));
+      navigate('/instances');
+    } catch (e) {
+      toast.show(errorMessage(e), 'danger');
+      setDeleting(false);
+      setTyped('');
+    }
+  };
+  const stoppedOnly = t('Can be changed after the instance is stopped.');
+
+  return (
+    <Card title={t('Settings')}>
+      {active && <p className="small muted" style={{ margin: '0 0 14px' }}>{t('Some settings can be changed only after the instance is stopped.')}</p>}
+      <div className="settings-list">
+        <Row
+          name={t('Memo')}
+          note={editing === 'memo' ? t('Only you see it. It is shown in the instance list. Up to 200 characters.') : undefined}
+          action={
+            editing === 'memo' ? undefined : (
+              <button type="button" className="btn btn-sm" onClick={() => { setMemo(s.memo ?? ''); setEditing('memo'); }}>
+                {t('Edit')}
+              </button>
+            )
+          }
+        >
+          {editing === 'memo' ? (
+            <form className="row" style={{ gap: 8, flexWrap: 'wrap' }} onSubmit={(e) => { e.preventDefault(); save({ memo }, t('Saved.')); }}>
+              <input className="input" style={{ flex: '1 1 240px', minWidth: 0 }} value={memo} maxLength={200} aria-label={t('Memo')} autoFocus onChange={(e) => setMemo(e.target.value)} />
+              <button type="submit" className="btn btn-primary" disabled={update.isPending}>{t('Save')}</button>
+              <button type="button" className="btn" onClick={() => setEditing(null)}>{t('Cancel')}</button>
+            </form>
+          ) : s.memo ? (
+            <span style={{ overflowWrap: 'anywhere' }}>{s.memo}</span>
+          ) : (
+            <span className="muted">{t('None')}</span>
+          )}
+        </Row>
+
+        <Row
+          name={t('Automatic stop')}
+          note={
+            <>
+              {t('Stops the instance after it has run this long, so a forgotten instance does not keep using credits.')}
+              {limit ? ` ${t('This GPU-memory choice has a run-time limit of {h} hours; the instance stops by then in any case.', { h: limit })}` : ''}
+            </>
+          }
+          action={
+            editing === 'stop' ? undefined : (
+              <button type="button" className="btn btn-sm" onClick={() => { setStop({ on: !!s.autoStopHours, hours: String(s.autoStopHours ?? Math.min(2, maxHours)) }); setEditing('stop'); }}>
+                {t('Change')}
+              </button>
+            )
+          }
+        >
+          {editing === 'stop' ? (
+            <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (stopValid) save({ autoStopHours: stop.on ? hours : 0 }, t('Saved.')); }}>
+              <label className="check">
+                <input type="radio" name="is-stop" checked={!stop.on} onChange={() => setStop({ ...stop, on: false })} />
+                <span>{t('Off')}</span>
+              </label>
+              <label className="check">
+                <input type="radio" name="is-stop" checked={stop.on} onChange={() => setStop({ ...stop, on: true })} />
+                <span>{t('Stop after a set run time')}</span>
+              </label>
+              {stop.on && (
+                <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+                  <input id="is-stop-hours" type="number" min={1} max={maxHours} className="input" style={{ width: 110 }} value={stop.hours} aria-label={t('Automatic stop (hours)')} onChange={(e) => setStop({ on: true, hours: e.target.value })} />
+                  <span>{t('hours')}</span>
+                </div>
+              )}
+              {!stopValid && <div className="small" style={{ color: 'var(--danger)' }}>{t('Enter whole hours from 1 to {max}.', { max: maxHours })}</div>}
+              <div className="row" style={{ gap: 8 }}>
+                <button type="submit" className="btn btn-primary" disabled={update.isPending || !stopValid}>{t('Save')}</button>
+                <button type="button" className="btn" onClick={() => setEditing(null)}>{t('Cancel')}</button>
+              </div>
+            </form>
+          ) : s.autoStopHours ? (
+            t('After {h} hours of run time', { h: s.autoStopHours })
+          ) : (
+            t('Off')
+          )}
+        </Row>
+
+        <Row
+          name={t('Deletion protection')}
+          note={t('While it is on, this instance and its home cannot be deleted. A home that is not used for 90 days is still deleted.')}
+          action={
+            <button type="button" className="btn btn-sm" disabled={update.isPending} onClick={() => save({ deleteProtected: !s.deleteProtected }, s.deleteProtected ? t('Deletion protection turned off.') : t('Deletion protection turned on.'))}>
+              {s.deleteProtected ? t('Turn off') : t('Turn on')}
+            </button>
+          }
+        >
+          {s.deleteProtected ? t('On') : t('Off')}
+        </Row>
+
+        <Row
+          name={t('Instance tier')}
+          note={active ? stoppedOnly : undefined}
+          action={
+            active ? (
+              <button type="button" className="btn btn-sm" disabled>{t('Start with another tier')}</button>
+            ) : (
+              <Link to={createLink} className="btn btn-sm">{t('Start with another tier')}</Link>
+            )
+          }
+        >
+          <TierName name={i.tier?.name} color={i.tier?.color} />
+        </Row>
+
+        <Row
+          name={t('Software image')}
+          note={active ? stoppedOnly : undefined}
+          action={
+            active ? (
+              <button type="button" className="btn btn-sm" disabled>{t('Start with another image')}</button>
+            ) : (
+              <Link to={createLink} className="btn btn-sm">{t('Start with another image')}</Link>
+            )
+          }
+        >
+          {i.image ? <><OsLogo name={i.image.osName ?? i.image.name} />{imageLabel(i.image)}</> : '—'}
+        </Row>
+
+        <Row
+          name={t('Delete instance')}
+          note={active ? t('Can be deleted after the instance is stopped.') : s.deleteProtected ? t('Turn off deletion protection to delete it.') : undefined}
+          action={
+            <button type="button" className="btn btn-sm btn-danger-outline" disabled={active || !!s.deleteProtected} onClick={() => setDeleting(true)}>
+              {t('Delete')}
+            </button>
+          }
+        >
+          {t('Deletes this instance and every file in its home (~). This cannot be undone.')}
+        </Row>
+      </div>
+
+      {deleting && (
+        <Modal
+          title={t('Delete instance')}
+          onClose={() => { setDeleting(false); setTyped(''); }}
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => { setDeleting(false); setTyped(''); }} disabled={remove.isPending}>{t('Cancel')}</button>
+              <button type="button" className="btn btn-danger" onClick={doDelete} disabled={remove.isPending || typed.trim() !== i.sshUsername}>
+                {remove.isPending && <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" />}
+                {t('Delete')}
+              </button>
+            </>
+          }
+        >
+          <div className="stack">
+            <p>{t('Permanently delete the instance {name}? You cannot undo this.', { name: i.sshUsername ?? '' })}</p>
+            <Alert tone="warn">{t('All files in the home are deleted.')}</Alert>
+            <Field label={t('To confirm, enter the name of the instance.')} htmlFor="is-confirm">
+              <input id="is-confirm" className="input mono" value={typed} placeholder={i.sshUsername ?? ''} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
+            </Field>
+          </div>
+        </Modal>
+      )}
+    </Card>
+  );
+}

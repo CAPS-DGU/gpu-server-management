@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,9 +24,12 @@ import CAPS.CAPS_GPU_Server_Manage.global.security.AuthUser;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.CreateInstanceRequest;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceDetail;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceScope;
+import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSettings;
 import CAPS.CAPS_GPU_Server_Manage.instance.dto.InstanceSummary;
+import CAPS.CAPS_GPU_Server_Manage.instance.dto.UpdateInstanceSettingsRequest;
 import CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceQueryService;
 import CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceService;
+import CAPS.CAPS_GPU_Server_Manage.instance.service.InstanceSettingService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.Role;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -46,6 +50,7 @@ public class InstanceController {
 
 	private final InstanceService instanceService;
 	private final InstanceQueryService instanceQueryService;
+	private final InstanceSettingService instanceSettingService;
 
 	@Operation(operationId = "listMyInstances", summary = "내 인스턴스 목록 조회", description = """
 			최신순으로 정렬한다.""")
@@ -96,5 +101,17 @@ public class InstanceController {
 	@DeleteMapping("/{instanceId}")
 	public ResponseEntity<InstanceSummary> stop(@AuthenticationPrincipal AuthUser me, @PathVariable Long instanceId) {
 		return ResponseEntity.status(HttpStatus.ACCEPTED).body(instanceService.stop(me.userId(), instanceId));
+	}
+
+	@Operation(operationId = "updateInstanceSettings", summary = "인스턴스 설정 수정", description = """
+			메모, 삭제 방지, 자동 중지 시간을 바꾼다. 본문에 넣은 필드만 바꾸며 실행 중에도 바꿀 수 있다.
+			설정은 접속 이름마다 하나라서 같은 이름으로 다시 시작해도 이어지고, 홈을 지우면 함께 지워진다.
+			자동 중지 시간이 선택지의 실행 시간 제한보다 길거나, 실행 중인 인스턴스가 이미 그보다 오래 실행했으면 `400`이다.
+			다른 사용자의 인스턴스와 홈을 지운 인스턴스에는 `404`를 반환한다.""")
+	@ApiErrors({ ErrorCode.NOT_FOUND, ErrorCode.VALIDATION_FAILED })
+	@PatchMapping("/{instanceId}/settings")
+	public InstanceSettings updateSettings(@AuthenticationPrincipal AuthUser me, @PathVariable Long instanceId,
+			@Valid @RequestBody UpdateInstanceSettingsRequest request) {
+		return instanceSettingService.update(me.userId(), instanceId, request);
 	}
 }

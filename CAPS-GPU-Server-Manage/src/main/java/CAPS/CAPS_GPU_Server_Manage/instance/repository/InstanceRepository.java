@@ -27,6 +27,10 @@ public interface InstanceRepository extends JpaRepository<Instance, Long>, Insta
 
 	List<Instance> findAllByStatus(InstanceStatus status);
 
+	/** 이 접속 이름으로 가장 최근에 만든 인스턴스. 없으면 null */
+	@Query("select max(i.id) from Instance i where i.sshUsername = :name")
+	Long findLatestIdBySshUsername(String name);
+
 	List<Instance> findByUserIdAndStatusIn(Long userId, Collection<InstanceStatus> statuses);
 
 	/**

@@ -38,6 +38,7 @@ public class InstanceQueryService {
 	private final Clock clock;
 	private final OutageService outageService;
 	private final RunTimeLimitService runTimeLimitService;
+	private final InstanceSettingService settingService;
 
 	/** 내 인스턴스 목록. 최신순이다. */
 	@Transactional(readOnly = true)
@@ -69,7 +70,7 @@ public class InstanceQueryService {
 
 	public InstanceSummary toSummary(Instance instance) {
 		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null, serverResponding(instance),
-				lost(instance), runTimeLimitService.stopsAt(instance, clock.instant()));
+				lost(instance), runTimeLimitService.stopsAt(instance, clock.instant()), settingService.memo(instance.getSshUsername()));
 	}
 
 	/** 소유자에게 반환하는 상세. 실행 중이면 접속 방법도 포함한다. */
@@ -119,7 +120,7 @@ public class InstanceQueryService {
 		BigDecimal accrued = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(),
 				instance.getEndedAt() != null ? instance.getEndedAt() : clock.instant(), unbilled);
 		return InstanceDetail.of(instance, endMessage, accrued, connection, serverResponding(instance), lost(instance),
-				unbilled, runTimeLimitService.stopsAt(instance, clock.instant()));
+				unbilled, runTimeLimitService.stopsAt(instance, clock.instant()), withConnection ? settingService.of(instance) : null);
 	}
 
 	static ApiException notFound() {

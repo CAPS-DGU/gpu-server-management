@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import CAPS.CAPS_GPU_Server_Manage.global.config.AppProperties;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceSetting;
+import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
+import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceSettingRepository;
 import CAPS.CAPS_GPU_Server_Manage.storage.domain.HomeVolume;
 import CAPS.CAPS_GPU_Server_Manage.storage.dto.HomeResponse;
 import CAPS.CAPS_GPU_Server_Manage.storage.repository.HomeVolumeRepository;
@@ -28,6 +31,8 @@ import lombok.extern.slf4j.Slf4j;
 public class HomeService {
 
 	private final HomeVolumeRepository homeRepository;
+	private final InstanceSettingRepository settingRepository;
+	private final InstanceRepository instanceRepository;
 	private final AppProperties properties;
 	private final Clock clock;
 
@@ -78,6 +83,8 @@ public class HomeService {
 				return;
 			}
 			home.markDeleted(clock.instant());
+			// 같은 이름으로 다시 만들면 새 인스턴스다: 메모, 삭제 방지, 자동 중지도 처음부터다
+			settingRepository.findById(sshUsername).ifPresent(settingRepository::delete);
 			log.info("홈 삭제 home={} userId={}", sshUsername, home.getUser().getId());
 		});
 	}
@@ -96,6 +103,7 @@ public class HomeService {
 
 	/**
 	 * 홈 삭제를 요청한다. 소유자 본인이거나 관리자여야 한다. 쓰는 활성 인스턴스가 있으면 409 HOME_IN_USE다.
+	 * 소유자가 인스턴스 설정에서 삭제 방지를 켰으면 소유자의 요청은 409 DELETE_PROTECTED다(실수로 지우는 일을 막는 설정이라 관리자의 삭제와 보존 기간은 막지 않는다).
 	 * 실제 삭제는 다음 동기화에서 Runner가 한다.
 	 */
 	@Transactional
@@ -105,6 +113,9 @@ public class HomeService {
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "홈을 찾을 수 없습니다."));
 		if (homeRepository.hasActiveInstance(sshUsername)) {
 			throw new ApiException(ErrorCode.HOME_IN_USE);
+		}
+		if (!admin && deleteProtected(sshUsername)) {
+			throw new ApiException(ErrorCode.DELETE_PROTECTED);
 		}
 		home.requestDelete(clock.instant());
 		log.info("홈 삭제 요청 home={} actorId={} admin={}", sshUsername, actorId, admin);
@@ -153,6 +164,11 @@ public class HomeService {
 	private HomeResponse toResponse(HomeVolume home, boolean withOwner) {
 		Instant base = home.getLastUsedAt() != null ? home.getLastUsedAt() : home.getCreatedAt();
 		boolean inUse = homeRepository.hasActiveInstance(home.getSshUsername());
-		return HomeResponse.of(home, inUse, inUse ? null : base.plus(retention()), withOwner);
+		return HomeResponse.of(home, inUse, inUse ? null : base.plus(retention()), deleteProtected(home.getSshUsername()),
+				instanceRepository.findLatestIdBySshUsername(home.getSshUsername()), withOwner);
+	}
+
+	private boolean deleteProtected(String sshUsername) {
+		return settingRepository.findById(sshUsername).map(InstanceSetting::isDeleteProtected).orElse(false);
 	}
 }

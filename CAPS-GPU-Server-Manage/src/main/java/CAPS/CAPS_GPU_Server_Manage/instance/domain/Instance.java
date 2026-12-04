@@ -307,4 +307,9 @@ public class Instance {
 	public void markRunLimitWarned(Instant now) {
 		this.runLimitWarnedAt = now;
 	}
+
+	/** 중지 시각이 바뀌었다(자동 중지 설정 변경): 예고를 다시 보낼 수 있게 한다 */
+	public void clearRunLimitWarned() {
+		this.runLimitWarnedAt = null;
+	}
 }
