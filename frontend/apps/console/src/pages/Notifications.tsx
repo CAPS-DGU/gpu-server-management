@@ -29,6 +29,20 @@ function notificationText(n: NotificationRow, t: (s: string, v?: Record<string, 
         : t('Your credits will run out within an hour.');
     case 'CREDIT_STOPPED':
       return t('{name} was stopped because your credits ran out. Files in your home (~) are kept.', { name });
+    case 'LAB_CREDIT_LOW':
+      return t('The credits of your lab will run out within an hour. Instances running on them stop then; files in homes (~) are kept.');
+    case 'LAB_LIMIT_LOW':
+      return t('You will reach your weekly limit of the lab credits within an hour. Instances running on them stop then; files in your home (~) are kept.');
+    case 'LAB_CREDIT_STOPPED':
+      return n.instance?.endReason === 'LAB_LIMIT_REACHED'
+        ? t('{name} was stopped because you reached your weekly limit of the lab credits. Files in your home (~) are kept.', { name })
+        : n.instance?.endReason === 'LAB_REMOVED'
+          ? t('{name} was stopped because you are no longer a member of the lab that paid for it. Files in your home (~) are kept.', { name })
+          : t('{name} was stopped because the lab credits ran out. Files in your home (~) are kept.', { name });
+    case 'LAB_INVITED':
+      return t('A lab invited you. You can accept or decline on the Lab page.');
+    case 'LAB_MEMBER_REMOVED':
+      return t('You are no longer a member of your lab. Instances running on its credits stop one hour after that; files in your home (~) are kept.');
     case 'ACCESS_ENDING':
       return t('The access period of your account is ending. Account settings shows the date.');
     case 'SSH_KEY_EXPIRING':
@@ -84,6 +98,11 @@ export function NotificationsPage() {
                     {n.instance && (
                       <Link to={`/instances/${n.instance.id}`} className="small">
                         {t('View instance')}
+                      </Link>
+                    )}
+                    {(n.type === 'LAB_INVITED' || n.type === 'LAB_CREDIT_LOW' || n.type === 'LAB_LIMIT_LOW' || n.type === 'LAB_MEMBER_REMOVED') && (
+                      <Link to="/lab" className="small">
+                        {t('Lab')}
                       </Link>
                     )}
                     {(n.type === 'SSH_KEY_EXPIRING' || n.type === 'SSH_KEY_EXPIRED') && (

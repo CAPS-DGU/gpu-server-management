@@ -413,7 +413,7 @@ export interface paths {
         };
         /**
          * 연구실 목록 조회
-         * @description 만든 순서대로 반환한다. 구성원 수와 구성원의 크레딧 합계를 포함한다.
+         * @description 만든 순서대로 반환한다. 구성원 수, 구성원의 크레딧 합계, 연구실의 주 크레딧과 이번 주에 쓴 양, 책임자를 포함한다.
          */
         get: operations["adminListLabs"];
         put?: never;
@@ -440,6 +440,27 @@ export interface paths {
         head?: never;
         /** 연구실 이름 수정 */
         patch: operations["adminRenameLab"];
+        trace?: never;
+    };
+    "/api/v1/admin/labs/{labId}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 연구실의 주 크레딧 설정
+         * @description 구성원이 함께 쓰는 주 크레딧을 정한다. 매주 월요일 0시(서울)에 다시 채워지고 이월하지 않는다. 0이면 연구실 크레딧을 쓰지 않는다.
+         *     바로 적용되고, 이번 주에 이미 쓴 양은 그대로 센다.
+         */
+        patch: operations["adminSetLabCredits"];
         trace?: never;
     };
     "/api/v1/admin/node-updates": {
@@ -1370,6 +1391,184 @@ export interface paths {
         patch: operations["updateInstanceSettings"];
         trace?: never;
     };
+    "/api/v1/labs/invitations/{invitationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 받은 초대 수락
+         * @description 그 연구실의 구성원이 된다. 다른 연구실에 속해 있었으면 옮기고, 전 연구실의 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지된다.
+         *     책임자는 먼저 역할을 위임해야 옮길 수 있다.
+         */
+        post: operations["acceptLabInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/invitations/{invitationId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 받은 초대 거절 */
+        post: operations["declineLabInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 연구실 조회
+         * @description 연구실의 이번 주 크레딧, 책임자, 내 주간 한도와 사용량, 내가 받은 초대를 반환한다. 소속이 없으면 `lab`이 `null`이다.
+         *     책임자에게는 구성원(주간 한도, 이번 주 사용량)과 연구실이 보낸 초대도 반환한다.
+         */
+        get: operations["getMyLab"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/mine/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 학번으로 초대(책임자)
+         * @description 사용 중인 계정을 학번으로 초대한다. 초대받은 사람은 자기 콘솔에서 수락하거나 거절한다. 초대는 7일 동안 열려 있다.
+         */
+        post: operations["inviteToLab"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/mine/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 보낸 초대 취소(책임자) */
+        delete: operations["cancelLabInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/mine/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 구성원 제외(책임자)
+         * @description 구성원을 연구실에서 제외한다. 그 사람이 연구실 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지되고, 홈은 그대로 남는다.
+         *     책임자는 제외할 수 없다.
+         */
+        delete: operations["removeLabMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/mine/members/{userId}/head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 책임자 위임(책임자)
+         * @description 책임자 역할을 다른 구성원에게 위임한다. 위임한 사람은 구성원으로 남는다.
+         */
+        post: operations["handOverLabHead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/mine/members/{userId}/weekly-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 구성원의 주간 한도 설정(책임자)
+         * @description 구성원이 한 주에 연구실 크레딧에서 쓸 수 있는 양을 정한다. `weeklyLimit`이 `null`이면 제한 없음이다.
+         *     한도에 닿으면 그 구성원이 연구실 크레딧으로 실행 중인 인스턴스를 플랫폼이 중지한다(1시간 전에 알린다).
+         */
+        put: operations["setLabMemberLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/mine/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 연구실 크레딧 사용 내역 조회
+         * @description 연구실 크레딧에서 정산한 사용분을 최신순으로 반환한다. 책임자는 연구실 전체를, 구성원은 자신의 것만 본다.
+         */
+        get: operations["listMyLabUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -1994,6 +2193,7 @@ export interface components {
          * @description 관리자 API의 크레딧 내역 항목. `amount`는 부호가 있는 금액이고 `balanceAfter`는 이 항목을 반영한 뒤의 정산된 잔액이다.
          *     `user`는 잔액이 바뀐 사용자, `createdBy`는 부여하거나 조정한 관리자다.
          *     `instance`는 사용분(`USAGE`)에만 있고, `createdBy`는 사용분에서는 `null`이다.
+         *     연구실 크레딧에서 낸 사용분이면 `lab`이 그 연구실이고 `labAmount`가 나간 양(0 이하)이며 `amount`는 0이다.
          */
         AdminCreditTransactionRow: {
             /** Format: int64 */
@@ -2007,6 +2207,8 @@ export interface components {
             createdBy?: components["schemas"]["UserRef"];
             /** Format: date-time */
             createdAt?: string;
+            lab?: components["schemas"]["LabRef"];
+            labAmount?: number;
         };
         /**
          * @description 이벤트 피드의 항목. `node`, `instance`, `user`는 이벤트와 관련된 것만 있고 나머지는 `null`이다.
@@ -2145,6 +2347,8 @@ export interface components {
             dormantReason?: string;
             /** Format: date-time */
             initialPasswordExpiresAt?: string;
+            labHead?: boolean;
+            labWeeklyLimit?: number;
         };
         /**
          * @description 오류 응답. `code`는 오류 코드, `message`는 사용자에게 보여 줄 수 있는 문장이다.
@@ -2152,7 +2356,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_EXPIRED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "SERVER_MAINTENANCE" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "DELETE_PROTECTED" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_EXPIRED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "SERVER_MAINTENANCE" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "LAB_CREDIT_UNAVAILABLE" | "LAB_INVITEE_NOT_FOUND" | "LAB_ALREADY_MEMBER" | "LAB_INVITATION_DUPLICATED" | "LAB_INVITATION_CLOSED" | "LAB_HEAD_CANNOT_MOVE" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "DELETE_PROTECTED" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -2456,6 +2660,14 @@ export interface components {
             /** Format: int64 */
             imageId?: number;
             name?: string;
+            /**
+             * @description 사용분을 누가 내는지. 보내면 이 이름의 인스턴스 설정(`payPersonal`)으로 남아 다시 시작할 때도 같다.
+             *     보내지 않으면 그 설정대로 한다: 설정이 없으면 소속 연구실에 주 크레딧이 있을 때는 연구실이, 아니면 자신이 낸다.
+             * @enum {string}
+             */
+            payer?: "PERSONAL" | "LAB";
+            /** @description `true`이면 `payer`를 이번 실행에만 적용하고 설정은 바꾸지 않는다(연구실 크레딧을 다 써서 이번만 자신이 낼 때) */
+            payerOnce?: boolean;
         };
         /**
          * @description VRAM 선택지 추가. 이름("Entry 6 GB")과 요율(티어 요율 × VRAM × 카드 수)은 티어에서 정한다.
@@ -2508,6 +2720,7 @@ export interface components {
         /**
          * @description 내 크레딧 내역의 항목. `amount`는 부호가 있는 금액(부여는 양수, 사용분은 음수, 조정은 양수 또는 음수)이고 `balanceAfter`는 이 항목을 반영한 뒤의 정산된 잔액이다.
          *     `instance`는 사용분(`USAGE`)에만 있다. `allowanceAmount`는 사용분 중 그달의 혜택에서 나간 양(0 이하)이며, 사용분 전체는 `amount + allowanceAmount`다.
+         *     연구실 크레딧에서 낸 사용분이면 `lab`이 그 연구실이고 `labAmount`가 나간 양(0 이하)이며, `amount`와 `allowanceAmount`는 0이다.
          */
         CreditTransactionRow: {
             /** Format: int64 */
@@ -2520,6 +2733,8 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             allowanceAmount?: number;
+            lab?: components["schemas"]["LabRef"];
+            labAmount?: number;
         };
         /**
          * @description 크레딧 내역의 종류. `GRANT`는 관리자의 부여(양수), `USAGE`는 인스턴스가 끝날 때 정산하는 사용분(음수 또는 0), `ADJUST`는 관리자의 조정(양수 또는 음수)이다.
@@ -2550,7 +2765,7 @@ export interface components {
          *     - `CREDIT_EXHAUSTED`: 크레딧을 다 써서 플랫폼이 중지함
          * @enum {string}
          */
-        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "DISK_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT" | "AUTO_STOP" | "CREDIT_EXHAUSTED";
+        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "DISK_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT" | "AUTO_STOP" | "CREDIT_EXHAUSTED" | "LAB_CREDIT_EXHAUSTED" | "LAB_LIMIT_REACHED" | "LAB_REMOVED";
         /** @description 환경 변수 하나. `name`은 영문자나 밑줄로 시작하고 영문자, 숫자, 밑줄만 쓴다. */
         EnvVar: {
             name?: string;
@@ -2561,6 +2776,7 @@ export interface components {
             id?: number;
             name?: string;
             sshUsername?: string;
+            endReason?: components["schemas"]["EndReason"];
         };
         EventNodeRef: {
             /** Format: int64 */
@@ -2596,7 +2812,7 @@ export interface components {
          *     - `USER_DELETED`: 관리자가 계정을 삭제함
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "NODE_UPDATE_STARTED" | "NODE_UPDATED" | "NODE_UPDATE_FAILED" | "RUNNER_RELEASE_APPROVED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED" | "USER_DELETED" | "SSH_KEY_EXPIRING" | "SSH_KEY_EXPIRED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "NODE_UPDATE_STARTED" | "NODE_UPDATED" | "NODE_UPDATE_FAILED" | "RUNNER_RELEASE_APPROVED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED" | "USER_DELETED" | "SSH_KEY_EXPIRING" | "SSH_KEY_EXPIRED" | "LAB_CREDIT_LOW" | "LAB_LIMIT_LOW" | "LAB_CREDIT_STOPPED" | "LAB_INVITED" | "LAB_MEMBER_REMOVED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -2961,6 +3177,7 @@ export interface components {
          *     `false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
          *     `lost`는 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. `unbilledSeconds`는 보고가 끊겨 과금하지 않은 시간(초)이다.
          *     `stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며 둘 다 없으면 `null`이다.
+         *     `paidLab`은 이 실행의 사용분을 내는 연구실이며 사용자 자신의 크레딧에서 내면 `null`이다. `payEndsAt`은 구성원에서 빠져 연구실이 더 내지 않게 되는 시각이고, 그때 플랫폼이 중지한다.
          *     `systemStart`와 `systemEnd`는 이 실행을 시작할 때와 끝낼 때 시스템 변경 내용(sudo로 홈 밖에 설치하거나 바꾼 것)에 일어난 일이며,
          *     GPU 서버가 시스템을 보존하지 않는 인스턴스에서는 `null`이다. `systemStart`가 있으면 이 실행의 변경 내용은 중지할 때 저장된다.
          *     `settings`는 인스턴스 설정이며, 홈을 지웠거나 지우는 중인 인스턴스와 관리자가 조회한 다른 사용자의 인스턴스에서는 `null`이다.
@@ -3022,6 +3239,9 @@ export interface components {
              * @enum {string}
              */
             systemEnd?: "APPLIED" | "NONE" | "IMAGE_CHANGED" | "SAVED" | "TOO_LARGE" | "SYSTEM_FULL" | "FAILED";
+            paidLab?: components["schemas"]["LabRef"];
+            /** Format: date-time */
+            payEndsAt?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -3057,6 +3277,7 @@ export interface components {
             /** Format: int64 */
             imageId?: number;
             env?: components["schemas"]["EnvVar"][];
+            payPersonal?: boolean;
             system?: components["schemas"]["SavedSystem"];
         };
         /**
@@ -3082,6 +3303,8 @@ export interface components {
          *     `lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
          *     `imageId`는 사용한 이미지다(같은 이미지로 다시 시작할 때 쓴다).
          *     `stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며, 둘 다 없거나 실행 중이 아니면 `null`이다.
+         *     `paidLab`은 이 실행의 사용분을 내는 연구실이며 사용자 자신의 크레딧에서 내면 `null`이다. `payEndsAt`은 구성원에서 빠져 연구실이 더 내지 않게 되는 시각이고, 그때 플랫폼이 중지한다.
+         *     `payPersonal`은 이 이름의 인스턴스 설정이며, 다음에 시작할 때 연구실 크레딧을 쓸 수 있어도 자신의 크레딧에서 내는지다.
          *     `memo`는 인스턴스 설정의 메모이며 없으면 `null`이다.
          *     `keepsSystem`은 이 실행에서 sudo로 홈 밖에 설치하거나 바꾼 것이 중지할 때 저장되는지다(GPU 서버가 시스템을 보존하는 인스턴스).
          *     `nextImageId`는 인스턴스 설정에서 다음에 시작할 때 쓰도록 고른 소프트웨어 이미지이며, 고르지 않았으면 `null`이다.
@@ -3108,6 +3331,10 @@ export interface components {
             keepsSystem?: boolean;
             /** Format: int64 */
             nextImageId?: number;
+            paidLab?: components["schemas"]["LabRef"];
+            /** Format: date-time */
+            payEndsAt?: string;
+            payPersonal?: boolean;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -3238,16 +3465,75 @@ export interface components {
             seconds?: number;
             credits?: number;
         };
+        /** @description 연구실의 주 크레딧. 0이면 연구실 크레딧을 쓰지 않는다 */
+        LabCreditsRequest: {
+            weeklyCredits: number;
+        };
+        /** @description 연구실이 보낸 대기 중인 초대. `invitedBy`는 초대한 책임자의 이름이다 */
+        LabInvitation: {
+            /** Format: int64 */
+            id?: number;
+            studentNo?: string;
+            name?: string;
+            invitedBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        /** @description 내가 받은 대기 중인 초대. `invitedBy`는 초대한 책임자의 이름이다 */
+        LabInvitationReceived: {
+            /** Format: int64 */
+            id?: number;
+            lab?: components["schemas"]["LabRef"];
+            invitedBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        LabInviteRequest: {
+            studentNo: string;
+        };
+        /** @description 구성원의 주간 한도. `weeklyLimit`이 `null`이면 제한 없음이다 */
+        LabLimitRequest: {
+            weeklyLimit?: number;
+        };
+        /**
+         * @description 연구실 구성원. `weeklyLimit`은 주간 한도(`null`이면 제한 없음), `used`는 이번 주에 연구실 크레딧에서 쓴 양,
+         *     `running`은 연구실 크레딧으로 실행 중인 인스턴스의 수다.
+         */
+        LabMember: {
+            /** Format: int64 */
+            id?: number;
+            studentNo?: string;
+            name?: string;
+            head?: boolean;
+            weeklyLimit?: number;
+            used?: number;
+            /** Format: int32 */
+            running?: number;
+        };
         /** @description 연구실 추가, 이름 수정 요청. 이름은 50자 이하이며 앞뒤 공백은 제거하고 저장한다. */
         LabNameRequest: {
             name: string;
+        };
+        /** @description 연구실 사람의 요약 정보 */
+        LabPerson: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
         };
         LabRef: {
             /** Format: int64 */
             id?: number;
             name?: string;
         };
-        /** @description 관리자 API의 연구실 응답. `memberCount`는 소속 사용자 수, `nodeCount`는 소유한 장비 수, `creditBalanceTotal`은 구성원의 정산된 크레딧 잔액 합계다. */
+        /**
+         * @description 관리자 API의 연구실 응답. `memberCount`는 소속 사용자 수, `nodeCount`는 소유한 장비 수, `creditBalanceTotal`은 구성원의 정산된 크레딧 잔액 합이다.
+         *     `weeklyCredits`는 연구실의 주 크레딧(구성원이 함께 쓰고 매주 월요일 0시에 다시 채워진다. 0이면 없음), `weeklyUsed`는 이번 주에 쓴 양(정산한 것과 실행 중인 것의 지금까지 사용분),
+         *     `heads`는 책임자들이다.
+         */
         LabResponse: {
             /** Format: int64 */
             id?: number;
@@ -3257,6 +3543,27 @@ export interface components {
             /** Format: int64 */
             nodeCount?: number;
             creditBalanceTotal?: number;
+            weeklyCredits?: number;
+            weeklyUsed?: number;
+            heads?: components["schemas"]["LabPerson"][];
+        };
+        LabUsageInstanceRef: {
+            /** Format: int64 */
+            id?: number;
+            sshUsername?: string;
+        };
+        /**
+         * @description 연구실 크레딧의 사용 내역 한 건: 구성원의 인스턴스가 끝나 정산한 사용분이다. `amount`는 연구실 크레딧에서 나간 양(0 이하)이다.
+         *     인스턴스 기록이 삭제됐으면 `instance`는 `null`이다.
+         */
+        LabUsageRow: {
+            /** Format: int64 */
+            id?: number;
+            member?: components["schemas"]["LabPerson"];
+            instance?: components["schemas"]["LabUsageInstanceRef"];
+            amount?: number;
+            /** Format: date-time */
+            createdAt?: string;
         };
         LoginRequest: {
             studentNo: string;
@@ -3306,6 +3613,35 @@ export interface components {
             consentNeeded?: boolean;
             /** Format: date-time */
             initialPasswordExpiresAt?: string;
+            labHead?: boolean;
+        };
+        /**
+         * @description 내 연구실. 소속이 없으면 `lab`이 `null`이고 `received`(내가 받은 초대)만 의미가 있다.
+         *     `head`는 내가 책임자인지, `heads`는 책임자들이다. `weeklyCredits`는 연구실의 주 크레딧(매주 월요일 0시에 다시 채워진다),
+         *     `used`는 이번 주에 쓴 양(정산한 것과 실행 중인 것의 지금까지 사용분), `remaining`은 남은 양, `resetsOn`은 다시 채워지는 날(서울 날짜)이다.
+         *     `burnRatePerHour`는 연구실 크레딧으로 실행 중인 인스턴스의 시간당 요율 합, `hoursLeft`는 남은 시간이다(요율 합이 0이면 `null`).
+         *     `enforced`가 `true`이면 다 썼을 때 연구실 크레딧으로 실행 중인 인스턴스를 플랫폼이 중지한다.
+         *     `myWeeklyLimit`은 책임자가 나에게 정한 주간 한도(`null`이면 제한 없음), `myUsed`는 내가 이번 주에 쓴 양, `myAvailable`은 내가 더 쓸 수 있는 양이다.
+         *     `members`와 `invitations`(연구실이 보낸 대기 중인 초대)는 책임자에게만 채워지고, 책임자가 아니면 `null`이다.
+         */
+        MyLabResponse: {
+            lab?: components["schemas"]["LabRef"];
+            head?: boolean;
+            heads?: components["schemas"]["LabPerson"][];
+            weeklyCredits?: number;
+            used?: number;
+            remaining?: number;
+            /** Format: date */
+            resetsOn?: string;
+            burnRatePerHour?: number;
+            hoursLeft?: number;
+            enforced?: boolean;
+            myWeeklyLimit?: number;
+            myUsed?: number;
+            myAvailable?: number;
+            members?: components["schemas"]["LabMember"][];
+            invitations?: components["schemas"]["LabInvitation"][];
+            received?: components["schemas"]["LabInvitationReceived"][];
         };
         NodeBeat: {
             /** Format: int64 */
@@ -3670,6 +4006,18 @@ export interface components {
         /** @description 페이지 단위로 조회하는 목록의 응답. `page`(0부터 시작)와 `size`는 실제로 적용한 값이다. */
         PageResponseInstanceSummary: {
             content?: components["schemas"]["InstanceSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        /** @description 페이지 단위로 조회하는 목록의 응답. `page`(0부터 시작)와 `size`는 실제로 적용한 값이다. */
+        PageResponseLabUsageRow: {
+            content?: components["schemas"]["LabUsageRow"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -4250,6 +4598,7 @@ export interface components {
          *     선택지에 실행 시간 제한이 있으면 그 값 이하여야 하고, 실행 중이면 이미 실행한 시간보다 길어야 한다.
          *     `sshKeyIds`를 보내면 그 키로만 접속할 수 있다(내 키여야 하고 하나 이상이어야 한다). `allSshKeys`를 `true`로 보내면 계정의 모든 키로 되돌린다.
          *     둘 다 실행 중에도 바꿀 수 있고 몇 초 안에 적용된다. `jupyter`는 다음에 시작할 때 JupyterLab을 켤지이며, 인스턴스를 중지한 뒤에만 바꿀 수 있다.
+         *     `payPersonal`은 연구실 크레딧을 쓸 수 있어도 내 크레딧에서 낼지이며, 언제든 바꿀 수 있고 다음에 시작할 때 적용된다.
          *     `imageId`는 다음에 시작할 때 쓸 소프트웨어 이미지이며, 인스턴스를 중지한 뒤에만 바꿀 수 있다. 제공 중인 이미지여야 한다.
          *     마지막으로 실행한 이미지를 보내면 선택을 없앤다.
          *     `env`는 다음에 시작할 때 인스턴스에 넣을 환경 변수 전체이며(보낸 목록으로 바꾼다, 빈 배열이면 모두 지운다), 인스턴스를 중지한 뒤에만 바꿀 수 있다.
@@ -4270,6 +4619,7 @@ export interface components {
             resetSystem?: boolean;
             allSshKeys?: boolean;
             sshKeyIds?: number[];
+            payPersonal?: boolean;
         };
         UpdateIntervalRequest: {
             /** Format: int32 */
@@ -4311,6 +4661,7 @@ export interface components {
             name?: string;
             /** Format: int64 */
             labId?: number;
+            labHead?: boolean;
             dormantReason?: string;
         };
         /**
@@ -5956,6 +6307,75 @@ export interface operations {
             };
             /** @description `LAB_NAME_DUPLICATED`: 같은 이름의 연구실이 이미 있습니다. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminSetLabCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                labId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabCreditsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9244,6 +9664,606 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstanceSettings"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    acceptLabInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 수락함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `LAB_INVITATION_CLOSED`: 기한이 지났거나 취소된 초대입니다.
+             *     - `LAB_HEAD_CANNOT_MOVE`: 책임자는 다른 연구실로 옮길 수 없습니다. 먼저 책임자 역할을 다른 구성원에게 위임해 주세요.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    declineLabInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 거절함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `LAB_INVITATION_CLOSED`: 기한이 지났거나 취소된 초대입니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getMyLab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyLabResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    inviteToLab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description 초대함 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabInvitation"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `LAB_INVITEE_NOT_FOUND`: 초대할 수 있는 계정을 찾을 수 없습니다. 학번을 확인해 주세요. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `LAB_ALREADY_MEMBER`: 이미 이 연구실의 구성원입니다.
+             *     - `LAB_INVITATION_DUPLICATED`: 이미 초대한 사람입니다.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    cancelLabInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 취소함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `LAB_INVITATION_CLOSED`: 기한이 지났거나 취소된 초대입니다. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    removeLabMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 제외함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    handOverLabHead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 위임함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    setLabMemberLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabLimitRequest"];
+            };
+        };
+        responses: {
+            /** @description 설정됨 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    listMyLabUsage: {
+        parameters: {
+            query?: {
+                /** @description 페이지 번호. 0부터 시작한다 */
+                page?: number;
+                /** @description 한 페이지의 항목 수. 1~100 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageResponseLabUsageRow"];
                 };
             };
             /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */

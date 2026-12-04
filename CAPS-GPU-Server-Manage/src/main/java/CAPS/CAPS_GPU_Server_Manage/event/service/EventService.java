@@ -187,6 +187,60 @@ public class EventService {
 		save(EventType.SSH_KEY_EXPIRED, null, null, user, EventMessages.sshKeyExpired(anyLeft), payload);
 	}
 
+	/** 연구실 크레딧이 1시간 안에 소진된다고 알린다(연구실이 내는 인스턴스를 실행 중인 구성원과 책임자에게 한 건씩) */
+	@Transactional
+	public void recordLabCreditLow(User user, CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab, BigDecimal remaining,
+			BigDecimal burnRatePerHour, BigDecimal hoursLeft) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("labId", lab.getId());
+		payload.put("remaining", remaining);
+		payload.put("burnRatePerHour", burnRatePerHour);
+		payload.put("hoursLeft", hoursLeft);
+		save(EventType.LAB_CREDIT_LOW, null, null, user, EventMessages.labCreditLow(lab.getName()), payload);
+	}
+
+	/** 구성원이 연구실 크레딧의 주간 한도에 1시간 안에 닿는다고 그 구성원에게 알린다 */
+	@Transactional
+	public void recordLabLimitLow(User user, CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab, BigDecimal limit,
+			BigDecimal used, BigDecimal hoursLeft) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("labId", lab.getId());
+		payload.put("limit", limit);
+		payload.put("used", used);
+		payload.put("hoursLeft", hoursLeft);
+		save(EventType.LAB_LIMIT_LOW, null, null, user, EventMessages.labLimitLow(lab.getName()), payload);
+	}
+
+	/** 연구실이 더 낼 수 없어 플랫폼이 인스턴스를 중지했다고 소유자에게 알린다. reason은 중지한 사유(end_reason)다 */
+	@Transactional
+	public void recordLabCreditStopped(Instance instance, CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason reason) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("labId", instance.getPaidLab() == null ? null : instance.getPaidLab().getId());
+		payload.put("reason", reason.name());
+		save(EventType.LAB_CREDIT_STOPPED, nodeOf(instance), instance, instance.getUser(), EventMessages.labStopped(reason),
+				payload);
+	}
+
+	/** 연구실에 초대받았다고 초대받은 사람에게 알린다 */
+	@Transactional
+	public void recordLabInvited(User user, CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab, Long invitationId, Long invitedBy) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("labId", lab.getId());
+		payload.put("invitationId", invitationId);
+		payload.put("invitedBy", invitedBy);
+		save(EventType.LAB_INVITED, null, null, user, EventMessages.labInvited(lab.getName()), payload);
+	}
+
+	/** 연구실 구성원에서 빠졌다고 그 사람에게 알린다. stops는 연구실이 내는 인스턴스가 1시간 뒤에 중지되는지, actorId는 처리한 사람이다 */
+	@Transactional
+	public void recordLabMemberRemoved(User user, CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab, boolean stops, Long actorId) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("labId", lab.getId());
+		payload.put("stops", stops);
+		payload.put("actorId", actorId);
+		save(EventType.LAB_MEMBER_REMOVED, null, null, user, EventMessages.labMemberRemoved(lab.getName(), stops), payload);
+	}
+
 	/** 크레딧을 다 써서 플랫폼이 인스턴스를 중지했다고 소유자에게 알린다 */
 	@Transactional
 	public void recordCreditStopped(Instance instance) {

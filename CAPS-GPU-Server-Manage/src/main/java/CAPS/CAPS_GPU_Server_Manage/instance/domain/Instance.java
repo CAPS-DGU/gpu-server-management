@@ -55,6 +55,15 @@ public class Instance {
 	@JoinColumn(name = "user_id", nullable = false, updatable = false)
 	private User user;
 
+	/** 이 인스턴스의 사용분을 내는 연구실. null이면 사용자 자신의 크레딧에서 낸다. 만들 때 정하고 바뀌지 않는다 */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "paid_lab_id", updatable = false)
+	private CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab paidLab;
+
+	/** 연구실이 더 내지 않게 되는 시각(구성원에서 빠진 경우). 이 시각에 플랫폼이 중지한다. 없으면 null */
+	@Column(name = "pay_ends_at")
+	private Instant payEndsAt;
+
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "tier_id", nullable = false, updatable = false)
 	private Tier tier;
@@ -323,6 +332,18 @@ public class Instance {
 	}
 
 	/** 사용자가 시스템 초기화를 요청해 둔 홈으로 만들었다 */
+	/** 사용분을 연구실 크레딧에서 낸다. 만들 때만 정한다 */
+	public void payByLab(CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab) {
+		this.paidLab = lab;
+	}
+
+	/** 연구실이 at까지만 낸다(구성원에서 빠졌다). 이미 정해져 있으면 그대로 둔다 */
+	public void endLabPayAt(Instant at) {
+		if (this.paidLab != null && this.payEndsAt == null) {
+			this.payEndsAt = at;
+		}
+	}
+
 	public void resetSystem() {
 		this.systemReset = true;
 	}

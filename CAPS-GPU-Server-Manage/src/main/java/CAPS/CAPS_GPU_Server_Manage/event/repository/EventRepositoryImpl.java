@@ -129,7 +129,8 @@ public class EventRepositoryImpl implements EventRepositoryCustom {
 				.join(instance.user, user)
 				.leftJoin(instance.gpu, gpu)
 				.leftJoin(gpu.node, node)
-				.where(instance.startedAt.isNotNull(), instance.endedAt.isNull())
+				// 연구실이 내는 인스턴스는 사용자의 크레딧을 줄이지 않는다(연구실 크레딧은 LabCreditLowJob이 확인한다)
+				.where(instance.startedAt.isNotNull(), instance.endedAt.isNull(), instance.paidLab.isNull())
 				.fetch()
 				.stream()
 				.map(row -> new ChargingUser(row.get(user),

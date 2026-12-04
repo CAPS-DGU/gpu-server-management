@@ -23,6 +23,9 @@ import lombok.extern.slf4j.Slf4j;
 public class LabService {
 
 	private final LabRepository labRepository;
+	private final CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository userRepository;
+	private final CAPS.CAPS_GPU_Server_Manage.credit.service.LabCreditService labCreditService;
+	private final java.time.Clock clock;
 
 	@Transactional(readOnly = true)
 	public Lab getById(Long labId) {
@@ -30,10 +33,39 @@ public class LabService {
 				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
 	}
 
-	/** 연구실 목록. 구성원 수, 장비 수, 구성원의 정산된 잔액 합을 포함한다. */
+	/** 연구실 목록. 구성원 수, 장비 수, 구성원의 정산된 잔액 합, 주 크레딧과 이번 주에 쓴 양, 책임자를 포함한다. */
 	@Transactional(readOnly = true)
 	public List<LabResponse> list() {
-		return labRepository.findAllWithStats();
+		java.util.Map<Long, List<CAPS.CAPS_GPU_Server_Manage.lab.dto.MyLabResponse.Person>> heads = new java.util.HashMap<>();
+		userRepository.findByLabHeadTrueOrderByNameAscIdAsc().forEach(head -> heads
+				.computeIfAbsent(head.getLab().getId(), id -> new java.util.ArrayList<>())
+				.add(CAPS.CAPS_GPU_Server_Manage.lab.dto.MyLabResponse.Person.from(head)));
+		java.time.Instant now = clock.instant();
+		return labRepository.findAllWithStats().stream()
+				.map(row -> row.with(labCreditService.used(row.id(), now), heads.get(row.id())))
+				.toList();
+	}
+
+	/**
+	 * 연구실의 주 크레딧을 정한다. 바로 적용되고(이번 주에 이미 쓴 양은 그대로 센다) 0이면 연구실 크레딧을 쓰지 않는다.
+	 * 줄여서 이번 주에 쓴 양보다 작아지면, 크레딧 강제가 켜져 있을 때 연구실 크레딧으로 실행 중인 인스턴스가 다음 확인(1분) 때 중지된다.
+	 */
+	@Transactional
+	public LabResponse changeCredits(Long adminId, Long labId, CAPS.CAPS_GPU_Server_Manage.lab.dto.LabCreditsRequest request) {
+		Lab lab = labCreditService.lock(labId);
+		java.math.BigDecimal before = lab.getWeeklyCredits();
+		lab.changeWeeklyCredits(request.weeklyCredits());
+		labRepository.flush();
+		log.info("연구실 주 크레딧 변경 labId={} before={} after={} adminId={}", labId, before, lab.getWeeklyCredits(), adminId);
+		return withCredits(labId);
+	}
+
+	private LabResponse withCredits(Long labId) {
+		LabResponse row = labRepository.findWithStats(labId)
+				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
+		return row.with(labCreditService.used(labId, clock.instant()),
+				userRepository.findByLabIdAndLabHeadTrueOrderByNameAscIdAsc(labId).stream()
+						.map(CAPS.CAPS_GPU_Server_Manage.lab.dto.MyLabResponse.Person::from).toList());
 	}
 
 	@Transactional
@@ -60,8 +92,7 @@ public class LabService {
 			saveUniqueName(lab);
 			log.info("연구실 이름 수정 labId={} adminId={}", labId, adminId);
 		}
-		return labRepository.findWithStats(labId)
-				.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "연구실을 찾을 수 없습니다."));
+		return withCredits(labId);
 	}
 
 	/**

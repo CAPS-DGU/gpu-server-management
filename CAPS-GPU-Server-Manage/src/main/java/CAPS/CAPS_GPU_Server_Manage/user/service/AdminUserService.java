@@ -51,6 +51,7 @@ public class AdminUserService {
 
 	private final UserRepository userRepository;
 	private final LabService labService;
+	private final CAPS.CAPS_GPU_Server_Manage.lab.service.LabMemberService labMemberService;
 	private final LoginSessionService loginSessionService;
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
@@ -123,8 +124,16 @@ public class AdminUserService {
 			changed.add("role");
 		}
 		if (request.changesLab() && !Objects.equals(idOf(lab), idOf(user.getLab()))) {
-			user.changeLab(lab);
+			// 전 연구실의 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지되게 하고, 그 사용자에게 알린다
+			labMemberService.leave(user, lab, adminId);
 			changed.add("lab");
+		}
+		if (request.getLabHead() != null && request.getLabHead() != user.isLabHead()) {
+			if (request.getLabHead() && user.getLab() == null) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "소속 연구실이 없는 사용자는 책임자로 지정할 수 없습니다.");
+			}
+			user.appointLabHead(request.getLabHead());
+			changed.add("labHead");
 		}
 		if (changesStatus) {
 			if (status == UserStatus.DORMANT) {

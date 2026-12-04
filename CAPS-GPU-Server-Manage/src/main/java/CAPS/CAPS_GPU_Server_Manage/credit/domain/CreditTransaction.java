@@ -62,6 +62,15 @@ public class CreditTransaction {
 	private BigDecimal allowanceAmount = BigDecimal.ZERO;
 
 	/** 사유 */
+	/** 사용분을 낸 연구실. 사용자 자신의 크레딧에서 냈으면 null */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "lab_id", updatable = false)
+	private CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab;
+
+	/** 사용분 중 연구실 크레딧에서 낸 양(음수 또는 0). 잔액(amount)과는 별개다 */
+	@Column(name = "lab_amount", nullable = false, updatable = false, precision = 12, scale = 2)
+	private BigDecimal labAmount = BigDecimal.ZERO;
+
 	@Column(updatable = false, length = 200)
 	private String memo;
 
@@ -99,6 +108,20 @@ public class CreditTransaction {
 		transaction.balanceAfter = balanceAfter;
 		transaction.instance = instance;
 		transaction.allowanceAmount = allowanceAmount;
+		return transaction;
+	}
+
+	/** 연구실 크레딧에서 낸 사용분. 사용자의 잔액은 바뀌지 않으므로 amount는 0이고 balanceAfter는 지금의 잔액이다 */
+	public static CreditTransaction labUsage(User user, Instance instance, CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab,
+			BigDecimal labAmount, BigDecimal balance) {
+		CreditTransaction transaction = new CreditTransaction();
+		transaction.user = user;
+		transaction.type = CreditType.USAGE;
+		transaction.amount = BigDecimal.ZERO.setScale(2);
+		transaction.balanceAfter = balance;
+		transaction.instance = instance;
+		transaction.lab = lab;
+		transaction.labAmount = labAmount;
 		return transaction;
 	}
 

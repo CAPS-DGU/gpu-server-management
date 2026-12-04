@@ -27,6 +27,10 @@ public class Lab {
 	@Column(nullable = false, unique = true, length = 50)
 	private String name;
 
+	/** 연구실의 주 크레딧. 구성원이 함께 쓰고 매주 월요일 0시(서울)에 다시 채워진다. 0이면 연구실 크레딧이 없다 */
+	@Column(name = "weekly_credits", nullable = false, precision = 12, scale = 2)
+	private java.math.BigDecimal weeklyCredits = java.math.BigDecimal.ZERO.setScale(2);
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -38,6 +42,10 @@ public class Lab {
 
 	public void rename(String name) {
 		this.name = name;
+	}
+
+	public void changeWeeklyCredits(java.math.BigDecimal weeklyCredits) {
+		this.weeklyCredits = weeklyCredits.setScale(2, java.math.RoundingMode.HALF_UP);
 	}
 
 	@PrePersist

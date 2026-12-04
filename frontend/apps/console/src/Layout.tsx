@@ -8,6 +8,7 @@ import {
   KeyRound,
   Network,
   Server,
+  Users,
   Settings,
 } from "lucide-react";
 import {
@@ -23,7 +24,7 @@ import {
   useT,
   PoweredBy,
 } from "@caps/shared";
-import { useCredits, useNotifications } from "./queries";
+import { useCredits, useMyLab, useNotifications } from "./queries";
 import { HelpButton } from "./help";
 
 export function ConsoleLayout() {
@@ -31,6 +32,7 @@ export function ConsoleLayout() {
   const { me, signOut } = useAuth();
   const navigate = useNavigate();
   const credits = useCredits();
+  const myLab = useMyLab();
   const notifications = useNotifications(0, true);
   const unread = notifications.data?.unreadCount ?? 0;
   const status = useServiceStatus();
@@ -76,6 +78,17 @@ export function ConsoleLayout() {
           label: t("Credits"),
           icon: <Coins size={17} aria-hidden="true" />,
         },
+        // Shown to a member of a lab and to someone a lab has invited; the page itself opens for anyone
+        ...(me?.lab || (myLab.data?.received ?? []).length > 0
+          ? [
+              {
+                to: "/lab",
+                label: t("Lab"),
+                icon: <Users size={17} aria-hidden="true" />,
+                ...((myLab.data?.received ?? []).length > 0 ? { tag: t("Invitation") } : {}),
+              },
+            ]
+          : []),
         {
           to: "/status",
           label: t("Service status"),

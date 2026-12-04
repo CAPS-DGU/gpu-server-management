@@ -18,7 +18,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record AdminUserResponse(Long id, String studentNo, String name, Role role, LabRef lab, UserStatus status,
 		BigDecimal creditBalance, int activeInstances, Instant lastLoginAt, Instant createdAt, Approval approval,
 		boolean twoFactorEnabled, Instant dormantSince, String dormantReason,
-		Instant initialPasswordExpiresAt) {
+		Instant initialPasswordExpiresAt, boolean labHead, BigDecimal labWeeklyLimit) {
 
 	/** 승인 기록 */
 	public record Approval(Instant at, String by, String via) {
@@ -37,6 +37,7 @@ public record AdminUserResponse(Long id, String studentNo, String name, Role rol
 				LabRef.from(user.getLab()), user.getStatus(), user.getCreditBalance(), activeInstances,
 				user.getLastLoginAt(), user.getCreatedAt(), Approval.of(user), user.isTwoFactorEnabled(),
 				user.getDormantSince(), user.getDormantReason(),
-				user.isMustChangePassword() ? user.getInitialPasswordExpiresAt() : null);
+				user.isMustChangePassword() ? user.getInitialPasswordExpiresAt() : null, user.isLabHead(),
+				user.getLabWeeklyLimit());
 	}
 }

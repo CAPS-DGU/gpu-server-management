@@ -14,6 +14,7 @@ import {
   errorCode,
   errorMessage,
   fmt,
+  creditsLeft,
   outOfCredits,
   gpuShortName,
   type ImageSummary,
@@ -26,7 +27,8 @@ import {
   OsLogo,
 } from '@caps/shared';
 import { NoCreditsNotice } from '../credits';
-import { keyExpired, useConfig, useCredits, useHomes, useImages, useRefreshInstances, useSshKeys, useTiers } from '../queries';
+import { labBlock, labPays } from '../lab';
+import { keyExpired, useConfig, useCredits, useHomes, useImages, useInstances, useMyLab, useRefreshInstances, useSshKeys, useTiers } from '../queries';
 import { CreateKeyDialog, ImportKeyDialog } from '../keys';
 import { openHelp } from '../help';
 
@@ -46,12 +48,15 @@ export function CreateInstancePage() {
   const keys = useSshKeys();
   const credits = useCredits();
   const refresh = useRefreshInstances();
+  const myLab = useMyLab();
+  const latest = useInstances('latest');
 
   const [groupId, setGroupId] = useState<number | null>(null);
   const [tierId, setTierId] = useState<number | null>(null);
   const [imageId, setImageId] = useState<number | null>(null);
   const [name, setName] = useState(params.get('name') ?? '');
   const [noKey, setNoKey] = useState(false);
+  const [payerPick, setPayerPick] = useState<'LAB' | 'PERSONAL' | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -110,6 +115,15 @@ export function CreateInstancePage() {
   // With browser tools an instance can be used without SSH, so "no key" is a choice; without them a key is needed
   const browserTools = !!config.data?.notebooksEnabled && image?.packages !== false;
   const keyMissing = !hasKey && !(browserTools && noKey);
+  // Which credits the instance uses (a member of a lab that has credits chooses; otherwise there is nothing to choose).
+  // The lab is the default. A name used before keeps what was chosen for it. While the lab cannot pay (used up for the
+  // week), the user's own credits are used for this run only, and the choice for the instance stays the lab.
+  const pays = labPays(myLab.data);
+  const block = labBlock(myLab.data);
+  const setBefore = (latest.data?.content ?? []).find((x) => x.sshUsername === sshUser)?.payPersonal ? 'PERSONAL' : 'LAB';
+  const chosen = payerPick ?? setBefore;
+  const payer = !pays ? null : chosen === 'LAB' && block ? 'PERSONAL' : chosen;
+  const payerOnce = pays && chosen === 'LAB' && !!block;
 
   const chooseGroup = (g: InstanceTierCard) => {
     setGroupId(g.id ?? null);
@@ -121,7 +135,7 @@ export function CreateInstancePage() {
     e.preventDefault();
     // No credits: say so before asking for anything else (a key, a name). The balance is read again first,
     // because an administrator may have granted credits since the page loaded
-    if (outOfCredits(credits.data) && outOfCredits((await credits.refetch()).data)) {
+    if (payer !== 'LAB' && outOfCredits(credits.data) && outOfCredits((await credits.refetch()).data)) {
       setError(new ApiError(409, 'INSUFFICIENT_CREDIT', ''));
       return;
     }
@@ -134,12 +148,13 @@ export function CreateInstancePage() {
     setBusy(true);
     setError(null);
     try {
-      const created = await api.post<InstanceDetail>('/api/v1/instances', { tierId, imageId, name: name || null });
+      const created = await api.post<InstanceDetail>('/api/v1/instances', { tierId, imageId, name: name || null, ...(payer ? { payer, payerOnce } : {}) });
       refresh();
       navigate(`/instances/${created.id}`);
     } catch (err) {
       setError(err);
       if (errorCode(err) === 'NO_CAPACITY' || errorCode(err) === 'SERVER_MAINTENANCE') tiers.refetch();
+      if (errorCode(err) === 'LAB_CREDIT_UNAVAILABLE') myLab.refetch();
     } finally {
       setBusy(false);
     }
@@ -246,6 +261,29 @@ export function CreateInstancePage() {
               </Section>
             )}
 
+            {pays && (
+              <Section title={t('Credits to use')} intro={t('Which credits the instance uses while it runs. You can change this later in the settings of the instance.')}>
+                <div className="choices compact" role="radiogroup" aria-label={t('Credits to use')}>
+                  <button type="button" className="choice" role="radio" aria-checked={payer === 'LAB'} aria-disabled={!!block} disabled={!!block} onClick={() => setPayerPick('LAB')}>
+                    <span className="big">{t('Lab credits')}</span>
+                    <div className="small">{myLab.data?.lab?.name}</div>
+                    <div className="small" style={{ color: block ? 'var(--warn)' : 'var(--text-muted)', fontWeight: block ? 600 : 400 }}>
+                      {block === 'lab' ? t('Used up for this week') : block === 'limit' ? t('Your weekly limit is used up') : t('{n} left this week', { n: fmt.credits(myLab.data?.myAvailable) })}
+                    </div>
+                  </button>
+                  <button type="button" className="choice" role="radio" aria-checked={payer === 'PERSONAL'} onClick={() => setPayerPick('PERSONAL')}>
+                    <span className="big">{t('My credits')}</span>
+                    <div className="small muted">{t('{n} left', { n: fmt.credits(creditsLeft(credits.data) ?? 0) })}</div>
+                  </button>
+                </div>
+                {payerOnce && (
+                  <p className="small muted" style={{ marginTop: 10 }}>
+                    {t('This run uses your own credits. The lab credits are available again on {date}, and the instance uses them from the next start after that.', { date: fmt.date(myLab.data?.resetsOn) })}
+                  </p>
+                )}
+              </Section>
+            )}
+
             <Section title={t('SSH key (login)')} intro={t('SSH logins to the instance use a key, not a password.')}>
               {hasKey ? (
                 <div className="row-between">
@@ -293,6 +331,12 @@ export function CreateInstancePage() {
                 </dd>
                 <dt>{t('SSH key')}</dt>
                 <dd>{hasKey ? registered.map((k) => k.name).join(', ') : t('None')}</dd>
+                {payer && (
+                  <>
+                    <dt>{t('Credits to use')}</dt>
+                    <dd>{payer === 'LAB' ? t('Lab credits ({lab})', { lab: myLab.data?.lab?.name ?? '' }) : t('My credits')}</dd>
+                  </>
+                )}
                 <dt>{t('Price')}</dt>
                 <dd>
                   <b>{tier ? fmt.creditsPerHour(tier.creditPerHour) : '—'}</b>

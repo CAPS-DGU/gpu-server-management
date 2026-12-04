@@ -57,6 +57,11 @@ export type GpuCapacity = S['GpuCapacity'];
 export type GpuSlice = S['GpuSlice'];
 export type ImageResponse = S['ImageResponse'];
 export type Lab = S['LabResponse'];
+export type MyLab = S['MyLabResponse'];
+export type LabMember = S['LabMember'];
+export type LabInvitation = S['LabInvitation'];
+export type LabInvitationReceived = S['LabInvitationReceived'];
+export type LabUsageRow = S['LabUsageRow'];
 
 export type Page<T> = { content?: T[]; page?: number; size?: number; totalElements?: number; totalPages?: number };
 export type UsageReport = S['UsageReport'];

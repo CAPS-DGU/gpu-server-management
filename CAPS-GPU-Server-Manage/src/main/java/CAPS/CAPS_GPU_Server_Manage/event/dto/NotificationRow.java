@@ -16,11 +16,12 @@ public record NotificationRow(Long id, EventType type, Severity severity, String
 
 	/** 알림이 가리키는 인스턴스의 요약 정보. name은 인스턴스 이름이고 기본 인스턴스면 null이다 */
 	@Schema(name = "EventInstanceRef")
-	public record InstanceRef(Long id, String name, String sshUsername) {
+	public record InstanceRef(Long id, String name, String sshUsername, CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason endReason) {
 
 		static InstanceRef from(Instance instance) {
 			return instance == null ? null
-					: new InstanceRef(instance.getId(), instance.getName(), instance.getSshUsername());
+					: new InstanceRef(instance.getId(), instance.getName(), instance.getSshUsername(),
+							instance.getEndReason());
 		}
 	}
 

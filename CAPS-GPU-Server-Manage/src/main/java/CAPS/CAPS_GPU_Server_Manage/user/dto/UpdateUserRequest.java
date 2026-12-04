@@ -55,6 +55,9 @@ public class UpdateUserRequest {
 		return labIdGiven;
 	}
 
+	/** 연구실 책임자로 지정(true)하거나 해제(false)한다. 보내지 않으면 바꾸지 않는다. 소속을 함께 바꾸면 바꾼 뒤의 연구실에 적용한다 */
+	private Boolean labHead;
+
 	/** 휴면 사유(status가 DORMANT일 때). 앞뒤 공백은 제거한다 */
 	@Size(max = 100, message = "사유는 100자까지 입력할 수 있습니다.")
 	private String dormantReason;

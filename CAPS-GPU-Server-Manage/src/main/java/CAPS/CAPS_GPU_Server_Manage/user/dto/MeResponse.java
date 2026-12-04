@@ -14,11 +14,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`consentNeeded`가 `true`이면 개인정보 수집·이용에 아직 동의하지 않은 계정이다(관리자가 명단으로 만든 계정). 비밀번호를 바꿀 때 함께 동의한다.
 		`initialPasswordExpiresAt`은 관리자가 준 초기 비밀번호를 쓸 수 있는 마지막 시각이며 없으면 `null`이다.""")
 public record MeResponse(Long id, String studentNo, String name, Role role, LabRef lab, boolean mustChangePassword,
-		int sshKeyCount, int unreadNotifications, Instant createdAt, boolean consentNeeded, Instant initialPasswordExpiresAt) {
+		int sshKeyCount, int unreadNotifications, Instant createdAt, boolean consentNeeded, Instant initialPasswordExpiresAt,
+		boolean labHead) {
 
 	public static MeResponse of(User user, int sshKeyCount, int unreadNotifications) {
 		return new MeResponse(user.getId(), user.getStudentNo(), user.getName(), user.getRole(),
 				LabRef.from(user.getLab()), user.isMustChangePassword(), sshKeyCount, unreadNotifications,
-				user.getCreatedAt(), user.getConsentVersion() == null, user.getInitialPasswordExpiresAt());
+				user.getCreatedAt(), user.getConsentVersion() == null, user.getInitialPasswordExpiresAt(),
+				user.isLabHead());
 	}
 }
