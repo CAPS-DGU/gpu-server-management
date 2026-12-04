@@ -35,6 +35,13 @@ export function useGpuShare() {
 }
 
 /** Opens JupyterLab or TensorBoard in a new tab. The tab opens during the click so popup blockers allow it. */
+/** Bytes of the saved system disk that a start copies into the instance, when it is large enough to be felt (0 otherwise). */
+export function savedSystemToRestore(i: InstanceDetail): number {
+  const system = i.settings?.system;
+  const bytes = system && !system.resetRequested ? (system.savedBytes ?? 0) : 0;
+  return bytes >= 100 * 1048576 ? bytes : 0;
+}
+
 export function useOpenNotebook(id?: number) {
   const toast = useToast();
   const [busy, setBusy] = useState<'lab' | 'tensorboard' | null>(null);
@@ -90,6 +97,7 @@ export function InstanceDetailPage() {
   const canStop = running || starting;
   // what the user installed with sudo is saved when this run stops (the GPU server keeps the system disk)
   const keepsSystem = !!i.systemStart;
+  const restoring = savedSystemToRestore(i);
   const notSaved = i.systemEnd === 'TOO_LARGE' || i.systemEnd === 'SYSTEM_FULL' || i.systemEnd === 'FAILED';
   const ended = !isActive(i.status);
   const notCharged = i.status === 'FAILED' || i.status === 'REJECTED' || i.endReason === 'RUNNER_TIMEOUT' || i.endReason === 'INIT_FAILED';
@@ -167,7 +175,13 @@ export function InstanceDetailPage() {
               : t('No report since {when}. You are not charged meanwhile.', { when: fmt.relative(i.serverLastSeenAt) })}
           </Alert>
         )}
-        {starting && <Alert tone="info">{t('Starting. This usually takes 10–20 seconds.')}</Alert>}
+        {starting && (
+          <Alert tone="info">
+            {restoring
+              ? t('Starting. The saved system disk ({size}) is restored first, so this takes longer than usual.', { size: fmt.gpuMem(restoring / 1048576) })
+              : t('Starting. This usually takes 10–20 seconds.')}
+          </Alert>
+        )}
         {i.status === 'STOPPING' && keepsSystem && (
           <Alert tone="info" title={t('Saving the system disk')}>
             {t('What you installed with sudo is being saved. This takes longer when much was installed. You can start the instance again once it has stopped.')}
