@@ -573,6 +573,10 @@ main.content:focus { outline: none; }
 .setting-row { display: grid; grid-template-columns: minmax(130px, 190px) minmax(0, 1fr) auto; gap: 6px 20px; align-items: start; padding: 14px 0; border-top: 1px solid var(--border); }
 .setting-row:first-child { border-top: 0; padding-top: 0; }
 .setting-row:last-child { padding-bottom: 0; }
+/* one environment variable in the settings card: name, value, remove; stacked on a narrow screen */
+.env-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 8px; align-items: center; }
+.env-row .env-row-error { grid-column: 1 / -1; margin-top: 0; }
+@media (max-width: 560px) { .env-row { grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--border); } .env-row .btn { justify-self: start; } }
 .setting-name { font-weight: 600; }
 .setting-body { min-width: 0; }
 .setting-note { color: var(--text-muted); font-size: 12.5px; margin-top: 4px; }

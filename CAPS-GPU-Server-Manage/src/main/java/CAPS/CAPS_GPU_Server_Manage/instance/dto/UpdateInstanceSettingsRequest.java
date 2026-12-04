@@ -16,6 +16,9 @@ import java.util.List;
 		둘 다 실행 중에도 바꿀 수 있고 몇 초 안에 적용된다. `jupyter`는 다음에 시작할 때 JupyterLab을 켤지이며, 인스턴스를 중지한 뒤에만 바꿀 수 있다.
 		`imageId`는 다음에 시작할 때 쓸 소프트웨어 이미지이며, 인스턴스를 중지한 뒤에만 바꿀 수 있다. 제공 중인 이미지여야 한다.
 		마지막으로 실행한 이미지를 보내면 선택을 없앤다.
+		`env`는 다음에 시작할 때 인스턴스에 넣을 환경 변수 전체이며(보낸 목록으로 바꾼다, 빈 배열이면 모두 지운다), 인스턴스를 중지한 뒤에만 바꿀 수 있다.
+		32개까지이고, 이름은 영문자나 밑줄로 시작해 영문자·숫자·밑줄만 쓰며 64자 이하, 값은 1000자 이하이고 줄바꿈과 큰따옴표를 쓸 수 없다.
+		플랫폼이 정하는 이름(`PATH`, `HOME`, `LD_`·`NVIDIA_`·`CUDA_DEVICE_`로 시작하는 이름 등)은 쓸 수 없다.
 		`resetSystem`을 `true`로 보내면 시스템 초기화를 요청한다: 다음에 시작할 때 sudo로 홈 밖에 설치하거나 바꾼 것을 지우고 이미지 그대로 시작한다.
 		홈의 파일은 그대로다. 시작하기 전에 `false`를 보내면 취소한다. 시스템을 보존하지 않는 인스턴스에는 쓸 수 없다(409).""")
 public record UpdateInstanceSettingsRequest(
@@ -25,6 +28,7 @@ public record UpdateInstanceSettingsRequest(
 		@Max(value = 720, message = "자동 중지 시간은 720시간(30일) 이하여야 합니다.") Integer autoStopHours,
 		Boolean jupyter,
 		Long imageId,
+		@Size(max = 32, message = "환경 변수는 32개까지 넣을 수 있습니다.") List<InstanceSettings.EnvVar> env,
 		Boolean resetSystem,
 		Boolean allSshKeys,
 		@Size(max = 50, message = "SSH 키는 50개까지 고를 수 있습니다.") List<Long> sshKeyIds) {

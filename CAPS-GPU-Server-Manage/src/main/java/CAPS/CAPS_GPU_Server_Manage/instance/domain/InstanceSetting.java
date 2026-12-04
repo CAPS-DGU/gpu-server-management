@@ -2,7 +2,9 @@ package CAPS.CAPS_GPU_Server_Manage.instance.domain;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 import org.hibernate.annotations.DynamicUpdate;
@@ -14,6 +16,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -67,6 +70,13 @@ public class InstanceSetting {
 	@Column(name = "ssh_key_id")
 	private Set<Long> keyIds = new LinkedHashSet<>();
 
+	/** 다음에 시작할 때 컨테이너에 넣을 환경 변수(이름 → 값) */
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "instance_setting_env", joinColumns = @JoinColumn(name = "ssh_username"))
+	@MapKeyColumn(name = "name", length = 64)
+	@Column(name = "value", length = 1000)
+	private Map<String, String> env = new LinkedHashMap<>();
+
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
@@ -94,6 +104,11 @@ public class InstanceSetting {
 
 	public void changeImage(Long imageId) {
 		this.imageId = imageId;
+	}
+
+	public void changeEnv(Map<String, String> env) {
+		this.env.clear();
+		this.env.putAll(env);
 	}
 
 	/** 계정의 모든 키로 접속할 수 있게 한다 */
