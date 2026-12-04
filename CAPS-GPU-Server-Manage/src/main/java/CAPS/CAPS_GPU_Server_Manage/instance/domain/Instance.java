@@ -157,7 +157,7 @@ public class Instance {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
-	/** 실행 시간 상한의 종료 예고를 보낸 시각(한 번만 보낸다) */
+	/** 실행 시간 제한의 종료 예고를 보낸 시각(한 번만 보낸다) */
 	@Column(name = "run_limit_warned_at")
 	private Instant runLimitWarnedAt;
 
