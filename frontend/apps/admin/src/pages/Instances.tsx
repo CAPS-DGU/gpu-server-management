@@ -69,7 +69,10 @@ export function InstancesPage() {
                         {i.sshUsername}
                         <div className="small subtle">#{i.id}</div>
                       </td>
-                      <td data-label={t('User')}>{i.user?.name} <div className="small muted">{i.user?.studentNo}</div></td>
+                      <td data-label={t('User')}>
+                        {i.user?.studentNo ? <Link to={`/users?q=${encodeURIComponent(i.user.studentNo)}`}>{i.user.name}</Link> : i.user?.name}
+                        <div className="small muted">{i.user?.studentNo}</div>
+                      </td>
                       <td data-label={t('Status')}>
                         <Badge tone={s.tone} pulse={s.busy}>{s.label}</Badge>
                         {isActive(i.status) && i.node && silent.has(i.node.id) && (

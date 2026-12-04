@@ -24,15 +24,14 @@ export function ConnectPage() {
 
   if (instance.isLoading) return <Loading />;
   const i = instance.data;
-  const crumbs = (
-    <>
-      <Link to="/instances">{t('Instances')}</Link> / <Link to={`/instances/${id}`} className="mono">{i?.sshUsername ?? id}</Link>
-    </>
-  );
+  const crumbs = [
+    { to: '/instances', label: t('Instances') },
+    { to: `/instances/${id}`, label: <span className="mono">{i?.sshUsername ?? id}</span> },
+  ];
   if (instance.error || !i)
     return (
       <>
-        <PageHeader crumbs={crumbs} title={t('Connect to instance')} />
+        <PageHeader crumbs={crumbs} current={t('Connect')} title={t('Connect to instance')} />
         <ErrorAlert error={instance.error} />
       </>
     );
@@ -49,7 +48,7 @@ export function ConnectPage() {
 
   return (
     <>
-      <PageHeader crumbs={crumbs} title={t('Connect to instance')} description={browserTools || i.status !== 'RUNNING' ? t('Use a web browser, or an SSH client on your computer.') : t('Use an SSH client or VS Code on your computer.')} />
+      <PageHeader crumbs={crumbs} current={t('Connect')} title={t('Connect to instance')} description={browserTools || i.status !== 'RUNNING' ? t('Use a web browser, or an SSH client on your computer.') : t('Use an SSH client or VS Code on your computer.')} />
       <div className="stack">
         <Card>
           <Summary
@@ -110,12 +109,12 @@ export function ConnectPage() {
                 <Card title={t('How to connect')}>
                   <ol className="steps-plain">
                     <li>{mine ? t('Open a terminal in the folder where the private key file is.') : t('Open a terminal.')}</li>
-                    {mine && (
-                      <li>
-                        {t('Make the private key file readable only by you (macOS, Linux).')}
-                        <CopyBox text={`chmod 400 "${mine.file}"`} label={t('Command')} />
-                      </li>
-                    )}
+                    <li>
+                      {mine
+                        ? t('Make the private key file readable only by you (macOS, Linux).')
+                        : t('If you have not used the private key file before, make it readable only by you (macOS, Linux).')}
+                      <CopyBox text={mine ? `chmod 400 "${mine.file}"` : `chmod 400 <${t('private key file')}>`} label={t('Command')} />
+                    </li>
                     <li>
                       {t('Connect.')}
                       <CopyBox text={ssh} label={t('SSH command')} />

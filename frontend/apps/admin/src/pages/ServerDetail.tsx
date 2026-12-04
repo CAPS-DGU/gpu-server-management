@@ -41,7 +41,7 @@ export function ServerDetailPage() {
   if (!node)
     return (
       <>
-        <PageHeader crumbs={<Link to="/servers">{t('GPU servers')}</Link>} title={t('Server not found')} />
+        <PageHeader crumbs={[{ to: '/servers', label: t('GPU servers') }]} title={t('Server not found')} />
         <ErrorAlert error={nodes.error} />
       </>
     );
@@ -52,7 +52,9 @@ export function ServerDetailPage() {
   return (
     <>
       <PageHeader
-        crumbs={<Link to="/servers">{t('GPU servers')}</Link>}
+        crumbs={[{ to: '/servers', label: t('GPU servers') }]}
+        current={node.name}
+        tab={node.name ?? t('GPU servers')}
         title={
           <span className="row" style={{ gap: 12 }}>
             {node.name}

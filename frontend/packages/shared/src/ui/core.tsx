@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Copy, Info, X, XCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Copy, Info, X, XCircle } from 'lucide-react';
 import { useT } from '../i18n';
 import type { Tone } from '../labels';
 import { errorMessage } from '../labels';
@@ -46,11 +47,47 @@ export function TierName({ name, color }: { name?: string; color?: string }) {
   return <span className={`tier ${color ?? 'GRAY'}`}>{label(name)}</span>;
 }
 
-export function PageHeader({ title, description, crumbs, actions }: { title: ReactNode; description?: ReactNode; crumbs?: ReactNode; actions?: ReactNode }) {
+/** One level above the page: where its link goes and what it is called */
+export type Crumb = { to: string; label: ReactNode };
+
+// The browser tab as the page was served ("DGU GPU Cloud"); pages put their own name before it
+const TAB_NAME = typeof document === 'undefined' ? '' : document.title;
+
+/**
+ * Page title with the way back above it: the levels above as links and the page itself last (the AWS console's
+ * breadcrumbs). A narrow window shows one link to the level directly above instead.
+ * `tab` names the page in the browser tab when the title is not plain text.
+ */
+export function PageHeader({ title, description, crumbs, current, tab, actions }: { title: ReactNode; description?: ReactNode; crumbs?: Crumb[]; current?: ReactNode; tab?: string; actions?: ReactNode }) {
+  const t = useT();
+  const tabName = tab ?? (typeof title === 'string' ? title : '');
+  useEffect(() => {
+    if (!tabName || !TAB_NAME) return;
+    document.title = `${tabName} | ${TAB_NAME}`;
+    return () => {
+      document.title = TAB_NAME;
+    };
+  }, [tabName]);
+  const parent = crumbs?.[crumbs.length - 1];
   return (
     <div className="page-header">
       <div className="grow">
-        {crumbs && <div className="crumbs">{crumbs}</div>}
+        {crumbs && parent && (
+          <nav className="crumbs" aria-label={t('Breadcrumb')}>
+            <ol>
+              {crumbs.map((c) => (
+                <li key={c.to}>
+                  <Link to={c.to}>{c.label}</Link>
+                </li>
+              ))}
+              {current && <li aria-current="page">{current}</li>}
+            </ol>
+            <Link className="crumbs-back" to={parent.to}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {parent.label}
+            </Link>
+          </nav>
+        )}
         <h1>{title}</h1>
         {description && <p className="desc">{description}</p>}
       </div>
