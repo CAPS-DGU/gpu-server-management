@@ -1,55 +1,80 @@
-import { useState, type FormEvent } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Brand, Field, Loading, SecondStepForm, TwoFactorPanel, errorMessage, useAuth, useT, useTwoFactorStatus } from '@caps/shared';
-import { AdminLayout } from './Layout';
-import { OverviewPage } from './pages/Overview';
-import { ServersPage } from './pages/Servers';
-import { ServerDetailPage } from './pages/ServerDetail';
-import { InstancesPage } from './pages/Instances';
-import { TiersPage } from './pages/Tiers';
-import { ImagesPage } from './pages/Images';
-import { UsersPage } from './pages/Users';
-import { AccountListsPage } from './pages/AccountLists';
-import { PrivilegesPage } from './pages/Privileges';
-import { LabsPage } from './pages/Labs';
-import { CreditsPage } from './pages/Credits';
-import { StoragePage } from './pages/Storage';
-import { UsagePage } from './pages/Usage';
-import { NoticesPage } from './pages/Notices';
-import { EventsPage } from './pages/Events';
+import { useState, type FormEvent } from "react";
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import {
+  Alert,
+  Brand,
+  Field,
+  Loading,
+  SecondStepForm,
+  TwoFactorPanel,
+  errorMessage,
+  useAuth,
+  useT,
+  useTwoFactorStatus,
+  AuthFrame,
+} from "@caps/shared";
+import { AdminLayout } from "./Layout";
+import { OverviewPage } from "./pages/Overview";
+import { ServersPage } from "./pages/Servers";
+import { ServerDetailPage } from "./pages/ServerDetail";
+import { InstancesPage } from "./pages/Instances";
+import { TiersPage } from "./pages/Tiers";
+import { ImagesPage } from "./pages/Images";
+import { UsersPage } from "./pages/Users";
+import { AccountListsPage } from "./pages/AccountLists";
+import { PrivilegesPage } from "./pages/Privileges";
+import { LabsPage } from "./pages/Labs";
+import { CreditsPage } from "./pages/Credits";
+import { StoragePage } from "./pages/Storage";
+import { UsagePage } from "./pages/Usage";
+import { NoticesPage } from "./pages/Notices";
+import { EventsPage } from "./pages/Events";
 
 function RequireAdmin() {
   const t = useT();
   const { status, me, signOut } = useAuth();
   const location = useLocation();
-  if (status === 'loading') return <Loading />;
-  if (status === 'signedOut') return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (me?.role !== 'ADMIN')
+  if (status === "loading") return <Loading />;
+  if (status === "signedOut")
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (me?.role !== "ADMIN")
     return (
-      <div className="auth">
+      <AuthFrame>
         <div className="auth-card stack">
-          <Brand sub={t('Administration')} />
-          <Alert tone="warn" title={t('This console is for administrators')}>
-            {t('You are signed in as {id}, which is not an administrator account. Use the user console at {host} instead.', {
-              id: me?.studentNo ?? '',
-              host: window.location.host.replace(/^admin\./, ''),
-            })}
+          <Brand sub={t("Administration")} />
+          <Alert tone="warn" title={t("This console is for administrators")}>
+            {t(
+              "You are signed in as {id}, which is not an administrator account. Use the user console at {host} instead.",
+              {
+                id: me?.studentNo ?? "",
+                host: window.location.host.replace(/^admin\./, ""),
+              },
+            )}
           </Alert>
           <button type="button" className="btn" onClick={signOut}>
-            {t('Sign out')}
+            {t("Sign out")}
           </button>
         </div>
-      </div>
+      </AuthFrame>
     );
   if (me.mustChangePassword)
     return (
-      <div className="auth">
+      <AuthFrame>
         <div className="auth-card">
-          <Alert tone="warn" title={t('Change your password first')}>
-            {t('Your password was reset. Sign in to the user console once to choose a new one, then come back.')}
+          <Alert tone="warn" title={t("Change your password first")}>
+            {t(
+              "Your password was reset. Sign in to the user console once to choose a new one, then come back.",
+            )}
           </Alert>
         </div>
-      </div>
+      </AuthFrame>
     );
   return <RequireTwoFactorIfAsked />;
 }
@@ -61,18 +86,22 @@ function RequireTwoFactorIfAsked() {
   if (tf.isLoading) return <Loading />;
   if (tf.data?.required && !tf.data.enabled)
     return (
-      <div className="auth">
+      <AuthFrame>
         <div className="auth-card" style={{ maxWidth: 560 }}>
-          <Brand sub={t('Administration')} />
+          <Brand sub={t("Administration")} />
           <div className="card">
             <div className="card-body stack">
-              <h1 style={{ fontSize: 20 }}>{t('Set up two-step sign-in')}</h1>
-              <p className="muted">{t('Administrator accounts must use a code from an authenticator app in addition to the password. Set it up once; afterwards sign-in asks for the code.')}</p>
+              <h1 style={{ fontSize: 20 }}>{t("Set up two-step sign-in")}</h1>
+              <p className="muted">
+                {t(
+                  "Administrator accounts must use a code from an authenticator app in addition to the password. Set it up once; afterwards sign-in asks for the code.",
+                )}
+              </p>
               <TwoFactorPanel onEnabled={() => tf.refetch()} />
             </div>
           </div>
         </div>
-      </div>
+      </AuthFrame>
     );
   return <Outlet />;
 }
@@ -83,11 +112,11 @@ function LoginPage() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const [id, setId] = useState('');
-  const [pw, setPw] = useState('');
+  const [id, setId] = useState("");
+  const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (status === 'signedIn') return <Navigate to="/" replace />;
+  if (status === "signedIn") return <Navigate to="/" replace />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!id || !pw) return;
@@ -95,12 +124,14 @@ function LoginPage() {
     setError(null);
     try {
       const result = await signIn(id.trim(), pw);
-      if (result.kind === 'twoFactor') {
+      if (result.kind === "twoFactor") {
         setChallenge(result.challenge);
-        setPw('');
+        setPw("");
         return;
       }
-      navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true });
+      navigate((location.state as { from?: string } | null)?.from ?? "/", {
+        replace: true,
+      });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -108,30 +139,58 @@ function LoginPage() {
     }
   };
   return (
-    <div className="auth">
+    <AuthFrame>
       <div className="auth-card">
-        <Brand sub={t('Administration')} />
+        <Brand sub={t("Administration")} />
         <div className="card">
           {challenge ? (
-            <SecondStepForm challenge={challenge} onDone={() => navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true })} onRestart={() => setChallenge(null)} />
+            <SecondStepForm
+              challenge={challenge}
+              onDone={() =>
+                navigate(
+                  (location.state as { from?: string } | null)?.from ?? "/",
+                  { replace: true },
+                )
+              }
+              onRestart={() => setChallenge(null)}
+            />
           ) : (
-          <form className="card-body stack" onSubmit={submit}>
-            <h1 style={{ fontSize: 20 }}>{t('Sign in to administration')}</h1>
-            {error && <Alert tone="danger">{error}</Alert>}
-            <Field label={t('Account ID')} htmlFor="adm-id">
-              <input id="adm-id" className="input" autoComplete="username" autoCapitalize="none" value={id} onChange={(e) => setId(e.target.value.toLowerCase())} autoFocus />
-            </Field>
-            <Field label={t('Password')} htmlFor="adm-pw">
-              <input id="adm-pw" type="password" className="input" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
-            </Field>
-            <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy || !id || !pw}>
-              {t('Sign in')}
-            </button>
-          </form>
+            <form className="card-body stack" onSubmit={submit}>
+              <h1 style={{ fontSize: 20 }}>{t("Sign in to administration")}</h1>
+              {error && <Alert tone="danger">{error}</Alert>}
+              <Field label={t("Account ID")} htmlFor="adm-id">
+                <input
+                  id="adm-id"
+                  className="input"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  value={id}
+                  onChange={(e) => setId(e.target.value.toLowerCase())}
+                  autoFocus
+                />
+              </Field>
+              <Field label={t("Password")} htmlFor="adm-pw">
+                <input
+                  id="adm-pw"
+                  type="password"
+                  className="input"
+                  autoComplete="current-password"
+                  value={pw}
+                  onChange={(e) => setPw(e.target.value)}
+                />
+              </Field>
+              <button
+                type="submit"
+                className="btn btn-primary btn-lg btn-block"
+                disabled={busy || !id || !pw}
+              >
+                {t("Sign in")}
+              </button>
+            </form>
           )}
         </div>
       </div>
-    </div>
+    </AuthFrame>
   );
 }
 
