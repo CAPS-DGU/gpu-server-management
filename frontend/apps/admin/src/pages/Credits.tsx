@@ -60,9 +60,10 @@ export function CreditsPage() {
                     <td data-label={t('Type')}>{typeLabel(r.type)}</td>
                     <td data-label={t('Details')} className="small">
                       {r.instance ? <span className="mono">{r.instance.sshUsername}</span> : r.memo ?? '—'}
+                      {r.lab && <div className="small muted">{t('{n} from the credits of {lab}', { n: fmt.credits(-(r.labAmount ?? 0)), lab: r.lab.name ?? '' })}</div>}
                       {r.createdBy && <div className="muted">{t('by {name}', { name: r.createdBy.name })}</div>}
                     </td>
-                    <td className="num" data-label={t('Amount')} style={{ textAlign: 'right', color: (r.amount ?? 0) < 0 ? 'var(--danger)' : 'var(--ok)' }}>
+                    <td className="num" data-label={t('Amount')} style={{ textAlign: 'right', color: (r.amount ?? 0) < 0 ? 'var(--danger)' : (r.amount ?? 0) > 0 ? 'var(--ok)' : undefined }}>
                       {(r.amount ?? 0) > 0 ? '+' : ''}{fmt.credits(r.amount)}
                     </td>
                     <td className="num" data-label={t('Balance')} style={{ textAlign: 'right' }}>{fmt.credits(r.balanceAfter)}</td>

@@ -20,7 +20,8 @@ import {
   useToast,
 } from '@caps/shared';
 import { NoCreditsNotice } from '../credits';
-import { useCredits, useImageOffered, useInstances, useSshTarget, useStartAgain, useStopInstance } from '../queries';
+import { useCredits, useImageOffered, useInstances, useSshTarget, useStopInstance } from '../queries';
+import { useStartAsking } from '../lab';
 
 export function InstanceStatusBadge({ status }: { status: InstanceSummary['status'] }) {
   const s = instanceStatus(status);
@@ -41,7 +42,7 @@ export function InstancesPage() {
   const credits = useCredits();
   const target = useSshTarget();
   const stop = useStopInstance();
-  const start = useStartAgain();
+  const start = useStartAsking();
   const offered = useImageOffered();
   const toast = useToast();
   const [stopping, setStopping] = useState<InstanceSummary | null>(null);
@@ -64,8 +65,8 @@ export function InstancesPage() {
     const imageId = i.nextImageId ?? i.imageId;
     if (!offered(imageId)) return navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${encodeURIComponent(i.name ?? '')}&image=gone`);
     try {
-      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId });
-      navigate(`/instances/${created.id}`);
+      const created = await start.run({ name: i.name, tierId: i.tier?.id, imageId });
+      if (created) navigate(`/instances/${created.id}`);
     } catch (e) {
       toast.show(errorMessage(e), 'danger');
     }
@@ -194,6 +195,7 @@ export function InstancesPage() {
         </section>
       </div>
 
+      {start.dialog}
       {stopping && (
         <ConfirmDialog title={t('Stop {name}?', { name: stopping.sshUsername })} confirmLabel={t('Stop')} danger busy={stop.isPending} onConfirm={confirmStop} onClose={() => setStopping(null)}>
           <p>

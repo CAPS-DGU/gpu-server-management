@@ -10,6 +10,8 @@ import {
   type InstanceDetail,
   type InstanceSettings,
   type InstanceSummary,
+  type LabUsageRow,
+  type MyLab,
   type NotificationPage,
   type Page,
   type SshKey,
@@ -155,7 +157,7 @@ export function useStopInstance() {
 export function useUpdateInstanceSettings(id: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number; jupyter?: boolean; allSshKeys?: boolean; sshKeyIds?: number[]; resetSystem?: boolean; imageId?: number; env?: { name: string; value: string }[] }) => api.patch<InstanceSettings>(`/api/v1/instances/${id}/settings`, body),
+    mutationFn: (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number; jupyter?: boolean; allSshKeys?: boolean; sshKeyIds?: number[]; resetSystem?: boolean; imageId?: number; env?: { name: string; value: string }[]; payPersonal?: boolean }) => api.patch<InstanceSettings>(`/api/v1/instances/${id}/settings`, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['instance', id] });
       qc.invalidateQueries({ queryKey: ['instances'] });
@@ -181,8 +183,25 @@ export function useDeleteHome() {
 export function useStartAgain() {
   const refresh = useRefreshInstances();
   return useMutation({
-    mutationFn: (i: { name?: string | null; tierId?: number; imageId?: number }) =>
-      api.post<InstanceDetail>('/api/v1/instances', { tierId: i.tierId, imageId: i.imageId ?? null, name: i.name || null }),
+    mutationFn: (i: { name?: string | null; tierId?: number; imageId?: number; payer?: 'PERSONAL' | 'LAB'; payerOnce?: boolean }) =>
+      api.post<InstanceDetail>('/api/v1/instances', { tierId: i.tierId, imageId: i.imageId ?? null, name: i.name || null, payer: i.payer, payerOnce: i.payerOnce }),
     onSuccess: refresh,
+  });
+}
+
+/**
+ * My lab: its credits for this week, its heads, my limit and use, and the invitations I received. For a head also the
+ * members and the invitations the lab sent. Without a lab only the received invitations mean anything.
+ */
+export function useMyLab() {
+  return useQuery({ queryKey: ['lab'], queryFn: () => api.get<MyLab>('/api/v1/labs/mine'), refetchInterval: 60000 });
+}
+
+/** Usage settled against the lab's credits, newest first: all of it for a head, one's own for a member */
+export function useLabUsage(page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['lab', 'usage', page],
+    queryFn: () => api.get<Page<LabUsageRow>>('/api/v1/labs/mine/usage', { page, size: 10 }),
+    enabled,
   });
 }

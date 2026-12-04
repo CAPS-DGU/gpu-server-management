@@ -76,6 +76,12 @@ export function endReason(r: EndReason | undefined | null): string {
       return t("Stopped by the automatic stop setting");
     case "CREDIT_EXHAUSTED":
       return t("Credits ran out");
+    case "LAB_CREDIT_EXHAUSTED":
+      return t("The lab's credits ran out");
+    case "LAB_LIMIT_REACHED":
+      return t("Reached the weekly limit of the lab's credits");
+    case "LAB_REMOVED":
+      return t("No longer a member of the lab that paid");
     default:
       return "";
   }
@@ -194,6 +200,16 @@ export function eventType(e: EventType | undefined): string {
       return t("Stopped automatically");
     case "CREDIT_STOPPED":
       return t("Stopped when credits ran out");
+    case "LAB_CREDIT_LOW":
+      return t("Lab credits running low");
+    case "LAB_LIMIT_LOW":
+      return t("Weekly limit of lab credits almost reached");
+    case "LAB_CREDIT_STOPPED":
+      return t("Stopped: the lab no longer pays");
+    case "LAB_INVITED":
+      return t("Invitation to a lab");
+    case "LAB_MEMBER_REMOVED":
+      return t("Removed from a lab");
     case "USER_DELETED":
       return t("Account deleted");
     default:
@@ -246,6 +262,15 @@ const ERRORS: Record<string, string> = {
     "You already have an active instance with this name.",
   INSUFFICIENT_CREDIT:
     "You have no credits left. To start an instance, ask an administrator for credits.",
+  LAB_CREDIT_UNAVAILABLE:
+    "The lab's credits cannot pay for this instance now. Choose your own credits, or ask the head of your lab.",
+  LAB_INVITEE_NOT_FOUND:
+    "No account that can be invited has this student ID. Check the number.",
+  LAB_ALREADY_MEMBER: "This person is already a member of the lab.",
+  LAB_INVITATION_DUPLICATED: "This person already has an invitation from the lab.",
+  LAB_INVITATION_CLOSED: "This invitation has expired or was canceled.",
+  LAB_HEAD_CANNOT_MOVE:
+    "A lab head cannot move to another lab. Hand the head role over to another member first.",
   INVALID_INSTANCE_STATE: "The instance is not in a state that allows this.",
   HOME_IN_USE: "An instance is using this home. Stop it first.",
   HOME_BEING_DELETED:

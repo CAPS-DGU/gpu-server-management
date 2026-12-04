@@ -23,7 +23,8 @@ import {
   useToast,
   OsLogo,
 } from '@caps/shared';
-import { useConfig, useImageOffered, useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
+import { useConfig, useImageOffered, useInstance, useSshTarget, useStopInstance } from '../queries';
+import { useStartAsking } from '../lab';
 import { InstanceStatusBadge } from './Instances';
 import { imageLabel } from './CreateInstance';
 import { InstanceSettingsCard } from './InstanceSettings';
@@ -75,7 +76,7 @@ export function InstanceDetailPage() {
   const instance = useInstance(Number(id));
   const target = useSshTarget(instance.data?.settings?.sshKeyIds);
   const stop = useStopInstance();
-  const start = useStartAgain();
+  const start = useStartAsking();
   const offered = useImageOffered();
   const config = useConfig();
   const toast = useToast();
@@ -116,8 +117,8 @@ export function InstanceDetailPage() {
     const imageId = i.settings?.imageId ?? i.image?.id;
     if (!offered(imageId)) return navigate(`${createLink}&image=gone`);
     try {
-      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId });
-      navigate(`/instances/${created.id}`);
+      const created = await start.run({ name: i.name, tierId: i.tier?.id, imageId });
+      if (created) navigate(`/instances/${created.id}`);
     } catch (e) {
       toast.show(errorMessage(e), 'danger');
     }
@@ -218,6 +219,26 @@ export function InstanceDetailPage() {
             {config.data?.supportContact && <div>{t('Contact: {contact}', { contact: config.data.supportContact })}</div>}
           </Alert>
         )}
+        {running && i.payEndsAt && (
+          <Alert tone="warn" title={t('Stops at {time}: the lab no longer pays for it', { time: fmt.dateTime(i.payEndsAt) })}>
+            {t('You are no longer a member of {lab}, whose credits this run uses. Save your work; files in your home (~) are kept. After it stops you can start it on your own credits.', { lab: i.paidLab?.name ?? '' })}
+          </Alert>
+        )}
+        {ended && i.endReason === 'LAB_CREDIT_EXHAUSTED' && (
+          <Alert tone="warn" title={t('Stopped because the lab credits ran out')}>
+            {t('Files in your home (~) are kept. The lab credits refill every Monday; until then you can start it on your own credits.')}
+          </Alert>
+        )}
+        {ended && i.endReason === 'LAB_LIMIT_REACHED' && (
+          <Alert tone="warn" title={t('Stopped because you reached your weekly limit of the lab credits')}>
+            {t('Files in your home (~) are kept. The limit starts again every Monday; until then you can start it on your own credits. The head of your lab sets the limit.')}
+          </Alert>
+        )}
+        {ended && i.endReason === 'LAB_REMOVED' && (
+          <Alert tone="warn" title={t('Stopped because the lab no longer pays for it')}>
+            {t('You are no longer a member of {lab}. Files in your home (~) are kept, and you can start it on your own credits.', { lab: i.paidLab?.name ?? '' })}
+          </Alert>
+        )}
         {ended && i.endReason === 'ADMIN_STOP' && i.endMessage && (
           <Alert tone="info" title={t('Message from the administrator')}>
             {i.endMessage}
@@ -264,6 +285,7 @@ export function InstanceDetailPage() {
               { label: t('Run time'), value: <span className="num">{i.startedAt ? fmt.duration(i.startedAt, i.endedAt) : '—'}</span> },
               ...(running && i.stopsAt ? [{ label: t('Automatic stop'), value: fmt.dateTime(i.stopsAt) }] : []),
               { label: t('Price'), value: fmt.creditsPerHour(i.creditPerHour) },
+              ...(i.paidLab ? [{ label: t('Credits in use'), value: t('Lab credits ({lab})', { lab: i.paidLab.name ?? '' }) }] : []),
               {
                 label: t('Credits used'),
                 value: (
@@ -281,6 +303,7 @@ export function InstanceDetailPage() {
         {i.settings && <InstanceSettingsCard instance={i} />}
       </div>
 
+      {start.dialog}
       {confirm && (
         <ConfirmDialog title={t('Stop {name}?', { name: i.sshUsername })} confirmLabel={t('Stop')} danger busy={stop.isPending} onConfirm={doStop} onClose={() => setConfirm(false)}>
           <p>
