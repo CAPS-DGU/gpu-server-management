@@ -38,9 +38,11 @@ const (
 	Reboot
 )
 
-// Plan is the release to move to. An empty RunnerVersion leaves the runner's
-// program as it is.
+// Plan is what one job does. System applies the system's pending updates
+// (and reboots if they ask for it), on a node that allows it. An empty
+// RunnerVersion leaves the runner's program as it is.
 type Plan struct {
+	System        bool
 	RunnerVersion string
 	BundleURL     string
 	BundleSHA256  string
@@ -112,6 +114,15 @@ type Job struct {
 	// Exit ends this process (systemd starts the runner again).
 	Exit func()
 	Now  func() time.Time
+	// Outdated reports whether this process still runs on files a package
+	// run replaced (a library, for example).
+	Outdated func() bool
+	// NeedrestartDir is where needrestart reads extra settings, UpgradeLog
+	// the log of unattended-upgrade, Pause the time between two looks at
+	// another package run. Empty means Ubuntu's paths and ten seconds.
+	NeedrestartDir string
+	UpgradeLog     string
+	Pause          time.Duration
 }
 
 // maxBundle bounds the download; maxFile the runner taken out of it.
@@ -119,6 +130,21 @@ const (
 	maxBundle = 256 << 20
 	maxFile   = 128 << 20
 )
+
+// The package step runs as two systemd units of its own, so it does not end
+// with the runner. A runner that starts while one of them is still running
+// waits for it, as it waits for Ubuntu's daily runs. maxWaits bounds that.
+const (
+	unitList     = "tfx-runner-update-list"
+	unitPackages = "tfx-runner-update-packages"
+	maxWaits     = 180
+)
+
+// needrestartConf keeps needrestart, which Ubuntu runs after every package
+// installation, from restarting the runner in the middle of the job.
+const needrestartConf = `# Written by tfx-runner for the time of its own package run, then removed.
+$nrconf{override_rc}{qr(^tfx-runner\.service$)} = 0;
+`
 
 func (j *Job) init() {
 	if j.Log == nil {
@@ -147,6 +173,33 @@ func (j *Job) init() {
 	if j.Now == nil {
 		j.Now = time.Now
 	}
+	if j.Outdated == nil {
+		j.Outdated = outdated
+	}
+	if j.NeedrestartDir == "" {
+		j.NeedrestartDir = "/etc/needrestart/conf.d"
+	}
+	if j.UpgradeLog == "" {
+		j.UpgradeLog = "/var/log/unattended-upgrades/unattended-upgrades.log"
+	}
+	if j.Pause <= 0 {
+		j.Pause = 10 * time.Second
+	}
+}
+
+// outdated looks for mapped files that no longer exist under their name:
+// what is left of a library after a package run replaced it.
+func outdated() bool {
+	b, err := os.ReadFile("/proc/self/maps")
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasSuffix(line, " (deleted)") && strings.Contains(line, ".so") {
+			return true
+		}
+	}
+	return false
 }
 
 // nextKernel reads /boot/vmlinuz, which on Ubuntu and Debian points to the
@@ -165,6 +218,22 @@ func nextKernel() string {
 
 func (j *Job) pendingPath() string { return filepath.Join(j.StateDir, "update.json") }
 func (j *Job) stageDir() string    { return filepath.Join(j.StateDir, "update-stage") }
+func (j *Job) stampPath() string   { return filepath.Join(j.StateDir, "system-updated") }
+
+// SystemRunAt is when this node last applied the system's updates through
+// the job (the zero time if it never did). The node keeps this itself: a
+// job that only replaces the runner must not count as a system update.
+func (j *Job) SystemRunAt() time.Time {
+	b, err := os.ReadFile(j.stampPath())
+	if err != nil {
+		return time.Time{}
+	}
+	t, err := time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
+	if err != nil {
+		return time.Time{}
+	}
+	return t
+}
 
 // Pending returns the note of a job that ended in a restart or reboot.
 func (j *Job) Pending() (*Pending, bool) {
@@ -207,7 +276,8 @@ func (j *Job) Run(ctx context.Context, plan Plan, before State) (Result, error) 
 		}
 		staged = true
 	}
-	if j.SystemUpdate {
+	system := plan.System && j.SystemUpdate
+	if system {
 		if err := j.system(ctx); err != nil {
 			return Result{}, err
 		}
@@ -224,7 +294,7 @@ func (j *Job) Run(ctx context.Context, plan Plan, before State) (Result, error) 
 		p.WantVersion = plan.RunnerVersion
 	}
 	res := Result{Outcome: Done}
-	if j.SystemUpdate && j.RebootRequired() {
+	if system && j.RebootRequired() {
 		switch held := j.rebootHeld(ctx, before.Driver); {
 		case !j.AllowReboot:
 			res.Note = "the system asks for a reboot; this node's settings do not allow the runner to reboot it (maintenance.reboot)"
@@ -234,7 +304,9 @@ func (j *Job) Run(ctx context.Context, plan Plan, before State) (Result, error) 
 			res.Outcome, p.Rebooted = Reboot, true
 		}
 	}
-	if res.Outcome == Done && staged {
+	// The runner also restarts when the package run replaced a library it
+	// has loaded: needrestart was told to leave that to the job.
+	if res.Outcome == Done && (staged || (system && j.Outdated())) {
 		res.Outcome = Restart
 	}
 	if res.Note != "" {
@@ -270,30 +342,123 @@ func (j *Job) Apply(ctx context.Context, o Outcome) error {
 // system applies the system's pending updates with Ubuntu's own tool, which
 // takes the origins set on the machine (security by default) and leaves
 // packages on hold as they are: the NVIDIA driver and the container runtime
-// the installer pins. It runs as its own systemd unit, so stopping the
-// runner in the middle does not stop dpkg half way.
+// the installer pins. It runs as its own systemd unit with its output in the
+// journal, so a runner that stops in the middle does not stop dpkg half way.
 func (j *Job) system(ctx context.Context) error {
 	uu := j.Look("unattended-upgrade")
 	if uu == "" {
 		return errors.New("this system has no unattended-upgrade (package unattended-upgrades); system updates need it")
 	}
-	run := func(name string, args ...string) ([]byte, error) {
+	if err := j.waitForPackageRuns(ctx); err != nil {
+		return err
+	}
+	release, err := j.keepRunning()
+	if err != nil {
+		return err
+	}
+	defer release()
+	run := func(unit string, pipe bool, name string, args ...string) ([]byte, error) {
 		if sr := j.Look("systemd-run"); sr != "" {
-			pre := []string{"--wait", "--collect", "--quiet", "--pipe", "-p", "RuntimeMaxSec=3600", "--setenv=DEBIAN_FRONTEND=noninteractive", name}
+			pre := []string{"--unit=" + unit, "--wait", "--collect", "--quiet"}
+			if pipe {
+				pre = append(pre, "--pipe")
+			}
+			pre = append(pre, "-p", "RuntimeMaxSec=3600", "--setenv=DEBIAN_FRONTEND=noninteractive", name)
 			return j.Command(ctx, sr, append(pre, args...)...)
 		}
 		return j.Command(ctx, name, args...)
 	}
 	if apt := j.Look("apt-get"); apt != "" {
-		if out, err := run(apt, "-q", "-o", "DPkg::Lock::Timeout=300", "update"); err != nil {
-			return fmt.Errorf("apt-get update: %s", lastLine(out))
+		if out, err := run(unitList, true, apt, "-q", "-o", "DPkg::Lock::Timeout=300", "update"); err != nil {
+			return fmt.Errorf("apt-get update: %s", reason(out, err))
 		}
 	}
-	if out, err := run(uu); err != nil {
-		return fmt.Errorf("unattended-upgrade: %s", lastLine(out))
+	started := time.Now().Add(-time.Second)
+	if out, err := run(unitPackages, false, uu); err != nil {
+		return fmt.Errorf("unattended-upgrade: %s", j.upgradeFailure(out, err, started))
+	}
+	if err := os.WriteFile(j.stampPath(), []byte(j.Now().UTC().Format(time.RFC3339)+"\n"), 0o600); err != nil {
+		return err
 	}
 	j.Log.Info("update: system updates applied")
 	return nil
+}
+
+// waitForPackageRuns waits while another package run is going: Ubuntu's
+// daily ones, or this job's own unit left by a runner that was stopped in
+// the middle. Two runs at once would fail on each other's lock.
+func (j *Job) waitForPackageRuns(ctx context.Context) error {
+	sc := j.Look("systemctl")
+	if sc == "" {
+		return nil
+	}
+	units := []string{"apt-daily.service", "apt-daily-upgrade.service", unitList + ".service", unitPackages + ".service"}
+	for i := 0; ; i++ {
+		out, _ := j.Command(ctx, sc, append([]string{"is-active"}, units...)...)
+		busy := ""
+		for n, state := range strings.Fields(string(out)) {
+			if n < len(units) && (state == "active" || state == "activating" || state == "deactivating" || state == "reloading") {
+				busy = units[n]
+				break
+			}
+		}
+		if busy == "" {
+			return nil
+		}
+		if i == 0 {
+			j.Log.Info("update: waiting for another package run to end", "unit", busy)
+		}
+		if i >= maxWaits {
+			return fmt.Errorf("another package run (%s) was still going after %s", busy, time.Duration(maxWaits)*j.Pause)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(j.Pause):
+		}
+	}
+}
+
+// keepRunning tells needrestart to leave the runner's service alone until
+// the returned function is called. needrestart restarts the services that
+// use a replaced library, and a restart of the runner in the middle would
+// end this job; the job restarts the runner itself when it is over.
+func (j *Job) keepRunning() (func(), error) {
+	if st, err := os.Stat(j.NeedrestartDir); err != nil || !st.IsDir() {
+		return func() {}, nil
+	}
+	path := filepath.Join(j.NeedrestartDir, "tfx-runner.conf")
+	if err := os.WriteFile(path, []byte(needrestartConf), 0o644); err != nil {
+		return nil, fmt.Errorf("needrestart would restart the runner during the package run, and its settings cannot be written: %w", err)
+	}
+	return func() { _ = os.Remove(path) }, nil
+}
+
+// upgradeFailure is the reason of a failed unattended-upgrade: the last
+// error in its own log if this run wrote one, else what it printed.
+func (j *Job) upgradeFailure(out []byte, err error, since time.Time) string {
+	if st, serr := os.Stat(j.UpgradeLog); serr == nil && st.ModTime().After(since) {
+		if b, rerr := os.ReadFile(j.UpgradeLog); rerr == nil {
+			if len(b) > 16<<10 {
+				b = b[len(b)-(16<<10):]
+			}
+			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+			for i := len(lines) - 1; i >= 0; i-- {
+				if _, msg, ok := strings.Cut(lines[i], " ERROR "); ok {
+					return clip(strings.TrimSpace(msg))
+				}
+			}
+		}
+	}
+	return reason(out, err) + "; see " + j.UpgradeLog
+}
+
+// reason is the last line a failed program printed, or how it ended.
+func reason(out []byte, err error) string {
+	if s := lastLine(out); s != "" {
+		return s
+	}
+	return err.Error()
 }
 
 // rebootHeld returns why the machine must not be rebooted, or "". A new

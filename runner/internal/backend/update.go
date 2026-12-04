@@ -15,6 +15,8 @@ type Updater interface {
 	Clear()
 	Run(ctx context.Context, plan update.Plan, before update.State) (update.Result, error)
 	Apply(ctx context.Context, o update.Outcome) error
+	// SystemRunAt is when the node last applied the system's updates.
+	SystemRunAt() time.Time
 }
 
 const (
@@ -50,7 +52,13 @@ func (a *Adapter) maintain(ctx context.Context, snap api.Snapshot, self *SyncNod
 	}
 	now := a.d.Now()
 	newer := plan.RunnerVersion != "" && plan.RunnerVersion != a.d.Version
-	due := m.SystemUpdate && (plan.LastUpdateAt == nil || now.Sub(*plan.LastUpdateAt) >= time.Duration(plan.IntervalHours)*time.Hour)
+	// When the system's updates are due is the node's own record: the
+	// backend's last update also counts jobs that only replaced the runner.
+	due := false
+	if m.SystemUpdate {
+		last := u.SystemRunAt()
+		due = last.IsZero() || now.Sub(last) >= time.Duration(plan.IntervalHours)*time.Hour
+	}
 	if due {
 		for _, d := range snap.Devices {
 			if d.ExternalMiB > 0 {
@@ -68,9 +76,11 @@ func (a *Adapter) maintain(ctx context.Context, snap api.Snapshot, self *SyncNod
 	}
 	a.updating = true
 	a.mu.Unlock()
-	var p update.Plan
+	// The system's updates only when they are due: a newly approved runner
+	// alone replaces the program and restarts it, nothing else.
+	p := update.Plan{System: due}
 	if newer {
-		p = update.Plan{RunnerVersion: plan.RunnerVersion, BundleURL: plan.BundleURL, BundleSHA256: plan.BundleSHA256}
+		p.RunnerVersion, p.BundleURL, p.BundleSHA256 = plan.RunnerVersion, plan.BundleURL, plan.BundleSHA256
 	}
 	// The job outlives this round: the rounds go on beside it, and the
 	// backend places nothing here once it has granted the request.
@@ -99,7 +109,7 @@ func (a *Adapter) runUpdate(ctx context.Context, plan update.Plan, before update
 		hold(updateAskAgain)
 		return
 	}
-	a.d.Log.Info("update: started", "runner", plan.RunnerVersion, "system", a.d.Config.Maintenance.SystemUpdate)
+	a.d.Log.Info("update: started", "runner", plan.RunnerVersion, "system", plan.System)
 	res, err := a.d.Update.Run(ctx, plan, before)
 	if err != nil {
 		a.d.Log.Warn("update: stopped", "err", err)

@@ -12,8 +12,15 @@
 # restarts the daemon and ends every instance, and each card's constants
 # were measured with one driver version. Held packages stay as they are for
 # apt, unattended-upgrades and the runner's own system update; everything
-# else keeps updating. Kernels are not held: the runner reboots into a new
-# kernel only when that kernel has the NVIDIA module of the driver in use.
+# else keeps updating.
+#
+# The kernel is held with the driver where the NVIDIA kernel module comes
+# from Ubuntu's prebuilt packages (linux-modules-nvidia-*). Those are built
+# for the newest driver in Ubuntu's archive, so a kernel that arrives after
+# the driver was held has no module for the held driver, and a machine that
+# boots it has no GPU. Where the module is built by DKMS it is rebuilt for
+# every new kernel and the kernel keeps updating. Either way the runner
+# reboots into a kernel only when it has the module of the driver in use.
 #
 # Moving a held package to a newer version is done by hand while no instance
 # runs (docs/operations.md): release, upgrade, reboot, calibrate, hold again.
@@ -49,7 +56,15 @@ if [ "$MODE" = release ]; then
 fi
 
 # Installed packages (dpkg status "ii" or "hi"), without the architecture.
-INSTALLED=$(dpkg-query -W -f='${db:Status-Abbrev}${Package}\n' | sed -n 's/^[ih]i *//p' | sort -u | grep -E "$PATTERN" || true)
+ALL=$(dpkg-query -W -f='${db:Status-Abbrev}${Package}\n' | sed -n 's/^[ih]i *//p' | sort -u)
+INSTALLED=$(printf '%s\n' "$ALL" | grep -E "$PATTERN" || true)
+# The kernel's meta packages (linux-generic, linux-image-generic, ... and the
+# NVIDIA modules' own), not the packages of one kernel version.
+KERNEL=
+if printf '%s\n' "$ALL" | grep -q '^linux-modules-nvidia-'; then
+	KERNEL=$(printf '%s\n' "$ALL" | grep -E '^linux-(generic|virtual|lowlatency|oem|image|headers|modules-nvidia)(-[a-z0-9.]+)*$' | grep -Ev -- '-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+' || true)
+	INSTALLED=$(printf '%s\n%s\n' "$INSTALLED" "$KERNEL" | sed '/^$/d' | sort -u)
+fi
 [ -n "$INSTALLED" ] || { echo "no NVIDIA driver, container toolkit or Docker package from apt on this system: nothing to hold"; exit 0; }
 HELD=$(apt-mark showhold | sort -u)
 NEW=$(printf '%s\n' "$INSTALLED" | grep -vxF "$HELD" || true)
@@ -85,3 +100,4 @@ echo "held at the installed version:"
 note "NVIDIA driver" "$DRIVER" "$TESTED_DRIVER"
 note "NVIDIA container toolkit" "$TOOLKIT" "$TESTED_TOOLKIT"
 note "Docker" "$DOCKER" "$TESTED_DOCKER"
+[ -z "$KERNEL" ] || echo "  kernel: $(uname -r) is running; no newer kernel is installed while the driver is held (prebuilt NVIDIA modules)"
