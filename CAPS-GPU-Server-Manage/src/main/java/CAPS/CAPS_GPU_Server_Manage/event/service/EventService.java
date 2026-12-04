@@ -2,6 +2,7 @@ package CAPS.CAPS_GPU_Server_Manage.event.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -167,6 +168,23 @@ public class EventService {
 		payload.put("burnRatePerHour", burnRatePerHour);
 		payload.put("hoursLeft", hoursLeft);
 		save(EventType.CREDIT_LOW, null, null, user, EventMessages.creditLow(stops), payload);
+	}
+
+	/** SSH 키의 사용 기간이 곧 끝난다고 키의 주인에게 알린다. 키의 이름과 지문은 남기지 않는다 */
+	@Transactional
+	public void recordSshKeyExpiring(User user, Long keyId, Instant expiresAt, long days) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("keyId", keyId);
+		payload.put("expiresAt", expiresAt.toString());
+		save(EventType.SSH_KEY_EXPIRING, null, null, user, EventMessages.sshKeyExpiring(days), payload);
+	}
+
+	@Transactional
+	public void recordSshKeyExpired(User user, Long keyId, Instant expiresAt, boolean anyLeft) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("keyId", keyId);
+		payload.put("expiresAt", expiresAt.toString());
+		save(EventType.SSH_KEY_EXPIRED, null, null, user, EventMessages.sshKeyExpired(anyLeft), payload);
 	}
 
 	/** 크레딧을 다 써서 플랫폼이 인스턴스를 중지했다고 소유자에게 알린다 */

@@ -182,6 +182,10 @@ export function eventType(e: EventType | undefined): string {
       return t("Sign-in paused (wrong passwords)");
     case "ACCESS_ENDING":
       return t("Access period ending");
+    case "SSH_KEY_EXPIRING":
+      return t("SSH key expiring");
+    case "SSH_KEY_EXPIRED":
+      return t("SSH key expired");
     case "RUN_TIME_WARNING":
       return t("Run-time limit soon");
     case "RUN_TIME_STOPPED":
@@ -219,6 +223,7 @@ const ERRORS: Record<string, string> = {
   USER_IN_USE:
     "This account has an active instance and cannot be deleted. Stop its instances first.",
   SSH_KEY_DUPLICATED: "You have already added this key.",
+  SSH_KEY_EXPIRED: "This key has expired. Create a new key and add that one.",
   SSH_KEY_LIMIT_EXCEEDED: "You can add up to 10 SSH keys.",
   LAB_NAME_DUPLICATED: "A lab with this name already exists.",
   NODE_NAME_DUPLICATED: "A server with this name already exists.",

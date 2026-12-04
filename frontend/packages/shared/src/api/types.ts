@@ -35,6 +35,7 @@ export type CardHint = S['CardHint'];
 export type TierList = S['TierListResponse'];
 export type ImageSummary = S['ImageSummary'];
 export type SshKey = S['SshKeyResponse'];
+export type SshKeyPolicy = S['SshKeyPolicy'];
 export type Home = S['HomeResponse'];
 export type CreditSummary = S['CreditSummary'];
 export type CreditTransaction = S['CreditTransactionRow'];

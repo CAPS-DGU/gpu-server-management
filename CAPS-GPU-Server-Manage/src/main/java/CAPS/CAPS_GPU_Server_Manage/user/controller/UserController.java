@@ -31,7 +31,7 @@ public class UserController {
 	private final UserService userService;
 
 	@Operation(operationId = "getMe", summary = "내 정보 조회", description = """
-			등록한 SSH 키 수(`sshKeyCount`)와 읽지 않은 알림 수(`unreadNotifications`)를 포함한다.""")
+			쓸 수 있는 SSH 키 수(`sshKeyCount`, 사용 기간이 끝난 키는 세지 않음)와 읽지 않은 알림 수(`unreadNotifications`)를 포함한다.""")
 	@GetMapping
 	public MeResponse me(@AuthenticationPrincipal AuthUser me) {
 		return userService.getMe(me.userId());

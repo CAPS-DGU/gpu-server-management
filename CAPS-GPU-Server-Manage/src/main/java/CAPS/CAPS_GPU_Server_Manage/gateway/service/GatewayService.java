@@ -34,7 +34,7 @@ public class GatewayService {
 				.filter(instance -> instance.getUser().getStatus() == CAPS.CAPS_GPU_Server_Manage.user.domain.UserStatus.ACTIVE)
 				.toList();
 		Map<Long, List<String>> keys = sshKeyRepository
-				.findByUserIdInOrderByUserIdAscIdAsc(running.stream().map(i -> i.getUser().getId()).distinct().toList())
+				.findUsableByUserIdIn(running.stream().map(i -> i.getUser().getId()).distinct().toList(), clock.instant())
 				.stream()
 				.collect(Collectors.groupingBy(SshKey::getUserId,
 						Collectors.mapping(SshKey::getPublicKey, Collectors.toList())));

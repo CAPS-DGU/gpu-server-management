@@ -90,7 +90,7 @@ export function ConnectPage() {
                 {!keys.isLoading && registered.length === 0 && (
                   <Alert
                     tone="warn"
-                    title={t('No SSH key is registered')}
+                    title={target.expiredOnly ? t('All of your SSH keys have expired') : t('No SSH key is registered')}
                     action={
                       <span className="row">
                         <button type="button" className="btn btn-sm" onClick={() => setKeyDialog('import')}>

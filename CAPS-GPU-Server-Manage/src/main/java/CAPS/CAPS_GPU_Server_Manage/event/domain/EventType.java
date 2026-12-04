@@ -29,6 +29,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		- `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
 		- `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
 		- `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
+		- `SSH_KEY_EXPIRING`: SSH 키의 사용 기간이 곧 끝남(대상 사용자의 알림으로도 표시)
+		- `SSH_KEY_EXPIRED`: SSH 키의 사용 기간이 끝남(대상 사용자의 알림으로도 표시)
 		- `CREDIT_STOPPED`: 크레딧을 다 써서 인스턴스를 중지함(대상 사용자의 알림으로도 표시)
 		- `USER_DELETED`: 관리자가 계정을 삭제함""")
 public enum EventType {
@@ -76,7 +78,11 @@ public enum EventType {
 	/** 크레딧을 다 써서 인스턴스를 중지함 */
 	CREDIT_STOPPED(Severity.WARNING, true),
 	/** 관리자가 계정을 삭제함. 계정이 없어지므로 대상 사용자를 지정하지 않는다 */
-	USER_DELETED(Severity.INFO, false);
+	USER_DELETED(Severity.INFO, false),
+	/** SSH 키의 사용 기간이 곧 끝남(7일 전). 키의 주인에게 알린다 */
+	SSH_KEY_EXPIRING(Severity.WARNING, true),
+	/** SSH 키의 사용 기간이 끝나 접속에 쓰이지 않음. 키의 주인에게 알린다 */
+	SSH_KEY_EXPIRED(Severity.WARNING, true);
 
 	private final Severity severity;
 	private final boolean userNotification;

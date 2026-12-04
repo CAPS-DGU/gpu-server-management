@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Users as UsersIcon } from 'lucide-react';
-import { Alert, Badge, ConfirmDialog, CopyBox, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, api, fmt, role, userStatus, type AdminUser, type Role, type UserStatus, useT } from '@caps/shared';
+import { Alert, Badge, ConfirmDialog, CopyBox, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, Pagination, api, fmt, role, userStatus, type AdminUser, type Role, type SshKeyPolicy, type UserStatus, useT } from '@caps/shared';
 import { useAction } from '../action';
 import { useCreditRule, useLabs, useUsers } from '../queries';
 
@@ -89,12 +90,49 @@ export function UsersPage() {
           </div>
         )}
       </section>
+      <SshKeyLifetimeCard />
       {editing && <UserDialog user={editing} onClose={() => setEditing(null)} />}
     </>
   );
 }
 
 /** Under the status: why and since when an account is dormant, or that an initial password is still unused */
+/**
+ * How long an SSH key can be used (정상원, 12-04: users swap their key every 60 days or so). As GitLab's
+ * "Maximum allowable lifetime for SSH keys": one number of days for everyone, set by an administrator.
+ */
+function SshKeyLifetimeCard() {
+  const t = useT();
+  const { run, busy } = useAction();
+  const policy = useQuery({ queryKey: ['ssh-key-policy'], queryFn: () => api.get<SshKeyPolicy>('/api/v1/admin/settings/ssh-keys') });
+  const [form, setForm] = useState<string | null>(null);
+  const shown = form ?? String(policy.data?.lifetimeDays ?? '');
+  const days = Number(shown);
+  const valid = shown.trim() !== '' && Number.isInteger(days) && days >= 0 && days <= 365;
+  const save = () => run(() => api.put('/api/v1/admin/settings/ssh-keys', { lifetimeDays: days }), t('Saved.'), ['ssh-key-policy']).then((ok) => ok !== undefined && setForm(null));
+  return (
+    <section className="card">
+      <div className="card-header">
+        <h2 className="card-title">{t('SSH key lifetime')}</h2>
+      </div>
+      <div className="card-body stack">
+        <p className="muted" style={{ margin: 0 }}>
+          {t('A user’s SSH key can be used for this many days after it is added. Then it stops working and the user adds a new key; the same key cannot be added again. Users are told 7 days before and on the day. Keys already added are shortened to a new, shorter lifetime but not extended by a longer one.')}
+        </p>
+        {policy.error ? <ErrorAlert error={policy.error} /> : null}
+        <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <Field label={t('Lifetime (days, 0 = no expiry)')} htmlFor="skl-days">
+            <input id="skl-days" type="number" min={0} max={365} className="input" style={{ width: 140 }} value={shown} onChange={(e) => setForm(e.target.value)} />
+          </Field>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || form === null || !valid}>
+            {t('Save')}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function StatusDetail({ user }: { user: AdminUser }) {
   const t = useT();
   if (user.status === 'DORMANT')
