@@ -50,6 +50,14 @@ class GatewayIntegrationTest extends IntegrationTestSupport {
 		assertThat(mine.get(0)).containsEntry("sshUsername", "gwuser1").containsEntry("tunnelPort", 23001)
 				.containsEntry("authorizedKeys", List.of(KEY));
 
+		// 사용 기간이 끝난 키는 내주지 않는다
+		jdbcTemplate.update("UPDATE ssh_key SET expires_at = now() - INTERVAL '1 second' WHERE user_id = ?", userId);
+		body = mockMvc.perform(get(ROUTES).header(HttpHeaders.AUTHORIZATION, bearer(GATEWAY_TOKEN)))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		mine = JsonPath.read(body, "$.routes[?(@.sshUsername =~ /gwuser1.*/)]");
+		assertThat(mine.get(0)).containsEntry("authorizedKeys", List.of());
+
 		// 게이트웨이 토큰으로 다른 내부 경로나 사용자 API를 호출할 수 없다
 		mockMvc.perform(get("/internal/runner/sync").header(HttpHeaders.AUTHORIZATION, bearer(GATEWAY_TOKEN)))
 				.andExpect(status().isUnauthorized());

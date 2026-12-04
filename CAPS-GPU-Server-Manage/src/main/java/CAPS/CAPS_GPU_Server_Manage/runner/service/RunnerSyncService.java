@@ -100,7 +100,7 @@ public class RunnerSyncService {
 						.collect(Collectors.toSet());
 		List<Instance> instances = instanceRepository.findForRunner(node.getId(), tierIds);
 		Map<Long, List<String>> keys = sshKeyRepository
-				.findByUserIdInOrderByUserIdAscIdAsc(instances.stream().map(i -> i.getUser().getId()).distinct().toList())
+				.findUsableByUserIdIn(instances.stream().map(i -> i.getUser().getId()).distinct().toList(), clock.instant())
 				.stream()
 				.collect(Collectors.groupingBy(SshKey::getUserId, Collectors.mapping(SshKey::getPublicKey, Collectors.toList())));
 		// 여러 카드를 쓰는 인스턴스의 카드(첫 카드가 먼저)

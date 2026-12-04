@@ -140,7 +140,7 @@ public class UserService {
 	@Transactional(readOnly = true)
 	public MeResponse getMe(Long userId) {
 		User user = userRepository.findWithLabById(userId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-		return MeResponse.of(user, (int) sshKeyRepository.countByUserId(userId),
+		return MeResponse.of(user, (int) sshKeyRepository.countUsable(userId, clock.instant()),
 				(int) userRepository.countNotificationsAfter(userId, user.getNotificationsReadAt()));
 	}
 

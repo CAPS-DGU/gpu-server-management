@@ -27,6 +27,10 @@ function notificationText(n: NotificationRow, t: (s: string, v?: Record<string, 
       return t('{name} was stopped because your credits ran out. Files in your home (~) are kept.', { name });
     case 'ACCESS_ENDING':
       return t('The access period of your account is ending. Account settings shows the date.');
+    case 'SSH_KEY_EXPIRING':
+      return t('One of your SSH keys expires soon. Add a new key before then.');
+    case 'SSH_KEY_EXPIRED':
+      return t('One of your SSH keys has expired and can no longer be used.');
     case 'SIGNIN_PAUSED':
       return t('Sign-in was paused for a while after several wrong passwords. If this was not you, change your password.');
     default:
@@ -76,6 +80,11 @@ export function NotificationsPage() {
                     {n.instance && (
                       <Link to={`/instances/${n.instance.id}`} className="small">
                         {t('View instance')}
+                      </Link>
+                    )}
+                    {(n.type === 'SSH_KEY_EXPIRING' || n.type === 'SSH_KEY_EXPIRED') && (
+                      <Link to="/ssh-keys" className="small">
+                        {t('SSH keys')}
                       </Link>
                     )}
                   </div>
