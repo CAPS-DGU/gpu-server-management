@@ -5,7 +5,7 @@ import { creditsEndingSoon, creditsLeft, outOfCredits } from './credits';
 const summary = (balance: number, allowanceLeft: number, enforced: boolean) => ({ balance, allowanceLeft, enforced }) as CreditSummary;
 
 describe('creditsLeft', () => {
-  it('adds the monthly credits left to the balance', () => expect(creditsLeft(summary(2, 10, true))).toBe(12));
+  it('adds the weekly credits left to the balance', () => expect(creditsLeft(summary(2, 10, true))).toBe(12));
   it('is unknown until the summary has loaded', () => expect(creditsLeft(undefined)).toBeNull());
 });
 

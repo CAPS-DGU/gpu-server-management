@@ -43,6 +43,8 @@ export function endReason(r: EndReason | undefined | null): string {
       return t('The instance ended by itself');
     case 'VRAM_OVERUSE':
       return t('GPU memory went over the limit');
+    case 'DISK_OVERUSE':
+      return t('System disk went over the limit');
     case 'NO_CAPACITY':
       return t('The option was all in use');
     case 'INIT_FAILED':

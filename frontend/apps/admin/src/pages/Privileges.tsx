@@ -1,5 +1,5 @@
-// Privileges: monthly credits for the people on a list (a class, a lab's research project agreed among the professors).
-// One general mechanism (정상원, 11-30): the name says what it is for; the credits refill on the 1st of each month like
+// Privileges: weekly credits for the people on a list (a class, a lab's research project agreed among the professors).
+// One general mechanism (정상원, 11-30): the name says what it is for; the credits refill every Monday (all credit cycles are weekly, 정상원 12-03) like
 // a usage limit, unused credits do not carry over, the largest applies when someone has several, and it ends on its
 // end date or when it is deleted (the accounts stay). People are added with Account lists → Grant a privilege.
 import { useState } from 'react';
@@ -27,7 +27,7 @@ import { useAction } from '../action';
 
 export const usePrivileges = () => useQuery({ queryKey: ['privileges'], queryFn: () => api.get<Privilege[]>('/api/v1/admin/privileges') });
 
-type Form = { id?: number; name: string; monthly: string; endsOn: string; note: string };
+type Form = { id?: number; name: string; weekly: string; endsOn: string; note: string };
 
 export function PrivilegesPage() {
   const t = useT();
@@ -38,11 +38,11 @@ export function PrivilegesPage() {
   const [members, setMembers] = useState<Privilege | null>(null);
   const rows = privileges.data ?? [];
 
-  const n = form ? Number(form.monthly) : 0;
-  const error = form ? (!form.name.trim() ? t('Enter a name.') : !(Number.isFinite(n) && n > 0) ? t('Enter the monthly credits (more than 0).') : null) : null;
+  const n = form ? Number(form.weekly) : 0;
+  const error = form ? (!form.name.trim() ? t('Enter a name.') : !(Number.isFinite(n) && n > 0) ? t('Enter the weekly credits (more than 0).') : null) : null;
   const save = async () => {
     if (!form || error) return;
-    const body = { name: form.name.trim(), monthlyCredits: n, endsOn: form.endsOn || null, note: form.note.trim() || null };
+    const body = { name: form.name.trim(), weeklyCredits: n, endsOn: form.endsOn || null, note: form.note.trim() || null };
     const ok = form.id
       ? await run(() => api.patch(`/api/v1/admin/privileges/${form.id}`, body), t('Saved.'), ['privileges'])
       : await run(() => api.post('/api/v1/admin/privileges', body), t('Privilege created. Add people with Account lists → Grant a privilege.'), ['privileges']);
@@ -53,9 +53,9 @@ export function PrivilegesPage() {
     <>
       <PageHeader
         title={t('Privileges')}
-        description={t('Monthly credits for the people on a list: a class, a lab’s research project. They refill on the 1st of each month and do not carry over; someone with several gets the largest. A privilege ends on its end date or when you delete it; the accounts stay.')}
+        description={t('Weekly credits for the people on a list: a class, a lab’s research project. They refill every Monday and do not carry over; someone with several gets the largest. A privilege ends on its end date or when you delete it; the accounts stay.')}
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => setForm({ name: '', monthly: '', endsOn: '', note: '' })}>
+          <button type="button" className="btn btn-primary" onClick={() => setForm({ name: '', weekly: '', endsOn: '', note: '' })}>
             <Plus size={16} aria-hidden="true" /> {t('New privilege')}
           </button>
         }
@@ -73,7 +73,7 @@ export function PrivilegesPage() {
               <thead>
                 <tr>
                   <th>{t('Name')}</th>
-                  <th className="num">{t('Credits a month')}</th>
+                  <th className="num">{t('Credits a week')}</th>
                   <th>{t('Until')}</th>
                   <th className="num">{t('People')}</th>
                   <th className="actions"><span className="sr-only">{t('Actions')}</span></th>
@@ -86,7 +86,7 @@ export function PrivilegesPage() {
                       <b>{p.name}</b> {!p.active && <Badge tone="neutral">{t('Ended')}</Badge>}
                       {p.note && <div className="small muted">{p.note}</div>}
                     </td>
-                    <td className="num" data-label={t('Credits a month')}>{fmt.credits(p.monthlyCredits)}</td>
+                    <td className="num" data-label={t('Credits a week')}>{fmt.credits(p.weeklyCredits)}</td>
                     <td data-label={t('Until')}>{p.endsOn ? fmt.date(p.endsOn) : t('Until deleted')}</td>
                     <td className="num" data-label={t('People')}>
                       <button type="button" className="link-button" onClick={() => setMembers(p)}>{p.members ?? 0}</button>
@@ -96,7 +96,7 @@ export function PrivilegesPage() {
                         <Link className="btn btn-sm" to={`/account-lists?op=PRIVILEGE&privilege=${p.id}`}>
                           <UsersIcon size={15} aria-hidden="true" /> {t('Add people')}
                         </Link>
-                        <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('Edit {name}', { name: p.name ?? '' })} onClick={() => setForm({ id: p.id, name: p.name ?? '', monthly: String(p.monthlyCredits ?? ''), endsOn: p.endsOn ?? '', note: p.note ?? '' })}>
+                        <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('Edit {name}', { name: p.name ?? '' })} onClick={() => setForm({ id: p.id, name: p.name ?? '', weekly: String(p.weeklyCredits ?? ''), endsOn: p.endsOn ?? '', note: p.note ?? '' })}>
                           <Pencil size={15} aria-hidden="true" />
                         </button>
                         <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('Delete {name}', { name: p.name ?? '' })} onClick={() => setDeleting(p)}>
@@ -128,8 +128,8 @@ export function PrivilegesPage() {
               <input id="pv-name" className="input" maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus />
             </Field>
             <div className="grid-2">
-              <Field label={t('Credits a month')} htmlFor="pv-monthly" help={t('One credit is about one hour of Entry 4 GB.')}>
-                <input id="pv-monthly" type="number" min={1} step={1} inputMode="decimal" className="input" value={form.monthly} onChange={(e) => setForm({ ...form, monthly: e.target.value })} />
+              <Field label={t('Credits a week')} htmlFor="pv-weekly" help={t('One credit is about one hour of Entry 4 GB.')}>
+                <input id="pv-weekly" type="number" min={1} step={1} inputMode="decimal" className="input" value={form.weekly} onChange={(e) => setForm({ ...form, weekly: e.target.value })} />
               </Field>
               <Field label={t('Last day (optional)')} htmlFor="pv-ends" help={t('E.g. the last day of the semester. Empty: until you delete it.')}>
                 <input id="pv-ends" type="date" className="input" value={form.endsOn} onChange={(e) => setForm({ ...form, endsOn: e.target.value })} />
@@ -152,7 +152,7 @@ export function PrivilegesPage() {
           onConfirm={() => run(() => api.del(`/api/v1/admin/privileges/${deleting.id}`), t('Privilege deleted.'), ['privileges']).then(() => setDeleting(null))}
           onClose={() => setDeleting(null)}
         >
-          {t('Its {n} people stop getting its monthly credits from their next use. Their accounts and past usage stay.', { n: deleting.members ?? 0 })}
+          {t('Its {n} people stop getting its weekly credits from their next use. Their accounts and past usage stay.', { n: deleting.members ?? 0 })}
         </ConfirmDialog>
       )}
 

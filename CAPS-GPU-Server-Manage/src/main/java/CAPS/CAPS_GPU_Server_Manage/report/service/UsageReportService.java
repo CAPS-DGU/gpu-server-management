@@ -81,7 +81,7 @@ public class UsageReportService {
 		}
 
 		List<Instance> instances = query.instancesOverlapping(start, end, userId);
-		// 사용자의 혜택(수업, 연구과제 등). 여럿이면 월 크레딧이 가장 큰 것 하나(그 혜택이 크레딧을 준다)
+		// 사용자의 혜택(수업, 연구과제 등). 여럿이면 주간 크레딧이 가장 큰 것 하나(그 혜택이 크레딧을 준다)
 		Map<Long, Ref> privilegeOf = new HashMap<>();
 		List<Long> userIds = instances.stream().map(i -> i.getUser().getId()).distinct().toList();
 		if (!userIds.isEmpty()) {

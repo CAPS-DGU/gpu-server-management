@@ -716,7 +716,7 @@ export interface paths {
         head?: never;
         /**
          * 혜택 수정
-         * @description 이름, 월 크레딧, 끝나는 날, 메모를 바꾼다.
+         * @description 이름, 주간 크레딧, 끝나는 날, 메모를 바꾼다.
          */
         patch: operations["adminUpdatePrivilege"];
         trace?: never;
@@ -2277,7 +2277,7 @@ export interface components {
          * @description 내 크레딧. `balance`는 추정 잔액(정산된 잔액에서 과금 중인 인스턴스의 지금까지 사용분을 뺀 값), `settledBalance`는 정산된 잔액이다. 둘 다 0 아래로 내려가지 않는다.
          *     `burnRatePerHour`는 과금 중인 인스턴스의 시간당 요율 합계이고, `hoursLeft`는 남은 시간이다(`burnRatePerHour`가 0이면 `null`).
          *     `enforced`가 `true`이면 남은 혜택과 추정 잔액의 합이 0일 때 인스턴스 생성을 거절하고, 실행 중에 0이 되면 플랫폼이 인스턴스를 중지한다.
-         *     `monthlyAllowance`는 이번 달 혜택(수업, 연구과제 등으로 매달 받는 크레딧, 여럿이면 가장 큰 것)이고 없으면 0이다.
+         *     `weeklyAllowance`는 이번 주 혜택(수업, 연구과제 등으로 매주 받는 크레딧, 여럿이면 가장 큰 것)이고 없으면 0이다.
          *     `allowanceLeft`는 그중 남은 양(과금 중인 사용분을 먼저 뺀 추정), `allowanceResetsOn`은 다시 채워지는 날(서울 날짜), `privileges`는 쓸 수 있는 혜택의 이름이다.
          *     사용분은 남은 혜택에서 먼저 나가고, 모자라면 잔액에서 나간다. `hoursLeft`는 둘을 합해 계산한다.
          */
@@ -2287,7 +2287,7 @@ export interface components {
             burnRatePerHour?: number;
             hoursLeft?: number;
             enforced?: boolean;
-            monthlyAllowance?: number;
+            weeklyAllowance?: number;
             allowanceLeft?: number;
             /** Format: date */
             allowanceResetsOn?: string;
@@ -2328,6 +2328,7 @@ export interface components {
          *     - `HOST_OOM`: 장비의 메모리(RAM)를 너무 많이 사용해 종료됨
          *     - `KILLED`: 플랫폼의 종료 요청 없이 컨테이너가 종료됨
          *     - `VRAM_OVERUSE`: GPU 메모리 사용량이 배정된 크기를 초과해 종료됨
+         *     - `DISK_OVERUSE`: 시스템 영역(홈 밖에 설치하거나 기록한 파일)의 크기가 상한을 초과해 종료됨
          *     - `NO_CAPACITY`: 티어에 남은 자리가 없어 거절됨
          *     - `INIT_FAILED`: 컨테이너 또는 CUDA 초기화 실패
          *     - `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
@@ -2336,7 +2337,7 @@ export interface components {
          *     - `CREDIT_EXHAUSTED`: 크레딧을 다 써서 플랫폼이 중지함
          * @enum {string}
          */
-        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT" | "CREDIT_EXHAUSTED";
+        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "DISK_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT" | "CREDIT_EXHAUSTED";
         EventInstanceRef: {
             /** Format: int64 */
             id?: number;
@@ -3364,12 +3365,12 @@ export interface components {
         };
         /**
          * @description 혜택 만들기와 수정. `name`은 무엇 때문인지(예: 2027-1 머신러닝 실습, ○○연구실 연구과제)이며 겹칠 수 없다.
-         *     `monthlyCredits`는 매달 받는 크레딧(매달 1일에 다시 채워지고 남은 양은 넘어가지 않음), `endsOn`은 마지막 날(서울 날짜, 그날까지)이며 없으면 삭제할 때까지다.
+         *     `weeklyCredits`는 매주 받는 크레딧(매주 월요일에 다시 채워지고 남은 양은 넘어가지 않음), `endsOn`은 마지막 날(서울 날짜, 그날까지)이며 없으면 삭제할 때까지다.
          *     `note`에는 누가 요청했는지 등을 적는다.
          */
         PrivilegeRequest: {
             name: string;
-            monthlyCredits: number;
+            weeklyCredits: number;
             /** Format: date */
             endsOn?: string;
             note?: string;
@@ -3379,7 +3380,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             name?: string;
-            monthlyCredits?: number;
+            weeklyCredits?: number;
             /** Format: date */
             endsOn?: string;
             note?: string;
@@ -3895,7 +3896,7 @@ export interface components {
             /** @description 기간에 요청했지만 Runner가 빈 자리가 없어 시작하지 못한(거절됨) 인스턴스 수, 티어별. 화면은 자리가 없으면 생성 요청을 막으므로 실제 수요보다 적다 */
             notStarted?: components["schemas"]["NotStarted"][];
         };
-        /** @description 인스턴스의 주인. `privilege`는 이 계정이 속한 혜택(수업, 연구과제 등, 여럿이면 월 크레딧이 가장 큰 것) */
+        /** @description 인스턴스의 주인. `privilege`는 이 계정이 속한 혜택(수업, 연구과제 등, 여럿이면 주간 크레딧이 가장 큰 것) */
         UserRef: {
             /** Format: int64 */
             id?: number;

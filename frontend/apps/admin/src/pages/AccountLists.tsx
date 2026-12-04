@@ -49,7 +49,7 @@ export function AccountListsPage() {
     <>
       <PageHeader
         title={t('Account lists')}
-        description={t('Work from the department’s Excel lists: create accounts for freshmen, make graduates and students on leave dormant, reactivate those who return, and give a class or project its monthly credits. Each list is checked before anything changes, and everything applied is kept below.')}
+        description={t('Work from the department’s Excel lists: create accounts for freshmen, make graduates and students on leave dormant, reactivate those who return, and give a class or project its weekly credits. Each list is checked before anything changes, and everything applied is kept below.')}
       />
       <div className="tabs" role="tablist" aria-label={t('What to do')}>
         {OPS.map((o) => (
@@ -166,7 +166,7 @@ function ListPanel({ op }: { op: Op }) {
       template: 'account-list-reactivate.xlsx',
     },
     PRIVILEGE: {
-      intro: t('For a class or a research project: the people on the list get the privilege’s monthly credits until it ends. Create the privilege first on the Privileges page.'),
+      intro: t('For a class or a research project: the people on the list get the privilege’s weekly credits until it ends. Create the privilege first on the Privileges page.'),
       placeholder: '',
       chips: [] as string[],
       template: 'account-list-privilege.xlsx',
@@ -275,7 +275,7 @@ function ListPanel({ op }: { op: Op }) {
         </div>
 
         {op === 'PRIVILEGE' ? (
-          <Field label={t('Privilege')} htmlFor="al-priv" help={privilege ? t('{credits} credits a month, {until}.', { credits: fmt.credits(privilege.monthlyCredits), until: privilege.endsOn ? t('until {date}', { date: fmt.date(privilege.endsOn) }) : t('until deleted') }) : undefined}>
+          <Field label={t('Privilege')} htmlFor="al-priv" help={privilege ? t('{credits} credits a week, {until}.', { credits: fmt.credits(privilege.weeklyCredits), until: privilege.endsOn ? t('until {date}', { date: fmt.date(privilege.endsOn) }) : t('until deleted') }) : undefined}>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <select id="al-priv" className="select" style={{ maxWidth: 420 }} value={privilegeId} onChange={(e) => { setPrivilegeId(e.target.value); setPreview(null); }}>
                 <option value="">{t('Choose…')}</option>

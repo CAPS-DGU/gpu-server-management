@@ -44,7 +44,7 @@ export function ConsoleLayout() {
             to="/credits"
             className="btn btn-ghost"
             title={
-              (credits.data?.monthlyAllowance ?? 0) > 0 ? t('Monthly credits left plus your balance') : t('Credit balance')
+              (credits.data?.weeklyAllowance ?? 0) > 0 ? t('Weekly credits left plus your balance') : t('Credit balance')
             }
           >
             <Coins size={16} aria-hidden="true" />

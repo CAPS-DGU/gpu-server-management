@@ -38,6 +38,7 @@ const (
 	EndHostOOM     = "HOST_OOM"
 	EndKilled      = "KILLED"
 	EndVRAMOveruse = "VRAM_OVERUSE"
+	EndDiskOveruse = "DISK_OVERUSE"
 	EndInitFailed  = "INIT_FAILED"
 	EndNodeLost    = "NODE_LOST"
 
@@ -132,10 +133,10 @@ type NodeReply struct {
 }
 
 type StatusReport struct {
-	Status     string      `json:"status"`
-	NodeID     int64       `json:"nodeId,omitempty"`
-	GPUIndex   *int        `json:"gpuIndex,omitempty"`
-	GPUUUID    string      `json:"gpuUuid,omitempty"`
+	Status   string `json:"status"`
+	NodeID   int64  `json:"nodeId,omitempty"`
+	GPUIndex *int   `json:"gpuIndex,omitempty"`
+	GPUUUID  string `json:"gpuUuid,omitempty"`
 	// GPUIndexes and GPUUUIDs list every card of a multi-card claim (the first
 	// is GPUIndex); empty for one card.
 	GPUIndexes []int       `json:"gpuIndexes,omitempty"`
@@ -232,19 +233,19 @@ func (p *Placement) Indexes() []int {
 }
 
 type Spec struct {
-	SSHUsername     string            `json:"sshUsername"`
-	User            SpecUser          `json:"user"`
-	Image           string            `json:"image"`
+	SSHUsername string   `json:"sshUsername"`
+	User        SpecUser `json:"user"`
+	Image       string   `json:"image"`
 	// CalibrationImage, when set, is the image whose calibration profile is
 	// used for this instance instead of Image's own (images without the
 	// probe's packages, or that differ only in the distribution).
 	CalibrationImage string `json:"calibrationImage,omitempty"`
-	TierID          int64             `json:"tierId"`
-	UsableMiB       int64             `json:"usableMib"`
+	TierID           int64  `json:"tierId"`
+	UsableMiB        int64  `json:"usableMib"`
 	// Whole asks for whole cards (CardCount of them, on one node, same
 	// model); the memory limit then comes from the claim reply.
-	Whole     bool `json:"whole,omitempty"`
-	CardCount int  `json:"cardCount,omitempty"`
+	Whole           bool              `json:"whole,omitempty"`
+	CardCount       int               `json:"cardCount,omitempty"`
 	VRAMLimitMiB    int64             `json:"vramLimitMib,omitempty"`
 	ComputeLimitPct int               `json:"computeLimitPct,omitempty"`
 	DiskQuotaGB     int               `json:"diskQuotaGb"`

@@ -351,7 +351,7 @@ export function UsagePage() {
               <li>{t('GPU-hours: an instance counts as its share of the card (the GPU memory it takes from the card, including the card’s margin, divided by what the card can hand out) times its hours. A whole card for one hour is one GPU-hour, so different cards add up.')}</li>
               <li>{t('Instance-hours: how long instances ran inside the period, whatever their tier.')}</li>
               <li>{t('Credits: each instance’s hourly price times its hours inside the period. Credits are settled when an instance ends, so a running instance shows what it has used so far.')}</li>
-              <li>{t('Privilege: the class or project whose monthly credits the person gets (the largest, if several). Lab: the account’s lab now.')}</li>
+              <li>{t('Privilege: the class or project whose weekly credits the person gets (the largest, if several). Lab: the account’s lab now.')}</li>
               <li>{t('Offline time starts at the server’s last report. Only servers open for instances now are counted as capacity; earlier status changes are not recorded.')}</li>
             </ul>
           </section>

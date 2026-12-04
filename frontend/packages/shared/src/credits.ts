@@ -1,6 +1,6 @@
 import type { CreditSummary } from './api/types';
 
-/** What an account can still spend: the monthly credits left plus the balance. `null` until the summary has loaded. */
+/** What an account can still spend: the weekly credits left plus the balance. `null` until the summary has loaded. */
 export function creditsLeft(c?: CreditSummary | null): number | null {
   return c ? (c.balance ?? 0) + (c.allowanceLeft ?? 0) : null;
 }

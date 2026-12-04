@@ -59,7 +59,7 @@ func Classify(in Input) Outcome {
 		return o
 	}
 	switch in.StopReason {
-	case api.EndCancelled, api.EndTimeout, api.EndGPUOverage:
+	case api.EndCancelled, api.EndTimeout, api.EndGPUOverage, api.EndSystemFull:
 		o.Reason = in.StopReason
 		return o
 	}

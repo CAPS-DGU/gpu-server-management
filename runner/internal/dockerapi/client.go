@@ -174,6 +174,29 @@ func (c *Client) ImagePresent(ctx context.Context, ref string) (bool, error) {
 	return err == nil, err
 }
 
+// ImageLabels returns the labels of a local image.
+func (c *Client) ImageLabels(ctx context.Context, ref string) (map[string]string, error) {
+	var out struct {
+		Config struct {
+			Labels map[string]string `json:"Labels"`
+		} `json:"Config"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/images/"+ref+"/json", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Config.Labels, nil
+}
+
+// SizeRw returns how many bytes a container has written to its own file
+// system layer. Docker walks the layer to answer, so call it sparingly.
+func (c *Client) SizeRw(ctx context.Context, id string) (int64, error) {
+	var out struct {
+		SizeRw int64 `json:"SizeRw"`
+	}
+	err := c.do(ctx, http.MethodGet, "/containers/"+url.PathEscape(id)+"/json", url.Values{"size": {"1"}}, nil, &out)
+	return out.SizeRw, err
+}
+
 // Pull fetches repo@sha256:... and returns once the stream ends.
 func (c *Client) Pull(ctx context.Context, ref string) error {
 	i := strings.LastIndex(ref, "@")

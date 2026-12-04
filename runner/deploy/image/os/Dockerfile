@@ -46,9 +46,21 @@ RUN set -eux; \
       printf '%s\n' '{"@jupyterlab/apputils-extension:notification": {"fetchNews": "false", "checkForUpdates": false}}' > "$d/overrides.json"; \
     fi
 
+# Everyday tools (htop, nvtop, tmux, vim, git, ...) and, with PACKAGES=ml, the CUDA compiler (nvcc), as a layer of its
+# own after the PyTorch layer. The list is in tfx-tools.sh, the same script the default image runs.
+COPY tfx-tools.sh /tmp/tfx-tools.sh
+RUN sh /tmp/tfx-tools.sh "$PACKAGES" && rm /tmp/tfx-tools.sh
+
+# /usr/local/cuda exists only with PACKAGES=ml; the path entry is harmless without it.
 ENV CUBLAS_WORKSPACE_CONFIG=:4096:8 \
     TORCH_HOME=/data/torch \
-    PYTORCH_CUDA_ALLOC_CONF=backend:native
+    PYTORCH_CUDA_ALLOC_CONF=backend:native \
+    PATH=/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LANG=C.UTF-8
+
+# Tells the runner that the entry point supports the start as root that sudo needs (it switches to the user itself).
+# Images without the label are started the old way only.
+LABEL tfx.sudo="1"
 
 COPY tfx-entry.sh /usr/local/bin/tfx-entry
 RUN chmod 0755 /usr/local/bin/tfx-entry

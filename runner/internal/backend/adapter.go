@@ -326,6 +326,8 @@ func (a *Adapter) translate(res api.Result, snap api.Snapshot, startedAt time.Ti
 			reason = EndHostOOM
 		case api.EndGPUOverage:
 			reason = EndVRAMOveruse
+		case api.EndSystemFull:
+			reason = EndDiskOveruse
 		}
 		return []StatusReport{{Status: StatusStopped, EndReason: reason, Message: msg, ExitCode: res.ExitCode, OccurredAt: at}, failed}
 	}

@@ -57,7 +57,7 @@ public class CreditTransaction {
 	@JoinColumn(name = "instance_id", updatable = false)
 	private Instance instance;
 
-	/** 사용분 중 이번 달 혜택에서 쓴 양(0 이하). amount는 계정 잔액이 바뀐 양이다(혜택에서 쓴 만큼은 잔액이 줄지 않음) */
+	/** 사용분 중 이번 주 혜택에서 쓴 양(0 이하). amount는 계정 잔액이 바뀐 양이다(혜택에서 쓴 만큼은 잔액이 줄지 않음) */
 	@Column(name = "allowance_amount", nullable = false, updatable = false, precision = 12, scale = 2)
 	private BigDecimal allowanceAmount = BigDecimal.ZERO;
 
@@ -87,7 +87,7 @@ public class CreditTransaction {
 	}
 
 	/**
-	 * 인스턴스가 끝날 때의 사용분 정산 항목. amount는 잔액에서 뺀 양(음수 또는 0), allowanceAmount는 이번 달 혜택에서 쓴 양(음수 또는 0)이고
+	 * 인스턴스가 끝날 때의 사용분 정산 항목. amount는 잔액에서 뺀 양(음수 또는 0), allowanceAmount는 이번 주 혜택에서 쓴 양(음수 또는 0)이고
 	 * 둘을 더하면 사용분 전체다.
 	 */
 	public static CreditTransaction usage(User user, Instance instance, BigDecimal amount, BigDecimal balanceAfter,

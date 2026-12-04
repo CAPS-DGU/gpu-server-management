@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		- `HOST_OOM`: 장비의 메모리(RAM)를 너무 많이 사용해 종료됨
 		- `KILLED`: 플랫폼의 종료 요청 없이 컨테이너가 종료됨
 		- `VRAM_OVERUSE`: GPU 메모리 사용량이 배정된 크기를 초과해 종료됨
+		- `DISK_OVERUSE`: 시스템 영역(홈 밖에 설치하거나 기록한 파일)의 크기가 상한을 초과해 종료됨
 		- `NO_CAPACITY`: 티어에 남은 자리가 없어 거절됨
 		- `INIT_FAILED`: 컨테이너 또는 CUDA 초기화 실패
 		- `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
@@ -29,6 +30,8 @@ public enum EndReason {
 	KILLED(InstanceStatus.STOPPED),
 	/** GPU 메모리 사용량이 배정된 크기를 초과해 종료됨 */
 	VRAM_OVERUSE(InstanceStatus.STOPPED),
+	/** 시스템 영역(sudo로 설치하거나 홈 밖에 기록한 파일)의 크기가 Runner의 상한을 초과해 종료됨 */
+	DISK_OVERUSE(InstanceStatus.STOPPED),
 	/** 티어에 남은 자리가 없음 */
 	NO_CAPACITY(InstanceStatus.REJECTED),
 	/** 컨테이너 또는 CUDA 초기화 실패 */

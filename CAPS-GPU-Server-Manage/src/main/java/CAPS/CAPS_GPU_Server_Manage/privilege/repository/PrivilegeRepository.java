@@ -21,11 +21,11 @@ public interface PrivilegeRepository extends JpaRepository<Privilege, Long> {
 	@Query("""
 			select p from Privilege p join p.members m
 			where m.id = :userId and (p.endsOn is null or p.endsOn >= :today)
-			order by p.monthlyCredits desc, p.id""")
+			order by p.weeklyCredits desc, p.id""")
 	List<Privilege> findActiveOf(Long userId, LocalDate today);
 
-	/** 사용자들이 속한 혜택: 혜택 id, 이름, 사용자 id. 사용자마다 월 크레딧이 큰 것부터(사용 보고서는 첫 것을 쓴다) */
-	@Query("select p.id, p.name, m.id from Privilege p join p.members m where m.id in :userIds order by p.monthlyCredits desc, p.id")
+	/** 사용자들이 속한 혜택: 혜택 id, 이름, 사용자 id. 사용자마다 주간 크레딧이 큰 것부터(사용 보고서는 첫 것을 쓴다) */
+	@Query("select p.id, p.name, m.id from Privilege p join p.members m where m.id in :userIds order by p.weeklyCredits desc, p.id")
 	List<Object[]> findNamesOf(Collection<Long> userIds);
 
 	@Query(value = "select count(*) from privilege_member where privilege_id = :privilegeId", nativeQuery = true)

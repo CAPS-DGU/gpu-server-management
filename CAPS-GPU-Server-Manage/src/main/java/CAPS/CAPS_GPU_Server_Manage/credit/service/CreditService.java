@@ -74,11 +74,11 @@ public class CreditService {
 		BigDecimal burnRate = CreditMath.burnRate(e.charging(), now, outageService::unbilledSeconds);
 		AllowanceService.Allowance a = e.allowance();
 		return new CreditSummary(e.balance(), settled, burnRate, CreditMath.hoursLeft(e.available(), burnRate),
-				properties.credit().enforce(), a.monthly(), e.allowanceLeft(), a.resetsOn(), a.privileges());
+				properties.credit().enforce(), a.weekly(), e.allowanceLeft(), a.resetsOn(), a.privileges());
 	}
 
 	/**
-	 * 추정: 과금 중인 인스턴스의 지금까지 사용분이 먼저 이번 달 혜택에서, 모자라면 잔액에서 나간다고 보고 계산한다.
+	 * 추정: 과금 중인 인스턴스의 지금까지 사용분이 먼저 이번 주 혜택에서, 모자라면 잔액에서 나간다고 보고 계산한다.
 	 * available은 지금 더 쓸 수 있는 양(남은 혜택 + 잔액)이고 0 아래로 내려가지 않는다.
 	 * 크레딧 부족 알림(CreditLowJob), 생성 확인, 다 쓴 사용자의 인스턴스 중지(CreditStopJob)가 같은 값을 쓴다.
 	 */
@@ -207,7 +207,7 @@ public class CreditService {
 		BigDecimal used = CreditMath.usage(instance.getCreditPerHour(), instance.getStartedAt(), instance.getEndedAt(), unbilled);
 		// 같은 사용자의 부여나 조정, 다른 인스턴스의 정산과 겹쳐도 잔액 변경이 유실되지 않게, 사용자의 행을 잠그고 수정한다
 		User user = userService.lock(instance.getUser().getId());
-		// 이번 달 혜택에서 먼저 쓰고, 모자란 만큼 잔액에서 뺀다(혜택은 매달 1일에 다시 채워진다)
+		// 이번 주 혜택에서 먼저 쓰고, 모자란 만큼 잔액에서 뺀다(혜택은 매주 월요일에 다시 채워진다)
 		BigDecimal fromAllowance = used.min(allowanceService.of(user.getId(), clock.instant()).remaining());
 		BigDecimal overAllowance = used.subtract(fromAllowance);
 		// 잔액은 0 아래로 내려가지 않는다. 남은 잔액까지만 차감한다

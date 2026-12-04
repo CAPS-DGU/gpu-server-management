@@ -49,7 +49,9 @@
     "stop_timeout": "10s",
     "ready_timeout": "60s",
     "rate_limit_mbps": 16,
-    "min_uid": 10000
+    "min_uid": 10000,
+    "sudo": false,
+    "system_mib": 20480
   },
 
   "storage": {
@@ -63,6 +65,7 @@
   "monitor": {
     "interval": "100ms",
     "heartbeat": "5s",
+    "system_interval": "30s",
     "warn_percents": [90, 97],
     "external_policy": "drain",
     "ignore_processes": []
