@@ -27,6 +27,11 @@ function detail(e: AdminEvent) {
       const what = `${fmt.plural(Number(p.instances ?? 0), '{n} instance record', '{n} instance records')} · ${fmt.plural(Number(p.homes ?? 0), '{n} home', '{n} homes')}`;
       return p.adminName ? `${translate('by {name}', { name: String(p.adminName) })} · ${what}` : what;
     }
+    if (e.type === 'RUN_TIME_WARNING' || e.type === 'RUN_TIME_STOPPED') {
+      // which limit applies (the choice's run-time limit or the user's own automatic stop) and, for the notice, how long is left
+      const which = p.own ? translate('Automatic stop setting {h} h', { h: String(p.hours) }) : translate('Run-time limit {h} h', { h: String(p.hours) });
+      return e.type === 'RUN_TIME_WARNING' && p.minutes !== undefined ? `${which} · ${translate('stops in {n} min', { n: String(p.minutes) })}` : which;
+    }
     if (p.endMessage) return String(p.endMessage);
     if (p.endReason) return endReasonAdmin(p.endReason);
     if (p.error) return String(p.error);
