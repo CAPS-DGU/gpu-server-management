@@ -144,11 +144,11 @@ export function useStopInstance() {
   });
 }
 
-/** Memo, deletion protection, automatic stop: the settings of an instance name. 0 hours turns the automatic stop off. */
+/** The settings of an instance name. 0 hours turns the automatic stop off; allSshKeys undoes a choice of keys. */
 export function useUpdateInstanceSettings(id: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number }) => api.patch<InstanceSettings>(`/api/v1/instances/${id}/settings`, body),
+    mutationFn: (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number; jupyter?: boolean; allSshKeys?: boolean; sshKeyIds?: number[] }) => api.patch<InstanceSettings>(`/api/v1/instances/${id}/settings`, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['instance', id] });
       qc.invalidateQueries({ queryKey: ['instances'] });
