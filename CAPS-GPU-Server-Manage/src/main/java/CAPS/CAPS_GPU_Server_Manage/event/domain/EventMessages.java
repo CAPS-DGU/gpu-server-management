@@ -35,7 +35,7 @@ public final class EventMessages {
 			return "GPU 메모리 사용량이 배정된 크기를 초과해 인스턴스가 종료되었습니다.";
 		}
 		if (endReason == EndReason.DISK_OVERUSE) {
-			return "시스템 영역의 사용량이 상한을 초과해 인스턴스가 종료되었습니다. 홈의 파일은 그대로 있습니다.";
+			return "시스템 디스크 사용량이 한도를 넘어 인스턴스가 종료되었습니다. 홈의 파일은 그대로 있습니다.";
 		}
 		return "인스턴스가 종료되었습니다.";
 	}

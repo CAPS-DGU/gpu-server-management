@@ -72,8 +72,8 @@
   },
 
   "enforce": {
-    "kill_on_overage": false,
-    "kill_slack_mib": 0
+    "kill_on_overage": true,
+    "kill_slack_mib": 512
   },
 
   "start": {
