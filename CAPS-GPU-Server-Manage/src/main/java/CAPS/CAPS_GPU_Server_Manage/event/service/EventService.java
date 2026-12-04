@@ -56,7 +56,7 @@ public class EventService {
 				EventMessages.instanceEnded(type, instance.getEndReason()), payload);
 	}
 
-	/** 실행 시간 상한이 곧 닿는다고 소유자에게 알린다 */
+	/** 실행 시간 제한으로 곧 중지된다고 소유자에게 알린다 */
 	@Transactional
 	public void recordRunTimeWarning(Instance instance, long minutes, long hours) {
 		save(EventType.RUN_TIME_WARNING, nodeOf(instance), instance, instance.getUser(), EventMessages.runTimeWarning(minutes, hours),

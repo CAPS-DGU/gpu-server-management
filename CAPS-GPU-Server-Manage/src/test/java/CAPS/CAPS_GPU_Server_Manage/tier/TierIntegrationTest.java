@@ -161,6 +161,8 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath(path + ".options[0].hint.model").value(contains("MENUCARD 8G")))
 				.andExpect(jsonPath(path + ".options[0].hint.shared").value(contains(true)))
 				.andExpect(jsonPath(path + ".options[1].hint.shared").value(contains(false)))
+				// 실행 시간 제한을 보내지 않으면 나눠 쓰는 선택지는 4시간, 통째로 쓰는 선택지는 제한 없음
+				.andExpect(jsonPath(path + ".options[0].runTimeLimitHours").value(contains(4)))
 				.andExpect(jsonPath(path + ".options[1].runTimeLimitHours").value(contains((Object) null)))
 				.andExpect(jsonPath(path + ".options[2].hint").value(contains((Object) null)));
 

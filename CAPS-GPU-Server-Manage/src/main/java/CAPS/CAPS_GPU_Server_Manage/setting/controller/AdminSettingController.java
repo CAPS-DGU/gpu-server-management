@@ -27,13 +27,13 @@ public class AdminSettingController {
 
 	private final SettingService settingService;
 
-	@Operation(operationId = "adminGetSettings", summary = "설정 조회", description = "실행 시간 상한과 알림 시간.")
+	@Operation(operationId = "adminGetSettings", summary = "설정 조회", description = "실행 시간 제한으로 중지되기 전의 알림 시간.")
 	@GetMapping
 	public AdminSettings get() {
 		return settingService.get();
 	}
 
-	@Operation(operationId = "adminPutSettings", summary = "설정 바꾸기", description = "실행 중인 인스턴스에도 다음 확인(1분마다)부터 적용된다.")
+	@Operation(operationId = "adminPutSettings", summary = "설정 바꾸기", description = "실행 중인 인스턴스에도 다음 확인(1분 안)부터 적용된다.")
 	@ApiErrors({ ErrorCode.VALIDATION_FAILED })
 	@PutMapping
 	public AdminSettings put(@AuthenticationPrincipal AuthUser admin, @Valid @RequestBody AdminSettings settings) {

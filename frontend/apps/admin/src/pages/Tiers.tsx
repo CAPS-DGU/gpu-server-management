@@ -1,6 +1,7 @@
 // Instance tiers: what users choose (정상원, 11-30). A tier is a compute class (Mini … Heavy): card models join it by
 // name rules the administrator sets, and it has a menu of GPU-memory choices. A shared choice is an exact slice of a
-// card (with the run-time limit); a whole choice takes n whole cards of at least that memory (no limit). Prices are per
+// card; a whole choice takes n whole cards of at least that memory. Each choice has its own run-time limit, and "No
+// limit" is a choice of its own (정상원, 12-03 D). Prices are per
 // GB per hour. There are no seats to plan: an instance goes on a card of its tier with room for it, and the live
 // picture shows how the cards are used.
 import { useState } from 'react';
@@ -39,7 +40,13 @@ const useModels = () => useQuery({ queryKey: ['gpu-models'], queryFn: () => api.
 const KEYS = ['instance-tiers', 'gpu-models', 'gpus', 'tiers', 'nodes'];
 
 type TierForm = { id?: number; name: string; rank: string; description: string; rate: string; offered: boolean; rules: string };
-type OptionForm = { tierId: number; tierName: string; kind: 'SLICE' | 'WHOLE'; vram: string; cards: string; disk: string; practice: boolean };
+type RunLimit = { limited: boolean; hours: string };
+type OptionForm = { tierId: number; tierName: string; kind: 'SLICE' | 'WHOLE'; vram: string; cards: string; disk: string; practice: boolean; limit: RunLimit; limitTouched: boolean };
+/** Starting limit of a new choice: 4 hours on a shared card, none on whole cards (today's behaviour kept) */
+const startLimit = (kind: 'SLICE' | 'WHOLE'): RunLimit => (kind === 'SLICE' ? { limited: true, hours: '4' } : { limited: false, hours: '4' });
+const limitValid = (l: RunLimit) => !l.limited || (Number.isInteger(Number(l.hours)) && Number(l.hours) >= 1 && Number(l.hours) <= 720);
+/** What the API takes: 0 = no limit */
+const limitHours = (l: RunLimit) => (l.limited ? Number(l.hours) : 0);
 
 export function TiersPage() {
   const t = useT();
@@ -90,7 +97,7 @@ export function TiersPage() {
                   rules: tier.modelRules ?? '',
                 })
               }
-              onAdd={() => setOptionForm({ tierId: tier.id ?? 0, tierName: tier.name ?? '', kind: 'SLICE', vram: '', cards: '1', disk: '20', practice: false })}
+              onAdd={() => setOptionForm({ tierId: tier.id ?? 0, tierName: tier.name ?? '', kind: 'SLICE', vram: '', cards: '1', disk: '20', practice: false, limit: startLimit('SLICE'), limitTouched: false })}
               onDelete={() => setDeleting(tier)}
               onEditOption={setEditing}
             />
@@ -98,7 +105,7 @@ export function TiersPage() {
         )}
 
         <ModelsCard tiers={rows} />
-        <RunTimeLimitCard />
+        <RunTimeNoticeCard />
       </div>
 
       {tierForm && <TierDialog form={tierForm} onClose={() => setTierForm(null)} />}
@@ -183,6 +190,7 @@ function TierCardView({
                   <th>{t('GPU memory')}</th>
                   <th>{t('Kind')}</th>
                   <th>{t('Card')}</th>
+                  <th>{t('Run-time limit')}</th>
                   <th>{t('Price')}</th>
                   <th>{t('Now')}</th>
                   <th className="num">{t('Running')}</th>
@@ -201,6 +209,7 @@ function TierCardView({
                     <td data-label={t('Card')} className="muted">
                       {o.hint?.model ? `${(o.hint.cards ?? 1) > 1 ? `${o.hint.cards} × ` : ''}${gpuShortName(o.hint.model)}` : '—'}
                     </td>
+                    <td data-label={t('Run-time limit')}>{o.runTimeLimitHours ? t('{h} h', { h: o.runTimeLimitHours }) : <span className="muted">{t('No limit')}</span>}</td>
                     <td data-label={t('Price')}>{fmt.creditsPerHour(o.creditPerHour, true)}</td>
                     <td data-label={t('Now')}>
                       {!o.enabled ? (
@@ -335,11 +344,13 @@ function NewOptionDialog({ form: initial, onClose }: { form: OptionForm; onClose
       ? t('Cards: 1 to 8.')
       : !(Number.isInteger(disk) && disk >= 1)
         ? t('Enter the home size in GB.')
-        : null;
+        : !limitValid(form.limit)
+          ? t('Enter the run-time limit in whole hours (1 to 720).')
+          : null;
   const save = async () => {
     if (error) return;
     const ok = await run(
-      () => api.post('/api/v1/admin/tiers', { gradeId: form.tierId, kind: form.kind, vramGib: vram, cardCount: cards, diskQuotaGb: disk, practice: form.practice }),
+      () => api.post('/api/v1/admin/tiers', { gradeId: form.tierId, kind: form.kind, vramGib: vram, cardCount: cards, diskQuotaGb: disk, practice: form.practice, runTimeLimitHours: limitHours(form.limit) }),
       t('Choice added.'),
       KEYS,
     );
@@ -358,13 +369,13 @@ function NewOptionDialog({ form: initial, onClose }: { form: OptionForm; onClose
     >
       <div className="stack">
         <div className="choices compact" role="radiogroup" aria-label={t('Kind')}>
-          <button type="button" className="choice" role="radio" aria-checked={form.kind === 'SLICE'} onClick={() => setForm({ ...form, kind: 'SLICE', cards: '1' })}>
+          <button type="button" className="choice" role="radio" aria-checked={form.kind === 'SLICE'} onClick={() => setForm({ ...form, kind: 'SLICE', cards: '1', limit: form.limitTouched ? form.limit : startLimit('SLICE') })}>
             <b>{t('Shared card')}</b>
-            <span className="small muted">{t('Exactly this much memory on a card others share. Runs up to the run-time limit.')}</span>
+            <span className="small muted">{t('Exactly this much memory on a card others share.')}</span>
           </button>
-          <button type="button" className="choice" role="radio" aria-checked={form.kind === 'WHOLE'} onClick={() => setForm({ ...form, kind: 'WHOLE' })}>
+          <button type="button" className="choice" role="radio" aria-checked={form.kind === 'WHOLE'} onClick={() => setForm({ ...form, kind: 'WHOLE', limit: form.limitTouched ? form.limit : startLimit('WHOLE') })}>
             <b>{t('Whole cards')}</b>
-            <span className="small muted">{t('One or more whole cards with at least this much memory. No time limit.')}</span>
+            <span className="small muted">{t('One or more whole cards with at least this much memory.')}</span>
           </button>
         </div>
         <div className="grid-2">
@@ -384,6 +395,7 @@ function NewOptionDialog({ form: initial, onClose }: { form: OptionForm; onClose
             <input id="op-disk" type="number" min={1} className="input" value={form.disk} onChange={(e) => setForm({ ...form, disk: e.target.value })} />
           </Field>
         </div>
+        <RunLimitField name="op-limit" value={form.limit} onChange={(limit) => setForm({ ...form, limit, limitTouched: true })} />
         <label className="checkbox">
           <input type="checkbox" checked={form.practice} onChange={(e) => setForm({ ...form, practice: e.target.checked })} />
           {t('Course choice (students see only course choices)')}
@@ -401,10 +413,11 @@ function EditOptionDialog({ option, onClose }: { option: AdminTier; onClose: () 
   const [disk, setDisk] = useState(String(option.diskQuotaGb ?? 20));
   const [practice, setPractice] = useState(!!option.practice);
   const [share, setShare] = useState(option.computeMode === 'SHARE');
+  const [limit, setLimit] = useState<RunLimit>({ limited: !!option.runTimeLimitHours, hours: String(option.runTimeLimitHours ?? 4) });
   const n = Number(disk);
   const save = async () => {
     const ok = await run(
-      () => api.patch(`/api/v1/admin/tiers/${option.id}`, { diskQuotaGb: n, practice, computeMode: share ? 'SHARE' : 'UNLIMITED' }),
+      () => api.patch(`/api/v1/admin/tiers/${option.id}`, { diskQuotaGb: n, practice, computeMode: share ? 'SHARE' : 'UNLIMITED', runTimeLimitHours: limitHours(limit) }),
       t('Saved.'),
       KEYS,
     );
@@ -417,7 +430,7 @@ function EditOptionDialog({ option, onClose }: { option: AdminTier; onClose: () 
       footer={
         <>
           <button type="button" className="btn" onClick={onClose}>{t('Cancel')}</button>
-          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || !(Number.isInteger(n) && n >= 1)}>{t('Save')}</button>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || !(Number.isInteger(n) && n >= 1) || !limitValid(limit)}>{t('Save')}</button>
         </>
       }
     >
@@ -426,6 +439,8 @@ function EditOptionDialog({ option, onClose }: { option: AdminTier; onClose: () 
         <Field label={t('Home (GB)')} htmlFor="eo-disk">
           <input id="eo-disk" type="number" min={1} className="input" value={disk} onChange={(e) => setDisk(e.target.value)} />
         </Field>
+        <RunLimitField name="eo-limit" value={limit} onChange={setLimit} />
+        {!limitValid(limit) && <div className="small" style={{ color: 'var(--danger)' }}>{t('Enter the run-time limit in whole hours (1 to 720).')}</div>}
         <label className="checkbox">
           <input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} />
           {t('Course choice (students see only course choices)')}
@@ -501,36 +516,61 @@ function ModelsCard({ tiers }: { tiers: InstanceTier[] }) {
   );
 }
 
-/** The run-time limit for shared choices (정상원, 11-30): admin-set, none for whole cards */
-function RunTimeLimitCard() {
+/** The run-time limit of one choice. "No limit" is a choice of its own, not a zero typed into a number field */
+function RunLimitField({ name, value, onChange }: { name: string; value: RunLimit; onChange: (value: RunLimit) => void }) {
+  const t = useT();
+  return (
+    <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+      <legend className="label">{t('Run-time limit')}</legend>
+      <label className="check">
+        <input type="radio" name={name} checked={!value.limited} onChange={() => onChange({ ...value, limited: false })} />
+        <span>{t('No limit')}</span>
+      </label>
+      <label className="check">
+        <input type="radio" name={name} checked={value.limited} onChange={() => onChange({ ...value, limited: true })} />
+        <span>{t('Set a limit')}</span>
+      </label>
+      {value.limited && (
+        <div className="row" style={{ gap: 8, alignItems: 'center', marginTop: 6 }}>
+          <input id={`${name}-hours`} type="number" min={1} max={720} className="input" style={{ width: 120 }} value={value.hours} aria-label={t('Run-time limit (hours)')} onChange={(e) => onChange({ limited: true, hours: e.target.value })} />
+          <span>{t('hours')}</span>
+        </div>
+      )}
+      <span className="help">
+        {value.limited
+          ? t('An instance of this choice stops automatically after running this long. The user is told beforehand and the home is kept.')
+          : t('An instance of this choice runs until its user stops it or the credits run out.')}
+      </span>
+    </fieldset>
+  );
+}
+
+/** How long before the automatic stop users are told. The limit itself belongs to each choice */
+function RunTimeNoticeCard() {
   const t = useT();
   const { run, busy } = useAction();
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api.get<AdminSettings>('/api/v1/admin/settings') });
-  const [form, setForm] = useState<{ hours: string; minutes: string } | null>(null);
-  const shown = form ?? { hours: String(settings.data?.runTimeLimitHours ?? ''), minutes: String(settings.data?.runTimeWarningMinutes ?? '') };
-  const hours = Number(shown.hours);
-  const minutes = Number(shown.minutes);
-  const valid = Number.isInteger(hours) && hours >= 0 && hours <= 720 && Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440;
+  const [form, setForm] = useState<string | null>(null);
+  const shown = form ?? String(settings.data?.runTimeWarningMinutes ?? '');
+  const minutes = Number(shown);
+  const valid = shown !== '' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440;
   const save = () =>
-    run(() => api.put('/api/v1/admin/settings', { runTimeLimitHours: hours, runTimeWarningMinutes: minutes }), t('Saved. Running instances follow it from the next check (within a minute).'), ['settings', 'instance-tiers']).then(
+    run(() => api.put('/api/v1/admin/settings', { runTimeWarningMinutes: minutes }), t('Saved. Running instances follow it from the next check (within a minute).'), ['settings']).then(
       (ok) => ok !== undefined && setForm(null),
     );
   return (
     <section className="card">
-      <div className="card-header"><h2 className="card-title">{t('Run-time limit')}</h2></div>
+      <div className="card-header"><h2 className="card-title">{t('Notice before automatic stop')}</h2></div>
       <div className="card-body stack">
         <p className="muted" style={{ margin: 0 }}>
-          {t('Instances on a shared card stop by themselves after this many hours, so others get a turn. The user is told beforehand; the home is kept. Whole-card choices have no limit. Time while the server was not reporting does not count.')}
+          {t('Users are told this long before an instance stops at its run-time limit (0 = no notice). The limit is set on each GPU-memory choice. Time while the server was not reporting does not count toward the limit.')}
         </p>
         {settings.error ? <ErrorAlert error={settings.error} /> : null}
         <div className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <Field label={t('Limit (hours, 0 = off)')} htmlFor="rtl-hours">
-            <input id="rtl-hours" type="number" min={0} max={720} className="input" style={{ width: 140 }} value={shown.hours} onChange={(e) => setForm({ ...shown, hours: e.target.value })} />
-          </Field>
           <Field label={t('Warn before (minutes)')} htmlFor="rtl-min">
-            <input id="rtl-min" type="number" min={0} max={1440} className="input" style={{ width: 140 }} value={shown.minutes} onChange={(e) => setForm({ ...shown, minutes: e.target.value })} />
+            <input id="rtl-min" type="number" min={0} max={1440} className="input" style={{ width: 140 }} value={shown} onChange={(e) => setForm(e.target.value)} />
           </Field>
-          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || !form || !valid}>{t('Save')}</button>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={busy || form === null || !valid}>{t('Save')}</button>
         </div>
       </div>
     </section>

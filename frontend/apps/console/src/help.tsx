@@ -36,10 +36,13 @@ function useTopic(): Topic {
             <p>{t('The class of graphics card. Mini is the lowest and Heavy the highest.')}</p>
           </Term>
           <Term name={t('Shared GPU')}>
-            <p>{t('One GPU is shared with other instances. You can use GPU memory up to the size you chose, and the speed depends on what the other instances run. It stops automatically after the time shown on the option.')}</p>
+            <p>{t('One GPU is shared with other instances. You can use GPU memory up to the size you chose, and the speed depends on what the other instances run.')}</p>
           </Term>
           <Term name={t('1 GPU, 2 GPUs')}>
-            <p>{t('The GPUs are yours alone. There is no run-time limit.')}</p>
+            <p>{t('The GPUs are yours alone.')}</p>
+          </Term>
+          <Term name={t('Run-time limit')}>
+            <p>{t('Some choices stop automatically after a set run time; the time is shown on the choice. You are notified before it stops, files in your home (~) are kept, and you can start the instance again.')}</p>
           </Term>
           <Term name={t('Name')}>
             <p>{t('Each name has its own home. A new name starts with an empty home; a name you used before continues with its files.')}</p>

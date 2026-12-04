@@ -27,8 +27,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		- `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
 		- `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
 		- `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
-		- `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
-		- `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
+		- `RUN_TIME_WARNING`: 실행 시간 제한으로 곧 중지됨(대상 사용자의 알림으로도 표시)
+		- `RUN_TIME_STOPPED`: 실행 시간 제한으로 중지함(대상 사용자의 알림으로도 표시)
 		- `SSH_KEY_EXPIRING`: SSH 키의 사용 기간이 곧 끝남(대상 사용자의 알림으로도 표시)
 		- `SSH_KEY_EXPIRED`: SSH 키의 사용 기간이 끝남(대상 사용자의 알림으로도 표시)
 		- `CREDIT_STOPPED`: 크레딧을 다 써서 인스턴스를 중지함(대상 사용자의 알림으로도 표시)
@@ -71,9 +71,9 @@ public enum EventType {
 	SIGNIN_PAUSED(Severity.WARNING, true),
 	/** 계정의 이용 기간이 곧 끝남(14일, 3일 전). 계정 주인에게 알린다 */
 	ACCESS_ENDING(Severity.WARNING, true),
-	/** 실행 시간 상한이 곧 닿음 */
+	/** 실행 시간 제한으로 곧 중지됨 */
 	RUN_TIME_WARNING(Severity.WARNING, true),
-	/** 실행 시간 상한에 닿아 중지함 */
+	/** 실행 시간 제한으로 중지함 */
 	RUN_TIME_STOPPED(Severity.INFO, true),
 	/** 크레딧을 다 써서 인스턴스를 중지함 */
 	CREDIT_STOPPED(Severity.WARNING, true),

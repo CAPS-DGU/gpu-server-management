@@ -16,7 +16,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		- `INIT_FAILED`: 컨테이너 또는 CUDA 초기화 실패
 		- `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
 		- `NODE_LOST`: 장비 재부팅, 전원 차단, 회수
-		- `TIME_LIMIT`: 카드를 나눠 쓰는 사양의 실행 시간 상한에 닿아 저절로 종료됨
+		- `TIME_LIMIT`: 선택지의 실행 시간 제한으로 저절로 종료됨
 		- `CREDIT_EXHAUSTED`: 크레딧을 다 써서 플랫폼이 중지함""")
 public enum EndReason {
 
@@ -40,7 +40,7 @@ public enum EndReason {
 	RUNNER_TIMEOUT(InstanceStatus.FAILED),
 	/** 장비 재부팅, 전원 차단, 회수 */
 	NODE_LOST(InstanceStatus.LOST),
-	/** 실행 시간 상한에 닿아 플랫폼이 종료함(카드를 나눠 쓰는 사양) */
+	/** 선택지의 실행 시간 제한으로 플랫폼이 종료함 */
 	TIME_LIMIT(InstanceStatus.STOPPED),
 	/** 크레딧을 다 써서 플랫폼이 중지함(크레딧 강제가 켜져 있을 때) */
 	CREDIT_EXHAUSTED(InstanceStatus.STOPPED);

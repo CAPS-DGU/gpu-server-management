@@ -1,6 +1,5 @@
 package CAPS.CAPS_GPU_Server_Manage.tier.service;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ApiException;
 import CAPS.CAPS_GPU_Server_Manage.global.error.DbConstraints;
 import CAPS.CAPS_GPU_Server_Manage.global.error.ErrorCode;
-import CAPS.CAPS_GPU_Server_Manage.setting.service.SettingService;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.CardUse;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.ComputeMode;
 import CAPS.CAPS_GPU_Server_Manage.tier.domain.GpuGrade;
@@ -42,10 +40,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class TierService {
 
+	/** 카드를 나눠 쓰는 선택지를 추가할 때 실행 시간 제한을 보내지 않으면 넣는 값(시간) */
+	static final int DEFAULT_SLICE_LIMIT_HOURS = 4;
+
 	private final TierRepository tierRepository;
 	private final GpuGradeRepository gradeRepository;
 	private final PlacementService placementService;
-	private final SettingService settingService;
 
 	/**
 	 * 생성 화면: 인스턴스 티어마다 켜진 선택지와 지금 상태. 수강생에게는 실습 선택지가 있는 티어와 그 선택지만 보인다.
@@ -57,15 +57,12 @@ public class TierService {
 		List<Tier> all = tierRepository.findAllOptions();
 		Map<Long, Integer> bands = PlacementService.upperBands(all);
 		List<CardUse> cards = placementService.cards(null);
-		Duration limit = settingService.runTimeLimit();
-		Integer limitHours = limit == null ? null : (int) limit.toHours();
 		List<InstanceTierCard> tiers = new ArrayList<>();
 		for (GpuGrade grade : gradeRepository.findAllByOrderByRankAscNameAsc()) {
 			List<TierCard> options = all.stream()
 					.filter(option -> option.getGrade().getId().equals(grade.getId()) && option.isEnabled())
 					.filter(option -> !student || option.isPractice())
-					.map(option -> card(option, PlacementService.view(option, bands.get(option.getId()), cards),
-							limitHours))
+					.map(option -> card(option, PlacementService.view(option, bands.get(option.getId()), cards)))
 					.toList();
 			if (options.isEmpty()) {
 				continue;
@@ -78,13 +75,13 @@ public class TierService {
 				: tiers.stream().flatMap(tier -> tier.options().stream())
 						.filter(option -> option.state() == OptionState.AVAILABLE)
 						.map(TierCard::id).findFirst().orElse(null);
-		return new TierListResponse(defaultTierId, limitHours, tiers);
+		return new TierListResponse(defaultTierId, tiers);
 	}
 
-	private static TierCard card(Tier option, PlacementService.OptionView view, Integer limitHours) {
+	private static TierCard card(Tier option, PlacementService.OptionView view) {
 		return new TierCard(option.getId(), option.getName(), option.getColor(), option.getKind(), option.getVramGib(),
 				option.getCardCount(), option.getUsableMib(), option.getDiskQuotaGb(), option.getCreditPerHour(),
-				option.isPractice(), view.state(), view.room(), view.hint(), option.isWhole() ? null : limitHours);
+				option.isPractice(), view.state(), view.room(), view.hint(), option.getRunTimeLimitHours());
 	}
 
 	private static OptionState bestState(List<TierCard> options) {
@@ -130,6 +127,11 @@ public class TierService {
 		}).toList();
 	}
 
+	/** 요청의 실행 시간 제한: 0은 제한 없음(null) */
+	private static Integer limitOf(int hours) {
+		return hours <= 0 ? null : hours;
+	}
+
 	/** 선택지를 추가한다. 이름과 요율은 티어에서 정한다. 같은 이름의 선택지가 있으면 409 */
 	@Transactional
 	public AdminTierResponse create(Long adminId, CreateTierRequest request) {
@@ -139,6 +141,8 @@ public class TierService {
 		Tier option = Tier.option(grade, request.kind(), request.vramGib(), cards, request.diskQuotaGb(),
 				request.computeMode() == null ? ComputeMode.UNLIMITED : request.computeMode(),
 				Boolean.TRUE.equals(request.practice()), request.enabled() == null || request.enabled());
+		option.changeRunTimeLimitHours(request.runTimeLimitHours() == null
+				? (request.kind() == TierKind.SLICE ? DEFAULT_SLICE_LIMIT_HOURS : null) : limitOf(request.runTimeLimitHours()));
 		if (tierRepository.existsByName(option.getName())) {
 			throw new ApiException(ErrorCode.TIER_NAME_DUPLICATED, "같은 선택지가 이미 있습니다: " + option.getName());
 		}
@@ -157,6 +161,11 @@ public class TierService {
 		if (request.diskQuotaGb() != null && request.diskQuotaGb() != option.getDiskQuotaGb()) {
 			option.changeDiskQuotaGb(request.diskQuotaGb());
 			changed.add("diskQuotaGb");
+		}
+		if (request.runTimeLimitHours() != null
+				&& !java.util.Objects.equals(limitOf(request.runTimeLimitHours()), option.getRunTimeLimitHours())) {
+			option.changeRunTimeLimitHours(limitOf(request.runTimeLimitHours()));
+			changed.add("runTimeLimitHours");
 		}
 		if (request.computeMode() != null && request.computeMode() != option.getComputeMode()) {
 			option.changeComputeMode(request.computeMode());

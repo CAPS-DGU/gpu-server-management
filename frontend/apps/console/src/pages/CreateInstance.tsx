@@ -445,7 +445,7 @@ function OptionChoice({ option, selected, onSelect }: { option: TierCard; select
       <span className="big">{vramLabel(option)}</span>
       <div className="small">
         {shareLabel(t, option)}
-        {option.kind !== 'WHOLE' && option.runTimeLimitHours ? <span className="muted"> · {t('up to {h} h', { h: option.runTimeLimitHours })}</span> : null}
+        {option.runTimeLimitHours ? <span className="muted"> · {t('up to {h} h', { h: option.runTimeLimitHours })}</span> : null}
       </div>
       {model && <div className="small subtle">≈ {model}</div>}
       <div className="small">
