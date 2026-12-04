@@ -76,6 +76,12 @@
     "kill_slack_mib": 512
   },
 
+  "maintenance": {
+    "enabled": false,
+    "system_update": false,
+    "reboot": false
+  },
+
   "start": {
     "interval": "1s",
     "oom_retry_window": "30s",
