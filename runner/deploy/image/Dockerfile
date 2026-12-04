@@ -26,6 +26,17 @@ RUN set -eux; d="$(jupyter lab path | sed -n 's/^Application directory: *//p')";
     printf '%s\n' '{"@jupyterlab/apputils-extension:notification": {"fetchNews": "false", "checkForUpdates": false}}' \
     > "$d/settings/overrides.json"
 
+# 누구나 쓰는 도구(htop, nvtop, tmux, vim, git 등)와 CUDA 컴파일러(nvcc)를 PyTorch 계층 다음의 별도 계층으로 설치한다.
+# 목록은 tfx-tools.sh 한 곳에 있고 os/Dockerfile도 같은 스크립트를 실행한다.
+COPY tfx-tools.sh /tmp/tfx-tools.sh
+RUN sh /tmp/tfx-tools.sh ml && rm /tmp/tfx-tools.sh
+ENV CUDA_HOME=/usr/local/cuda \
+    LANG=C.UTF-8
+
+# Runner가 이 이미지를 sudo를 쓸 수 있는 방식(root로 시작해 진입점이 사용자로 바꿈)으로 시작해도 된다는 표시다.
+# 이 표시가 없는 이전 이미지는 지금까지와 같은 방식으로만 시작한다.
+LABEL tfx.sudo="1"
+
 COPY tfx-entry.sh /usr/local/bin/tfx-entry
 # 저장소에서 실행 권한이 빠져도 진입점이 실행되게 한다
 RUN chmod 0755 /usr/local/bin/tfx-entry
