@@ -893,12 +893,12 @@ export interface paths {
         };
         /**
          * 설정 조회
-         * @description 실행 시간 상한과 알림 시간.
+         * @description 실행 시간 제한으로 중지되기 전의 알림 시간.
          */
         get: operations["adminGetSettings"];
         /**
          * 설정 바꾸기
-         * @description 실행 중인 인스턴스에도 다음 확인(1분마다)부터 적용된다.
+         * @description 실행 중인 인스턴스에도 다음 확인(1분 안)부터 적용된다.
          */
         put: operations["adminPutSettings"];
         post?: never;
@@ -1347,6 +1347,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instances/{instanceId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 인스턴스 설정 수정
+         * @description 메모, 삭제 방지, 자동 중지 시간을 바꾼다. 본문에 넣은 필드만 바꾸며 실행 중에도 바꿀 수 있다.
+         *     설정은 접속 이름마다 하나라서 같은 이름으로 다시 시작해도 이어지고, 홈을 지우면 함께 지워진다.
+         *     자동 중지 시간이 선택지의 실행 시간 제한보다 길거나, 실행 중인 인스턴스가 이미 그보다 오래 실행했으면 `400`이다.
+         *     다른 사용자의 인스턴스와 홈을 지운 인스턴스에는 `404`를 반환한다.
+         */
+        patch: operations["updateInstanceSettings"];
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -1639,7 +1662,7 @@ export interface paths {
         post?: never;
         /**
          * 내 홈 삭제
-         * @description 홈의 파일을 모두 지우도록 요청한다. 이 홈을 쓰는 인스턴스가 실행 중이면 `409 HOME_IN_USE`다. 실제 삭제는 몇 초 안에 GPU 서버가 한다.
+         * @description 홈의 파일을 모두 지우도록 요청한다. 이 홈을 쓰는 인스턴스가 실행 중이면 `409 HOME_IN_USE`, 인스턴스 설정의 삭제 방지가 켜져 있으면 `409 DELETE_PROTECTED`다. 실제 삭제는 몇 초 안에 GPU 서버가 한다.
          */
         delete: operations["deleteMyHome"];
         options?: never;
@@ -2037,19 +2060,17 @@ export interface components {
             endedAt?: string;
         };
         /**
-         * @description 관리자 설정. `runTimeLimitHours`는 카드를 나눠 쓰는 사양의 인스턴스가 저절로 중지되기까지의 실행 시간(0이면 끔)이고,
-         *     `runTimeWarningMinutes`는 그보다 몇 분 전에 사용자에게 알리는지다. 카드 한 장을 다 쓰는 사양에는 상한이 없다.
-         *     실행 시간에는 서버의 보고가 끊겨 과금하지 않은 시간을 넣지 않는다.
+         * @description 관리자 설정. `runTimeWarningMinutes`는 인스턴스가 실행 시간 제한으로 중지되기 몇 분 전에 사용자에게 알리는지다(0이면 알리지 않는다).
+         *     실행 시간 제한은 VRAM 선택지마다 정한다(`/api/v1/admin/tiers`).
          */
         AdminSettings: {
-            /** Format: int32 */
-            runTimeLimitHours: number;
             /** Format: int32 */
             runTimeWarningMinutes: number;
         };
         /**
          * @description 관리자 API의 VRAM 선택지. `gradeId`는 인스턴스 티어이며 이전 크기는 `null`이다(꺼져 있다).
          *     `vramGib`, `kind`, `cardCount`는 만든 뒤 바뀌지 않는다. `creditPerHour`는 티어 요율 × VRAM × 카드 수다.
+         *     `runTimeLimitHours`는 실행 시간 제한(시간)이며 제한이 없으면 `null`이다.
          *     `activeInstances`는 이 선택지의 활성 인스턴스 수, `everUsed`는 인스턴스가 한 번이라도 쓴 선택지인지(쓴 선택지는 지울 수 없다),
          *     `room`은 지금 더 만들 수 있는 수, `state`와 `hint`는 사용자 화면과 같은 값이다.
          */
@@ -2060,8 +2081,8 @@ export interface components {
             /** Format: int64 */
             gradeId?: number;
             /**
-             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
-             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장)이다. 실행 시간 제한은 종류와 따로 선택지마다 정한다.
              * @enum {string}
              */
             kind?: "SLICE" | "WHOLE";
@@ -2076,6 +2097,8 @@ export interface components {
             computeMode?: components["schemas"]["ComputeMode"];
             /** Format: int32 */
             diskQuotaGb?: number;
+            /** Format: int32 */
+            runTimeLimitHours?: number;
             creditPerHour?: number;
             practice?: boolean;
             enabled?: boolean;
@@ -2128,7 +2151,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_EXPIRED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_EXPIRED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "DELETE_PROTECTED" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -2436,14 +2459,16 @@ export interface components {
         /**
          * @description VRAM 선택지 추가. 이름("Entry 6 GB")과 요율(티어 요율 × VRAM × 카드 수)은 티어에서 정한다.
          *     `kind`가 `SLICE`이면 카드를 나눠 쓰며 가용 크기가 `vramGib` GiB이고 `cardCount`는 1이다. `WHOLE`이면 카드에 적힌 메모리가 `vramGib` GB 이상인 카드를 `cardCount`장 쓴다.
-         *     생략하면 `cardCount`는 1, `computeMode`는 `UNLIMITED`, `practice`는 `false`, `enabled`는 `true`다.
+         *     `runTimeLimitHours`는 실행 시간 제한(시간)이며 0이면 제한이 없다.
+         *     생략하면 `cardCount`는 1, `computeMode`는 `UNLIMITED`, `practice`는 `false`, `enabled`는 `true`,
+         *     `runTimeLimitHours`는 `SLICE`이면 4, `WHOLE`이면 제한 없음이다.
          */
         CreateTierRequest: {
             /** Format: int64 */
             gradeId: number;
             /**
-             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
-             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장)이다. 실행 시간 제한은 종류와 따로 선택지마다 정한다.
              * @enum {string}
              */
             kind: "SLICE" | "WHOLE";
@@ -2453,6 +2478,8 @@ export interface components {
             cardCount?: number;
             /** Format: int32 */
             diskQuotaGb: number;
+            /** Format: int32 */
+            runTimeLimitHours?: number;
             computeMode?: components["schemas"]["ComputeMode"];
             practice?: boolean;
             enabled?: boolean;
@@ -2517,11 +2544,12 @@ export interface components {
          *     - `INIT_FAILED`: 컨테이너 또는 CUDA 초기화 실패
          *     - `RUNNER_TIMEOUT`: Runner가 제한 시간 안에 요청을 가져가지 않음
          *     - `NODE_LOST`: 장비 재부팅, 전원 차단, 회수
-         *     - `TIME_LIMIT`: 카드를 나눠 쓰는 사양의 실행 시간 상한에 닿아 저절로 종료됨
+         *     - `TIME_LIMIT`: 선택지의 실행 시간 제한으로 저절로 종료됨
+         *     - `AUTO_STOP`: 사용자가 인스턴스에 정한 자동 중지 시간이 지나 종료됨
          *     - `CREDIT_EXHAUSTED`: 크레딧을 다 써서 플랫폼이 중지함
          * @enum {string}
          */
-        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "DISK_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT" | "CREDIT_EXHAUSTED";
+        EndReason: "USER_STOP" | "ADMIN_STOP" | "HOST_OOM" | "KILLED" | "VRAM_OVERUSE" | "DISK_OVERUSE" | "NO_CAPACITY" | "INIT_FAILED" | "RUNNER_TIMEOUT" | "NODE_LOST" | "TIME_LIMIT" | "AUTO_STOP" | "CREDIT_EXHAUSTED";
         EventInstanceRef: {
             /** Format: int64 */
             id?: number;
@@ -2554,8 +2582,8 @@ export interface components {
          *     - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
          *     - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
          *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
-         *     - `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
-         *     - `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
+         *     - `RUN_TIME_WARNING`: 실행 시간 제한이나 자동 중지 설정으로 곧 중지됨(대상 사용자의 알림으로도 표시)
+         *     - `RUN_TIME_STOPPED`: 실행 시간 제한이나 자동 중지 설정으로 중지함(대상 사용자의 알림으로도 표시)
          *     - `SSH_KEY_EXPIRING`: SSH 키의 사용 기간이 곧 끝남(대상 사용자의 알림으로도 표시)
          *     - `SSH_KEY_EXPIRED`: SSH 키의 사용 기간이 끝남(대상 사용자의 알림으로도 표시)
          *     - `CREDIT_STOPPED`: 크레딧을 다 써서 인스턴스를 중지함(대상 사용자의 알림으로도 표시)
@@ -2783,6 +2811,7 @@ export interface components {
          *     `sizeGb`는 홈의 크기(디스크 할당량), `usedMib`와 `totalMib`는 인스턴스가 실행 중일 때 Runner가 잰 사용량이다(한 번도 재지 않았으면 `null`).
          *     `inUse`는 이 홈을 쓰는 활성 인스턴스가 있는지, `deleteRequestedAt`은 삭제를 요청한 시각이며 요청이 없으면 `null`이다.
          *     `expiresAt`은 보존 기간이 끝나 삭제 요청이 자동으로 되는 시각이다.
+         *     `deleteProtected`는 인스턴스 설정의 삭제 방지가 켜져 있는지, `instanceId`는 이 이름으로 가장 최근에 만든 인스턴스이며 없으면 `null`이다.
          *     관리자 API의 `owner`는 계정이 삭제되어 지워지기를 기다리는 홈에서는 `null`이다.
          */
         HomeResponse: {
@@ -2800,6 +2829,9 @@ export interface components {
             deleteRequestedAt?: string;
             /** Format: date-time */
             expiresAt?: string;
+            deleteProtected?: boolean;
+            /** Format: int64 */
+            instanceId?: number;
             owner?: components["schemas"]["HomeOwner"];
         };
         /**
@@ -2922,7 +2954,8 @@ export interface components {
          *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지다(장비 화면의 online과 같은 기준). 배치 전이거나 끝난 인스턴스는 `null`이다.
          *     `false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
          *     `lost`는 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. `unbilledSeconds`는 보고가 끊겨 과금하지 않은 시간(초)이다.
-         *     `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며 상한이 없으면 `null`이다.
+         *     `stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며 둘 다 없으면 `null`이다.
+         *     `settings`는 인스턴스 설정이며, 홈을 지웠거나 지우는 중인 인스턴스와 관리자가 조회한 다른 사용자의 인스턴스에서는 `null`이다.
          */
         InstanceDetail: {
             /** Format: int64 */
@@ -2952,6 +2985,7 @@ export interface components {
             unbilledSeconds?: number;
             /** Format: date-time */
             stopsAt?: string;
+            settings?: components["schemas"]["InstanceSettings"];
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -2963,6 +2997,20 @@ export interface components {
             /** Format: int64 */
             id?: number;
             sshUsername?: string;
+        };
+        /**
+         * @description 인스턴스 설정. 접속 이름마다 하나이고, 같은 이름으로 다시 시작해도 이어진다.
+         *     `memo`는 메모이며 없으면 `null`이다. `deleteProtected`는 삭제 방지이며, 켜져 있으면 소유자가 인스턴스와 홈을 지울 수 없다.
+         *     `autoStopHours`는 실행을 시작한 뒤 자동으로 중지하기까지의 시간이며 꺼져 있으면 `null`이다.
+         *     `runTimeLimitHours`는 이 인스턴스의 선택지에 정해진 실행 시간 제한이며 없으면 `null`이다. 자동 중지 시간은 이 값 이하로만 정할 수 있다.
+         */
+        InstanceSettings: {
+            memo?: string;
+            deleteProtected?: boolean;
+            /** Format: int32 */
+            autoStopHours?: number;
+            /** Format: int32 */
+            runTimeLimitHours?: number;
         };
         /**
          * @description 인스턴스의 상태. 앞의 네 가지가 활성 상태이고 뒤의 네 가지가 끝난 상태다.
@@ -2986,7 +3034,8 @@ export interface components {
          *     `serverResponding`은 배치된 활성 인스턴스에서 GPU 서버가 제때 보고하고 있는지이며, 배치 전이거나 끝난 인스턴스는 `null`이다.
          *     `lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
          *     `imageId`는 사용한 이미지다(같은 이미지로 다시 시작할 때 쓴다).
-         *     `stopsAt`은 실행 시간 상한으로 저절로 중지될 시각이며, 상한이 없으면(카드를 통째로 쓰는 선택지, 꺼짐, 실행 중이 아님) `null`이다.
+         *     `stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며, 둘 다 없거나 실행 중이 아니면 `null`이다.
+         *     `memo`는 인스턴스 설정의 메모이며 없으면 `null`이다.
          */
         InstanceSummary: {
             /** Format: int64 */
@@ -3006,6 +3055,7 @@ export interface components {
             lost?: boolean;
             /** Format: date-time */
             stopsAt?: string;
+            memo?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -3053,8 +3103,8 @@ export interface components {
             color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
             instanceTier?: string;
             /**
-             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
-             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장)이다. 실행 시간 제한은 종류와 따로 선택지마다 정한다.
              * @enum {string}
              */
             kind?: "SLICE" | "WHOLE";
@@ -3476,8 +3526,8 @@ export interface components {
             /** @enum {string} */
             color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
             /**
-             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
-             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장)이다. 실행 시간 제한은 종류와 따로 선택지마다 정한다.
              * @enum {string}
              */
             kind?: "SLICE" | "WHOLE";
@@ -3998,7 +4048,7 @@ export interface components {
          * @description 사용자가 고를 수 있는 VRAM 선택지. 인스턴스를 만들 때 `id`를 `tierId`로 보낸다.
          *     `vramGib`는 메뉴의 VRAM(GB)이다. `SLICE`는 카드를 나눠 쓰며 가용 크기가 `usableMib`이고, `WHOLE`은 카드 `cardCount`장을 통째로 쓴다.
          *     `creditPerHour`는 시간당 요율, `room`은 지금 더 만들 수 있는 수, `hint`는 놓일 카드의 안내이며 받는 서버가 없으면 `null`이다.
-         *     `runTimeLimitHours`는 한 번에 실행할 수 있는 시간이며 상한이 없으면(카드를 통째로 쓰는 선택지, 상한을 끈 경우) `null`이다.
+         *     `runTimeLimitHours`는 이 선택지의 실행 시간 제한(한 번에 실행할 수 있는 시간)이며 제한이 없으면 `null`이다.
          */
         TierCard: {
             /** Format: int64 */
@@ -4007,8 +4057,8 @@ export interface components {
             /** @enum {string} */
             color?: "BLUE" | "GREEN" | "ORANGE" | "BLACK" | "GRAY";
             /**
-             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기, 실행 시간 상한이 있다),
-             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장, 실행 시간 상한이 없다)이다.
+             * @description VRAM 선택지의 종류. `SLICE`는 카드를 나눠 쓰는 것(정확한 가용 크기),
+             *     `WHOLE`은 카드를 통째로 쓰는 것(`cardCount`장)이다. 실행 시간 제한은 종류와 따로 선택지마다 정한다.
              * @enum {string}
              */
             kind?: "SLICE" | "WHOLE";
@@ -4036,13 +4086,11 @@ export interface components {
         };
         /**
          * @description 생성 화면의 인스턴스 티어와 VRAM 선택지. `defaultTierId`는 화면에서 미리 고를 선택지다. 수강생이면 지금 만들 수 있는 첫 실습 선택지(없으면 `null`),
-         *     다른 역할이면 `null`이다. `runTimeLimitHours`는 카드를 나눠 쓰는 선택지의 실행 시간 상한이며 꺼져 있으면 `null`이다.
+         *     다른 역할이면 `null`이다. 실행 시간 제한은 선택지마다 있다.
          */
         TierListResponse: {
             /** Format: int64 */
             defaultTierId?: number;
-            /** Format: int32 */
-            runTimeLimitHours?: number;
             tiers?: components["schemas"]["InstanceTierCard"][];
         };
         /** @description 액세스 토큰 재발급 응답. `expiresIn`은 액세스 토큰의 유효 시간(초)이다. */
@@ -4103,6 +4151,17 @@ export interface components {
             /** Format: int64 */
             calibrationImageId?: number;
         };
+        /**
+         * @description 인스턴스 설정 수정. 본문에 넣은 필드만 바꾼다. 실행 중에도 바꿀 수 있다.
+         *     `memo`는 200자 이하이며 빈 문자열을 보내면 지운다. `autoStopHours`는 1~720이며 0을 보내면 끈다.
+         *     선택지에 실행 시간 제한이 있으면 그 값 이하여야 하고, 실행 중이면 이미 실행한 시간보다 길어야 한다.
+         */
+        UpdateInstanceSettingsRequest: {
+            memo?: string;
+            deleteProtected?: boolean;
+            /** Format: int32 */
+            autoStopHours?: number;
+        };
         UpdateIntervalRequest: {
             /** Format: int32 */
             intervalHours: number;
@@ -4120,11 +4179,14 @@ export interface components {
         };
         /**
          * @description VRAM 선택지 수정. 본문에 넣은 필드만 바꾼다. 이름, VRAM, 종류, 카드 수, 요율은 바꿀 수 없다(요율은 티어에서 바꾼다).
-         *     이미 만든 인스턴스의 값은 바뀌지 않는다.
+         *     `runTimeLimitHours`는 실행 시간 제한(시간)이며 0을 보내면 제한이 없어진다.
+         *     이미 만든 인스턴스의 값은 바뀌지 않는다. 실행 시간 제한만은 실행 중인 인스턴스에도 다음 확인(1분 안)부터 적용된다.
          */
         UpdateTierRequest: {
             /** Format: int32 */
             diskQuotaGb?: number;
+            /** Format: int32 */
+            runTimeLimitHours?: number;
             computeMode?: components["schemas"]["ComputeMode"];
             practice?: boolean;
             enabled?: boolean;
@@ -9050,6 +9112,74 @@ export interface operations {
             };
         };
     };
+    updateInstanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                instanceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInstanceSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceSettings"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     listMyNotifications: {
         parameters: {
             query?: {
@@ -9838,7 +9968,10 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
-            /** @description `HOME_IN_USE`: 이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요. */
+            /**
+             * @description - `HOME_IN_USE`: 이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요.
+             *     - `DELETE_PROTECTED`: 삭제 방지가 켜져 있습니다. 인스턴스 설정에서 끈 뒤 삭제해 주세요.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -26,6 +26,7 @@ import {
 import { useConfig, useImageOffered, useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
 import { imageLabel } from './CreateInstance';
+import { InstanceSettingsCard } from './InstanceSettings';
 
 /** "Shared GPU", "1 GPU", "2 GPUs": how the instance holds its graphics cards. */
 export function useGpuShare() {
@@ -145,9 +146,6 @@ export function InstanceDetailPage() {
             )}
             {ended && (
               <>
-                <Link to={createLink} className="btn">
-                  {t('Start with another tier')}
-                </Link>
                 <button type="button" className="btn btn-primary" onClick={doStart} disabled={start.isPending}>
                   {start.isPending ? <span className="spinner" style={{ width: 14, height: 14 }} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
                   {t('Start')}
@@ -170,6 +168,7 @@ export function InstanceDetailPage() {
         {running && i.stopsAt && new Date(i.stopsAt).getTime() - Date.now() < 30 * 60_000 && (
           <Alert tone="warn" title={t('Stops automatically at {time}', { time: fmt.dateTime(i.stopsAt) })} />
         )}
+        {ended && !i.settings && <Alert tone="info">{t('The home of this instance was deleted. If you start it again, it begins with an empty home.')}</Alert>}
         {ended && notCharged && (
           <Alert tone="warn" title={endReason(i.endReason) || t('The instance did not start')}>
             {t('Nothing was charged.')}
@@ -240,6 +239,8 @@ export function InstanceDetailPage() {
             ]}
           />
         </Card>
+
+        {i.settings && <InstanceSettingsCard instance={i} />}
       </div>
 
       {confirm && (

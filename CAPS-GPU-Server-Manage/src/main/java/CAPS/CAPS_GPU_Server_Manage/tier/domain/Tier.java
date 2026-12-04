@@ -55,6 +55,10 @@ public class Tier {
 	@Column(name = "disk_quota_gb", nullable = false)
 	private int diskQuotaGb;
 
+	/** 실행 시간 제한(시간). null이면 제한이 없다 */
+	@Column(name = "run_time_limit_hours")
+	private Integer runTimeLimitHours;
+
 	/** 시간당 요율 */
 	@Column(name = "credit_per_hour", nullable = false, precision = 8, scale = 2)
 	private BigDecimal creditPerHour;
@@ -174,6 +178,11 @@ public class Tier {
 
 	public void changeDiskQuotaGb(int diskQuotaGb) {
 		this.diskQuotaGb = diskQuotaGb;
+	}
+
+	/** 실행 시간 제한을 바꾼다. null이면 제한이 없다 */
+	public void changeRunTimeLimitHours(Integer runTimeLimitHours) {
+		this.runTimeLimitHours = runTimeLimitHours;
 	}
 
 	public void changeCreditPerHour(BigDecimal creditPerHour) {

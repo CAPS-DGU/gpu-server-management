@@ -1,6 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.instance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -16,7 +17,7 @@ import org.springframework.http.HttpHeaders;
 import CAPS.CAPS_GPU_Server_Manage.instance.service.RunTimeLimitJob;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 
-/** 실행 시간 상한: 카드를 나눠 쓰는 사양만, 알림 시간 전에 한 번 알리고 상한에 닿으면 중지. 카드 한 장 사양과 꺼진 설정에는 없다 */
+/** 실행 시간 제한: 선택지마다 정한 시간. 알림 시간 전에 한 번 알리고 시간이 지나면 중지한다. 제한이 없는 선택지는 그대로 둔다 */
 class RunTimeLimitIntegrationTest extends IntegrationTestSupport {
 
 	@Autowired
@@ -24,12 +25,11 @@ class RunTimeLimitIntegrationTest extends IntegrationTestSupport {
 
 	@AfterEach
 	void reset() {
-		jdbcTemplate.update("UPDATE app_setting SET value = '4' WHERE key = 'run-time-limit-hours'");
 		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE status = 'RUNNING'");
 	}
 
 	@Test
-	@DisplayName("나눠 쓰는 사양은 3시간 40분이면 한 번 알리고, 4시간이 지나면 TIME_LIMIT으로 중지한다. 카드 한 장 사양은 그대로다")
+	@DisplayName("제한이 4시간인 선택지는 3시간 40분이면 한 번 알리고, 4시간이 지나면 TIME_LIMIT으로 중지한다. 제한이 없는 선택지는 그대로다")
 	void limitsSharedSizes() {
 		Stage s = stage("rtl");
 		int warned = running(s, s.small(), 220);
@@ -49,17 +49,45 @@ class RunTimeLimitIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("관리자가 상한을 0으로 바꾸면 끈다")
-	void adminTurnsItOff() throws Exception {
+	@DisplayName("관리자가 선택지의 제한을 0으로 보내면 없어지고, 통째로 쓰는 선택지에 제한을 넣으면 그 선택지의 인스턴스도 중지한다")
+	void adminChangesTheLimitOfAChoice() throws Exception {
 		insertUser("rtladm", "ADMIN", "ACTIVE", false);
 		String admin = accessToken(login("rtladm", PASSWORD));
-		mockMvc.perform(json(put("/api/v1/admin/settings"), Map.of("runTimeLimitHours", 0, "runTimeWarningMinutes", 30))
+		Stage s = stage("rtlopt");
+		int shared = running(s, s.small(), 600);
+		int whole = running(s, s.whole(), 601);
+
+		mockMvc.perform(json(patch("/api/v1/admin/tiers/" + s.small()), Map.of("runTimeLimitHours", 0))
 				.header(HttpHeaders.AUTHORIZATION, bearer(admin)))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.runTimeLimitHours").value(0));
-		Stage s = stage("rtloff");
-		int id = running(s, s.small(), 600);
+				.andExpect(status().isOk()).andExpect(jsonPath("$.runTimeLimitHours").value((Object) null));
+		mockMvc.perform(json(patch("/api/v1/admin/tiers/" + s.whole()), Map.of("runTimeLimitHours", 8))
+				.header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.runTimeLimitHours").value(8));
+		mockMvc.perform(json(patch("/api/v1/admin/tiers/" + s.whole()), Map.of("runTimeLimitHours", 721))
+				.header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+				.andExpect(status().isBadRequest());
 		job.run();
-		assertThat(jdbcTemplate.queryForObject("SELECT status FROM instance WHERE id = ?", String.class, id)).isEqualTo("RUNNING");
+
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM instance WHERE id = ?", String.class, shared)).isEqualTo("RUNNING");
+		assertThat(jdbcTemplate.queryForMap("SELECT status, end_reason FROM instance WHERE id = ?", whole))
+				.containsEntry("status", "STOPPING").containsEntry("end_reason", "TIME_LIMIT");
+		assertThat(jdbcTemplate.queryForObject("SELECT message FROM event WHERE type = 'RUN_TIME_STOPPED' AND instance_id = ?",
+				String.class, whole)).contains("8시간");
+	}
+
+	@Test
+	@DisplayName("설정에는 알림 시간만 남는다")
+	void settingsKeepTheWarningTime() throws Exception {
+		insertUser("rtlset", "ADMIN", "ACTIVE", false);
+		String admin = accessToken(login("rtlset", PASSWORD));
+		try {
+			mockMvc.perform(json(put("/api/v1/admin/settings"), Map.of("runTimeWarningMinutes", 45))
+					.header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.runTimeWarningMinutes").value(45))
+					.andExpect(jsonPath("$.runTimeLimitHours").doesNotExist());
+		} finally {
+			jdbcTemplate.update("UPDATE app_setting SET value = '30' WHERE key = 'run-time-warning-minutes'");
+		}
 	}
 
 	private record Stage(int gpu, int small, int whole, int image, String studentNo) {
@@ -69,7 +97,7 @@ class RunTimeLimitIntegrationTest extends IntegrationTestSupport {
 		int node = insertNode(key, "ACTIVE", null, 8);
 		int model = insertGpuModel("RTL card " + key, 12288, 200, 64);
 		int gpu = insertGpu(node, model, 0, 12000);
-		int small = jdbcTemplate.queryForObject("INSERT INTO tier (name, usable_mib, disk_quota_gb, credit_per_hour) VALUES (?, 4096, 20, 1) RETURNING id",
+		int small = jdbcTemplate.queryForObject("INSERT INTO tier (name, usable_mib, disk_quota_gb, credit_per_hour, run_time_limit_hours) VALUES (?, 4096, 20, 1, 4) RETURNING id",
 				Integer.class, key + ".small");
 		int whole = jdbcTemplate.queryForObject("INSERT INTO tier (name, usable_mib, disk_quota_gb, credit_per_hour, kind) VALUES (?, 11000, 20, 3, 'WHOLE') RETURNING id",
 				Integer.class, key + ".whole");

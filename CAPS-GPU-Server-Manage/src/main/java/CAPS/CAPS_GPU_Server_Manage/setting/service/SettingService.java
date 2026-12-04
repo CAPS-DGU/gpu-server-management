@@ -18,7 +18,6 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class SettingService {
 
-	static final String RUN_TIME_LIMIT_HOURS = "run-time-limit-hours";
 	static final String RUN_TIME_WARNING_MINUTES = "run-time-warning-minutes";
 
 	private final AppSettingRepository repository;
@@ -26,25 +25,17 @@ public class SettingService {
 
 	@Transactional(readOnly = true)
 	public AdminSettings get() {
-		return new AdminSettings(intOf(RUN_TIME_LIMIT_HOURS, 4), intOf(RUN_TIME_WARNING_MINUTES, 30));
+		return new AdminSettings(intOf(RUN_TIME_WARNING_MINUTES, 30));
 	}
 
 	@Transactional
 	public AdminSettings put(Long adminId, AdminSettings settings) {
-		set(RUN_TIME_LIMIT_HOURS, settings.runTimeLimitHours(), adminId);
 		set(RUN_TIME_WARNING_MINUTES, settings.runTimeWarningMinutes(), adminId);
-		log.info("설정 변경 runTimeLimitHours={} runTimeWarningMinutes={} adminId={}", settings.runTimeLimitHours(),
-				settings.runTimeWarningMinutes(), adminId);
+		log.info("설정 변경 runTimeWarningMinutes={} adminId={}", settings.runTimeWarningMinutes(), adminId);
 		return get();
 	}
 
-	/** 카드를 나눠 쓰는 사양의 실행 시간 상한. 0이면 null(끔) */
-	@Transactional(readOnly = true)
-	public Duration runTimeLimit() {
-		int hours = intOf(RUN_TIME_LIMIT_HOURS, 4);
-		return hours <= 0 ? null : Duration.ofHours(hours);
-	}
-
+	/** 실행 시간 제한으로 중지되기 전, 사용자에게 미리 알리는 시간 */
 	@Transactional(readOnly = true)
 	public Duration runTimeWarning() {
 		return Duration.ofMinutes(Math.max(intOf(RUN_TIME_WARNING_MINUTES, 30), 0));

@@ -8,6 +8,7 @@ import {
   type Home,
   type ImageSummary,
   type InstanceDetail,
+  type InstanceSettings,
   type InstanceSummary,
   type NotificationPage,
   type Page,
@@ -140,6 +141,32 @@ export function useStopInstance() {
   return useMutation({
     mutationFn: (id: number) => api.del<InstanceSummary>(`/api/v1/instances/${id}`),
     onSuccess: refresh,
+  });
+}
+
+/** Memo, deletion protection, automatic stop: the settings of an instance name. 0 hours turns the automatic stop off. */
+export function useUpdateInstanceSettings(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number }) => api.patch<InstanceSettings>(`/api/v1/instances/${id}/settings`, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['instance', id] });
+      qc.invalidateQueries({ queryKey: ['instances'] });
+      qc.invalidateQueries({ queryKey: ['homes'] });
+    },
+  });
+}
+
+/** Delete an instance name with its home. */
+export function useDeleteHome() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.del(`/api/v1/users/me/homes/${encodeURIComponent(name)}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['homes'] });
+      qc.invalidateQueries({ queryKey: ['instances'] });
+      qc.invalidateQueries({ queryKey: ['instance'] });
+    },
   });
 }
 
