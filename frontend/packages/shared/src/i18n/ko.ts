@@ -421,6 +421,7 @@ registerLocale('ko', {
   "GPU memory (GB)": "GPU 메모리(GB)",
   "GPU memory in use": "사용 중인 GPU 메모리",
   "GPU memory went over the limit": "GPU 메모리 한도 초과",
+  "System disk went over the limit": "시스템 디스크 한도 초과",
   "GPU server": "GPU 서버",
   "GPU servers": "GPU 서버",
   "GPU servers are not responding": "GPU 서버 응답 없음",

@@ -74,6 +74,9 @@ const (
 	LabelCreated      = "tfx.created"
 	LabelDeadline     = "tfx.deadline"
 	LabelProbe        = "tfx.probe"
+	// LabelSudo marks a container started in sudo mode and, on an image,
+	// that its entry point supports that mode.
+	LabelSudo = "tfx.sudo"
 )
 
 var (
@@ -127,10 +130,15 @@ type Input struct {
 	HomeDir      string // chowned to the user's uid
 	AuthKeysFile string // interactive only
 	PasswdFile   string // passwd/group with the session user, mounted read-only
-	GroupFile    string
-	StorageDir   string // resolved NAS dir, "" if none
-	DatasetsDir  string // read-only datasets mount, "" if none
-	Now          time.Time
+	// Sudo starts the container as root with SudoCaps and a writable
+	// system layer; the image's entry point adds the user to its own
+	// account files and switches to it (config session.sudo and an image
+	// labelled tfx.sudo=1).
+	Sudo        bool
+	GroupFile   string
+	StorageDir  string // resolved NAS dir, "" if none
+	DatasetsDir string // read-only datasets mount, "" if none
+	Now         time.Time
 }
 
 func ContainerName(sessionID string) string { return ContainerPrefix + sessionID }
@@ -325,6 +333,16 @@ func base(cfg *config.Config, image string, uid, gid int, shares []DeviceShare, 
 	}
 }
 
+// SudoCaps are the capabilities of an instance whose user may use sudo:
+// what a package manager needs to unpack files, change their owner and
+// switch to its own download user, and what services need to start. It is
+// Docker's default set without MKNOD, NET_RAW, SETPCAP and SYS_CHROOT.
+// SYS_ADMIN is not in it, so nothing can be mounted, unmounted or
+// remounted: the read-only HAMi library and /etc/ld.so.preload stay where
+// the runner put them even for root. Docker's default seccomp profile
+// stays on (no user namespaces, no kernel modules).
+var SudoCaps = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "SETUID", "SETGID", "KILL", "NET_BIND_SERVICE", "AUDIT_WRITE", "SETFCAP"}
+
 // PasswdLines returns /etc/passwd and /etc/group contents for a session.
 func PasswdLines(login, home string, uid, gid int) (passwd, group string) {
 	passwd = fmt.Sprintf("root:x:0:0:root:/root:/usr/sbin/nologin\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n%s:x:%d:%d::%s:/bin/bash\n", login, uid, gid, home)
@@ -381,7 +399,16 @@ func Build(cfg *config.Config, in Input) (string, *dockerapi.CreateBody, error) 
 
 	b.HostConfig.Mounts = append(b.HostConfig.Mounts,
 		dockerapi.Mount{Type: "bind", Source: in.HomeDir, Target: cfg.Session.HomeTarget})
-	if in.PasswdFile != "" && in.GroupFile != "" {
+	if in.Sudo {
+		// The entry point adds the user to the image's own account files,
+		// which must stay ordinary files: a package that adds a system user
+		// replaces /etc/passwd, and that fails on a bind-mounted file.
+		b.User = "0:0"
+		b.Env = append(b.Env, fmt.Sprintf("TFX_UID=%d", c.User.UID), fmt.Sprintf("TFX_GID=%d", c.User.GID))
+		b.HostConfig.CapAdd = SudoCaps
+		b.HostConfig.SecurityOpt = nil
+		b.HostConfig.ReadonlyRootfs = false
+	} else if in.PasswdFile != "" && in.GroupFile != "" {
 		b.HostConfig.Mounts = append(b.HostConfig.Mounts,
 			dockerapi.Mount{Type: "bind", Source: in.PasswdFile, Target: "/etc/passwd", ReadOnly: true},
 			dockerapi.Mount{Type: "bind", Source: in.GroupFile, Target: "/etc/group", ReadOnly: true})
@@ -444,6 +471,9 @@ func Build(cfg *config.Config, in Input) (string, *dockerapi.CreateBody, error) 
 		LabelProfile:  strings.Join(keys, profileLabelSep),
 		LabelBootID:   in.BootID,
 		LabelCreated:  now.UTC().Format(time.RFC3339Nano),
+	}
+	if in.Sudo {
+		b.Labels[LabelSudo] = "1"
 	}
 	if c.Kind == api.KindInteractive {
 		b.Labels[LabelLocalPort] = strconv.Itoa(in.LocalPort)

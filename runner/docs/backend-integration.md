@@ -73,6 +73,7 @@ sync에서 자기 장비가 `PENDING`이면 runner가 측정을 돌리고 결과
 | desired가 `STOPPED`라서 멈춤 | sync의 `stopReason`(`USER_STOP`, `ADMIN_STOP`) 그대로 |
 | 컨테이너 RAM 상한 초과 | `HOST_OOM` |
 | 물리 GPU 메모리가 몫 + 여유분을 넘어 runner가 종료 | `VRAM_OVERUSE` |
+| sudo를 쓰는 인스턴스의 시스템 영역이 `session.system_mib`를 넘어 runner가 종료 | `DISK_OVERUSE` |
 | runner가 멈추지 않았는데 컨테이너가 끝남(신호, sshd 종료, 밖에서 삭제) | `KILLED` |
 | 장비 재부팅, 전원 차단 | `NODE_LOST` |
 | 이미지 받기, 저장소 확인, 컨테이너 생성, sshd 시작 중 실패 | `INIT_FAILED` |
@@ -152,6 +153,7 @@ runner 본체는 그대로 두고, 중앙 서버와 통신하는 자리(`central
 | `cancelled` | `STOPPED`(백엔드가 종료 요청 때 기록한 사유를 유지) |
 | `host_oom` | `STOPPED HOST_OOM` |
 | `gpu_overage` | `STOPPED VRAM_OVERUSE` |
+| `system_full` | `STOPPED DISK_OVERUSE` |
 | `node_reboot`, `lost` | `LOST NODE_LOST` |
 | 그 밖(`completed`, `gpu_oom`, `killed_external`, `failed`, `timeout`) | `STOPPED KILLED` |
 

@@ -14,6 +14,7 @@ import (
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/gpu"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/ledger"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/profile"
+	"github.com/CAPS-DGU/gpu-server-management/runner/internal/spec"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/state"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/tunnel"
 )
@@ -672,5 +673,51 @@ func TestNotebookTunnelLifecycle(t *testing.T) {
 	nb2, _ := h.tunnels.has("s2/nb")
 	if s2.LocalPort != ssh.LocalPort || nb2.LocalPort != nb.LocalPort {
 		t.Errorf("ports not reused: ssh %d→%d nb %d→%d", ssh.LocalPort, s2.LocalPort, nb.LocalPort, nb2.LocalPort)
+	}
+}
+
+func TestSudoOnlyForImagesThatSupportIt(t *testing.T) {
+	h := newHarness(t)
+	h.cfg.Session.Sudo = true
+	h.init()
+	h.central.push(createCmd("r1", "s1", share(dev0, 2048)))
+	h.step()
+	if b := h.docker.byName("tfx-s1").body; b.User == "0:0" || !b.HostConfig.ReadonlyRootfs {
+		t.Errorf("an image without the label must run as before: user %q, read-only %v", b.User, b.HostConfig.ReadonlyRootfs)
+	}
+	h.docker.mu.Lock()
+	h.docker.labels = map[string]map[string]string{testImage: {spec.LabelSudo: "1"}}
+	h.docker.mu.Unlock()
+	h.central.push(createCmd("r2", "s2", share(dev0, 2048)))
+	h.step()
+	if b := h.docker.byName("tfx-s2").body; b.User != "0:0" || b.HostConfig.ReadonlyRootfs || len(b.HostConfig.CapAdd) == 0 {
+		t.Errorf("a labelled image must start in sudo mode: user %q, read-only %v, caps %v", b.User, b.HostConfig.ReadonlyRootfs, b.HostConfig.CapAdd)
+	}
+}
+
+func TestSystemLayerLimitStops(t *testing.T) {
+	h := newHarness(t)
+	h.cfg.Session.Sudo = true
+	h.cfg.Session.SystemMiB = 100
+	h.docker.labels = map[string]map[string]string{testImage: {spec.LabelSudo: "1"}}
+	h.init()
+	h.central.push(createCmd("r1", "s1", share(dev0, 2048)))
+	h.step()
+	c := h.docker.byName("tfx-s1")
+	h.docker.mu.Lock()
+	h.docker.sizeRw = map[string]int64{c.id: 99 << 20}
+	h.docker.mu.Unlock()
+	h.r.SystemOnce(context.Background())
+	if !h.docker.running("tfx-s1") {
+		t.Fatal("stopped below the limit")
+	}
+	h.docker.mu.Lock()
+	h.docker.sizeRw[c.id] = 101 << 20
+	h.docker.mu.Unlock()
+	h.r.SystemOnce(context.Background())
+	waitFor(t, func() bool { return !h.docker.running("tfx-s1") })
+	h.step()
+	if r := mustResult(t, h.central, "r1", api.PhaseEnded); r.Reason != api.EndSystemFull {
+		t.Errorf("reason %s", r.Reason)
 	}
 }

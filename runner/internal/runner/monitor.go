@@ -99,6 +99,58 @@ func (r *Runner) monitorLoop(ctx context.Context) {
 	}
 }
 
+func (r *Runner) systemLoop(ctx context.Context) {
+	every := r.cfg.Monitor.SystemInterval.Duration
+	if every <= 0 || r.cfg.Session.SystemMiB <= 0 {
+		return
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			r.SystemOnce(ctx)
+		}
+	}
+}
+
+// SystemOnce measures what each instance with sudo has written to its
+// system layer and stops one above session.system_mib. The layer lies on
+// the node's disk, which every instance and Docker itself share, and
+// Docker cannot limit it on this file system, so the runner checks. An
+// instance can still fill the disk between two checks; the stop removes
+// the container and gives the space back.
+func (r *Runner) SystemOnce(ctx context.Context) {
+	limit := r.cfg.Session.SystemMiB
+	if limit <= 0 {
+		return
+	}
+	type item struct{ id, cid string }
+	var items []item
+	r.mu.Lock()
+	for _, s := range r.sessions {
+		if s.sudo && s.containerID != "" && !s.stopping {
+			items = append(items, item{s.id, s.containerID})
+		}
+	}
+	r.mu.Unlock()
+	for _, it := range items {
+		b, err := r.d.Docker.SizeRw(ctx, it.cid)
+		if err != nil {
+			continue
+		}
+		if mib := b >> 20; mib > limit {
+			r.log.Warn("stopping session over its system layer limit", "session", it.id, "mib", mib, "limit_mib", limit)
+			r.event(api.Event{Kind: api.EvSystemFull, SessionID: it.id,
+				Message: fmt.Sprintf("system layer %d MiB exceeds the limit of %d MiB", mib, limit),
+				Data:    map[string]string{"observed_mib": strconv.FormatInt(mib, 10), "limit_mib": strconv.FormatInt(limit, 10)}})
+			r.stopSession(ctx, it.id, api.EndSystemFull)
+		}
+	}
+}
+
 // MonitorOnce samples host NVML, attributes usage to sessions through the
 // cgroup of each process, and updates the ledger, billing integrals,
 // warnings, external-process drains and (if enabled) overage kills.

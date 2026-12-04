@@ -21,6 +21,7 @@ type HostConfig struct {
 	Mounts         []Mount                  `json:"Mounts,omitempty"`
 	DeviceRequests []DeviceRequest          `json:"DeviceRequests,omitempty"`
 	CapDrop        []string                 `json:"CapDrop,omitempty"`
+	CapAdd         []string                 `json:"CapAdd,omitempty"`
 	SecurityOpt    []string                 `json:"SecurityOpt,omitempty"`
 	ReadonlyRootfs bool                     `json:"ReadonlyRootfs"`
 	Memory         int64                    `json:"Memory,omitempty"`

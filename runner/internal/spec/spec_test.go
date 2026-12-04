@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -273,5 +274,64 @@ func TestNotebookBuildAndValidate(t *testing.T) {
 		if Validate(cfg, &bad) == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestSudoMode(t *testing.T) {
+	in := input(interactive())
+	in.PasswdFile, in.GroupFile = "/var/lib/tfx-runner/sessions/s-123/passwd", "/var/lib/tfx-runner/sessions/s-123/group"
+	in.Sudo = true
+	_, b, err := Build(testConfig(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := b.HostConfig
+	if b.User != "0:0" || h.ReadonlyRootfs || len(h.SecurityOpt) != 0 {
+		t.Errorf("sudo mode: user %q, read-only %v, security opt %v", b.User, h.ReadonlyRootfs, h.SecurityOpt)
+	}
+	if len(h.CapDrop) != 1 || h.CapDrop[0] != "ALL" {
+		t.Errorf("capabilities must start from none: %v", h.CapDrop)
+	}
+	for _, c := range h.CapAdd {
+		switch c {
+		case "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "SYS_RAWIO", "NET_ADMIN", "NET_RAW", "MKNOD", "SYS_CHROOT", "DAC_READ_SEARCH", "SETPCAP":
+			t.Errorf("capability %s must not be given", c)
+		}
+	}
+	if strings.Join(h.CapAdd, ",") != strings.Join(SudoCaps, ",") {
+		t.Errorf("cap add %v", h.CapAdd)
+	}
+	env := strings.Join(b.Env, "\n")
+	c := interactive()
+	if !strings.Contains(env, fmt.Sprintf("TFX_UID=%d", c.User.UID)) || !strings.Contains(env, fmt.Sprintf("TFX_GID=%d", c.User.GID)) {
+		t.Errorf("the entry point needs the user's uid and gid: %s", env)
+	}
+	if b.Labels[LabelSudo] != "1" {
+		t.Errorf("label %s missing", LabelSudo)
+	}
+	hami := 0
+	for _, m := range h.Mounts {
+		switch m.Target {
+		case "/etc/passwd", "/etc/group":
+			t.Errorf("%s must stay the image's own file in sudo mode", m.Target)
+		case VGPUTarget, PreloadTarget:
+			if !m.ReadOnly || m.Type != "bind" {
+				t.Errorf("%s must stay a read-only bind", m.Target)
+			}
+			hami++
+		}
+	}
+	if hami != 2 {
+		t.Errorf("HAMi mounts: %d", hami)
+	}
+
+	// Without the flag nothing changes.
+	in.Sudo = false
+	_, b, err = Build(testConfig(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.User == "0:0" || !b.HostConfig.ReadonlyRootfs || len(b.HostConfig.CapAdd) != 0 || len(b.HostConfig.SecurityOpt) != 1 || b.Labels[LabelSudo] != "" {
+		t.Errorf("default mode changed: user %q, %+v", b.User, b.HostConfig)
 	}
 }

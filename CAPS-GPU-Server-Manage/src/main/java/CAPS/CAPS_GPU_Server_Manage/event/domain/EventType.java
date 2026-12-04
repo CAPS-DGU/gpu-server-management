@@ -33,7 +33,7 @@ public enum EventType {
 	INSTANCE_REJECTED(Severity.WARNING, true),
 	/** 시작 실패(초기화 실패, Runner 무응답) */
 	INSTANCE_START_FAILED(Severity.CRITICAL, true),
-	/** 실행 중에 비정상 종료됨(HOST_OOM, KILLED, VRAM_OVERUSE) */
+	/** 실행 중에 비정상 종료됨(HOST_OOM, KILLED, VRAM_OVERUSE, DISK_OVERUSE) */
 	INSTANCE_TERMINATED(Severity.WARNING, true),
 	/** 관리자가 강제 종료함 */
 	INSTANCE_FORCE_STOPPED(Severity.WARNING, true),

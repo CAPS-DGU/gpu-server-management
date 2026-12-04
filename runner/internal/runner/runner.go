@@ -39,6 +39,8 @@ type Docker interface {
 	Kill(ctx context.Context, id string) error
 	Remove(ctx context.Context, id string) error
 	ImagePresent(ctx context.Context, ref string) (bool, error)
+	ImageLabels(ctx context.Context, ref string) (map[string]string, error)
+	SizeRw(ctx context.Context, id string) (int64, error)
 	Pull(ctx context.Context, ref string) error
 	Logs(ctx context.Context, id string, tail int) (string, error)
 	EnsureNetwork(ctx context.Context, name string) error
@@ -128,6 +130,8 @@ type session struct {
 	lastSample   time.Time
 	stopping     bool
 	finishing    bool
+	// sudo: started as root with a writable system layer (spec.Input.Sudo).
+	sudo bool
 }
 
 type startJob struct {
@@ -389,7 +393,7 @@ func (r *Runner) setHeadcountCap() {
 // left running on exit; the next runner adopts them.
 func (r *Runner) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
-	loops := []func(context.Context){r.syncLoop, r.startLoop, r.watchLoop, r.monitorLoop, r.heartbeatLoop, r.xidLoop, r.smokeOnce}
+	loops := []func(context.Context){r.syncLoop, r.startLoop, r.watchLoop, r.monitorLoop, r.systemLoop, r.heartbeatLoop, r.xidLoop, r.smokeOnce}
 	for _, f := range loops {
 		wg.Add(1)
 		go func(f func(context.Context)) { defer wg.Done(); f(ctx) }(f)

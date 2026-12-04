@@ -134,6 +134,17 @@ type Session struct {
 	ReadyTimeout   Duration `json:"ready_timeout"`
 	RateLimitMbps  int      `json:"rate_limit_mbps"`
 	MinUID         int      `json:"min_uid"`
+	// Sudo lets the user of an instance use sudo, for images that support
+	// it (label tfx.sudo=1): the container starts as root with the few
+	// capabilities a package manager needs and a writable system layer,
+	// and the image's entry point switches to the user. Without it (and
+	// for older images) the container runs as the user on a read-only
+	// system with no way to gain privileges, as before.
+	Sudo bool `json:"sudo"`
+	// SystemMiB is how much an instance with sudo may write to its system
+	// layer, which lies on the node's disk. The runner measures it every
+	// monitor.system_interval and stops an instance above it. 0 = no limit.
+	SystemMiB int64 `json:"system_mib"`
 }
 
 type Storage struct {
@@ -174,6 +185,9 @@ type Monitor struct {
 	// IgnoreProcesses are process names (/proc/<pid>/comm) whose usage is
 	// subtracted but which never drain a device, e.g. a desktop compositor.
 	IgnoreProcesses []string `json:"ignore_processes,omitempty"`
+	// SystemInterval is how often the system layer of instances with sudo
+	// is measured (session.system_mib). 0 turns the check off.
+	SystemInterval Duration `json:"system_interval"`
 }
 
 const (
@@ -243,6 +257,7 @@ func Default() Config {
 			PidsLimit:             4096,
 			MaxHostMemMiB:         16384,
 			DefaultHostMem:        1536,
+			SystemMiB:             20480,
 			StopTimeout:           Duration{10 * time.Second},
 			ReadyTimeout:          Duration{60 * time.Second},
 			RateLimitMbps:         16,
@@ -254,6 +269,7 @@ func Default() Config {
 			Heartbeat:      Duration{5 * time.Second},
 			WarnPercents:   []int{90, 97},
 			ExternalPolicy: ExternalDrain,
+			SystemInterval: Duration{30 * time.Second},
 		},
 		Enforce: Enforce{KillSlackMiB: 0},
 		Start: Start{
