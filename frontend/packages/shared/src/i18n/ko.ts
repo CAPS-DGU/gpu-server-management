@@ -714,6 +714,7 @@ registerLocale('ko', {
   "No runner bundle": "Runner 설치 파일 없음",
   "No server": "서버 없음",
   "No server yet: users see it greyed out": "서버 없음: 사용자에게 흐리게 보입니다",
+  "No SSH key can connect to this instance": "이 인스턴스에 접속할 수 있는 SSH 키가 없습니다",
   "No SSH key is registered": "등록된 SSH 키가 없습니다",
   "No SSH keys": "등록된 SSH 키가 없습니다",
   "No such account": "없는 계정",

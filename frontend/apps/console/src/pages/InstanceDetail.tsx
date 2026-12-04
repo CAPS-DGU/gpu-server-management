@@ -66,7 +66,7 @@ export function InstanceDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const instance = useInstance(Number(id));
-  const target = useSshTarget();
+  const target = useSshTarget(instance.data?.settings?.sshKeyIds);
   const stop = useStopInstance();
   const start = useStartAgain();
   const offered = useImageOffered();

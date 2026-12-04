@@ -86,16 +86,23 @@ export function keyDaysLeft(k: SshKey, now = Date.now()): number | null {
  * Where and how to ssh in: the address, and the command for a user name. A key that was made in this browser was
  * saved as a file, so the command names that file (`ssh -i "laptop.pem" …`), on every page alike.
  */
-export function useSshTarget() {
+/**
+ * What an SSH command needs. `only` is the instance's own choice of keys (its settings): when given, only those
+ * keys open the instance, so only they are named.
+ */
+export function useSshTarget(only?: number[] | null) {
   const config = useConfig();
   const keys = useSshKeys();
   const host = config.data?.accessHost ?? 'dongguk-gpu.com';
   // Keys that still open a connection; expired ones are listed on the SSH keys page only
-  const registered = (keys.data ?? []).filter((k) => !keyExpired(k));
+  const usable = (keys.data ?? []).filter((k) => !keyExpired(k));
+  const registered = only ? usable.filter((k) => only.includes(k.id!)) : usable;
   const mine = downloadedKeys().find((k) => registered.some((r) => r.name === k.name));
   return {
     host,
     registered,
+    /** The instance accepts only chosen keys, and none of them can be used any more */
+    chosenGone: !!only && registered.length === 0,
     /** Keys exist, but every one of them has expired */
     expiredOnly: (keys.data?.length ?? 0) > 0 && registered.length === 0,
     keyFile: mine?.file,
