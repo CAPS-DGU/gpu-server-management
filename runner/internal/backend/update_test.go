@@ -22,7 +22,11 @@ type fakeUpdater struct {
 	applied []update.Outcome
 	applyE  error
 	cleared int
+	// systemAt is the node's own record of its last system update.
+	systemAt time.Time
 }
+
+func (u *fakeUpdater) SystemRunAt() time.Time { u.mu.Lock(); defer u.mu.Unlock(); return u.systemAt }
 
 func (u *fakeUpdater) Pending() (*update.Pending, bool) {
 	u.mu.Lock()
@@ -125,8 +129,7 @@ func TestNoUpdateWhileTheNodeIsNotIdleOrNotAllowed(t *testing.T) {
 		},
 		"updated an hour ago": func(f *fixture) api.Snapshot {
 			f.be.sync.Update.RunnerVersion = ""
-			at := f.now.Add(-time.Hour)
-			f.be.sync.Update.LastUpdateAt = &at
+			f.a.d.Update.(*fakeUpdater).systemAt = f.now.Add(-time.Hour)
 			return f.snapshot()
 		},
 	}
@@ -147,7 +150,10 @@ func TestNoUpdateWhileTheNodeIsNotIdleOrNotAllowed(t *testing.T) {
 func TestSystemUpdatesWhenDue(t *testing.T) {
 	f := newFixture(t)
 	u := f.updating(true)
-	at := f.now.Add(-73 * time.Hour)
+	// The node's own record decides. The backend's time also moves when a
+	// job only replaced the runner, as it did a moment ago here.
+	u.systemAt = f.now.Add(-73 * time.Hour)
+	at := f.now
 	f.be.sync.Update.LastUpdateAt = &at
 	u.result = update.Result{Outcome: update.Done, Note: "reboot held back: kernel 6.8.0-200-generic has no NVIDIA module"}
 	f.round(f.snapshot())
@@ -155,7 +161,7 @@ func TestSystemUpdatesWhenDue(t *testing.T) {
 	if got := f.be.updatePhases(); !reflect.DeepEqual(got, []string{UpdateRequest, UpdateFinished}) {
 		t.Fatalf("reports: %v", got)
 	}
-	if len(u.runs) != 1 || u.runs[0] != (update.Plan{}) || len(u.applied) != 0 {
+	if len(u.runs) != 1 || u.runs[0] != (update.Plan{System: true}) || len(u.applied) != 0 {
 		t.Fatalf("job: %+v applied %v", u.runs, u.applied)
 	}
 	if last := f.be.updates[1]; last.Message != u.result.Note || last.RunnerVersion != "v1.0.0" {
@@ -165,8 +171,7 @@ func TestSystemUpdatesWhenDue(t *testing.T) {
 	// restarts the runner.
 	f2 := newFixture(t)
 	u2 := f2.updating(true)
-	now := f2.now
-	f2.be.sync.Update.LastUpdateAt = &now
+	u2.systemAt = f2.now
 	f2.approve("v1.1.0")
 	u2.result = update.Result{Outcome: update.Restart}
 	s := f2.snapshot()
@@ -175,6 +180,10 @@ func TestSystemUpdatesWhenDue(t *testing.T) {
 	f2.settle()
 	if runs, applied := u2.count(); runs != 1 || applied != 1 {
 		t.Fatalf("runs %d applied %d", runs, applied)
+	}
+	// The system was updated a moment ago, so this job is about the runner only.
+	if u2.runs[0].System {
+		t.Fatal("the system's updates were asked for although they are not due")
 	}
 }
 
