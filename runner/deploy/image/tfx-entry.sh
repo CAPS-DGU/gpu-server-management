@@ -9,6 +9,24 @@
 # copied into SetEnv so even `ssh host cmd` (no profile) gets them.
 set -eu
 
+# Started as root with TFX_UID set (an instance whose user may use sudo): the session user is added to the account
+# files of the image, which stay ordinary files so that packages can add their own users, and this script starts
+# again as that user. Everything below always runs as the session user. An account of the image that has the same
+# name or number (Ubuntu's "ubuntu" is 1000) gives way to the session user.
+if [ "$(id -u)" = 0 ] && [ -n "${TFX_UID:-}" ]; then
+	login=${USER:-user}
+	gid=${TFX_GID:-$TFX_UID}
+	sed -i -e "/^$login:/d" -e "/^[^:]*:[^:]*:$TFX_UID:/d" /etc/passwd
+	sed -i -e "/^$login:/d" -e "/^[^:]*:[^:]*:$gid:/d" /etc/group
+	echo "$login:x:$gid:" >>/etc/group
+	echo "$login:x:$TFX_UID:$gid::${HOME:-/tmp}:/bin/bash" >>/etc/passwd
+	if [ -f /etc/shadow ]; then
+		sed -i -e "/^$login:/d" /etc/shadow
+		echo "$login:*:19000:0:99999:7:::" >>/etc/shadow
+	fi
+	exec setpriv --reuid "$TFX_UID" --regid "$gid" --init-groups "$0" "$@"
+fi
+
 if [ "$#" -gt 0 ]; then
 	exec "$@"
 fi

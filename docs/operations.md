@@ -202,15 +202,17 @@ AWS(서울 리전): EC2 t3.small 약 19 USD, EBS gp3 20 GB 약 2 USD, 공인 IPv
 
 | 종류 | 들어 있는 것 | 접속 방법 |
 |---|---|---|
-| 기본 패키지 포함 | Python, PyTorch(CUDA), JupyterLab, TensorBoard, NumPy | SSH, VS Code, 웹 브라우저(JupyterLab) |
-| 운영 체제만 | Python, 컴파일러와 git 같은 개발 도구 | SSH, VS Code |
+| 기본 패키지 포함 | Python, PyTorch(CUDA), JupyterLab, TensorBoard, NumPy, CUDA 컴파일러(`nvcc`) | SSH, VS Code, 웹 브라우저(JupyterLab) |
+| 운영 체제만 | Python | SSH, VS Code |
 
-운영 체제는 Ubuntu 24.04, Ubuntu 22.04, Debian 12, Red Hat UBI 9를 제공합니다. Red Hat Enterprise Linux는 구독이 있어야 쓸 수 있으므로, 재배포가 허용된 UBI(Universal Base Image)에 UBI 저장소의 패키지만 추가해 만듭니다. 다른 저장소의 RHEL 패키지를 넣으면 재배포 조건에서 벗어납니다.
+두 종류 모두 `git`, `git-lfs`, `tmux`, `vim`, `htop`, `nvtop`, `curl`, `wget`, `rsync`, `zip`, `jq`, `tree`, `ncdu`, 컴파일러(`gcc`, `g++`, `make`, `cmake`)와 OpenCV 같은 패키지가 요구하는 `libGL`을 포함합니다. 목록은 `runner/deploy/image/tfx-tools.sh` 한 곳에 있고 두 Dockerfile이 이 스크립트를 실행합니다. 기본 패키지 포함 이미지에는 NVIDIA 저장소의 `cuda-minimal-build`(컴파일러와 헤더)를 추가했으므로 CUDA 확장 모듈을 빌드할 수 있습니다. CUDA 도구 전체가 들어 있는 PyTorch `devel` 이미지는 20GB가 넘어 사용하지 않습니다.
+
+운영 체제는 Ubuntu 24.04, Ubuntu 22.04, Debian 12, Red Hat UBI 9를 제공합니다. Red Hat Enterprise Linux는 구독이 있어야 쓸 수 있으므로, 재배포가 허용된 UBI(Universal Base Image)에 UBI 저장소의 패키지만 추가해 만듭니다. 다른 저장소의 RHEL 패키지를 넣으면 재배포 조건에서 벗어납니다. 그래서 Red Hat UBI 9 이미지에는 UBI 저장소에 없는 `tmux`, `htop`, `nvtop`, `tree`, `ncdu`가 없습니다.
 
 이미지를 추가하는 순서는 다음과 같습니다.
 
 1. 이미지를 만듭니다. 기본 이미지는 `runner/deploy/image/Dockerfile`로 만들고, 나머지는 `runner/deploy/image/os/Dockerfile`에 `--build-arg BASE=<배포판 이미지>`와 `--build-arg PACKAGES=none`(운영 체제만) 또는 `PACKAGES=ml`(기본 패키지 포함)을 주어 만듭니다.
-2. 인스턴스를 실행할 GPU 서버마다 이미지를 옮깁니다. 레지스트리가 없어도 `docker save <이미지> | gzip -1 | ssh <서버> 'gunzip | docker load'`로 옮길 수 있습니다. 기본 패키지 포함 이미지는 한 개에 약 6GB이므로 서버의 디스크 여유를 먼저 확인합니다.
+2. 인스턴스를 실행할 GPU 서버마다 이미지를 옮깁니다. 레지스트리가 없어도 `docker save <이미지> | gzip -1 | ssh <서버> 'gunzip | docker load'`로 옮길 수 있습니다. 기본 패키지 포함 이미지는 한 개에 약 7GB이므로 서버의 디스크 여유를 먼저 확인합니다.
 3. GPU 서버에서 `docker image inspect --format '{{index .RepoDigests 0}}' <이미지>`로 주소(`<이름>@sha256:<다이제스트>`)를 확인해 `/etc/tfx-runner/config.json`의 `images`에 추가하고, `sudo systemctl restart tfx-runner`로 runner를 다시 시작합니다.
 4. 관리자 콘솔 **이미지** → 이미지 추가에서 같은 주소를 넣고 운영 체제 계열, 표시 이름, 기본 패키지 포함 여부, 보정에 쓸 이미지를 정합니다.
 
