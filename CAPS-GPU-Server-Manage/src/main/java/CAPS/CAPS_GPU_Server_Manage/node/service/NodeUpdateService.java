@@ -122,6 +122,10 @@ public class NodeUpdateService {
 				if (node.isUpdating()) {
 					return new NodeUpdateReply(true);
 				}
+				// 점검에 실패한 장비는 관리자가 해제하기 전에는 다시 업데이트하지 않는다
+				if (node.isUpdateBlocked()) {
+					return new NodeUpdateReply(false);
+				}
 				if (!instanceRepository.findActiveOnNode(nodeId).isEmpty()) {
 					return new NodeUpdateReply(false);
 				}
@@ -129,7 +133,7 @@ public class NodeUpdateService {
 				eventService.recordNodeUpdateStarted(node);
 			}
 			case FINISHED -> {
-				node.finishUpdate(now);
+				node.finishUpdate(now, report.message());
 				eventService.recordNodeUpdated(node);
 			}
 			case FAILED -> {

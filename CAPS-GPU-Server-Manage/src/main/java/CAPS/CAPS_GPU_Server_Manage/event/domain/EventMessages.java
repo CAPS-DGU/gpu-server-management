@@ -71,9 +71,10 @@ public final class EventMessages {
 		return "%s 자동 업데이트 시작".formatted(nodeName);
 	}
 
-	public static String nodeUpdated(String nodeName, String runnerVersion) {
-		return runnerVersion == null ? "%s 자동 업데이트 완료".formatted(nodeName)
+	public static String nodeUpdated(String nodeName, String runnerVersion, String note) {
+		String done = runnerVersion == null ? "%s 자동 업데이트 완료".formatted(nodeName)
 				: "%s 자동 업데이트 완료(Runner %s)".formatted(nodeName, runnerVersion);
+		return note == null ? done : "%s. 확인 필요: %s".formatted(done, note);
 	}
 
 	public static String nodeUpdateFailed(String nodeName, String reason) {

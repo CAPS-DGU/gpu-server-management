@@ -252,6 +252,13 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.containsEntry("update_state", null)
 				.containsEntry("runner_version", "v9.9.9")
 				.doesNotContainEntry("last_update_at", null);
+		// 마쳤지만 볼 일이 남으면(재부팅을 미룸) 그 말이 장비에 남고, 장비는 막히지 않는다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(true));
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"FINISHED\", \"message\": \"reboot held back: no NVIDIA module\"}")
+				.andExpect(status().isOk());
+		assertThat(jdbcTemplate.queryForMap("SELECT update_state, update_message FROM node WHERE id = ?", nodeId))
+				.containsEntry("update_state", null)
+				.containsEntry("update_message", "reboot held back: no NVIDIA module");
 		// 아무것도 바꾸지 못하고 그만두면 막지 않고, 마지막 업데이트 시각도 그대로다
 		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(true));
 		runner(token, post(UPDATE, nodeId), "{\"phase\": \"ABORTED\", \"message\": \"sha256 mismatch\"}")
@@ -266,6 +273,8 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 		call(admin, get("/api/v1/admin/nodes"))
 				.andExpect(jsonPath("$[?(@.id == %d)].updateState".formatted(nodeId)).value("FAILED"))
 				.andExpect(jsonPath("$[?(@.id == %d)].updateMessage".formatted(nodeId)).value("GPU 1장이 보이지 않습니다"));
+		// 실패한 장비는 관리자가 해제하기 전에는 다시 업데이트를 허락받지 못한다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(false));
 		call(admin, post("/api/v1/admin/nodes/{id}/update/clear", nodeId)).andExpect(status().isOk());
 		assertThat(jdbcTemplate.queryForObject("SELECT update_state FROM node WHERE id = ?", String.class, nodeId)).isNull();
 		call(admin, post("/api/v1/admin/nodes/{id}/update/clear", nodeId))

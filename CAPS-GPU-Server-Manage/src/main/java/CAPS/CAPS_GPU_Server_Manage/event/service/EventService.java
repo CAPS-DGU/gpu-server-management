@@ -96,8 +96,11 @@ public class EventService {
 	public void recordNodeUpdated(Node node) {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("runnerVersion", node.getRunnerVersion());
-		save(EventType.NODE_UPDATED, node, null, null, EventMessages.nodeUpdated(node.getName(), node.getRunnerVersion()),
-				payload);
+		if (node.getUpdateMessage() != null) {
+			payload.put("note", node.getUpdateMessage());
+		}
+		save(EventType.NODE_UPDATED, node, null, null,
+				EventMessages.nodeUpdated(node.getName(), node.getRunnerVersion(), node.getUpdateMessage()), payload);
 	}
 
 	/** 업데이트 뒤의 점검에 실패했다. */

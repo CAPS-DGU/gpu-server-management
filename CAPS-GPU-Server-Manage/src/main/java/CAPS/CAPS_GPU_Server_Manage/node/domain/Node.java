@@ -279,17 +279,28 @@ public class Node {
 		this.updateStartedAt = now;
 	}
 
-	public void finishUpdate(Instant now) {
+	/**
+	 * 업데이트를 마쳤다. note는 마쳤지만 사람이 볼 일이 남았을 때 Runner가 보낸 말이다(예: 새 커널에 NVIDIA 모듈이 없어 재부팅을
+	 * 미룸). 다음 업데이트를 시작할 때까지 남는다.
+	 */
+	public void finishUpdate(Instant now, String note) {
 		this.updateState = null;
-		this.updateMessage = null;
+		this.updateMessage = clipMessage(note);
 		this.updateStartedAt = null;
 		this.lastUpdateAt = now;
 	}
 
+	private static String clipMessage(String message) {
+		if (message == null || message.isBlank()) {
+			return null;
+		}
+		String text = message.strip();
+		return text.substring(0, Math.min(text.length(), 300));
+	}
+
 	public void failUpdate(String message) {
 		this.updateState = NodeUpdateState.FAILED;
-		this.updateMessage = message == null || message.isBlank() ? null
-				: message.strip().substring(0, Math.min(message.strip().length(), 300));
+		this.updateMessage = clipMessage(message);
 	}
 
 	/** 아무것도 바꾸지 못하고 그만둔 업데이트. 장비는 바로 다시 인스턴스를 받는다 */
