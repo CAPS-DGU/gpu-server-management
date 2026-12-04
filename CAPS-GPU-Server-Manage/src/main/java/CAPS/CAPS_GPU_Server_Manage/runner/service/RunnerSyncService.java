@@ -159,7 +159,7 @@ public class RunnerSyncService {
 				instance.getTier().isWhole(), instance.getTier().isWhole() ? instance.getTier().getCardCount() : 1,
 				instance.getVramLimitMib(), instance.getComputeLimitPct(), instance.getDiskQuotaGb(),
 				instance.getJupyterToken() == null ? Map.of() : Map.of("JUPYTER_TOKEN", instance.getJupyterToken()),
-				new SyncSpec.Home(instance.getSshUsername(), instance.getDiskQuotaGb()),
+				new SyncSpec.Home(instance.getSshUsername(), instance.getDiskQuotaGb(), instance.isSystemReset()),
 				notebookEnabled && instance.isJupyterEnabled() && instance.getJupyterToken() != null
 						? new SyncSpec.Notebook(AppProperties.Notebook.basePath(instance.getId())) : null);
 		boolean stopping = instance.getStatus() == InstanceStatus.STOPPING;

@@ -88,6 +88,9 @@ export function InstanceDetailPage() {
   const running = i.status === 'RUNNING';
   const starting = i.status === 'REQUESTED' || i.status === 'PROVISIONING';
   const canStop = running || starting;
+  // what the user installed with sudo is saved when this run stops (the GPU server keeps the system disk)
+  const keepsSystem = !!i.systemStart;
+  const notSaved = i.systemEnd === 'TOO_LARGE' || i.systemEnd === 'SYSTEM_FULL' || i.systemEnd === 'FAILED';
   const ended = !isActive(i.status);
   const notCharged = i.status === 'FAILED' || i.status === 'REJECTED' || i.endReason === 'RUNNER_TIMEOUT' || i.endReason === 'INIT_FAILED';
   const createLink = `/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}`;
@@ -165,6 +168,26 @@ export function InstanceDetailPage() {
           </Alert>
         )}
         {starting && <Alert tone="info">{t('Starting. This usually takes 10–20 seconds.')}</Alert>}
+        {i.status === 'STOPPING' && keepsSystem && (
+          <Alert tone="info" title={t('Saving the system disk')}>
+            {t('What you installed with sudo is being saved. This takes longer when much was installed. You can start the instance again once it has stopped.')}
+          </Alert>
+        )}
+        {running && i.systemStart === 'IMAGE_CHANGED' && (
+          <Alert tone="info" title={t('The saved system disk was not used')}>
+            {t('This instance started from its software image as it is. The saved system disk was made with another software image, or with an earlier version of this one. When this instance stops, its system disk replaces the saved one.')}
+          </Alert>
+        )}
+        {ended && notSaved && (
+          <Alert tone="warn" title={t('The system disk of this run was not saved')}>
+            {i.systemEnd === 'TOO_LARGE'
+              ? t('What was installed or changed outside the home was larger than the limit. The next start uses the system disk saved before this run.')
+              : i.systemEnd === 'SYSTEM_FULL'
+                ? t('The instance was stopped because the system disk went over the limit. The next start uses the system disk saved before this run.')
+                : t('The GPU server could not save it. The next start uses the system disk saved before this run.')}{' '}
+            {t('Files in your home (~) are kept.')}
+          </Alert>
+        )}
         {running && i.stopsAt && new Date(i.stopsAt).getTime() - Date.now() < 30 * 60_000 && (
           <Alert tone="warn" title={t('Stops automatically at {time}', { time: fmt.dateTime(i.stopsAt) })} />
         )}
@@ -245,7 +268,11 @@ export function InstanceDetailPage() {
 
       {confirm && (
         <ConfirmDialog title={t('Stop {name}?', { name: i.sshUsername })} confirmLabel={t('Stop')} danger busy={stop.isPending} onConfirm={doStop} onClose={() => setConfirm(false)}>
-          <p>{t('Running programs end, and files outside your home (~) are deleted.')}</p>
+          <p>
+            {keepsSystem
+              ? t('Running programs end. Files in your home (~) and what you installed with sudo are kept.')
+              : t('Running programs end, and files outside your home (~) are deleted.')}
+          </p>
         </ConfirmDialog>
       )}
     </>

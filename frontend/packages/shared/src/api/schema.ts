@@ -2956,6 +2956,8 @@ export interface components {
          *     `false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
          *     `lost`는 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. `unbilledSeconds`는 보고가 끊겨 과금하지 않은 시간(초)이다.
          *     `stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며 둘 다 없으면 `null`이다.
+         *     `systemStart`와 `systemEnd`는 이 실행을 시작할 때와 끝낼 때 시스템 변경 내용(sudo로 홈 밖에 설치하거나 바꾼 것)에 일어난 일이며,
+         *     GPU 서버가 시스템을 보존하지 않는 인스턴스에서는 `null`이다. `systemStart`가 있으면 이 실행의 변경 내용은 중지할 때 저장된다.
          *     `settings`는 인스턴스 설정이며, 홈을 지웠거나 지우는 중인 인스턴스와 관리자가 조회한 다른 사용자의 인스턴스에서는 `null`이다.
          */
         InstanceDetail: {
@@ -2987,6 +2989,34 @@ export interface components {
             /** Format: date-time */
             stopsAt?: string;
             settings?: components["schemas"]["InstanceSettings"];
+            /**
+             * @description 시스템 변경 내용에 일어난 일.
+             *     시작할 때:
+             *     - `APPLIED`: 저장해 둔 것을 넣고 시작함
+             *     - `NONE`: 저장해 둔 것이 없어 이미지 그대로 시작함
+             *     - `IMAGE_CHANGED`: 저장할 때와 이미지가 달라 넣지 않고 이미지 그대로 시작함
+             *     끝날 때:
+             *     - `SAVED`: 저장함
+             *     - `TOO_LARGE`: 크기가 상한을 넘어 저장하지 않음. 이전에 저장한 것이 남음
+             *     - `SYSTEM_FULL`: 시스템 디스크 한도 초과로 중지되어 저장하지 않음. 이전에 저장한 것이 남음
+             *     - `FAILED`: 저장하지 못함. 이전에 저장한 것이 남음
+             * @enum {string}
+             */
+            systemStart?: "APPLIED" | "NONE" | "IMAGE_CHANGED" | "SAVED" | "TOO_LARGE" | "SYSTEM_FULL" | "FAILED";
+            /**
+             * @description 시스템 변경 내용에 일어난 일.
+             *     시작할 때:
+             *     - `APPLIED`: 저장해 둔 것을 넣고 시작함
+             *     - `NONE`: 저장해 둔 것이 없어 이미지 그대로 시작함
+             *     - `IMAGE_CHANGED`: 저장할 때와 이미지가 달라 넣지 않고 이미지 그대로 시작함
+             *     끝날 때:
+             *     - `SAVED`: 저장함
+             *     - `TOO_LARGE`: 크기가 상한을 넘어 저장하지 않음. 이전에 저장한 것이 남음
+             *     - `SYSTEM_FULL`: 시스템 디스크 한도 초과로 중지되어 저장하지 않음. 이전에 저장한 것이 남음
+             *     - `FAILED`: 저장하지 못함. 이전에 저장한 것이 남음
+             * @enum {string}
+             */
+            systemEnd?: "APPLIED" | "NONE" | "IMAGE_CHANGED" | "SAVED" | "TOO_LARGE" | "SYSTEM_FULL" | "FAILED";
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -3006,6 +3036,7 @@ export interface components {
          *     `runTimeLimitHours`는 이 인스턴스의 선택지에 정해진 실행 시간 제한이며 없으면 `null`이다. 자동 중지 시간은 이 값 이하로만 정할 수 있다.
          *     `jupyter`는 다음에 시작할 때 JupyterLab을 켤지다. 기본 패키지가 없는 이미지에는 JupyterLab이 없어 이 값과 관계없이 켜지지 않는다.
          *     `sshKeyIds`는 이 인스턴스에 접속할 수 있게 고른 SSH 키이며, `null`이면 계정의 모든 키로 접속할 수 있다.
+         *     `system`은 sudo로 홈 밖에 설치하거나 바꾼 것(시스템 변경 내용)의 보존 상태이며, GPU 서버가 이 인스턴스의 시스템을 보존하지 않으면 `null`이다.
          */
         InstanceSettings: {
             memo?: string;
@@ -3016,6 +3047,7 @@ export interface components {
             runTimeLimitHours?: number;
             jupyter?: boolean;
             sshKeyIds?: number[];
+            system?: components["schemas"]["SavedSystem"];
         };
         /**
          * @description 인스턴스의 상태. 앞의 네 가지가 활성 상태이고 뒤의 네 가지가 끝난 상태다.
@@ -3041,6 +3073,7 @@ export interface components {
          *     `imageId`는 사용한 이미지다(같은 이미지로 다시 시작할 때 쓴다).
          *     `stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며, 둘 다 없거나 실행 중이 아니면 `null`이다.
          *     `memo`는 인스턴스 설정의 메모이며 없으면 `null`이다.
+         *     `keepsSystem`은 이 실행에서 sudo로 홈 밖에 설치하거나 바꾼 것이 중지할 때 저장되는지다(GPU 서버가 시스템을 보존하는 인스턴스).
          */
         InstanceSummary: {
             /** Format: int64 */
@@ -3061,6 +3094,7 @@ export interface components {
             /** Format: date-time */
             stopsAt?: string;
             memo?: string;
+            keepsSystem?: boolean;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -3718,6 +3752,17 @@ export interface components {
             sha256?: string;
         };
         /**
+         * @description 시스템 변경 내용의 보존 상태. `savedBytes`와 `savedAt`은 마지막으로 저장한 크기(바이트)와 시각이며 저장한 것이 없으면 `null`이다.
+         *     `resetRequested`는 시스템 초기화를 요청해 두었는지이며, 켜져 있으면 다음에 시작할 때 저장한 것을 지우고 이미지 그대로 시작한다.
+         */
+        SavedSystem: {
+            /** Format: int64 */
+            savedBytes?: number;
+            /** Format: date-time */
+            savedAt?: string;
+            resetRequested?: boolean;
+        };
+        /**
          * @description `total`: 운영 중이거나 점검 모드인 서버, `online`: 그중 보고가 들어오는 서버, `maintenance`: 점검 모드(새 인스턴스를 받지 않음),
          *     `offlineSince`: 보고가 끊긴 서버 중 가장 먼저 끊긴 서버의 마지막 보고 시각(모두 온라인이면 null)
          */
@@ -3878,6 +3923,7 @@ export interface components {
          *     카드를 여러 장 쓰는 인스턴스는 `gpuIndexes`와 `gpuUuids`에 모든 카드를 보낸다(첫 카드가 `gpuIndex`와 같다).
          *     `RUNNING`에는 `accessInfo`, 끝난 상태에는 `endReason`이 있어야 한다. `message`와 `exitCode`는 사유의 상세이며 생략할 수 있다.
          *     `REQUESTED`와 `STOPPING`은 백엔드가 정하는 상태라 보고할 수 없다(400).
+         *     `system`은 sudo를 쓰는 인스턴스의 시스템 변경 내용을 보존하는 Runner가 `RUNNING`과 `STOPPED`에 함께 보내며, 보존하지 않는 인스턴스에는 없다.
          */
         StatusReport: {
             status: components["schemas"]["InstanceStatus"];
@@ -3895,6 +3941,7 @@ export interface components {
             exitCode?: number;
             /** Format: date-time */
             occurredAt: string;
+            system?: components["schemas"]["SystemReport"];
         };
         /**
          * @description 동기화 응답의 그래픽카드. `index`는 장비 안의 카드 번호이고 `uuid`는 NVML GPU UUID다(측정 전에 받은 카드는 없을 수 있다).
@@ -3912,6 +3959,7 @@ export interface components {
             name?: string;
             /** Format: int32 */
             sizeGb?: number;
+            resetSystem?: boolean;
         };
         SyncImageRef: {
             /** Format: int64 */
@@ -4051,6 +4099,31 @@ export interface components {
             lastUpdateAt?: string;
         };
         /**
+         * @description 시스템 변경 내용(sudo로 홈 밖에 설치하거나 바꾼 것)에 일어난 일. `bytes`는 압축 전 크기, `archiveBytes`는 NAS에서 차지하는 크기,
+         *     `onNas`는 NAS에 올라갔는지다.
+         */
+        SystemReport: {
+            /**
+             * @description 시스템 변경 내용에 일어난 일.
+             *     시작할 때:
+             *     - `APPLIED`: 저장해 둔 것을 넣고 시작함
+             *     - `NONE`: 저장해 둔 것이 없어 이미지 그대로 시작함
+             *     - `IMAGE_CHANGED`: 저장할 때와 이미지가 달라 넣지 않고 이미지 그대로 시작함
+             *     끝날 때:
+             *     - `SAVED`: 저장함
+             *     - `TOO_LARGE`: 크기가 상한을 넘어 저장하지 않음. 이전에 저장한 것이 남음
+             *     - `SYSTEM_FULL`: 시스템 디스크 한도 초과로 중지되어 저장하지 않음. 이전에 저장한 것이 남음
+             *     - `FAILED`: 저장하지 못함. 이전에 저장한 것이 남음
+             * @enum {string}
+             */
+            outcome: "APPLIED" | "NONE" | "IMAGE_CHANGED" | "SAVED" | "TOO_LARGE" | "SYSTEM_FULL" | "FAILED";
+            /** Format: int64 */
+            bytes?: number;
+            /** Format: int64 */
+            archiveBytes?: number;
+            onNas?: boolean;
+        };
+        /**
          * @description 사용자가 고를 수 있는 VRAM 선택지. 인스턴스를 만들 때 `id`를 `tierId`로 보낸다.
          *     `vramGib`는 메뉴의 VRAM(GB)이다. `SLICE`는 카드를 나눠 쓰며 가용 크기가 `usableMib`이고, `WHOLE`은 카드 `cardCount`장을 통째로 쓴다.
          *     `creditPerHour`는 시간당 요율, `room`은 지금 더 만들 수 있는 수, `hint`는 놓일 카드의 안내이며 받는 서버가 없으면 `null`이다.
@@ -4164,6 +4237,8 @@ export interface components {
          *     선택지에 실행 시간 제한이 있으면 그 값 이하여야 하고, 실행 중이면 이미 실행한 시간보다 길어야 한다.
          *     `sshKeyIds`를 보내면 그 키로만 접속할 수 있다(내 키여야 하고 하나 이상이어야 한다). `allSshKeys`를 `true`로 보내면 계정의 모든 키로 되돌린다.
          *     둘 다 실행 중에도 바꿀 수 있고 몇 초 안에 적용된다. `jupyter`는 다음에 시작할 때 JupyterLab을 켤지이며, 인스턴스를 중지한 뒤에만 바꿀 수 있다.
+         *     `resetSystem`을 `true`로 보내면 시스템 초기화를 요청한다: 다음에 시작할 때 sudo로 홈 밖에 설치하거나 바꾼 것을 지우고 이미지 그대로 시작한다.
+         *     홈의 파일은 그대로다. 시작하기 전에 `false`를 보내면 취소한다. 시스템을 보존하지 않는 인스턴스에는 쓸 수 없다(409).
          */
         UpdateInstanceSettingsRequest: {
             memo?: string;
@@ -4171,6 +4246,7 @@ export interface components {
             /** Format: int32 */
             autoStopHours?: number;
             jupyter?: boolean;
+            resetSystem?: boolean;
             allSshKeys?: boolean;
             sshKeyIds?: number[];
         };

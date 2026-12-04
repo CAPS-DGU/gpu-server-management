@@ -20,10 +20,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
 		`imageId`는 사용한 이미지다(같은 이미지로 다시 시작할 때 쓴다).
 		`stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며, 둘 다 없거나 실행 중이 아니면 `null`이다.
-		`memo`는 인스턴스 설정의 메모이며 없으면 `null`이다.""")
+		`memo`는 인스턴스 설정의 메모이며 없으면 `null`이다.
+		`keepsSystem`은 이 실행에서 sudo로 홈 밖에 설치하거나 바꾼 것이 중지할 때 저장되는지다(GPU 서버가 시스템을 보존하는 인스턴스).""")
 public record InstanceSummary(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		TierRef tier, Long imageId, int usableMib, BigDecimal creditPerHour, String sshCommand, Boolean serverResponding, Boolean lost,
-		Instant stopsAt, String memo, Instant createdAt,
+		Instant stopsAt, String memo, boolean keepsSystem, Instant createdAt,
 		Instant startedAt, Instant endedAt) {
 
 	/**
@@ -44,7 +45,7 @@ public record InstanceSummary(Long id, String name, String sshUsername, Instance
 			Instant stopsAt, String memo) {
 		return new InstanceSummary(instance.getId(), instance.getName(), instance.getSshUsername(), instance.getStatus(),
 				instance.getEndReason(), TierRef.from(instance.getTier()), instance.getImage().getId(), instance.getUsableMib(),
-				instance.getCreditPerHour(), sshCommand, serverResponding, lost, stopsAt, memo, instance.getCreatedAt(), instance.getStartedAt(),
+				instance.getCreditPerHour(), sshCommand, serverResponding, lost, stopsAt, memo, instance.getSystemStart() != null, instance.getCreatedAt(), instance.getStartedAt(),
 				instance.getEndedAt());
 	}
 }

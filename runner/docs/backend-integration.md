@@ -178,6 +178,8 @@ sudo를 쓰는 인스턴스에서 사용자가 홈 밖에 설치하거나 바꾼
 | runner → 백엔드 | 상태 보고의 `system` (`RUNNING`, `STOPPED`) | `outcome`, `bytes`(압축 전 크기), `archiveBytes`(NAS에서 차지하는 크기), `onNas`. `RUNNING`의 `outcome`은 `APPLIED`(저장된 것을 넣음), `NONE`(저장된 것이 없음), `IMAGE_CHANGED`(이미지가 달라 넣지 않음)이고, `STOPPED`는 `SAVED`, `TOO_LARGE`, `SYSTEM_FULL`, `FAILED`입니다. 시스템을 보존하지 않는 인스턴스의 보고에는 이 필드가 없습니다. |
 | 백엔드 → runner | sync의 `spec.home.resetSystem` | `true`이면 시작하기 전에 그 홈의 저장된 것을 지워서 이미지 그대로 시작합니다. |
 
+백엔드는 `system`의 `outcome`을 인스턴스(`system_start`, `system_end`)에, 저장된 크기와 시각을 홈(`home_volume.system_bytes`, `system_saved_at`)에 기록해 사용자 콘솔에 보여 줍니다. 사용자가 인스턴스 설정에서 시스템 디스크 초기화를 요청하면 그 홈의 다음 인스턴스 sync에 `resetSystem: true`를 넣고, 그 인스턴스가 `RUNNING`이 되면 요청을 지웁니다.
+
 gpu1, gpu2에서 확인한 시간(2026-12-04): 패키지 두세 개를 설치한 정도(2MB)는 저장에 gpu1 1초, gpu2 18초가 걸렸습니다. 압축되지 않는 1GiB는 중지에 약 100초, 다른 장비에서 시작할 때 받는 데 약 95초가 걸렸고, 이 시간은 NAS 속도(약 11MB/s)가 정합니다.
 
 ## runner 쪽 할 일
