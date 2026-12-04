@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -39,6 +40,8 @@ type Docker interface {
 	Kill(ctx context.Context, id string) error
 	Remove(ctx context.Context, id string) error
 	ImagePresent(ctx context.Context, ref string) (bool, error)
+	ImageLabels(ctx context.Context, ref string) (map[string]string, error)
+	SizeRw(ctx context.Context, id string) (int64, error)
 	Pull(ctx context.Context, ref string) error
 	Logs(ctx context.Context, id string, tail int) (string, error)
 	EnsureNetwork(ctx context.Context, name string) error
@@ -128,6 +131,8 @@ type session struct {
 	lastSample   time.Time
 	stopping     bool
 	finishing    bool
+	// sudo: started as root with a writable system layer (spec.Input.Sudo).
+	sudo bool
 }
 
 type startJob struct {
@@ -144,9 +149,11 @@ type Runner struct {
 	ledger *ledger.Ledger
 
 	bootID string
-	kernel string
-	driver string
-	link   int
+	// sudoOff: why session.sudo is not honoured on this node ("" = it is).
+	sudoOff string
+	kernel  string
+	driver  string
+	link    int
 
 	mu       sync.Mutex
 	sessions map[string]*session
@@ -225,6 +232,9 @@ func (r *Runner) Ledger() *ledger.Ledger { return r.ledger }
 func (r *Runner) now() time.Time { return r.d.Now() }
 
 func (r *Runner) preloadPath() string { return filepath.Join(r.cfg.StateDir, "ld.so.preload") }
+
+// sudoPreloadPath is the preload list of instances with sudo (spec.SudoVGPUTarget).
+func (r *Runner) sudoPreloadPath() string { return filepath.Join(r.cfg.StateDir, "ld.so.preload.sudo") }
 func (r *Runner) homeDir(id string) string {
 	return filepath.Join(r.cfg.StateDir, "homes", id)
 }
@@ -252,10 +262,34 @@ func VerifyHAMi(cfg *config.Config) error {
 
 // WritePreload writes the ld.so.preload file that is bind-mounted read-only.
 func WritePreload(path string) error {
+	return writePreload(path, spec.VGPUTarget)
+}
+
+func writePreload(path, target string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(spec.VGPUTarget+"\n"), 0o644)
+	return os.WriteFile(path, []byte(target+"\n"), 0o644)
+}
+
+// overlayRedirectDir is where the kernel says whether overlayfs lets a
+// directory of a lower layer be renamed.
+const overlayRedirectDir = "/sys/module/overlay/parameters/redirect_dir"
+
+// sudoBlocked returns why this node cannot run instances with sudo, or "".
+// /etc/ld.so.preload is a mount point that root in the container cannot
+// remove, but with redirect_dir on root could rename /etc itself and build
+// a new one without the file. With it off (the default) the kernel refuses
+// to rename a directory that comes from the image.
+func sudoBlocked() string {
+	b, err := os.ReadFile(overlayRedirectDir)
+	if err != nil {
+		return ""
+	}
+	if v := strings.TrimSpace(string(b)); v == "Y" || v == "on" || v == "follow" {
+		return "overlayfs redirect_dir is " + v
+	}
+	return ""
 }
 
 // Init prepares the node and rebuilds state. It must succeed before Run.
@@ -265,6 +299,15 @@ func (r *Runner) Init(ctx context.Context) error {
 	}
 	if err := WritePreload(r.preloadPath()); err != nil {
 		return err
+	}
+	if err := writePreload(r.sudoPreloadPath(), spec.SudoVGPUTarget); err != nil {
+		return err
+	}
+	if r.cfg.Session.Sudo {
+		if why := sudoBlocked(); why != "" {
+			r.sudoOff = why
+			r.log.Error("instances start without sudo on this node", "reason", why)
+		}
 	}
 	var err error
 	if r.bootID, err = r.d.Host.BootID(); err != nil {
@@ -389,7 +432,7 @@ func (r *Runner) setHeadcountCap() {
 // left running on exit; the next runner adopts them.
 func (r *Runner) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
-	loops := []func(context.Context){r.syncLoop, r.startLoop, r.watchLoop, r.monitorLoop, r.heartbeatLoop, r.xidLoop, r.smokeOnce}
+	loops := []func(context.Context){r.syncLoop, r.startLoop, r.watchLoop, r.monitorLoop, r.systemLoop, r.heartbeatLoop, r.xidLoop, r.smokeOnce}
 	for _, f := range loops {
 		wg.Add(1)
 		go func(f func(context.Context)) { defer wg.Done(); f(ctx) }(f)

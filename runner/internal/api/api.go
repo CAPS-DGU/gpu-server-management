@@ -156,8 +156,8 @@ type CreateSpec struct {
 	Image     string      `json:"image"` // repo@sha256:...
 	// CalibrationImage is the image whose calibration profile applies to
 	// this session; empty means Image's own.
-	CalibrationImage string `json:"calibration_image,omitempty"`
-	Devices   []DeviceReq `json:"devices"`
+	CalibrationImage string      `json:"calibration_image,omitempty"`
+	Devices          []DeviceReq `json:"devices"`
 
 	HostMemMiB int64 `json:"host_mem_mib,omitempty"`
 	ShmMiB     int64 `json:"shm_mib,omitempty"`
@@ -250,6 +250,7 @@ const (
 	EndFailed        = "failed"
 	EndStartFailed   = "start_failed"
 	EndStorageFailed = "storage_unavailable"
+	EndSystemFull    = "system_full" // the system layer of an instance with sudo grew over session.system_mib
 )
 
 type Result struct {
@@ -283,6 +284,7 @@ type Event struct {
 // Event kinds.
 const (
 	EvShareWarning  = "share_warning"
+	EvSystemFull    = "system_full"
 	EvOverage       = "overage"
 	EvOverageClear  = "overage_cleared"
 	EvExternal      = "external_process"

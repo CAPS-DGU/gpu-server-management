@@ -218,7 +218,7 @@ public class InstanceService {
 			case REJECTED -> EventType.INSTANCE_REJECTED;
 			case FAILED -> EventType.INSTANCE_START_FAILED;
 			case LOST -> EventType.INSTANCE_LOST;
-			// 종료됨(STOPPED)이면 실행 중에 비정상 종료된 경우(HOST_OOM, KILLED, VRAM_OVERUSE)만 알린다
+			// 종료됨(STOPPED)이면 실행 중에 비정상 종료된 경우(HOST_OOM, KILLED, VRAM_OVERUSE, DISK_OVERUSE)만 알린다
 			case STOPPED -> ended.getEndReason() != null && !ended.getEndReason().isStopRequest()
 					? EventType.INSTANCE_TERMINATED
 					: null;

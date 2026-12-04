@@ -30,6 +30,8 @@ type fakeDocker struct {
 	failOn  string // "create" or "start"
 	kills   int
 	network string
+	labels  map[string]map[string]string // image ref -> labels
+	sizeRw  map[string]int64             // container id -> bytes
 }
 
 func newFakeDocker(now func() time.Time) *fakeDocker {
@@ -140,6 +142,18 @@ func (f *fakeDocker) ImagePresent(_ context.Context, ref string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.images[ref], nil
+}
+
+func (f *fakeDocker) ImageLabels(_ context.Context, ref string) (map[string]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.labels[ref], nil
+}
+
+func (f *fakeDocker) SizeRw(_ context.Context, id string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.sizeRw[id], nil
 }
 
 func (f *fakeDocker) Pull(_ context.Context, ref string) error {

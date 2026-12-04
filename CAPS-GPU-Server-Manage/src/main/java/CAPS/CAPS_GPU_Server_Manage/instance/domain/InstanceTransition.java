@@ -97,7 +97,7 @@ public record InstanceTransition(InstanceStatus to, EndReason endReason, String 
 
 	/**
 	 * 종료됨. 종료를 요청해 둔 인스턴스(STOPPING)가 종료된 것이면 요청할 때 기록한 사유(end_reason)와 내용(end_message)이 그대로 남고 reason은 사용하지 않는다. message는 기록해 둔 내용이 없을 때만 기록한다.
-	 * 실행 중(RUNNING)에서 곧바로 종료된 것이면 비정상 종료 사유(HOST_OOM, KILLED, VRAM_OVERUSE)를 지정한다.
+	 * 실행 중(RUNNING)에서 곧바로 종료된 것이면 비정상 종료 사유(HOST_OOM, KILLED, VRAM_OVERUSE, DISK_OVERUSE)를 지정한다.
 	 */
 	public static InstanceTransition stopped(EndReason reason, String message, Instant endedAt) {
 		return new InstanceTransition(STOPPED, reason, message, endedAt, null, null);

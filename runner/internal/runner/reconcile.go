@@ -77,6 +77,7 @@ func (r *Runner) sessionFromLabels(p spec.Parsed, ins *dockerapi.ContainerJSON) 
 		localPort: p.LocalPort, remotePort: p.RemotePort, nbLocalPort: p.NbLocalPort, nbRemotePort: p.NbRemotePort, deadline: p.Deadline,
 		startedAt: ins.State.StartedAt, rateMbps: r.cfg.Session.RateLimitMbps,
 	}
+	s.sudo = ins.Config.Labels[spec.LabelSudo] == "1"
 	s.init()
 	return s
 }

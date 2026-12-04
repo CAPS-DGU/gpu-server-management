@@ -562,3 +562,12 @@ func TestUsesTheCalibrationImageForTheProfile(t *testing.T) {
 		t.Fatalf("create = %+v", c)
 	}
 }
+
+func TestSystemFullIsReportedAsDiskOveruse(t *testing.T) {
+	f := newFixture(t)
+	end := f.now
+	out := f.a.translate(api.Result{RequestID: "inst-7", SessionID: "inst-7", Phase: api.PhaseEnded, Reason: api.EndSystemFull, EndedAt: &end}, api.Snapshot{}, f.now)
+	if len(out) == 0 || out[0].Status != StatusStopped || out[0].EndReason != EndDiskOveruse {
+		t.Fatalf("reports = %+v", out)
+	}
+}

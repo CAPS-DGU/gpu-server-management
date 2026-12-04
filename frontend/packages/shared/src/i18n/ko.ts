@@ -1009,6 +1009,7 @@ registerLocale('ko', {
   "Students see course tiers only and run one instance at a time.": "수강생은 수업용 티어만 볼 수 있으며, 인스턴스는 한 번에 하나만 실행할 수 있습니다.",
   "Subject": "대상",
   "Summary": "요약",
+  "System disk went over the limit": "시스템 디스크 한도 초과",
   "Takes the smallest card with at least this much, up to the next larger whole choice of the tier.": "메모리가 이 이상인 카드 중 가장 작은 카드를 씁니다(이 티어에서 바로 위 카드 전체 선택지 미만).",
   "Tell users about problems, maintenance and news. Notices appear on every page of the user console and on its sign-in page.": "장애, 점검, 소식을 사용자에게 알립니다. 공지는 사용자 콘솔의 모든 화면과 로그인 화면에 보입니다.",
   "Temporary password": "임시 비밀번호",
