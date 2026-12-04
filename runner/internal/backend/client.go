@@ -174,6 +174,20 @@ func (c *Client) Calibration(ctx context.Context, nodeID int64, r CalibrationRep
 	return &out, nil
 }
 
+// Update asks for permission to update the node or reports how it ended.
+func (c *Client) Update(ctx context.Context, nodeID int64, r UpdateReport) (*UpdateReply, error) {
+	tok, err := c.nodeToken()
+	if err != nil {
+		return nil, err
+	}
+	var out UpdateReply
+	path := "internal/runner/nodes/" + strconv.FormatInt(nodeID, 10) + "/update"
+	if err := c.do(ctx, http.MethodPost, path, tok, r, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // HomeDeleted reports that a NAS home image was deleted.
 func (c *Client) HomeDeleted(ctx context.Context, name string) error {
 	tok, err := c.nodeToken()

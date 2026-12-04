@@ -31,6 +31,7 @@ import (
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/shaper"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/state"
 	"github.com/CAPS-DGU/gpu-server-management/runner/internal/tunnel"
+	"github.com/CAPS-DGU/gpu-server-management/runner/internal/update"
 )
 
 var version = "dev"
@@ -168,7 +169,17 @@ func cmdRun(args []string) error {
 			return err
 		}
 		ad := backend.Deps{Config: cfg, Backend: bc, GPU: nv, Profiles: profiles, State: st,
-			Host: backend.LocalHost(host.DefaultRouteInterface, cfg.StateDir), Log: log}
+			Host: backend.LocalHost(host.DefaultRouteInterface, cfg.StateDir), Log: log, Version: version}
+		if exe, err := os.Executable(); err == nil {
+			if real, err := filepath.EvalSymlinks(exe); err == nil {
+				exe = real
+			}
+			// A replaced runner starts through systemd (Restart=always) after
+			// this process ends the way a stop request ends it.
+			ad.Update = &update.Job{Version: version, SystemUpdate: cfg.Maintenance.SystemUpdate, AllowReboot: cfg.Maintenance.Reboot,
+				BinaryPath: exe, ConfigPath: fs.Lookup("config").Value.String(), StateDir: cfg.StateDir, Log: log,
+				Exit: func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) }}
+		}
 		if hm != nil {
 			ad.Homes = hm
 		}

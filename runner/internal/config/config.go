@@ -48,6 +48,8 @@ type Config struct {
 	Monitor Monitor `json:"monitor"`
 	Enforce Enforce `json:"enforce"`
 	Start   Start   `json:"start"`
+	// Maintenance is the automatic update of this node. Off unless set.
+	Maintenance Maintenance `json:"maintenance"`
 
 	// Images, if set, is the allow-list of work image references
 	// (repo@sha256:...). Requests for other images are rejected.
@@ -290,6 +292,23 @@ var (
 	digestRef = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
 )
 
+// Maintenance lets the runner update the node by itself while no instance is
+// on it. The backend decides how often and which runner release; these
+// switches decide what this machine allows.
+type Maintenance struct {
+	// Enabled: the runner replaces its own program with the release an
+	// administrator approved in the admin console.
+	Enabled bool `json:"enabled"`
+	// SystemUpdate: it also applies the system's pending updates with
+	// unattended-upgrade. Pin the NVIDIA driver and the container runtime
+	// first (install.sh --pin-packages).
+	SystemUpdate bool `json:"system_update"`
+	// Reboot: it reboots the machine when those updates ask for it and the
+	// kernel that boots next has the NVIDIA module. Leave off on a machine
+	// other people use outside the platform.
+	Reboot bool `json:"reboot"`
+}
+
 // PinnedHAMiSHA256 is the sha256 of the libvgpu.so built from HAMi-core
 // f01e9f23 that every measurement used (release hami-core-f01e9f23). A
 // different build has not been validated and is refused. The whole digest is
@@ -318,6 +337,9 @@ func (c *Config) Validate() error {
 	}
 	if c.StateDir == "" {
 		errs = append(errs, errors.New("state_dir is empty"))
+	}
+	if c.Maintenance.Reboot && !c.Maintenance.SystemUpdate {
+		errs = append(errs, errors.New("maintenance.reboot needs maintenance.system_update"))
 	}
 	if p := c.Central.Protocol; p != "" && p != ProtocolBackend && p != ProtocolLegacy {
 		errs = append(errs, fmt.Errorf("central.protocol %q: want %s or %s", p, ProtocolBackend, ProtocolLegacy))
