@@ -12,6 +12,7 @@ export * from './credits';
 export * from './labels';
 export * from './ui/core';
 export * from './ui/shell';
+export * from './ui/oslogo';
 export * from './ui/toast';
 export * from './ui/usage';
 export * from './ui/uptime';
