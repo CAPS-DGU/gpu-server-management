@@ -42,7 +42,14 @@ import (
 
 // Container-side paths.
 const (
-	VGPUTarget       = "/usr/local/vgpu/libvgpu.so"
+	VGPUTarget = "/usr/local/vgpu/libvgpu.so"
+	// SudoVGPUTarget is where the HAMi library is mounted in an instance
+	// whose user has sudo. Root cannot remove or rename a mount point, but
+	// it can rename a directory above one, and then the path in
+	// /etc/ld.so.preload no longer leads to the library (seen on gpu1 with
+	// /usr/local/vgpu, which Docker creates in the writable layer). Under
+	// /run every directory above the file is itself a mount point.
+	SudoVGPUTarget   = "/run/libvgpu.so"
 	PreloadTarget    = "/etc/ld.so.preload"
 	AuthKeysTarget   = "/etc/tfx/authorized_keys"
 	ProbeTarget      = "/opt/tfx/probe.py"
@@ -126,10 +133,12 @@ type Input struct {
 	// NotebookLocalPort is the node loopback port for JupyterLab; 0 = no notebook.
 	NotebookLocalPort int
 	// Host paths prepared by the runner.
-	PreloadFile  string // contains VGPUTarget
-	HomeDir      string // chowned to the user's uid
-	AuthKeysFile string // interactive only
-	PasswdFile   string // passwd/group with the session user, mounted read-only
+	PreloadFile string // contains VGPUTarget
+	// SudoPreloadFile contains SudoVGPUTarget; required with Sudo.
+	SudoPreloadFile string
+	HomeDir         string // chowned to the user's uid
+	AuthKeysFile    string // interactive only
+	PasswdFile      string // passwd/group with the session user, mounted read-only
 	// Sudo starts the container as root with SudoCaps and a writable
 	// system layer; the image's entry point adds the user to its own
 	// account files and switches to it (config session.sudo and an image
@@ -400,6 +409,17 @@ func Build(cfg *config.Config, in Input) (string, *dockerapi.CreateBody, error) 
 	b.HostConfig.Mounts = append(b.HostConfig.Mounts,
 		dockerapi.Mount{Type: "bind", Source: in.HomeDir, Target: cfg.Session.HomeTarget})
 	if in.Sudo {
+		if in.SudoPreloadFile == "" {
+			return "", nil, errors.New("sudo mode needs its preload file")
+		}
+		for i, m := range b.HostConfig.Mounts {
+			switch m.Target {
+			case VGPUTarget:
+				b.HostConfig.Mounts[i].Target = SudoVGPUTarget
+			case PreloadTarget:
+				b.HostConfig.Mounts[i].Source = in.SudoPreloadFile
+			}
+		}
 		// The entry point adds the user to the image's own account files,
 		// which must stay ordinary files: a package that adds a system user
 		// replaces /etc/passwd, and that fails on a bind-mounted file.

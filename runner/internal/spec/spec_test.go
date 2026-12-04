@@ -281,6 +281,10 @@ func TestSudoMode(t *testing.T) {
 	in := input(interactive())
 	in.PasswdFile, in.GroupFile = "/var/lib/tfx-runner/sessions/s-123/passwd", "/var/lib/tfx-runner/sessions/s-123/group"
 	in.Sudo = true
+	if _, _, err := Build(testConfig(), in); err == nil {
+		t.Fatal("sudo mode without its preload file must be refused")
+	}
+	in.SudoPreloadFile = "/var/lib/tfx-runner/ld.so.preload.sudo"
 	_, b, err := Build(testConfig(), in)
 	if err != nil {
 		t.Fatal(err)
@@ -314,9 +318,14 @@ func TestSudoMode(t *testing.T) {
 		switch m.Target {
 		case "/etc/passwd", "/etc/group":
 			t.Errorf("%s must stay the image's own file in sudo mode", m.Target)
-		case VGPUTarget, PreloadTarget:
+		case VGPUTarget:
+			t.Errorf("the library must not be under a directory root can rename: %s", m.Target)
+		case SudoVGPUTarget, PreloadTarget:
 			if !m.ReadOnly || m.Type != "bind" {
 				t.Errorf("%s must stay a read-only bind", m.Target)
+			}
+			if m.Target == PreloadTarget && m.Source != in.SudoPreloadFile {
+				t.Errorf("preload list of sudo mode: %s", m.Source)
 			}
 			hami++
 		}

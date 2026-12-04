@@ -177,7 +177,7 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 	r.sessions[c.SessionID] = s
 	r.mu.Unlock()
 
-	if cfg.Session.Sudo {
+	if cfg.Session.Sudo && r.sudoOff == "" {
 		// Only an image whose entry point knows the root start; an older
 		// image would run its sshd as root with no account for the user.
 		labels, err := r.d.Docker.ImageLabels(ctx, c.Image)
@@ -190,7 +190,7 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 		RequestID: j.requestID, Create: c, Shares: j.shares, BootID: r.bootID, LocalPort: s.localPort, NotebookLocalPort: s.nbLocalPort,
 		PreloadFile: r.preloadPath(), HomeDir: home, AuthKeysFile: authKeys, StorageDir: storageDir, Now: r.now(),
 		DatasetsDir: cfg.Storage.DatasetsRoot,
-		PasswdFile:  passwdFile, GroupFile: groupFile, Sudo: s.sudo,
+		PasswdFile:  passwdFile, GroupFile: groupFile, Sudo: s.sudo, SudoPreloadFile: r.sudoPreloadPath(),
 	})
 	if err != nil {
 		return s, fail(api.EndStartFailed, err)
