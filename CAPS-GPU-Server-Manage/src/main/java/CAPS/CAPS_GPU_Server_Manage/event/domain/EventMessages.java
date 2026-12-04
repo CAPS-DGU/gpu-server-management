@@ -84,7 +84,7 @@ public final class EventMessages {
 	public static String labStopped(CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason reason) {
 		return switch (reason) {
 			case LAB_LIMIT_REACHED -> "연구실 크레딧의 내 주간 한도를 모두 사용해 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 내 크레딧으로 다시 시작할 수 있습니다.";
-			case LAB_REMOVED -> "연구실 구성원에서 빠져 연구실 크레딧으로 실행하던 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 내 크레딧으로 다시 시작할 수 있습니다.";
+			case LAB_REMOVED -> "연구실 소속에서 나와 연구실 크레딧으로 실행하던 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 내 크레딧으로 다시 시작할 수 있습니다.";
 			default -> "이번 주 연구실 크레딧이 모두 소진되어 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 내 크레딧으로 다시 시작할 수 있습니다.";
 		};
 	}
@@ -95,8 +95,8 @@ public final class EventMessages {
 
 	/** stops는 연구실 크레딧으로 실행 중인 인스턴스가 있어 1시간 뒤에 중지되는지다 */
 	public static String labMemberRemoved(String labName, boolean stops) {
-		return stops ? "%s 구성원에서 빠졌습니다. 연구실 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지됩니다. 홈의 파일은 그대로 있습니다.".formatted(labName)
-				: "%s 구성원에서 빠졌습니다.".formatted(labName);
+		return stops ? "%s 소속에서 나왔습니다. 연구실 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지됩니다. 홈의 파일은 그대로 있습니다.".formatted(labName)
+				: "%s 소속에서 나왔습니다.".formatted(labName);
 	}
 
 	/** 인스턴스의 end_message에도 기록하는 문장이다(소유자에게 표시된다) */

@@ -35,7 +35,7 @@ function useLabAction() {
   const toast = useToast();
   const { reloadMe } = useAuth();
   const [busy, setBusy] = useState(false);
-  const run = async (fn: () => Promise<unknown>, done: string): Promise<boolean> => {
+  const run = async (fn: () => Promise<unknown>, done: string, onError?: (message: string) => void): Promise<boolean> => {
     setBusy(true);
     try {
       await fn();
@@ -45,7 +45,8 @@ function useLabAction() {
       qc.invalidateQueries({ queryKey: ['instance'] });
       return true;
     } catch (e) {
-      toast.show(errorMessage(e), 'danger');
+      if (onError) onError(errorMessage(e));
+      else toast.show(errorMessage(e), 'danger');
       qc.invalidateQueries({ queryKey: ['lab'] });
       return false;
     } finally {
@@ -346,8 +347,11 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const { run, busy } = useLabAction();
   const [studentNo, setStudentNo] = useState('');
+  // The answer about this student ID (no such account, already a member, already invited) belongs under the field
+  const [error, setError] = useState<string | null>(null);
   const send = async () => {
-    if (await run(() => api.post('/api/v1/labs/mine/invitations', { studentNo: studentNo.trim() }), t('Invitation sent.'))) onClose();
+    setError(null);
+    if (await run(() => api.post('/api/v1/labs/mine/invitations', { studentNo: studentNo.trim() }), t('Invitation sent.'), setError)) onClose();
   };
   return (
     <Modal
@@ -364,8 +368,9 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
         label={t('Student ID')}
         htmlFor="invite-student-no"
         help={t('The person sees the invitation in their console and joins by accepting it. It can be accepted for 7 days.')}
+        error={error ?? undefined}
       >
-        <input id="invite-student-no" className="input" inputMode="numeric" autoComplete="off" maxLength={20} value={studentNo} onChange={(e) => setStudentNo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && studentNo.trim() && send()} />
+        <input id="invite-student-no" className="input" inputMode="numeric" autoComplete="off" maxLength={20} value={studentNo} onChange={(e) => { setStudentNo(e.target.value); setError(null); }} onKeyDown={(e) => e.key === 'Enter' && studentNo.trim() && send()} />
       </Field>
     </Modal>
   );
