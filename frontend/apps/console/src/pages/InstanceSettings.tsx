@@ -204,7 +204,7 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
 
         <Row
           name="JupyterLab"
-          note={i.image?.packages === false ? undefined : active ? stoppedOnly : t('Applies the next time the instance starts.')}
+          note={i.image?.packages === false ? undefined : active ? stoppedOnly : t('Applies the next time the instance starts. While it is off, JupyterLab and TensorBoard cannot be opened in the web browser.')}
           action={
             i.image?.packages === false ? undefined : (
               <button type="button" className="btn btn-sm" disabled={active || update.isPending} onClick={() => save({ jupyter: !s.jupyter }, t('Saved.'))}>
