@@ -110,7 +110,10 @@ public class InstanceService {
 		}
 		Instance instance = saveUniqueName(requested);
 		// 홈(접속 이름마다 NAS에 하나)을 준비한다. 같은 이름의 홈이 있으면 이어받고, 삭제 요청이 있었으면 취소한다
-		homeService.prepareFor(user, instance.getSshUsername(), instance.getDiskQuotaGb());
+		if (homeService.prepareFor(user, instance.getSshUsername(), instance.getDiskQuotaGb())) {
+			// 사용자가 시스템 초기화를 요청해 두었다: Runner가 저장해 둔 시스템 변경 내용을 지우고 시작한다
+			instance.resetSystem();
+		}
 		log.info("인스턴스 생성 접수 instanceId={} userId={} tierId={} imageId={}", instance.getId(), userId, tier.getId(),
 				image.getId());
 		return instanceQueryService.toDetail(instance);

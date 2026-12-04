@@ -23,9 +23,12 @@ public record SyncSpec(String sshUsername, SpecUser user, String image, String c
 	public record Notebook(String basePath) {
 	}
 
-	/** 인스턴스의 홈. NAS에 접속 이름마다 하나 있는 디스크 이미지이고, sizeGb 이상이어야 한다(Runner가 키운다) */
+	/**
+	 * 인스턴스의 홈. NAS에 접속 이름마다 하나 있는 디스크 이미지이고, sizeGb 이상이어야 한다(Runner가 키운다).
+	 * resetSystem이 true이면 Runner가 시작하기 전에 이 홈에 저장해 둔 시스템 변경 내용을 지워 이미지 그대로 시작한다.
+	 */
 	@Schema(name = "SyncHome")
-	public record Home(String name, int sizeGb) {
+	public record Home(String name, int sizeGb, boolean resetSystem) {
 	}
 
 	/**

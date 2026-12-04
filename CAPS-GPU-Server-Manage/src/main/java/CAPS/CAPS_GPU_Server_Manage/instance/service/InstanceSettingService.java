@@ -47,11 +47,12 @@ public class InstanceSettingService {
 	/** 이 인스턴스의 설정. 홈을 지웠거나 지우는 중이면 null */
 	@Transactional(readOnly = true)
 	public InstanceSettings of(Instance instance) {
-		if (liveHome(instance.getSshUsername()) == null) {
+		HomeVolume home = liveHome(instance.getSshUsername());
+		if (home == null) {
 			return null;
 		}
 		return InstanceSettings.of(settingRepository.findById(instance.getSshUsername()).orElse(null),
-				instance.getTier().getRunTimeLimitHours());
+				instance.getTier().getRunTimeLimitHours(), home);
 	}
 
 	/** 목록에 보일 메모. 없으면 null */
@@ -67,7 +68,8 @@ public class InstanceSettingService {
 				.filter(found -> found.isOwnedBy(userId))
 				.orElseThrow(InstanceQueryService::notFound);
 		String name = instance.getSshUsername();
-		if (liveHome(name) == null) {
+		HomeVolume home = liveHome(name);
+		if (home == null) {
 			throw new ApiException(ErrorCode.NOT_FOUND, "삭제한 인스턴스입니다.");
 		}
 		InstanceSetting setting = settingRepository.findById(name).orElseGet(() -> InstanceSetting.of(name));
@@ -92,11 +94,18 @@ public class InstanceSettingService {
 			}
 			setting.changeJupyter(request.jupyter());
 		}
+		if (request.resetSystem() != null && request.resetSystem() != home.isSystemReset()) {
+			if (!home.isSystemKept()) {
+				throw new ApiException(ErrorCode.INVALID_INSTANCE_STATE, "이 인스턴스는 시스템 변경 내용을 보존하지 않습니다.");
+			}
+			home.requestSystemReset(request.resetSystem());
+			log.info("시스템 초기화 {} name={} userId={}", request.resetSystem() ? "요청" : "취소", name, userId);
+		}
 		changeKeys(userId, setting, request);
 		settingRepository.save(setting);
 		log.info("인스턴스 설정 변경 name={} deleteProtected={} autoStopHours={} jupyter={} restrictKeys={} userId={}", name,
 				setting.isDeleteProtected(), setting.getAutoStopHours(), setting.isJupyter(), setting.isRestrictKeys(), userId);
-		return InstanceSettings.of(setting, instance.getTier().getRunTimeLimitHours());
+		return InstanceSettings.of(setting, instance.getTier().getRunTimeLimitHours(), home);
 	}
 
 	/** 자동 중지 시간은 선택지의 실행 시간 제한 이하이고, 실행 중이면 그 시각이 아직 지나지 않았어야 한다 */

@@ -155,7 +155,7 @@ export function useStopInstance() {
 export function useUpdateInstanceSettings(id: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number; jupyter?: boolean; allSshKeys?: boolean; sshKeyIds?: number[] }) => api.patch<InstanceSettings>(`/api/v1/instances/${id}/settings`, body),
+    mutationFn: (body: { memo?: string; deleteProtected?: boolean; autoStopHours?: number; jupyter?: boolean; allSshKeys?: boolean; sshKeyIds?: number[]; resetSystem?: boolean }) => api.patch<InstanceSettings>(`/api/v1/instances/${id}/settings`, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['instance', id] });
       qc.invalidateQueries({ queryKey: ['instances'] });

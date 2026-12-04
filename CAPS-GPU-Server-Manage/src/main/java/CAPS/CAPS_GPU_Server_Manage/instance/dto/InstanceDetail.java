@@ -5,6 +5,7 @@ import java.time.Instant;
 
 import CAPS.CAPS_GPU_Server_Manage.image.domain.Image;
 import CAPS.CAPS_GPU_Server_Manage.image.domain.ImageKind;
+import CAPS.CAPS_GPU_Server_Manage.instance.domain.SystemOutcome;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.Instance;
 import CAPS.CAPS_GPU_Server_Manage.instance.domain.InstanceStatus;
@@ -21,12 +22,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`false`이면 서버와 연락이 끊긴 것이며 인스턴스는 상태를 바꾸지 않는다(서버가 돌아오면 이어진다). `serverLastSeenAt`은 서버의 마지막 보고 시각이다.
 		`lost`는 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. `unbilledSeconds`는 보고가 끊겨 과금하지 않은 시간(초)이다.
 		`stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며 둘 다 없으면 `null`이다.
+		`systemStart`와 `systemEnd`는 이 실행을 시작할 때와 끝낼 때 시스템 변경 내용(sudo로 홈 밖에 설치하거나 바꾼 것)에 일어난 일이며,
+		GPU 서버가 시스템을 보존하지 않는 인스턴스에서는 `null`이다. `systemStart`가 있으면 이 실행의 변경 내용은 중지할 때 저장된다.
 		`settings`는 인스턴스 설정이며, 홈을 지웠거나 지우는 중인 인스턴스와 관리자가 조회한 다른 사용자의 인스턴스에서는 `null`이다.""")
 public record InstanceDetail(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		String endMessage, TierRef tier, ImageRef image, int usableMib, int diskQuotaGb, BigDecimal creditPerHour,
 		BigDecimal accruedCredit, Tools tools, String sshCommand, InstanceConnection connection,
 		GpuMemoryUsage gpuMemory, Boolean serverResponding, Instant serverLastSeenAt, Boolean lost, long unbilledSeconds,
-		Instant stopsAt, InstanceSettings settings, Instant createdAt, Instant startedAt, Instant endedAt) {
+		Instant stopsAt, InstanceSettings settings, SystemOutcome systemStart, SystemOutcome systemEnd, Instant createdAt,
+		Instant startedAt, Instant endedAt) {
 
 	/** 인스턴스 응답에 포함되는 이미지 요약 정보 */
 	public record ImageRef(Long id, String name, ImageKind kind, String osName, boolean packages) {
@@ -52,7 +56,7 @@ public record InstanceDetail(Long id, String name, String sshUsername, InstanceS
 				connection == null ? null : connection.sshCommand(), connection,
 				instance.isActive() ? GpuMemoryUsage.of(instance) : null, serverResponding,
 				serverResponding == null ? null : instance.getGpu().getNode().getLastHeartbeatAt(), lost, unbilledSeconds,
-				stopsAt, settings, instance.getCreatedAt(),
+				stopsAt, settings, instance.getSystemStart(), instance.getSystemEnd(), instance.getCreatedAt(),
 				instance.getStartedAt(), instance.getEndedAt());
 	}
 }

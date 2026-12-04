@@ -55,6 +55,21 @@ public class HomeVolume {
 	@Column(name = "last_used_at")
 	private Instant lastUsedAt;
 
+	/** Runner가 이 이름의 시스템 변경 내용(sudo로 홈 밖에 설치하거나 바꾼 것)을 보존한다고 보고한 적이 있다 */
+	@Column(name = "system_kept", nullable = false)
+	private boolean systemKept;
+
+	/** 마지막으로 저장한 시스템 변경 내용의 크기(압축 전, 바이트)와 시각. 저장한 것이 없으면 null */
+	@Column(name = "system_bytes")
+	private Long systemBytes;
+
+	@Column(name = "system_saved_at")
+	private Instant systemSavedAt;
+
+	/** 사용자가 시스템 초기화를 요청했다. 다음에 시작한 인스턴스가 실행되면 꺼진다 */
+	@Column(name = "system_reset", nullable = false)
+	private boolean systemReset;
+
 	@Column(name = "delete_requested_at")
 	private Instant deleteRequestedAt;
 
@@ -86,6 +101,7 @@ public class HomeVolume {
 			this.usedMib = null;
 			this.totalMib = null;
 			this.deletedAt = null;
+			clearSystem();
 		} else {
 			this.sizeGb = Math.max(this.sizeGb, sizeGb);
 		}
@@ -97,6 +113,33 @@ public class HomeVolume {
 		this.usedMib = usedMib;
 		this.totalMib = totalMib;
 		this.lastUsedAt = now;
+	}
+
+	/** 인스턴스가 실행됐다. 초기화를 요청해 둔 채로 시작했으면 저장해 둔 것은 Runner가 지웠다 */
+	public void systemStarted(boolean reset) {
+		this.systemKept = true;
+		if (reset) {
+			this.systemReset = false;
+			this.systemBytes = null;
+			this.systemSavedAt = null;
+		}
+	}
+
+	public void systemSaved(long bytes, Instant at) {
+		this.systemKept = true;
+		this.systemBytes = bytes;
+		this.systemSavedAt = at;
+	}
+
+	public void requestSystemReset(boolean reset) {
+		this.systemReset = reset;
+	}
+
+	private void clearSystem() {
+		this.systemKept = false;
+		this.systemBytes = null;
+		this.systemSavedAt = null;
+		this.systemReset = false;
 	}
 
 	public void requestDelete(Instant now) {
@@ -115,6 +158,7 @@ public class HomeVolume {
 		this.deletedAt = now;
 		this.usedMib = null;
 		this.totalMib = null;
+		clearSystem();
 	}
 
 	public boolean isDeleted() {

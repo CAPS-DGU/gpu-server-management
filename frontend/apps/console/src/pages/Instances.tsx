@@ -195,7 +195,11 @@ export function InstancesPage() {
 
       {stopping && (
         <ConfirmDialog title={t('Stop {name}?', { name: stopping.sshUsername })} confirmLabel={t('Stop')} danger busy={stop.isPending} onConfirm={confirmStop} onClose={() => setStopping(null)}>
-          <p>{t('Running programs end, and files outside your home (~) are deleted.')}</p>
+          <p>
+            {stopping.keepsSystem
+              ? t('Running programs end. Files in your home (~) and what you installed with sudo are kept.')
+              : t('Running programs end, and files outside your home (~) are deleted.')}
+          </p>
         </ConfirmDialog>
       )}
     </>
