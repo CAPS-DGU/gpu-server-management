@@ -163,6 +163,7 @@ AWS(서울 리전): EC2 t3.small 약 19 USD, EBS gp3 20 GB 약 2 USD, 공인 IPv
 | GPU 서버가 '응답 없음' | 관리자 콘솔 **개요 맨 위의 끊김 알림**(언제부터, 추정 원인, 같은 때 끊긴 서버, 있던 인스턴스와 사용자, 과금 중지), 활동 기록의 '서버 오프라인' | 사용자에게는 자동 경고가 이미 보이고, 끊긴 동안은 과금하지 않으며, 10분이 지나면 인스턴스가 '연락 끊김'으로 보여 다른 서버에서 새로 시작할 수 있습니다. 알림의 **공지로 올리기**로 장애 공지를 내고, 연구실에 서버의 네트워크와 전원을 확인해 달라고 요청합니다. 서버에서 `systemctl status tfx-runner`, `journalctl -u tfx-runner`. 돌아오면 알림에 원인(네트워크, runner 재시작, 서버 재시작, 백엔드 재시작)이 채워집니다 |
 | 콘솔이 열리지 않음 | `docker compose ps`, `docker compose logs web backend` | `docker compose up -d`. 인증서 문제면 Caddy 로그 |
 | SSH 접속 실패 | `docker compose logs gateway gateway-sync tunnel` | 사용자의 SSH 키 등록 여부와 만료 여부(사용자 콘솔의 SSH 키 화면), 인스턴스 상태 |
+| 인스턴스 시작이 "the NAS share is not mounted"로 실패 | GPU 서버에서 `findmnt /mnt/tfx-nas`, `systemctl status 'mnt-tfx\x2dnas.mount'` | NAS 공유가 마운트되지 않은 상태입니다(부팅할 때 NAS에 닿지 못한 경우). NAS를 확인한 뒤 `sudo systemctl start 'mnt-tfx\x2dnas.mount'`. Runner는 마운트가 없으면 홈을 쓰는 시작과 홈 삭제를 하지 않으므로, 마운트한 뒤 다시 시작하면 됩니다 |
 | 디스크 부족 | `df -h /`, `docker system df` | 오래된 이미지 정리(`docker image prune`), 오래된 백업은 7일 뒤 자동으로 지워짐 |
 
 점검할 때는 관리자 콘솔 **공지 → 공지 작성**에서 '점검'을 고르고 시작·종료 시각을 정합니다. 사용자에게 일주일 전부터 보입니다.

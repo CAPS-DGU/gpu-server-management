@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -154,6 +155,13 @@ type Storage struct {
 	// storage; requests that ask for storage are then rejected.
 	Root   string `json:"root,omitempty"`
 	Target string `json:"target"`
+	// RequireMount: Root must be a mount point. When the share is not
+	// mounted (the NAS was away at boot) Root is an empty directory on the
+	// node's own disk; without this check a start would create a new, empty
+	// home there, and a home deletion would report a home deleted that is
+	// still on the NAS. Unset means true; false is for a plain directory in
+	// development.
+	RequireMount *bool `json:"require_mount,omitempty"`
 	// HomesDir (relative to Root) holds one ext4 image per home
 	// (internal/homes). Sessions with a home get it mounted as their home.
 	HomesDir string `json:"homes_dir,omitempty"`
@@ -161,6 +169,24 @@ type Storage struct {
 	// it is bound read-only at DatasetsTarget in every session. Empty = none.
 	DatasetsRoot   string `json:"datasets_root,omitempty"`
 	DatasetsTarget string `json:"datasets_target,omitempty"`
+}
+
+// Mounted returns an error when Root has to be a mount point and is not.
+func (s Storage) Mounted() error {
+	if s.Root == "" || (s.RequireMount != nil && !*s.RequireMount) {
+		return nil
+	}
+	var root, parent syscall.Stat_t
+	if err := syscall.Stat(s.Root, &root); err != nil {
+		return fmt.Errorf("storage root %s: %w", s.Root, err)
+	}
+	if err := syscall.Stat(filepath.Dir(filepath.Clean(s.Root)), &parent); err != nil {
+		return fmt.Errorf("storage root %s: %w", s.Root, err)
+	}
+	if root.Dev == parent.Dev {
+		return fmt.Errorf("the NAS share is not mounted on %s", s.Root)
+	}
+	return nil
 }
 
 // HomesPath is the directory of the home images, or "" without a NAS.

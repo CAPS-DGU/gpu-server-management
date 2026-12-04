@@ -53,6 +53,8 @@ func newHarness(t *testing.T) *harness {
 	cfg.Central.URL = "https://central.example"
 	cfg.Tunnel.Host, cfg.Tunnel.User = "ec2.example", "tfx-node"
 	cfg.Storage.Root = filepath.Join(dir, "nas")
+	plainDir := false
+	cfg.Storage.RequireMount = &plainDir
 	cfg.Start.Interval = config.Duration{Duration: time.Millisecond}
 	cfg.HeadcountCap = 0
 	if err := os.MkdirAll(filepath.Join(cfg.Storage.Root, "users", "u1"), 0o755); err != nil {
@@ -729,5 +731,23 @@ func TestSystemLayerLimitStops(t *testing.T) {
 	h.step()
 	if r := mustResult(t, h.central, "r1", api.PhaseEnded); r.Reason != api.EndSystemFull {
 		t.Errorf("reason %s", r.Reason)
+	}
+}
+
+// The NAS share is not mounted (the NAS was away at boot): its mount point
+// is an empty directory on the node's own disk. A start that needs storage
+// fails with a storage error instead of writing there.
+func TestNoStartOnAnUnmountedShare(t *testing.T) {
+	h := newHarness(t)
+	h.cfg.Storage.RequireMount = nil
+	h.init()
+	h.central.push(createCmd("r1", "s1", share(dev0, 2048)))
+	h.step()
+	r := mustResult(t, h.central, "r1", api.PhaseFailed)
+	if r.Reason != api.EndStorageFailed || !strings.Contains(r.Detail, "not mounted") {
+		t.Fatalf("failed with %s: %q", r.Reason, r.Detail)
+	}
+	if h.docker.count() != 0 {
+		t.Fatalf("%d containers", h.docker.count())
 	}
 }
