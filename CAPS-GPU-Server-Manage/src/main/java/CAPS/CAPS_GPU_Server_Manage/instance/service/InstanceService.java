@@ -55,6 +55,7 @@ public class InstanceService {
 
 	private final InstanceRepository instanceRepository;
 	private final InstanceQueryService instanceQueryService;
+	private final InstanceSettingService instanceSettingService;
 	private final UserService userService;
 	private final TierService tierService;
 	private final ImageService imageService;
@@ -102,7 +103,11 @@ public class InstanceService {
 		// 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다
 		creditService.requireCredit(user);
 
-		Instance instance = saveUniqueName(Instance.request(user, tier, image, request.name(), newToken()));
+		Instance requested = Instance.request(user, tier, image, request.name(), newToken());
+		if (!instanceSettingService.jupyterWanted(requested.getSshUsername())) {
+			requested.disableJupyter();
+		}
+		Instance instance = saveUniqueName(requested);
 		// 홈(접속 이름마다 NAS에 하나)을 준비한다. 같은 이름의 홈이 있으면 이어받고, 삭제 요청이 있었으면 취소한다
 		homeService.prepareFor(user, instance.getSshUsername(), instance.getDiskQuotaGb());
 		log.info("인스턴스 생성 접수 instanceId={} userId={} tierId={} imageId={}", instance.getId(), userId, tier.getId(),

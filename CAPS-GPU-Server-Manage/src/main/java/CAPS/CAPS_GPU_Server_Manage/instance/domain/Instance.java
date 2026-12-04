@@ -308,6 +308,11 @@ public class Instance {
 		this.runLimitWarnedAt = now;
 	}
 
+	/** 인스턴스 설정에서 JupyterLab을 껐다: 이 실행에서는 켜지 않는다 */
+	public void disableJupyter() {
+		this.jupyterEnabled = false;
+	}
+
 	/** 중지 시각이 바뀌었다(자동 중지 설정 변경): 예고를 다시 보낼 수 있게 한다 */
 	public void clearRunLimitWarned() {
 		this.runLimitWarnedAt = null;

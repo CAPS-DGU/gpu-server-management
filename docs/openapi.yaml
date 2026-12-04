@@ -7016,6 +7016,8 @@ components:
         `memo`는 메모이며 없으면 `null`이다. `deleteProtected`는 삭제 방지이며, 켜져 있으면 소유자가 인스턴스와 홈을 지울 수 없다.
         `autoStopHours`는 실행을 시작한 뒤 자동으로 중지하기까지의 시간이며 꺼져 있으면 `null`이다.
         `runTimeLimitHours`는 이 인스턴스의 선택지에 정해진 실행 시간 제한이며 없으면 `null`이다. 자동 중지 시간은 이 값 이하로만 정할 수 있다.
+        `jupyter`는 다음에 시작할 때 JupyterLab을 켤지다. 기본 패키지가 없는 이미지에는 JupyterLab이 없어 이 값과 관계없이 켜지지 않는다.
+        `sshKeyIds`는 이 인스턴스에 접속할 수 있게 고른 SSH 키이며, `null`이면 계정의 모든 키로 접속할 수 있다.
       properties:
         memo:
           type: string
@@ -7027,6 +7029,13 @@ components:
         runTimeLimitHours:
           type: integer
           format: int32
+        jupyter:
+          type: boolean
+        sshKeyIds:
+          type: array
+          items:
+            type: integer
+            format: int64
     InstanceStatus:
       type: string
       description: |-
@@ -8885,6 +8894,8 @@ components:
         인스턴스 설정 수정. 본문에 넣은 필드만 바꾼다. 실행 중에도 바꿀 수 있다.
         `memo`는 200자 이하이며 빈 문자열을 보내면 지운다. `autoStopHours`는 1~720이며 0을 보내면 끈다.
         선택지에 실행 시간 제한이 있으면 그 값 이하여야 하고, 실행 중이면 이미 실행한 시간보다 길어야 한다.
+        `sshKeyIds`를 보내면 그 키로만 접속할 수 있다(내 키여야 하고 하나 이상이어야 한다). `allSshKeys`를 `true`로 보내면 계정의 모든 키로 되돌린다.
+        둘 다 실행 중에도 바꿀 수 있고 몇 초 안에 적용된다. `jupyter`는 다음에 시작할 때 JupyterLab을 켤지이며, 인스턴스를 중지한 뒤에만 바꿀 수 있다.
       properties:
         memo:
           type: string
@@ -8897,6 +8908,17 @@ components:
           format: int32
           maximum: 720
           minimum: 0
+        jupyter:
+          type: boolean
+        allSshKeys:
+          type: boolean
+        sshKeyIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          maxItems: 50
+          minItems: 0
     UpdateIntervalRequest:
       type: object
       properties:

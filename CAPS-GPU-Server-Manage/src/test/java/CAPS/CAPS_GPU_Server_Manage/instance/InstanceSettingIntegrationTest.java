@@ -154,6 +154,98 @@ class InstanceSettingIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.autoStopHours").value((Object) null));
 	}
 
+	@Test
+	@DisplayName("접속에 쓸 SSH 키: 고른 키만 SSH 게이트웨이에 내주고, 고른 키를 지우면 선택에서도 빠진다. 모든 키로 되돌릴 수 있다")
+	void sshKeysOfAnInstance() throws Exception {
+		Stage s = stage("isc", null);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		int uid = userId(s.studentNo());
+		String name = s.studentNo() + "-work";
+		int k1 = key(uid, "노트북", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIscKeyOneOneOneOneOneOneOneOneOneOneOneOneOne isc1", "SHA256:isc1");
+		int k2 = key(uid, "연구실", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIscKeyTwoTwoTwoTwoTwoTwoTwoTwoTwoTwoTwoTwoTwo isc2", "SHA256:isc2");
+		int running = running(s, 10);
+		jdbcTemplate.update("UPDATE instance SET tunnel_port = 23411 WHERE id = ?", running);
+
+		assertThat(routeKeys(name)).hasSize(2);
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("sshKeyIds", List.of(k1)))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.sshKeyIds[0]").value(k1));
+		assertThat(routeKeys(name)).hasSize(1).first().asString().endsWith("isc1");
+
+		// 하나 이상이어야 하고, 내 키여야 한다
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("sshKeyIds", List.of()))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+		insertUser("iscother", "RESEARCHER", "ACTIVE", false);
+		int foreign = key(userId("iscother"), "남의 키", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIscKeyOtherOtherOtherOtherOtherOtherOtherOth isc3", "SHA256:isc3");
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("sshKeyIds", List.of(k1, foreign)))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+
+		// 고른 키를 지우면 선택에서도 빠진다: 고른 키가 남지 않으면 아무 키도 통하지 않는다
+		mockMvc.perform(delete("/api/v1/users/me/ssh-keys/" + k1).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().is2xxSuccessful());
+		assertThat(routeKeys(name)).isEmpty();
+		mockMvc.perform(get("/api/v1/instances/" + running).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(jsonPath("$.settings.sshKeyIds").isEmpty());
+
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("allSshKeys", true))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.sshKeyIds").value((Object) null));
+		assertThat(routeKeys(name)).hasSize(1).first().asString().endsWith("isc2");
+		assertThat(k2).isPositive();
+	}
+
+	@Test
+	@DisplayName("JupyterLab: 실행 중에는 바꿀 수 없고, 끈 뒤에 같은 이름으로 시작한 인스턴스는 JupyterLab 없이 시작한다")
+	void jupyterOff() throws Exception {
+		Stage s = stage("isd", null);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		setHeartbeatSecondsAgo(jdbcTemplate.queryForObject("SELECT node_id FROM gpu WHERE id = ?", Integer.class, s.gpu()), 0);
+		int option = insertTestOption("isd.option", 2048, "1", s.gpu());
+		int running = running(s, 10);
+
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("jupyter", false))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", running);
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("jupyter", false))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.jupyter").value(false));
+
+		mockMvc.perform(json(post("/api/v1/instances"), Map.of("tierId", option, "imageId", s.image(), "name", "work"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.tools.jupyter").value(false))
+				.andExpect(jsonPath("$.settings.jupyter").value(false));
+		// 다른 이름의 인스턴스는 그대로 켜진다
+		mockMvc.perform(json(post("/api/v1/instances"), Map.of("tierId", option, "imageId", s.image(), "name", "other"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.tools.jupyter").value(true));
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE user_id = ? AND status = 'REQUESTED'",
+				userId(s.studentNo()));
+	}
+
+	private int key(int userId, String name, String publicKey, String fingerprint) {
+		return jdbcTemplate.queryForObject("INSERT INTO ssh_key (user_id, name, public_key, fingerprint) VALUES (?, ?, ?, ?) RETURNING id",
+				Integer.class, userId, name, publicKey, fingerprint);
+	}
+
+	/** SSH 게이트웨이가 받는 이 접속 이름의 키 목록 */
+	private List<String> routeKeys(String sshUsername) throws Exception {
+		String body = mockMvc.perform(get("/internal/gateway/routes").header(HttpHeaders.AUTHORIZATION, bearer(GATEWAY_TOKEN)))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		List<List<String>> keys = JsonPath.read(body, "$.routes[?(@.sshUsername == '" + sshUsername + "')].authorizedKeys");
+		assertThat(keys).hasSize(1);
+		return keys.get(0);
+	}
+
 	private record Stage(int gpu, int tier, int image, String studentNo) {
 	}
 

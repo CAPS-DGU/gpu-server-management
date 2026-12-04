@@ -1,12 +1,19 @@
 package CAPS.CAPS_GPU_Server_Manage.instance.domain;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import org.hibernate.annotations.DynamicUpdate;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -42,6 +49,20 @@ public class InstanceSetting {
 	@Column(name = "auto_stop_hours")
 	private Integer autoStopHours;
 
+	/** 다음에 시작할 때 JupyterLab을 켤지. 기본 패키지가 없는 이미지에는 JupyterLab이 없어 이 값과 관계없이 켜지지 않는다 */
+	@Column(nullable = false)
+	private boolean jupyter = true;
+
+	/** 켜져 있으면 keyIds에 고른 SSH 키로만 접속할 수 있다. 꺼져 있으면 계정의 모든 키다 */
+	@Column(name = "restrict_keys", nullable = false)
+	private boolean restrictKeys;
+
+	/** 이 인스턴스에 접속할 수 있게 고른 SSH 키. 고른 키를 지우면 DB가 여기서도 뺀다 */
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "instance_setting_key", joinColumns = @JoinColumn(name = "ssh_username"))
+	@Column(name = "ssh_key_id")
+	private Set<Long> keyIds = new LinkedHashSet<>();
+
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
@@ -61,6 +82,23 @@ public class InstanceSetting {
 
 	public void changeAutoStopHours(Integer autoStopHours) {
 		this.autoStopHours = autoStopHours;
+	}
+
+	public void changeJupyter(boolean jupyter) {
+		this.jupyter = jupyter;
+	}
+
+	/** 계정의 모든 키로 접속할 수 있게 한다 */
+	public void allowAllKeys() {
+		this.restrictKeys = false;
+		this.keyIds.clear();
+	}
+
+	/** 고른 키로만 접속할 수 있게 한다 */
+	public void allowOnly(Collection<Long> keyIds) {
+		this.restrictKeys = true;
+		this.keyIds.clear();
+		this.keyIds.addAll(keyIds);
 	}
 
 	@PrePersist
