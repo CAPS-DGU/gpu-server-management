@@ -25,13 +25,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.jayway.jsonpath.JsonPath;
 
 import CAPS.CAPS_GPU_Server_Manage.credit.service.CreditService;
+import CAPS.CAPS_GPU_Server_Manage.privilege.service.AllowanceService;
 import CAPS.CAPS_GPU_Server_Manage.instance.repository.InstanceRepository;
 import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 import jakarta.persistence.EntityManager;
 
 /**
- * 혜택: 명단으로 사람을 더하고, 매달 크레딧을 준다. 사용분은 남은 혜택에서 먼저 나가고, 여럿이면 가장 큰 것 하나,
- * 끝난 혜택은 세지 않고, 지난달에 쓴 양은 이번 달에 영향을 주지 않는다.
+ * 혜택: 명단으로 사람을 더하고, 매주 크레딧을 준다. 사용분은 남은 혜택에서 먼저 나가고, 여럿이면 가장 큰 것 하나,
+ * 끝난 혜택은 세지 않고, 지난주에 쓴 양은 이번 주에 영향을 주지 않는다.
  */
 class PrivilegeIntegrationTest extends IntegrationTestSupport {
 
@@ -47,13 +48,13 @@ class PrivilegeIntegrationTest extends IntegrationTestSupport {
 	private EntityManager entityManager;
 
 	@Test
-	@DisplayName("관리자가 혜택을 만들고 명단으로 사람을 더하면 그 사람은 매달 크레딧을 받고, 목록에 받는 사람 수가 보이며, 삭제할 수 있다")
+	@DisplayName("관리자가 혜택을 만들고 명단으로 사람을 더하면 그 사람은 매주 크레딧을 받고, 목록에 받는 사람 수가 보이며, 삭제할 수 있다")
 	void createGrantAndDelete() throws Exception {
 		String admin = admin("privadm1");
 		insertUser("privstu1", "STUDENT", "ACTIVE", false);
 		insertUser("privstu2", "STUDENT", "DORMANT", false);
 		String created = mockMvc.perform(json(post("/api/v1/admin/privileges"),
-				Map.of("name", "2027-1 머신러닝 실습", "monthlyCredits", 100, "note", "김 교수님 요청"))
+				Map.of("name", "2027-1 머신러닝 실습", "weeklyCredits", 100, "note", "김 교수님 요청"))
 				.header(HttpHeaders.AUTHORIZATION, bearer(admin)))
 				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
 		int id = JsonPath.read(created, "$.id");
@@ -74,19 +75,19 @@ class PrivilegeIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$[?(@.id == " + id + ")].members").value(org.hamcrest.Matchers.contains(1)));
 		String student = accessToken(login("privstu1", PASSWORD));
 		mockMvc.perform(get("/api/v1/users/me/credits").header(HttpHeaders.AUTHORIZATION, bearer(student)))
-				.andExpect(jsonPath("$.monthlyAllowance").value(100.0))
+				.andExpect(jsonPath("$.weeklyAllowance").value(100.0))
 				.andExpect(jsonPath("$.allowanceLeft").value(100.0))
 				.andExpect(jsonPath("$.privileges[0]").value("2027-1 머신러닝 실습"));
 
 		mockMvc.perform(delete("/api/v1/admin/privileges/" + id).header(HttpHeaders.AUTHORIZATION, bearer(admin)))
 				.andExpect(status().isNoContent());
 		mockMvc.perform(get("/api/v1/users/me/credits").header(HttpHeaders.AUTHORIZATION, bearer(student)))
-				.andExpect(jsonPath("$.monthlyAllowance").value(0.0));
+				.andExpect(jsonPath("$.weeklyAllowance").value(0.0));
 	}
 
 	@Test
 	@Transactional
-	@DisplayName("사용분은 이번 달 혜택에서 먼저 나가고 모자란 만큼 잔액에서 나간다. 혜택이 둘이면 큰 것, 끝난 혜택과 지난달 사용은 세지 않는다")
+	@DisplayName("사용분은 이번 주 혜택에서 먼저 나가고 모자란 만큼 잔액에서 나간다. 혜택이 둘이면 큰 것, 끝난 혜택과 지난달 사용은 세지 않는다")
 	void allowanceIsSpentFirst() {
 		insertUser("privuse", "RESEARCHER", "ACTIVE", false);
 		long user = userId("privuse");
@@ -94,10 +95,10 @@ class PrivilegeIntegrationTest extends IntegrationTestSupport {
 		privilege("작은 혜택", 40, null, user);
 		privilege("큰 혜택", 100, null, user);
 		privilege("끝난 혜택", 500, LocalDate.now(SEOUL).minusDays(1), user);
-		// 지난달에 혜택에서 쓴 양은 이번 달에 영향을 주지 않는다: 100을 혜택으로 쓰고 그 항목을 지난달로 옮긴다
+		// 지난주에 혜택에서 쓴 양은 이번 주에 영향을 주지 않는다: 100을 혜택으로 쓰고 그 항목을 지난달로 옮긴다
 		settle(user, 100);
 		jdbcTemplate.update("UPDATE credit_transaction SET created_at = ? WHERE user_id = ?",
-				Timestamp.from(LocalDate.now(SEOUL).withDayOfMonth(1).atStartOfDay(SEOUL).toInstant().minusSeconds(60)), user);
+				Timestamp.from(AllowanceService.weekStart(LocalDate.now(SEOUL)).atStartOfDay(SEOUL).toInstant().minusSeconds(60)), user);
 
 		settle(user, 30); // 혜택 100 중 30
 		assertThat(balance(user)).isEqualByComparingTo("50.00");
@@ -106,12 +107,12 @@ class PrivilegeIntegrationTest extends IntegrationTestSupport {
 		assertThat(jdbcTemplate.queryForObject("SELECT allowance_amount FROM credit_transaction WHERE user_id = ? ORDER BY id DESC LIMIT 1",
 				BigDecimal.class, user)).isEqualByComparingTo("-70.00");
 		assertThat(creditService.summary(user).allowanceLeft()).isEqualByComparingTo("0.00");
-		assertThat(creditService.summary(user).monthlyAllowance()).isEqualByComparingTo("100.00");
+		assertThat(creditService.summary(user).weeklyAllowance()).isEqualByComparingTo("100.00");
 	}
 
-	private void privilege(String name, int monthly, LocalDate endsOn, long userId) {
-		int id = jdbcTemplate.queryForObject("INSERT INTO privilege (name, monthly_credits, ends_on) VALUES (?, ?, ?) RETURNING id",
-				Integer.class, name, monthly, endsOn == null ? null : java.sql.Date.valueOf(endsOn));
+	private void privilege(String name, int weekly, LocalDate endsOn, long userId) {
+		int id = jdbcTemplate.queryForObject("INSERT INTO privilege (name, weekly_credits, ends_on) VALUES (?, ?, ?) RETURNING id",
+				Integer.class, name, weekly, endsOn == null ? null : java.sql.Date.valueOf(endsOn));
 		jdbcTemplate.update("INSERT INTO privilege_member (privilege_id, user_id) VALUES (?, ?)", id, userId);
 	}
 

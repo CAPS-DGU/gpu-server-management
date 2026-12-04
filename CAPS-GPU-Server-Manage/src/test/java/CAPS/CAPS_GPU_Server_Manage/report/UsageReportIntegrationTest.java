@@ -45,7 +45,7 @@ class UsageReportIntegrationTest extends IntegrationTestSupport {
 		int ownerLab = insertLab("보고 시험 연구실");
 		jdbcTemplate.update("UPDATE users SET lab_id = ? WHERE student_no = 'repown'", ownerLab);
 		int privilege = jdbcTemplate.queryForObject(
-				"INSERT INTO privilege (name, monthly_credits) VALUES ('딥러닝 시험 반', 100) RETURNING id", Integer.class);
+				"INSERT INTO privilege (name, weekly_credits) VALUES ('딥러닝 시험 반', 100) RETURNING id", Integer.class);
 		jdbcTemplate.update("INSERT INTO privilege_member (privilege_id, user_id) VALUES (?, ?)", privilege, userId("repstu"));
 
 		int nodeId = insertNode("rep-a", "ACTIVE", ownerLab, 8);

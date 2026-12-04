@@ -134,8 +134,8 @@ function useTopic(): Topic {
           <Term name={t('Credits')}>
             <p>{t('A running instance uses credits at the price of its option. A stopped instance uses none.')}</p>
           </Term>
-          <Term name={t('Monthly credits')}>
-            <p>{t('Credits granted for a class or project. They are used first and refill every month.')}</p>
+          <Term name={t('Weekly credits')}>
+            <p>{t('Credits granted for a class or project. They are used first and refill every Monday.')}</p>
           </Term>
           <Term name={t('GPU-hours')}>
             <p>{t('One GPU for one hour is one GPU-hour. A shared GPU counts by its share.')}</p>

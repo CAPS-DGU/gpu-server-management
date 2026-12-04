@@ -45,9 +45,9 @@ public class PrivilegeService {
 		if (privilegeRepository.existsByName(name)) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "같은 이름의 혜택이 있습니다.");
 		}
-		Privilege p = privilegeRepository.save(Privilege.create(name, request.monthlyCredits(), request.endsOn(), blank(request.note()),
+		Privilege p = privilegeRepository.save(Privilege.create(name, request.weeklyCredits(), request.endsOn(), blank(request.note()),
 				userRepository.getReferenceById(adminId)));
-		log.info("혜택 만듦 privilegeId={} monthlyCredits={} endsOn={} adminId={}", p.getId(), p.getMonthlyCredits(), p.getEndsOn(), adminId);
+		log.info("혜택 만듦 privilegeId={} weeklyCredits={} endsOn={} adminId={}", p.getId(), p.getWeeklyCredits(), p.getEndsOn(), adminId);
 		return PrivilegeResponse.of(p, today(), 0);
 	}
 
@@ -58,8 +58,8 @@ public class PrivilegeService {
 		if (privilegeRepository.existsByNameAndIdNot(name, privilegeId)) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "같은 이름의 혜택이 있습니다.");
 		}
-		p.change(name, request.monthlyCredits(), request.endsOn(), blank(request.note()));
-		log.info("혜택 수정 privilegeId={} monthlyCredits={} endsOn={}", p.getId(), p.getMonthlyCredits(), p.getEndsOn());
+		p.change(name, request.weeklyCredits(), request.endsOn(), blank(request.note()));
+		log.info("혜택 수정 privilegeId={} weeklyCredits={} endsOn={}", p.getId(), p.getWeeklyCredits(), p.getEndsOn());
 		return PrivilegeResponse.of(p, today(), privilegeRepository.countMembers(p.getId()));
 	}
 

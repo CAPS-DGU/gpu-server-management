@@ -25,7 +25,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 혜택: 관리자가 명단으로 정한 사람들에게 매달 주는 크레딧(예: 2027-1 머신러닝 실습, ○○연구실 연구과제).
+ * 혜택: 관리자가 명단으로 정한 사람들에게 매주 주는 크레딧(예: 2027-1 머신러닝 실습, ○○연구실 연구과제).
  * 무엇 때문인지는 이름이 말하고 시스템은 해석하지 않는다. endsOn(서울 날짜, 그날까지)이 지나거나 삭제하면 끝난다.
  */
 @Entity
@@ -41,8 +41,8 @@ public class Privilege {
 	@Column(nullable = false, unique = true, length = 100)
 	private String name;
 
-	@Column(name = "monthly_credits", nullable = false, precision = 12, scale = 2)
-	private BigDecimal monthlyCredits;
+	@Column(name = "weekly_credits", nullable = false, precision = 12, scale = 2)
+	private BigDecimal weeklyCredits;
 
 	@Column(name = "ends_on")
 	private LocalDate endsOn;
@@ -65,16 +65,16 @@ public class Privilege {
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
-	public static Privilege create(String name, BigDecimal monthlyCredits, LocalDate endsOn, String note, User createdBy) {
+	public static Privilege create(String name, BigDecimal weeklyCredits, LocalDate endsOn, String note, User createdBy) {
 		Privilege p = new Privilege();
-		p.change(name, monthlyCredits, endsOn, note);
+		p.change(name, weeklyCredits, endsOn, note);
 		p.createdBy = createdBy;
 		return p;
 	}
 
-	public void change(String name, BigDecimal monthlyCredits, LocalDate endsOn, String note) {
+	public void change(String name, BigDecimal weeklyCredits, LocalDate endsOn, String note) {
 		this.name = name;
-		this.monthlyCredits = monthlyCredits;
+		this.weeklyCredits = weeklyCredits;
 		this.endsOn = endsOn;
 		this.note = note;
 	}
