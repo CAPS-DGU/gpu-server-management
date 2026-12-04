@@ -125,6 +125,10 @@ export function useIncidentText() {
         return t(
           "Likely cause: the backend was restarting. The server itself was fine.",
         );
+      case "UPDATE":
+        return t(
+          "Cause: an automatic update. The server restarted its runner or rebooted to finish it.",
+        );
       case "UNKNOWN":
         return t(
           "Cause unknown: this runner does not report its start time yet.",

@@ -171,6 +171,15 @@ public class NodeService {
 		return toResponse(node);
 	}
 
+	/** 실패한 자동 업데이트를 확인하고 해제한다. 장비가 다시 인스턴스를 받는다. */
+	@Transactional
+	public NodeResponse clearUpdateFailure(Long adminId, Long nodeId) {
+		Node node = lock(nodeId);
+		node.clearUpdateFailure(Instant.now());
+		log.info("자동 업데이트 실패 해제 nodeId={} adminId={}", nodeId, adminId);
+		return toResponse(node);
+	}
+
 	@Transactional
 	public NodeResponse resume(Long adminId, Long nodeId) {
 		Node node = lock(nodeId);

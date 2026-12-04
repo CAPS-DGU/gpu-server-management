@@ -85,6 +85,42 @@ public class EventService {
 				payload);
 	}
 
+	/** 장비가 자동 업데이트를 시작했다. */
+	@Transactional
+	public void recordNodeUpdateStarted(Node node) {
+		save(EventType.NODE_UPDATE_STARTED, node, null, null, EventMessages.nodeUpdateStarted(node.getName()), Map.of());
+	}
+
+	/** 장비가 자동 업데이트를 마쳤다. */
+	@Transactional
+	public void recordNodeUpdated(Node node) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("runnerVersion", node.getRunnerVersion());
+		if (node.getUpdateMessage() != null) {
+			payload.put("note", node.getUpdateMessage());
+		}
+		save(EventType.NODE_UPDATED, node, null, null,
+				EventMessages.nodeUpdated(node.getName(), node.getRunnerVersion(), node.getUpdateMessage()), payload);
+	}
+
+	/** 업데이트 뒤의 점검에 실패했다. */
+	@Transactional
+	public void recordNodeUpdateFailed(Node node) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("reason", node.getUpdateMessage());
+		save(EventType.NODE_UPDATE_FAILED, node, null, null,
+				EventMessages.nodeUpdateFailed(node.getName(), node.getUpdateMessage()), payload);
+	}
+
+	/** 관리자가 Runner 릴리스를 승인했다. */
+	@Transactional
+	public void recordRunnerReleaseApproved(String version, Long adminId) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("version", version);
+		payload.put("adminId", adminId);
+		save(EventType.RUNNER_RELEASE_APPROVED, null, null, null, EventMessages.runnerReleaseApproved(version), payload);
+	}
+
 	/** 끊겼던 장비의 보고가 재개되었다. */
 	@Transactional
 	public void recordNodeOnline(Node node) {

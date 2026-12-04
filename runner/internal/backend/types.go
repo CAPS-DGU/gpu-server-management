@@ -85,6 +85,8 @@ type NodeBeat struct {
 	// the connection was lost.
 	RunnerStartedAt *time.Time `json:"runnerStartedAt,omitempty"`
 	BootedAt        *time.Time `json:"bootedAt,omitempty"`
+	// RunnerVersion is this runner's version (the release tag).
+	RunnerVersion string `json:"runnerVersion,omitempty"`
 }
 
 type CardBeat struct {
@@ -176,6 +178,40 @@ type SyncResponse struct {
 	// HomesToDelete are NAS homes no active instance uses that are due for
 	// deletion (retention, or the owner or an admin asked).
 	HomesToDelete []string `json:"homesToDelete,omitempty"`
+	// Update is the automatic update planned for this node.
+	Update *UpdatePlan `json:"update,omitempty"`
+}
+
+// UpdatePlan is the administrators' setting for automatic updates: how often
+// an idle node applies the system's updates (0 = automatic updates are off),
+// the runner release they approved, and when this node last finished one.
+type UpdatePlan struct {
+	IntervalHours int        `json:"intervalHours"`
+	RunnerVersion string     `json:"runnerVersion,omitempty"`
+	BundleURL     string     `json:"bundleUrl,omitempty"`
+	BundleSHA256  string     `json:"bundleSha256,omitempty"`
+	LastUpdateAt  *time.Time `json:"lastUpdateAt,omitempty"`
+}
+
+// Phases of an update report.
+const (
+	UpdateRequest  = "REQUEST"
+	UpdateFinished = "FINISHED"
+	UpdateFailed   = "FAILED"
+	UpdateAborted  = "ABORTED"
+)
+
+// UpdateReport asks for permission to update (REQUEST) or says how the
+// update ended. While a node is updating, and after a FAILED report until an
+// administrator clears it, the backend places nothing on it.
+type UpdateReport struct {
+	Phase         string `json:"phase"`
+	Message       string `json:"message,omitempty"`
+	RunnerVersion string `json:"runnerVersion,omitempty"`
+}
+
+type UpdateReply struct {
+	Granted bool `json:"granted"`
 }
 
 type SyncNode struct {

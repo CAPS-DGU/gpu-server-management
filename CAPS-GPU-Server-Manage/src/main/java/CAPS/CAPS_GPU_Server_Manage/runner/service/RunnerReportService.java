@@ -168,6 +168,9 @@ public class RunnerReportService {
 		if (node.getStatus() != NodeStatus.ACTIVE) {
 			throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "운영 중인 장비가 아닙니다.");
 		}
+		if (node.isUpdateBlocked()) {
+			throw new ApiException(ErrorCode.PLACEMENT_REFUSED, "업데이트 중인 장비입니다.");
+		}
 		Map<Integer, CardUse> byIndex = placementService.cards(node.getId()).stream()
 				.collect(Collectors.toMap(card -> card.gpu().getDeviceIndex(), Function.identity()));
 		Integer upperGib = placementService.upperBands().get(option.getId());
@@ -360,6 +363,7 @@ public class RunnerReportService {
 			// 끊김을 닫거나 남기는 판정은 이번 보고를 반영하기 전의 값(마지막 보고 시각, runner 시작, 부팅 시각)으로 한다
 			outageService.heartbeat(node, beat.runnerStartedAt(), beat.bootedAt(), now);
 			node.heartbeat(now, beat.runnerStartedAt(), beat.bootedAt());
+			node.recordRunnerVersion(beat.runnerVersion());
 			if (beat.cards() != null && !beat.cards().isEmpty()) {
 				Map<Integer, Gpu> byIndex = gpuRepository.findAllWithNodeAndModel(runner.nodeId()).stream()
 						.collect(Collectors.toMap(Gpu::getDeviceIndex, Function.identity()));

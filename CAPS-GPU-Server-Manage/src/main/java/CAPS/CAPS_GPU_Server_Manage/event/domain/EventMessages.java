@@ -67,6 +67,25 @@ public final class EventMessages {
 		return "%s 보고 끊김: %d초 넘게 보고 없음".formatted(nodeName, offlineSeconds);
 	}
 
+	public static String nodeUpdateStarted(String nodeName) {
+		return "%s 자동 업데이트 시작".formatted(nodeName);
+	}
+
+	public static String nodeUpdated(String nodeName, String runnerVersion, String note) {
+		String done = runnerVersion == null ? "%s 자동 업데이트 완료".formatted(nodeName)
+				: "%s 자동 업데이트 완료(Runner %s)".formatted(nodeName, runnerVersion);
+		return note == null ? done : "%s. 확인 필요: %s".formatted(done, note);
+	}
+
+	public static String nodeUpdateFailed(String nodeName, String reason) {
+		return reason == null ? "%s 자동 업데이트 실패".formatted(nodeName)
+				: "%s 자동 업데이트 실패: %s".formatted(nodeName, reason);
+	}
+
+	public static String runnerReleaseApproved(String version) {
+		return "Runner 릴리스 승인: %s".formatted(version);
+	}
+
 	public static String nodeOnline(String nodeName) {
 		return "%s 보고 재개".formatted(nodeName);
 	}

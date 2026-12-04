@@ -98,6 +98,26 @@ public class Node {
 	@Column(name = "booted_at")
 	private Instant bootedAt;
 
+	/** runner 프로그램의 버전(하트비트가 알려 준 최근 값) */
+	@Column(name = "runner_version", length = 40)
+	private String runnerVersion;
+
+	/** 자동 업데이트 상태. null이면 평소 상태이고, null이 아니면 새 인스턴스를 받지 않는다 */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "update_state", length = 20)
+	private NodeUpdateState updateState;
+
+	/** 업데이트가 실패한 사유(runner가 보낸 문장) */
+	@Column(name = "update_message", length = 300)
+	private String updateMessage;
+
+	@Column(name = "update_started_at")
+	private Instant updateStartedAt;
+
+	/** 마지막으로 업데이트를 마친 시각. 다음 업데이트까지의 간격을 여기서부터 센다 */
+	@Column(name = "last_update_at")
+	private Instant lastUpdateAt;
+
 	/** 장비별 토큰의 SHA-256(16진수). 원문은 저장하지 않는다. 비어 있으면 다음 연결 보고가 새 토큰을 발급한다 */
 	@Column(name = "token_hash", unique = true, length = 64)
 	private String tokenHash;
@@ -236,6 +256,75 @@ public class Node {
 		if (bootedAt != null) {
 			this.bootedAt = bootedAt;
 		}
+	}
+
+	public void recordRunnerVersion(String version) {
+		if (version != null && !version.isBlank()) {
+			this.runnerVersion = version.strip();
+		}
+	}
+
+	/** 업데이트 중이거나 업데이트에 실패해 새 인스턴스를 받지 않는지 */
+	public boolean isUpdateBlocked() {
+		return updateState != null;
+	}
+
+	public boolean isUpdating() {
+		return updateState == NodeUpdateState.UPDATING;
+	}
+
+	public void beginUpdate(Instant now) {
+		this.updateState = NodeUpdateState.UPDATING;
+		this.updateMessage = null;
+		this.updateStartedAt = now;
+	}
+
+	/**
+	 * 업데이트를 마쳤다. note는 마쳤지만 사람이 볼 일이 남았을 때 Runner가 보낸 말이다(예: 새 커널에 NVIDIA 모듈이 없어 재부팅을
+	 * 미룸). 다음 업데이트를 시작할 때까지 남는다.
+	 */
+	public void finishUpdate(Instant now, String note) {
+		this.updateState = null;
+		this.updateMessage = clipMessage(note);
+		this.updateStartedAt = null;
+		this.lastUpdateAt = now;
+	}
+
+	private static String clipMessage(String message) {
+		if (message == null || message.isBlank()) {
+			return null;
+		}
+		String text = message.strip();
+		return text.substring(0, Math.min(text.length(), 300));
+	}
+
+	public void failUpdate(String message) {
+		this.updateState = NodeUpdateState.FAILED;
+		this.updateMessage = clipMessage(message);
+	}
+
+	/** 아무것도 바꾸지 못하고 그만둔 업데이트. 장비는 바로 다시 인스턴스를 받는다 */
+	public void abortUpdate() {
+		this.updateState = null;
+		this.updateMessage = null;
+		this.updateStartedAt = null;
+	}
+
+	/**
+	 * 관리자가 확인하고 해제한다. 장비가 다시 인스턴스를 받는다. 실패한 업데이트는 언제나, 진행 중인 업데이트는
+	 * 시작한 지 2시간이 지나도 끝나지 않았을 때만(Runner가 돌아오지 않은 경우) 해제할 수 있다
+	 */
+	public void clearUpdateFailure(Instant now) {
+		if (updateState == null) {
+			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "업데이트 중이거나 업데이트에 실패한 장비가 아닙니다.");
+		}
+		if (updateState == NodeUpdateState.UPDATING && updateStartedAt != null
+				&& updateStartedAt.isAfter(now.minusSeconds(2 * 60 * 60))) {
+			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "업데이트가 진행 중입니다. 2시간이 지나도 끝나지 않으면 해제할 수 있습니다.");
+		}
+		this.updateState = null;
+		this.updateMessage = null;
+		this.updateStartedAt = null;
 	}
 
 	/** 마지막 보고가 offlineSeconds초 안에 있었는지. 응답의 online, 운영 시작, 빈 자리 계산이 같은 판정을 사용한다 */

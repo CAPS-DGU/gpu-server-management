@@ -90,7 +90,7 @@ export function OverviewPage() {
                 </thead>
                 <tbody>
                   {list.map((n) => {
-                    const s = nodeStatus(n.status, n.online);
+                    const s = nodeStatus(n.status, n.online, n.updateState);
                     const used = (n.gpus ?? []).reduce((a, g) => a + (g.allocatedMib ?? 0), 0);
                     const pool = (n.gpus ?? []).reduce((a, g) => a + (g.poolMib ?? 0), 0);
                     return (

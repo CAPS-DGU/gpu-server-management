@@ -442,6 +442,86 @@ export interface paths {
         patch: operations["adminRenameLab"];
         trace?: never;
     };
+    "/api/v1/admin/node-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 자동 업데이트 설정 조회 */
+        get: operations["adminGetNodeUpdateSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/node-updates/approved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runner 릴리스 승인
+         * @description 장비가 다음 업데이트 때 이 릴리스의 Runner로 바뀐다. 주소는 이 저장소 릴리스의 설치 묶음이어야 하고,
+         *     Runner는 내려받은 파일의 SHA-256이 여기 적은 값과 같을 때만 설치한다.
+         */
+        post: operations["adminApproveRunnerRelease"];
+        /** Runner 릴리스 승인 취소 */
+        delete: operations["adminRevokeRunnerRelease"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/node-updates/interval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 자동 업데이트 간격 변경
+         * @description 장비가 비어 있고 마지막 업데이트 뒤 이 시간이 지나면 Runner가 업데이트를 시작한다. 0이면 끈다.
+         */
+        put: operations["adminPutNodeUpdateInterval"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/node-updates/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 승인할 수 있는 릴리스 목록
+         * @description 이 저장소의 최근 릴리스를 GitHub에서 읽어 새것부터 돌려준다(5분 동안 기억한다). 승인할 때는 여기서 받은
+         *     `version`, `bundleUrl`, `sha256`을 그대로 보낸다.
+         */
+        get: operations["adminListRunnerReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/nodes": {
         parameters: {
             query?: never;
@@ -602,6 +682,27 @@ export interface paths {
          *     Runner를 다시 설치해 토큰을 잃었거나 토큰이 샜을 때 사용한다. 실행 중인 인스턴스는 그대로다.
          */
         post: operations["adminRevokeNodeToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/nodes/{nodeId}/update/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 자동 업데이트 실패 해제
+         * @description 업데이트 뒤의 점검에 실패한 장비(`updateState`가 `FAILED`)를 확인한 뒤 다시 인스턴스를 받게 한다.
+         *     `UPDATING`인 장비는 시작한 지 2시간이 지나도 끝나지 않았을 때만 해제할 수 있다.
+         */
+        post: operations["adminClearNodeUpdateFailure"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1760,6 +1861,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/runner/nodes/{nodeId}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 자동 업데이트 보고
+         * @description Runner가 장비를 업데이트하기 전에 `REQUEST`로 묻고, 마친 뒤 `FINISHED`나 `FAILED`를 보낸다.
+         *     `REQUEST`는 그 장비에 활성 인스턴스가 없을 때만 허락하며(`granted`), 허락한 때부터 `FINISHED`가 올 때까지
+         *     그 장비에는 새 인스턴스를 배치하지 않는다. `FAILED` 뒤에는 관리자가 해제할 때까지 배치하지 않는다.
+         */
+        post: operations["runnerReportNodeUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/runner/sync": {
         parameters: {
             query?: never;
@@ -1961,7 +2084,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -1971,11 +2094,28 @@ export interface components {
             by?: string;
             via?: string;
         };
+        /**
+         * @description 승인할 Runner 릴리스. `bundleUrl`은 이 저장소 릴리스의 설치 묶음 주소여야 하고,
+         *     `sha256`은 그 파일의 SHA-256(소문자 16진수 64자)이다.
+         */
+        ApproveReleaseRequest: {
+            version: string;
+            bundleUrl: string;
+            sha256: string;
+        };
         /** @description 가입 승인 요청. 두 필드 모두 생략할 수 있다. 생략한 필드는 계정의 현재 값(가입 직후에는 수강생, 소속 없음)을 유지한다. */
         ApproveUserRequest: {
             role?: components["schemas"]["Role"];
             /** Format: int64 */
             labId?: number;
+        };
+        /** @description 승인한 Runner 릴리스. `sha256`은 설치 묶음(tar.gz)의 SHA-256이며 Runner가 내려받은 뒤 비교한다. */
+        ApprovedRelease: {
+            version?: string;
+            bundleUrl?: string;
+            sha256?: string;
+            /** Format: date-time */
+            approvedAt?: string;
         };
         BatchItem: {
             /** Format: int32 */
@@ -2362,6 +2502,10 @@ export interface components {
          *     - `NODE_CALIBRATED`: 측정이 끝남
          *     - `NODE_CALIBRATION_FAILED`: 측정 실패
          *     - `NODE_CONNECTED`: 등록되지 않은 서버가 처음 연결됨
+         *     - `NODE_UPDATE_STARTED`: 장비가 자동 업데이트를 시작함(그동안 새 인스턴스를 배치하지 않음)
+         *     - `NODE_UPDATED`: 자동 업데이트를 마침
+         *     - `NODE_UPDATE_FAILED`: 업데이트 뒤의 점검에 실패함(관리자가 해제할 때까지 배치하지 않음)
+         *     - `RUNNER_RELEASE_APPROVED`: 관리자가 Runner 릴리스를 승인함
          *     - `CREDIT_LOW`: 크레딧이 곧 소진됨
          *     - `USER_SIGNUP_REQUESTED`: 가입 신청이 들어옴
          *     - `SIGNIN_PAUSED`: 비밀번호를 여러 번 틀려 계정의 로그인을 잠시 멈춤(대상 사용자의 알림으로도 표시)
@@ -2372,7 +2516,7 @@ export interface components {
          *     - `USER_DELETED`: 관리자가 계정을 삭제함
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED" | "USER_DELETED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "NODE_UPDATE_STARTED" | "NODE_UPDATED" | "NODE_UPDATE_FAILED" | "RUNNER_RELEASE_APPROVED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED" | "USER_DELETED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -3024,6 +3168,7 @@ export interface components {
             runnerStartedAt?: string;
             /** Format: date-time */
             bootedAt?: string;
+            runnerVersion?: string;
         };
         /**
          * @description 장비에서 본 VRAM 선택지 하나. `used`는 이 장비에서 쓰고 있는 인스턴스 수, `available`은 지금 더 놓을 수 있는 수, `total`은 둘의 합이다.
@@ -3087,6 +3232,8 @@ export interface components {
          *     `maxInstances`는 장비의 동시 인스턴스 상한, `activeInstances`는 이 장비의 카드에 배치된 활성 인스턴스 수다.
          *     등록 대기 장비는 `lab`, `registeredAt`, `calibratedAt`, `maxInstances`가 `null`이고 `gpus`와 `capacity`가 빈 배열이다.
          *     `tokenIssuedAt`은 장비별 토큰을 발급한 시각이며, 토큰이 없으면(초기화 뒤 Runner가 아직 연결하지 않았으면) `null`이다.
+         *     `runnerVersion`은 Runner가 알려 준 버전, `updateState`는 자동 업데이트 상태(평소에는 `null`), `updateMessage`는 실패 사유이거나 마친 뒤에 남은 확인 사항(재부팅을 미룸 등),
+         *     `lastUpdateAt`은 마지막으로 업데이트를 마친 시각이다. `updateState`가 있는 동안에는 새 인스턴스를 배치하지 않는다.
          */
         NodeResponse: {
             /** Format: int64 */
@@ -3120,6 +3267,13 @@ export interface components {
             capacity?: components["schemas"]["NodeCapacity"][];
             /** Format: date-time */
             tokenIssuedAt?: string;
+            runnerVersion?: string;
+            updateState?: components["schemas"]["NodeUpdateState"];
+            updateMessage?: string;
+            /** Format: date-time */
+            updateStartedAt?: string;
+            /** Format: date-time */
+            lastUpdateAt?: string;
         };
         /**
          * @description 장비의 상태. 사용자에게 자리가 표시되고 인스턴스가 배치되는 상태는 `ACTIVE`뿐이다.
@@ -3133,6 +3287,39 @@ export interface components {
          * @enum {string}
          */
         NodeStatus: "DISCOVERED" | "PENDING" | "READY" | "ACTIVE" | "DRAINING" | "CALIBRATION_FAILED";
+        /** @description 자동 업데이트 보고의 응답. `REQUEST`에는 시작해도 되는지(`granted`)를 담고, 그 밖에는 항상 `true`다. */
+        NodeUpdateReply: {
+            granted?: boolean;
+        };
+        /**
+         * @description 장비 자동 업데이트의 보고. `REQUEST`는 업데이트를 시작해도 되는지 묻는다(활성 인스턴스가 없을 때만 허락).
+         *     `FINISHED`는 업데이트와 점검을 마쳤음을, `FAILED`는 점검에 실패했음을 알린다. `ABORTED`는 아무것도 바꾸지 못하고
+         *     그만뒀음을 알린다(내려받기 실패, SHA-256 불일치 등). 장비는 바로 다시 인스턴스를 받고 Runner가 나중에 다시 시도한다. `message`는 사유,
+         *     `runnerVersion`은 보고하는 Runner의 버전이다.
+         */
+        NodeUpdateReport: {
+            /** @enum {string} */
+            phase: "REQUEST" | "FINISHED" | "FAILED" | "ABORTED";
+            message?: string;
+            runnerVersion?: string;
+        };
+        /**
+         * @description 장비 자동 업데이트 설정. `intervalHours`는 마지막 업데이트 뒤 이 시간이 지나고 장비가 비어 있으면 업데이트를
+         *     시작하는 간격이다(0이면 끔). `approved`는 관리자가 승인한 Runner 릴리스이며, 없으면 Runner 프로그램은 바꾸지 않는다.
+         */
+        NodeUpdateSettings: {
+            /** Format: int32 */
+            intervalHours?: number;
+            approved?: components["schemas"]["ApprovedRelease"];
+        };
+        /**
+         * @description 장비 자동 업데이트의 상태. 값이 없으면 평소 상태다.
+         *
+         *     - `UPDATING`: 업데이트 중. 새 인스턴스를 배치하지 않는다
+         *     - `FAILED`: 업데이트 뒤의 점검에 실패함. 관리자가 확인하고 해제할 때까지 새 인스턴스를 배치하지 않는다
+         * @enum {string}
+         */
+        NodeUpdateState: "UPDATING" | "FAILED";
         NotStarted: {
             tier?: components["schemas"]["Ref"];
             /** Format: int64 */
@@ -3260,10 +3447,11 @@ export interface components {
          *     - `RUNNER_RESTART`: runner 프로그램이 다시 시작됐다
          *     - `REBOOT`: GPU 서버가 다시 시작됐다(꺼졌거나 재부팅)
          *     - `BACKEND_RESTART`: 백엔드가 멈춰 있었다(배포, 재시작). GPU 서버는 정상이었다
+         *     - `UPDATE`: 장비가 자동 업데이트를 하느라 다시 시작했다(예정된 일)
          *     - `UNKNOWN`: 판단할 값이 없다(예전 runner)
          * @enum {string}
          */
-        OutageCause: "NETWORK" | "RUNNER_RESTART" | "REBOOT" | "BACKEND_RESTART" | "UNKNOWN";
+        OutageCause: "NETWORK" | "RUNNER_RESTART" | "REBOOT" | "BACKEND_RESTART" | "UPDATE" | "UNKNOWN";
         Owner: {
             /** Format: int64 */
             id?: number;
@@ -3415,6 +3603,18 @@ export interface components {
          * @enum {string}
          */
         Role: "STUDENT" | "RESEARCHER" | "ADMIN";
+        /**
+         * @description 이 저장소의 릴리스 하나. `bundleUrl`은 Runner 설치 묶음(tar.gz)의 주소, `sha256`은 GitHub이 알려 준 그 파일의 SHA-256이다.
+         *     둘 중 하나라도 `null`이면 설치 묶음이나 체크섬이 없는 릴리스여서 승인할 수 없다.
+         */
+        RunnerRelease: {
+            version?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            prerelease?: boolean;
+            bundleUrl?: string;
+            sha256?: string;
+        };
         /**
          * @description `total`: 운영 중이거나 점검 모드인 서버, `online`: 그중 보고가 들어오는 서버, `maintenance`: 점검 모드(새 인스턴스를 받지 않음),
          *     `offlineSince`: 보고가 끊긴 서버 중 가장 먼저 끊긴 서버의 마지막 보고 시각(모두 온라인이면 null)
@@ -3668,6 +3868,7 @@ export interface components {
          *     `images`는 활성화된 이미지이며 Runner가 장비마다 미리 내려받아 둔다.
          *     `homesToDelete`는 지워야 할 홈(접속 이름)이다. 쓰는 활성 인스턴스가 없고 보존 기간이 지났거나 소유자, 관리자가 삭제를 요청한 홈이다.
          *     NAS를 붙인 Runner 하나가 지우고 `/internal/runner/homes/{name}/deleted`로 알린다.
+         *     `update`는 장비 자동 업데이트 계획이다.
          */
         SyncResponse: {
             /** Format: date-time */
@@ -3679,6 +3880,7 @@ export interface components {
             gpuModels?: components["schemas"]["GpuModelConstants"][];
             images?: components["schemas"]["SyncImageRef"][];
             homesToDelete?: string[];
+            update?: components["schemas"]["SyncUpdatePlan"];
         };
         /**
          * @description 인스턴스 사양. `image`는 이미지 주소, `calibrationImage`는 배치와 메모리 계산에 쓸 보정 결과의 이미지 주소다(없으면 `image`의 보정 결과를 쓴다).
@@ -3720,6 +3922,20 @@ export interface components {
             slots?: number;
             /** Format: int32 */
             used?: number;
+        };
+        /**
+         * @description 장비 자동 업데이트 계획. `intervalHours`(0이면 끔)가 지났고 장비가 비어 있으면 Runner가 업데이트를 시작한다.
+         *     `runnerVersion`, `bundleUrl`, `bundleSha256`은 관리자가 승인한 Runner 릴리스이며 없으면 `null`이다.
+         *     `lastUpdateAt`은 이 장비가 마지막으로 업데이트를 마친 시각이다.
+         */
+        SyncUpdatePlan: {
+            /** Format: int32 */
+            intervalHours?: number;
+            runnerVersion?: string;
+            bundleUrl?: string;
+            bundleSha256?: string;
+            /** Format: date-time */
+            lastUpdateAt?: string;
         };
         /**
          * @description 사용자가 고를 수 있는 VRAM 선택지. 인스턴스를 만들 때 `id`를 `tierId`로 보낸다.
@@ -3829,6 +4045,10 @@ export interface components {
             packages?: boolean;
             /** Format: int64 */
             calibrationImageId?: number;
+        };
+        UpdateIntervalRequest: {
+            /** Format: int32 */
+            intervalHours: number;
         };
         /**
          * @description 장비 수정 요청. 본문에 넣은 필드만 변경한다.
@@ -5517,6 +5737,266 @@ export interface operations {
             };
         };
     };
+    adminGetNodeUpdateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeUpdateSettings"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminApproveRunnerRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeUpdateSettings"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminRevokeRunnerRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeUpdateSettings"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminPutNodeUpdateInterval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIntervalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeUpdateSettings"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminListRunnerReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnerRelease"][];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `RELEASE_LIST_UNAVAILABLE`: 릴리스 목록을 가져오지 못했습니다. 잠시 뒤에 다시 시도해 주세요. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     adminListNodes: {
         parameters: {
             query?: never;
@@ -6154,6 +6634,80 @@ export interface operations {
             };
             /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminClearNodeUpdateFailure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeResponse"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `INVALID_NODE_STATE`: 현재 장비 상태에서는 처리할 수 없는 요청입니다. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9747,6 +10301,59 @@ export interface operations {
             };
             /** @description `INVALID_NODE_STATE`: 현재 장비 상태에서는 처리할 수 없는 요청입니다. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    runnerReportNodeUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NodeUpdateReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeUpdateReply"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description `NOT_FOUND`: 대상을 찾을 수 없습니다. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

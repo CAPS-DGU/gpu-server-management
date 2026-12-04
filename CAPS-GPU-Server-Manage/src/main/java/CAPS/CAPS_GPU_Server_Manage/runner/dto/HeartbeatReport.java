@@ -27,14 +27,15 @@ public record HeartbeatReport(
 			List<@NotNull(message = "빈 항목은 보낼 수 없습니다.") @Valid CardBeat> cards,
 			List<@NotNull(message = "빈 항목은 보낼 수 없습니다.") @Valid InstanceBeat> instances,
 			Instant runnerStartedAt,
-			Instant bootedAt) {
+			Instant bootedAt,
+			@Size(max = 40, message = "runnerVersion은 40자까지 보낼 수 있습니다.") String runnerVersion) {
 
 		public NodeBeat(Long nodeId, Boolean reachable) {
-			this(nodeId, reachable, null, null, null, null);
+			this(nodeId, reachable, null, null, null, null, null);
 		}
 
 		public NodeBeat(Long nodeId, Boolean reachable, List<CardBeat> cards, List<InstanceBeat> instances) {
-			this(nodeId, reachable, cards, instances, null, null);
+			this(nodeId, reachable, cards, instances, null, null, null);
 		}
 	}
 

@@ -69,7 +69,8 @@ public class OutageService {
 			}
 			outage = outageRepository.save(NodeOutage.open(node, previous, now, activeInstanceIds(node)));
 		}
-		OutageCause cause = cause(outage, runnerStartedAt, bootedAt, now);
+		// 자동 업데이트를 허락받은 장비가 끊겼다 돌아온 것은 예정된 재시작이다
+		OutageCause cause = node.isUpdating() ? OutageCause.UPDATE : cause(outage, runnerStartedAt, bootedAt, now);
 		outage.close(now, cause);
 		log.info("장비 보고 재개 nodeId={} outageId={} seconds={} cause={}", node.getId(), outage.getId(),
 				outage.duration(now).getSeconds(), cause);

@@ -38,6 +38,7 @@ import CAPS.CAPS_GPU_Server_Manage.tier.service.PlacementService;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.SshKey;
 import CAPS.CAPS_GPU_Server_Manage.user.domain.User;
 import CAPS.CAPS_GPU_Server_Manage.user.repository.SshKeyRepository;
+import CAPS.CAPS_GPU_Server_Manage.node.service.NodeUpdateService;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -57,6 +58,7 @@ public class RunnerSyncService {
 	private final TierRepository tierRepository;
 	private final InstanceRepository instanceRepository;
 	private final SshKeyRepository sshKeyRepository;
+	private final NodeUpdateService nodeUpdateService;
 	private final ImageRepository imageRepository;
 	private final HomeService homeService;
 	private final AppProperties properties;
@@ -89,7 +91,7 @@ public class RunnerSyncService {
 				node.getLab() == null ? null : node.getLab().getId(), node.getMaxInstances(), syncGpus);
 
 		// 배치 전 인스턴스는 운영 중이고 온라인인 장비에만, 이 장비에 지금 놓을 수 있는 선택지의 것만 보낸다
-		boolean accepting = node.getStatus() == NodeStatus.ACTIVE
+		boolean accepting = node.getStatus() == NodeStatus.ACTIVE && !node.isUpdateBlocked()
 				&& node.isOnline(now, properties.node().offlineSeconds());
 		Set<Long> tierIds = !accepting ? Set.of()
 				: options.stream()
@@ -127,7 +129,7 @@ public class RunnerSyncService {
 				.map(image -> new SyncResponse.ImageRef(image.getId(), image.getReference()))
 				.toList();
 		return new SyncResponse(now, List.of(syncNode), syncInstances, properties.tier().smallerToleranceMib(), models,
-				images, homeService.namesToDelete());
+				images, homeService.namesToDelete(), nodeUpdateService.plan(node));
 	}
 
 	private static List<String> withGatewayKey(List<String> userKeys, String gatewayKey) {

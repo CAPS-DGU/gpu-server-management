@@ -32,7 +32,7 @@ dist:
 		CGO_ENABLED=1 CGO_CFLAGS=-Wno-deprecated-declarations /usr/local/go/bin/go build -buildvcs=false -trimpath \
 			-ldflags "$(LDFLAGS)" -o dist/tfx-runner ./cmd/tfx-runner; \
 		chown $(shell id -u):$(shell id -g) dist/tfx-runner'
-	cp deploy/install.sh deploy/uninstall.sh deploy/tfx-runner.service deploy/config.example.json dist/
+	cp deploy/install.sh deploy/uninstall.sh deploy/pin-packages.sh deploy/tfx-runner.service deploy/config.example.json dist/
 	sha256sum dist/tfx-runner
 
 clean:

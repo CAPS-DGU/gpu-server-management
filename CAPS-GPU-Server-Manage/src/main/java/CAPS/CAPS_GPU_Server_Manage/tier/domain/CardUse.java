@@ -56,7 +56,7 @@ public record CardUse(Gpu gpu, boolean nodeOnline, boolean nodeFull, List<Occupa
 	}
 
 	public boolean accepting() {
-		return inService() && nodeOnline && !nodeFull && gpu.isAvailable();
+		return inService() && nodeOnline && !nodeFull && gpu.isAvailable() && !gpu.getNode().isUpdateBlocked();
 	}
 
 	/** 나눠 쓰는 선택지 하나가 이 카드에서 차지하는 양: 가용 크기 + 손실 + 여유분 */
