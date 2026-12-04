@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Card, ConfirmDialog, Field, Modal, OsLogo, TierName, errorMessage, fmt, isActive, type InstanceDetail, useT, useToast } from '@caps/shared';
-import { keyExpired, useDeleteHome, useSshKeys, useUpdateInstanceSettings } from '../queries';
+import { keyExpired, useDeleteHome, useImages, useSshKeys, useUpdateInstanceSettings } from '../queries';
 import { imageLabel } from './CreateInstance';
 
 function Row({ name, children, action, note }: { name: string; children: ReactNode; action?: ReactNode; note?: ReactNode }) {
@@ -31,7 +31,7 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
   const active = isActive(i.status);
   const limit = s.runTimeLimitHours ?? null;
   const maxHours = limit ?? 720;
-  const [editing, setEditing] = useState<'memo' | 'stop' | 'keys' | null>(null);
+  const [editing, setEditing] = useState<'memo' | 'stop' | 'keys' | 'env' | null>(null);
   const [keyChoice, setKeyChoice] = useState<{ only: boolean; ids: number[] }>({ only: false, ids: [] });
   // keys that still open a connection; an expired key cannot be chosen
   const usableKeys = (useSshKeys().data ?? []).filter((k) => !keyExpired(k));
@@ -40,7 +40,29 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
   const [stop, setStop] = useState({ on: false, hours: '' });
   const [deleting, setDeleting] = useState(false);
   const [resetting, setResetting] = useState(false);
+  // The software image is a setting like the others: chosen here while the instance is stopped, used by the next start
+  // (Runpod "Edit Pod"; AWS "Change instance type" for the stopped-only rule). `image` is what the next start uses.
+  const images = useImages();
+  const [imagePick, setImagePick] = useState<number | null>(null);
+  const [imageChoosing, setImageChoosing] = useState(false);
+  const nextImage = s.imageId != null ? images.data?.find((x) => x.id === s.imageId) : undefined;
+  const image = nextImage ?? i.image;
+  const imageGone = !!images.data && image?.id != null && !images.data.some((x) => x.id === image.id);
   const [typed, setTyped] = useState('');
+  // Environment variables (정상원, 12-03 C): rows of name and value, edited as a whole and saved, as in Runpod's
+  // "Edit Pod" and the AWS Lambda console. They reach the instance when it starts, so they are a stopped-only setting.
+  const [envRows, setEnvRows] = useState<{ name: string; value: string }[]>([]);
+  const envProblem = (row: { name: string; value: string }, at: number): string | null => {
+    const name = row.name.trim();
+    if (!name) return t('Enter a name.');
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name)) return t('Use letters, digits and underscores, and do not start with a digit.');
+    if (envRows.findIndex((x) => x.name.trim() === name) !== at) return t('This name is already in the list.');
+    if (/["\n\r]/.test(row.value)) return t('A value cannot contain a double quote or a line break.');
+    return null;
+  };
+  // a row left empty is simply not saved
+  const envFilled = (row: { name: string; value: string }) => row.name.trim() !== '' || row.value !== '';
+  const envInvalid = envRows.some((row, at) => envFilled(row) && envProblem(row, at) !== null);
   const createLink = `/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}`;
   const hours = Number(stop.hours);
   const stopValid = !stop.on || (Number.isInteger(hours) && hours >= 1 && hours <= maxHours);
@@ -205,16 +227,65 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
 
         <Row
           name="JupyterLab"
-          note={i.image?.packages === false ? undefined : active ? stoppedOnly : t('Applies the next time the instance starts. While it is off, JupyterLab and TensorBoard cannot be opened in the web browser.')}
+          note={image?.packages === false ? undefined : active ? stoppedOnly : t('Applies the next time the instance starts. While it is off, JupyterLab and TensorBoard cannot be opened in the web browser.')}
           action={
-            i.image?.packages === false ? undefined : (
+            image?.packages === false ? undefined : (
               <button type="button" className="btn btn-sm" disabled={active || update.isPending} onClick={() => save({ jupyter: !s.jupyter }, t('Saved.'))}>
                 {s.jupyter ? t('Turn off') : t('Turn on')}
               </button>
             )
           }
         >
-          {i.image?.packages === false ? <span className="muted">{t('Not included in this image')}</span> : s.jupyter ? t('On') : t('Off')}
+          {image?.packages === false ? <span className="muted">{t('Not included in this image')}</span> : s.jupyter ? t('On') : t('Off')}
+        </Row>
+
+        <Row
+          name={t('Environment variables')}
+          note={
+            editing === 'env'
+              ? t('Values are saved as text, not as secrets. Keep a password or a key you cannot revoke in a file in your home (~) instead.')
+              : active ? stoppedOnly
+              : t('Set in the instance when it starts, for SSH sessions and JupyterLab. Applies the next time the instance starts.')
+          }
+          action={
+            editing === 'env' ? undefined : (
+              <button type="button" className="btn btn-sm" disabled={active || update.isPending} onClick={() => { setEnvRows((s.env ?? []).map((x) => ({ name: x.name ?? '', value: x.value ?? '' }))); setEditing('env'); }}>
+                {t('Edit')}
+              </button>
+            )
+          }
+        >
+          {editing === 'env' ? (
+            <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); save({ env: envRows.filter(envFilled).map((x) => ({ name: x.name.trim(), value: x.value })) }, t('Saved.')); }}>
+              {envRows.length === 0 && <span className="muted">{t('No environment variables.')}</span>}
+              {envRows.map((row, at) => {
+                const problem = envFilled(row) ? envProblem(row, at) : null;
+                return (
+                  <div className="env-row" key={at}>
+                    <input className="input mono" value={row.name} maxLength={64} placeholder={t('Name')} aria-label={t('Name')} aria-invalid={!!problem} autoComplete="off" autoCapitalize="off" spellCheck={false} autoFocus={at === envRows.length - 1 && !row.name}
+                      onChange={(e) => setEnvRows(envRows.map((x, n) => (n === at ? { ...x, name: e.target.value } : x)))} />
+                    <input className="input mono" value={row.value} maxLength={1000} placeholder={t('Value')} aria-label={t('Value')} autoComplete="off" autoCapitalize="off" spellCheck={false}
+                      onChange={(e) => setEnvRows(envRows.map((x, n) => (n === at ? { ...x, value: e.target.value } : x)))} />
+                    <button type="button" className="btn btn-sm" onClick={() => setEnvRows(envRows.filter((_, n) => n !== at))}>{t('Remove')}</button>
+                    {problem && <div className="field-error env-row-error">{problem}</div>}
+                  </div>
+                );
+              })}
+              <div>
+                <button type="button" className="btn btn-sm" disabled={envRows.length >= 32} onClick={() => setEnvRows([...envRows, { name: '', value: '' }])}>
+                  {t('Add environment variable')}
+                </button>
+              </div>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <button type="submit" className="btn btn-primary" disabled={update.isPending || envInvalid}>{t('Save')}</button>
+                <button type="button" className="btn" onClick={() => setEditing(null)}>{t('Cancel')}</button>
+              </div>
+            </form>
+          ) : s.env?.length ? (
+            <span className="mono" style={{ overflowWrap: 'anywhere' }}>{s.env.map((x) => x.name).join(', ')}</span>
+          ) : (
+            <span className="muted">{t('None')}</span>
+          )}
         </Row>
 
         {/* The system disk: what the user installed with sudo outside the home. Kept between runs since 12-04
@@ -259,16 +330,19 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
 
         <Row
           name={t('Software image')}
-          note={active ? stoppedOnly : undefined}
+          note={
+            active ? stoppedOnly
+              : imageGone ? t('This software image is no longer offered. Choose another one to start the instance.')
+              : nextImage && i.image ? t('Applies the next time the instance starts. The last run used {image}.', { image: imageLabel(i.image) })
+              : undefined
+          }
           action={
-            active ? (
-              <button type="button" className="btn btn-sm" disabled>{t('Start with another image')}</button>
-            ) : (
-              <Link to={createLink} className="btn btn-sm">{t('Start with another image')}</Link>
-            )
+            <button type="button" className="btn btn-sm" disabled={active || update.isPending || !images.data} onClick={() => { setImagePick(imageGone ? null : (image?.id ?? null)); setImageChoosing(true); }}>
+              {t('Change')}
+            </button>
           }
         >
-          {i.image ? <><OsLogo name={i.image.osName ?? i.image.name} />{imageLabel(i.image)}</> : '—'}
+          {image ? <><OsLogo name={image.osName ?? image.name} />{imageLabel(image)}</> : '—'}
         </Row>
 
         <Row
@@ -296,6 +370,47 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
           <p>{t('The next time this instance starts, everything you installed with sudo and every file you changed outside your home (~) is removed, and the instance starts from its software image. This cannot be undone once it has started.')}</p>
           <p>{t('Files in your home (~) are kept.')}</p>
         </ConfirmDialog>
+      )}
+
+      {imageChoosing && images.data && (
+        <Modal
+          title={t('Change the software image')}
+          onClose={() => setImageChoosing(false)}
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => setImageChoosing(false)} disabled={update.isPending}>{t('Cancel')}</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={update.isPending || imagePick == null || imagePick === image?.id}
+                onClick={async () => { if (imagePick != null) { await save({ imageId: imagePick }, t('Saved.')); setImageChoosing(false); } }}
+              >
+                {t('Save')}
+              </button>
+            </>
+          }
+        >
+          <div className="stack">
+            <p>{t('The instance {name} starts with the software image you choose here the next time it starts. Files in your home (~) are kept.', { name: i.sshUsername ?? '' })}</p>
+            <div className="stack" style={{ gap: 6 }} role="radiogroup" aria-label={t('Software image')}>
+              {[...images.data]
+                .sort((a, b) => (a.osName ?? a.name ?? '').localeCompare(b.osName ?? b.name ?? '') || Number(a.packages === false) - Number(b.packages === false))
+                .map((x) => (
+                  <label className="check" key={x.id}>
+                    <input type="radio" name="is-image" checked={imagePick === x.id} onChange={() => setImagePick(x.id ?? null)} />
+                    <span>
+                      <OsLogo name={x.osName ?? x.name} />{imageLabel(x)}
+                      {x.packages === false && <span className="muted"> · {t('Operating system only')}</span>}
+                      {x.id === i.image?.id && <span className="muted"> · {t('used by the last run')}</span>}
+                    </span>
+                  </label>
+                ))}
+            </div>
+            {s.system?.savedAt && !s.system.resetRequested && (
+              <Alert tone="info">{t('What you installed with sudo is not carried over to another software image. It has to be installed again there, and when that run stops its system disk replaces the saved one.')}</Alert>
+            )}
+          </div>
+        </Modal>
       )}
 
       {deleting && (

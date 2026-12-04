@@ -324,6 +324,114 @@ class InstanceSettingIntegrationTest extends IntegrationTestSupport {
 				.header(HttpHeaders.AUTHORIZATION, bearer(token)));
 	}
 
+	@Test
+	@DisplayName("소프트웨어 이미지: 실행 중에는 바꿀 수 없고, 중지 후 고른 이미지는 목록과 설정에 나오며 그 이름으로 시작하면 비워진다")
+	void imageChange() throws Exception {
+		Stage s = stage("isi", null);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		setHeartbeatSecondsAgo(jdbcTemplate.queryForObject("SELECT node_id FROM gpu WHERE id = ?", Integer.class, s.gpu()), 0);
+		int option = insertTestOption("isi.option", 2048, "1", s.gpu());
+		int other = jdbcTemplate.queryForObject("INSERT INTO image (name, kind, reference) VALUES ('is isi other', 'RUNTIME', 'r.example/is:2') RETURNING id",
+				Integer.class);
+		int disabled = jdbcTemplate.queryForObject(
+				"INSERT INTO image (name, kind, reference, enabled) VALUES ('is isi off', 'RUNTIME', 'r.example/is:3', FALSE) RETURNING id", Integer.class);
+		int running = running(s, 10);
+
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", other))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", running);
+		// 제공하지 않는 이미지는 고를 수 없다
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", disabled))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", other))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageId").value(other));
+		mockMvc.perform(get("/api/v1/instances?scope=latest").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[?(@.id == " + running + ")].nextImageId").value(hasItem(other)));
+		// 마지막으로 실행한 이미지를 고르면 선택이 없어진다
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", s.image()))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.imageId").doesNotExist());
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("imageId", other))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk());
+
+		// 그 이름으로 시작하면 고른 이미지는 비워지고, 그 인스턴스의 이미지가 기준이 된다
+		mockMvc.perform(json(post("/api/v1/instances"), Map.of("tierId", option, "imageId", other, "name", "work"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.settings.imageId").doesNotExist());
+		assertThat(jdbcTemplate.queryForObject("SELECT image_id FROM instance_setting WHERE ssh_username = ?", Long.class,
+				s.studentNo() + "-work")).isNull();
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE user_id = ? AND status = 'REQUESTED'",
+				userId(s.studentNo()));
+	}
+
+	@Test
+	@DisplayName("환경 변수: 실행 중에는 바꿀 수 없고, 쓸 수 없는 이름과 값은 400이며, 저장한 것은 그 이름으로 시작한 인스턴스의 sync에 실린다")
+	void env() throws Exception {
+		Stage s = stage("isv", null);
+		String user = accessToken(login(s.studentNo(), PASSWORD));
+		int nodeId = jdbcTemplate.queryForObject("SELECT node_id FROM gpu WHERE id = ?", Integer.class, s.gpu());
+		setHeartbeatSecondsAgo(nodeId, 0);
+		String token = "tfxn_isv_" + Long.toHexString(System.nanoTime());
+		jdbcTemplate.update("UPDATE node SET token_hash = ? WHERE id = ?", NodeTokens.hash(token), nodeId);
+		int option = insertTestOption("isv.option", 2048, "1", s.gpu());
+		int running = running(s, 10);
+		Map<String, Object> wandb = Map.of("name", "WANDB_PROJECT", "value", "thesis run 1");
+
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("env", List.of(wandb)))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INVALID_INSTANCE_STATE"));
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE id = ?", running);
+		for (Map<String, Object> bad : List.of(Map.<String, Object>of("name", "1BAD", "value", "x"),
+				Map.<String, Object>of("name", "LD_PRELOAD", "value", "/tmp/x.so"),
+				Map.<String, Object>of("name", "CUDA_DEVICE_MEMORY_LIMIT", "value", "0"),
+				Map.<String, Object>of("name", "PATH", "value", "/tmp"),
+				Map.<String, Object>of("name", "QUOTED", "value", "a\"b"),
+				Map.<String, Object>of("name", "LINES", "value", "a\nb"))) {
+			mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("env", List.of(bad)))
+					.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+					.andExpect(status().isBadRequest());
+		}
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"), Map.of("env", List.of(wandb, wandb)))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(json(patch("/api/v1/instances/" + running + "/settings"),
+				Map.of("env", List.of(wandb, Map.of("name", "HF_HOME", "value", "/home/user/.cache/hf"))))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.env.length()").value(2))
+				.andExpect(jsonPath("$.env[0].name").value("HF_HOME"))
+				.andExpect(jsonPath("$.env[1].value").value("thesis run 1"));
+
+		// 그 이름으로 시작한 인스턴스의 sync에 실린다. JupyterLab 토큰은 그대로 함께 있다
+		String created = mockMvc.perform(json(post("/api/v1/instances"), Map.of("tierId", option, "imageId", s.image(), "name", "work"))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		int next = JsonPath.read(created, "$.id");
+		mockMvc.perform(get("/internal/runner/sync").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.instances[?(@.instanceId == " + next + ")].spec.env.WANDB_PROJECT").value(hasItem("thesis run 1")))
+				.andExpect(jsonPath("$.instances[?(@.instanceId == " + next + ")].spec.env.HF_HOME").value(hasItem("/home/user/.cache/hf")))
+				.andExpect(jsonPath("$.instances[?(@.instanceId == " + next + ")].spec.env.JUPYTER_TOKEN").exists());
+		jdbcTemplate.update("UPDATE instance SET status = 'STOPPED', ended_at = now() WHERE user_id = ? AND status IN ('REQUESTED', 'PROVISIONING')",
+				userId(s.studentNo()));
+		// 빈 배열을 보내면 모두 지운다
+		mockMvc.perform(json(patch("/api/v1/instances/" + next + "/settings"), Map.of("env", List.of()))
+				.header(HttpHeaders.AUTHORIZATION, bearer(user)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.env.length()").value(0));
+	}
+
 	private record Stage(int gpu, int tier, int image, String studentNo) {
 	}
 

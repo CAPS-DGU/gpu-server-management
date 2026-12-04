@@ -54,9 +54,10 @@ export function ConnectPage() {
   const canStart = !isActive(i.status) && !!i.settings;
   // The same start as on the instance page; the user stays on the connect page, now of the new run
   const doStart = async () => {
-    if (!offered(i.image?.id)) return navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}&image=gone`);
+    const imageId = i.settings?.imageId ?? i.image?.id;
+    if (!offered(imageId)) return navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}&image=gone`);
     try {
-      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId: i.image?.id });
+      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId });
       navigate(`/instances/${created.id}/connect`);
     } catch (e) {
       toast.show(errorMessage(e), 'danger');

@@ -2,7 +2,9 @@ package CAPS.CAPS_GPU_Server_Manage.instance.domain;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 import org.hibernate.annotations.DynamicUpdate;
@@ -14,6 +16,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -53,6 +56,10 @@ public class InstanceSetting {
 	@Column(nullable = false)
 	private boolean jupyter = true;
 
+	/** 다음에 시작할 때 쓸 소프트웨어 이미지. null이면 마지막으로 실행한 이미지 그대로다. 그 이름으로 시작하면 비운다 */
+	@Column(name = "image_id")
+	private Long imageId;
+
 	/** 켜져 있으면 keyIds에 고른 SSH 키로만 접속할 수 있다. 꺼져 있으면 계정의 모든 키다 */
 	@Column(name = "restrict_keys", nullable = false)
 	private boolean restrictKeys;
@@ -62,6 +69,13 @@ public class InstanceSetting {
 	@CollectionTable(name = "instance_setting_key", joinColumns = @JoinColumn(name = "ssh_username"))
 	@Column(name = "ssh_key_id")
 	private Set<Long> keyIds = new LinkedHashSet<>();
+
+	/** 다음에 시작할 때 컨테이너에 넣을 환경 변수(이름 → 값) */
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "instance_setting_env", joinColumns = @JoinColumn(name = "ssh_username"))
+	@MapKeyColumn(name = "name", length = 64)
+	@Column(name = "value", length = 1000)
+	private Map<String, String> env = new LinkedHashMap<>();
 
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
@@ -86,6 +100,15 @@ public class InstanceSetting {
 
 	public void changeJupyter(boolean jupyter) {
 		this.jupyter = jupyter;
+	}
+
+	public void changeImage(Long imageId) {
+		this.imageId = imageId;
+	}
+
+	public void changeEnv(Map<String, String> env) {
+		this.env.clear();
+		this.env.putAll(env);
 	}
 
 	/** 계정의 모든 키로 접속할 수 있게 한다 */

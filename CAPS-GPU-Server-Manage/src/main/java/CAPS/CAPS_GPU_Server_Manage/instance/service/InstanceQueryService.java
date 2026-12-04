@@ -70,7 +70,8 @@ public class InstanceQueryService {
 
 	public InstanceSummary toSummary(Instance instance) {
 		return InstanceSummary.of(instance, isRunning(instance) ? sshCommand(instance) : null, serverResponding(instance),
-				lost(instance), runTimeLimitService.stopsAt(instance, clock.instant()), settingService.memo(instance.getSshUsername()));
+				lost(instance), runTimeLimitService.stopsAt(instance, clock.instant()), settingService.memo(instance.getSshUsername()),
+				settingService.nextImageId(instance.getSshUsername()));
 	}
 
 	/** 소유자에게 반환하는 상세. 실행 중이면 접속 방법도 포함한다. */
