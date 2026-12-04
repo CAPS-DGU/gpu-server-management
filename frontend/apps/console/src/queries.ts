@@ -12,6 +12,7 @@ import {
   type NotificationPage,
   type Page,
   type SshKey,
+  type SshKeyPolicy,
   type TierList,
   downloadedKeys,
   isActive,
@@ -65,6 +66,21 @@ export function useSshKeys() {
   return useQuery({ queryKey: ['ssh-keys'], queryFn: () => api.get<SshKey[]>('/api/v1/users/me/ssh-keys') });
 }
 
+/** For how many days a key can be used after it is added (0 = no limit) */
+export function useSshKeyPolicy() {
+  return useQuery({ queryKey: ['ssh-key-policy'], queryFn: () => api.get<SshKeyPolicy>('/api/v1/users/me/ssh-keys/policy'), staleTime: 300000 });
+}
+
+/** A key past its expiry is still listed, but no longer opens a connection */
+export function keyExpired(k: SshKey, now = Date.now()): boolean {
+  return !!k.expiresAt && Date.parse(k.expiresAt) <= now;
+}
+
+/** Whole days until a key expires (0 on its last day); null for a key without an expiry */
+export function keyDaysLeft(k: SshKey, now = Date.now()): number | null {
+  return k.expiresAt ? Math.max(0, Math.floor((Date.parse(k.expiresAt) - now) / 86400000)) : null;
+}
+
 /**
  * Where and how to ssh in: the address, and the command for a user name. A key that was made in this browser was
  * saved as a file, so the command names that file (`ssh -i "laptop.pem" …`), on every page alike.
@@ -73,11 +89,14 @@ export function useSshTarget() {
   const config = useConfig();
   const keys = useSshKeys();
   const host = config.data?.accessHost ?? 'dongguk-gpu.com';
-  const registered = keys.data ?? [];
+  // Keys that still open a connection; expired ones are listed on the SSH keys page only
+  const registered = (keys.data ?? []).filter((k) => !keyExpired(k));
   const mine = downloadedKeys().find((k) => registered.some((r) => r.name === k.name));
   return {
     host,
     registered,
+    /** Keys exist, but every one of them has expired */
+    expiredOnly: (keys.data?.length ?? 0) > 0 && registered.length === 0,
     keyFile: mine?.file,
     command: (user: string) => (mine ? `ssh -i "${mine.file}" ${user}@${host}` : `ssh ${user}@${host}`),
   };

@@ -908,6 +908,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings/ssh-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SSH 키 사용 기간 조회 */
+        get: operations["adminGetSshKeyPolicy"];
+        /**
+         * SSH 키 사용 기간 변경
+         * @description 이미 등록된 키의 기간은 늘어나지 않는다. 기간이 없던 키는 지금부터 새 기간을 받고, 새 기간보다 늦게 끝나는 키는
+         *     새 기간에 맞춘다. 0이면 모든 키의 기간을 없앤다.
+         */
+        put: operations["adminPutSshKeyPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tiers": {
         parameters: {
             query?: never;
@@ -1436,7 +1458,7 @@ export interface paths {
         };
         /**
          * 내 정보 조회
-         * @description 등록한 SSH 키 수(`sshKeyCount`)와 읽지 않은 알림 수(`unreadNotifications`)를 포함한다.
+         * @description 쓸 수 있는 SSH 키 수(`sshKeyCount`, 사용 기간이 끝난 키는 세지 않음)와 읽지 않은 알림 수(`unreadNotifications`)를 포함한다.
          */
         get: operations["getMe"];
         put?: never;
@@ -1664,8 +1686,30 @@ export interface paths {
          * @description 공개 키(`.pub` 파일의 한 줄)를 등록한다. 계정마다 10개까지 등록할 수 있다.
          *     등록할 수 있는 종류는 `ssh-ed25519`, `ssh-rsa`(2048비트 이상), `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`이다.
          *     형식이 올바르지 않으면 `400 SSH_KEY_INVALID`를 반환하고 `message`에 이유를 담는다.
+         *     사용 기간이 정해져 있으면 응답의 `expiresAt`까지 쓸 수 있다. 사용 기간이 끝난 키는 다시 등록할 수 없고(`409 SSH_KEY_EXPIRED`),
+         *     기간이 남은 키를 지웠다가 다시 등록하면 원래의 `expiresAt`을 이어받는다.
          */
         post: operations["addMySshKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/ssh-keys/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SSH 키 사용 기간 조회
+         * @description 새로 등록하는 키를 며칠 동안 쓸 수 있는지 알려 준다. 0이면 기간이 없다.
+         */
+        get: operations["getSshKeyPolicy"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2084,7 +2128,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_EXPIRED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -2512,11 +2556,13 @@ export interface components {
          *     - `ACCESS_ENDING`: 계정의 이용 기간이 곧 끝남(2026-11-30까지 쓰던 기능. 지금은 남기지 않고 지난 기록만 있다)
          *     - `RUN_TIME_WARNING`: 실행 시간 상한이 곧 닿음(대상 사용자의 알림으로도 표시)
          *     - `RUN_TIME_STOPPED`: 실행 시간 상한에 닿아 중지함(대상 사용자의 알림으로도 표시)
+         *     - `SSH_KEY_EXPIRING`: SSH 키의 사용 기간이 곧 끝남(대상 사용자의 알림으로도 표시)
+         *     - `SSH_KEY_EXPIRED`: SSH 키의 사용 기간이 끝남(대상 사용자의 알림으로도 표시)
          *     - `CREDIT_STOPPED`: 크레딧을 다 써서 인스턴스를 중지함(대상 사용자의 알림으로도 표시)
          *     - `USER_DELETED`: 관리자가 계정을 삭제함
          * @enum {string}
          */
-        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "NODE_UPDATE_STARTED" | "NODE_UPDATED" | "NODE_UPDATE_FAILED" | "RUNNER_RELEASE_APPROVED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED" | "USER_DELETED";
+        EventType: "INSTANCE_REJECTED" | "INSTANCE_START_FAILED" | "INSTANCE_TERMINATED" | "INSTANCE_FORCE_STOPPED" | "INSTANCE_LOST" | "NODE_OFFLINE" | "NODE_ONLINE" | "NODE_CALIBRATED" | "NODE_CALIBRATION_FAILED" | "NODE_CONNECTED" | "NODE_UPDATE_STARTED" | "NODE_UPDATED" | "NODE_UPDATE_FAILED" | "RUNNER_RELEASE_APPROVED" | "CREDIT_LOW" | "USER_SIGNUP_REQUESTED" | "SIGNIN_PAUSED" | "ACCESS_ENDING" | "RUN_TIME_WARNING" | "RUN_TIME_STOPPED" | "CREDIT_STOPPED" | "USER_DELETED" | "SSH_KEY_EXPIRING" | "SSH_KEY_EXPIRED";
         FieldErrorDetail: {
             field?: string;
             message?: string;
@@ -3136,7 +3182,7 @@ export interface components {
         /**
          * @description 내 정보. `lab`은 소속 연구실이며 없으면 `null`이다.
          *     `mustChangePassword`가 `true`이면 비밀번호를 변경하기 전에는 내 정보 조회와 비밀번호 변경만 호출할 수 있다.
-         *     `sshKeyCount`는 등록한 SSH 키 수, `unreadNotifications`는 읽지 않은 알림 수다.
+         *     `sshKeyCount`는 쓸 수 있는 SSH 키 수(사용 기간이 끝난 키는 세지 않는다), `unreadNotifications`는 읽지 않은 알림 수다.
          *     `consentNeeded`가 `true`이면 개인정보 수집·이용에 아직 동의하지 않은 계정이다(관리자가 명단으로 만든 계정). 비밀번호를 바꿀 때 함께 동의한다.
          *     `initialPasswordExpiresAt`은 관리자가 준 초기 비밀번호를 쓸 수 있는 마지막 시각이며 없으면 `null`이다.
          */
@@ -3690,8 +3736,17 @@ export interface components {
             uid?: number;
         };
         /**
+         * @description SSH 키의 사용 기간. `lifetimeDays`는 키를 등록한 뒤 쓸 수 있는 날수이고 0이면 기간이 없다.
+         *     기간이 끝난 키는 접속에 쓰이지 않으며, 같은 키를 다시 등록할 수 없다.
+         */
+        SshKeyPolicy: {
+            /** Format: int32 */
+            lifetimeDays?: number;
+        };
+        /**
          * @description 등록한 SSH 키. 공개 키 본문은 포함하지 않는다.
          *     `keyType`은 키 종류(예: `ssh-ed25519`), `fingerprint`는 `ssh-keygen -l`이 출력하는 `SHA256:…` 형식의 지문이다.
+         *     `expiresAt`은 사용 기간이 끝나는 시각이고 기간이 없으면 `null`이다. 이 시각이 지난 키는 접속에 쓰이지 않는다.
          */
         SshKeyResponse: {
             /** Format: int64 */
@@ -3701,6 +3756,8 @@ export interface components {
             fingerprint?: string;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
         };
         StatusComponent: {
             key?: string;
@@ -7551,6 +7608,109 @@ export interface operations {
             };
         };
     };
+    adminGetSshKeyPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshKeyPolicy"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    adminPutSshKeyPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshKeyPolicy"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshKeyPolicy"];
+                };
+            };
+            /** @description `VALIDATION_FAILED`: 입력값을 확인해 주세요. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             *     - `FORBIDDEN`: 권한이 없습니다.
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     adminListTiers: {
         parameters: {
             query?: never;
@@ -9857,9 +10017,54 @@ export interface operations {
             };
             /**
              * @description - `SSH_KEY_DUPLICATED`: 이미 등록한 키입니다.
+             *     - `SSH_KEY_EXPIRED`: 사용 기간이 끝난 키입니다. 새 키를 만들어 등록해 주세요.
              *     - `SSH_KEY_LIMIT_EXCEEDED`: SSH 키는 10개까지 등록할 수 있습니다.
              */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    getSshKeyPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshKeyPolicy"];
+                };
+            };
+            /**
+             * @description - `TOKEN_EXPIRED`: 액세스 토큰이 만료되었습니다.
+             *     - `TOKEN_INVALID`: 인증 정보가 없거나 올바르지 않습니다.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /**
+             * @description - `ACCOUNT_DISABLED`: 비활성화된 계정입니다.
+             *     - `PASSWORD_CHANGE_REQUIRED`: 비밀번호를 먼저 변경해야 합니다.
+             */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

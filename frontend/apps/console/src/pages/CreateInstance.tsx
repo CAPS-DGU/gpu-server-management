@@ -26,7 +26,7 @@ import {
   OsLogo,
 } from '@caps/shared';
 import { NoCreditsNotice } from '../credits';
-import { useConfig, useCredits, useHomes, useImages, useRefreshInstances, useSshKeys, useTiers } from '../queries';
+import { keyExpired, useConfig, useCredits, useHomes, useImages, useRefreshInstances, useSshKeys, useTiers } from '../queries';
 import { CreateKeyDialog, ImportKeyDialog } from '../keys';
 import { openHelp } from '../help';
 
@@ -105,7 +105,7 @@ export function CreateInstancePage() {
   const sshUser = name ? `${me?.studentNo}-${name}` : me?.studentNo ?? '';
   const myHomes = homes.data ?? [];
   const existingHome = myHomes.find((h) => h.name === sshUser);
-  const registered = keys.data ?? [];
+  const registered = (keys.data ?? []).filter((k) => !keyExpired(k));
   const hasKey = registered.length > 0;
   // With browser tools an instance can be used without SSH, so "no key" is a choice; without them a key is needed
   const browserTools = !!config.data?.notebooksEnabled && image?.packages !== false;

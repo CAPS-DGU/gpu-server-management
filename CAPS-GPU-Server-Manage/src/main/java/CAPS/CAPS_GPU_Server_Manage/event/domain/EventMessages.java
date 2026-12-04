@@ -53,6 +53,16 @@ public final class EventMessages {
 		return "관리자가 인스턴스를 종료했습니다. 사유: " + reason;
 	}
 
+	/** 키의 이름은 적지 않는다. 어느 키인지는 SSH 키 화면에 나온다 */
+	public static String sshKeyExpiring(long days) {
+		return "등록한 SSH 키의 사용 기간이 " + days + "일 뒤에 끝납니다. 끝나기 전에 새 키를 만들어 등록해 주세요.";
+	}
+
+	public static String sshKeyExpired(boolean anyLeft) {
+		return anyLeft ? "등록한 SSH 키의 사용 기간이 끝났습니다. 이 키로는 더 이상 접속할 수 없습니다."
+				: "등록한 SSH 키의 사용 기간이 끝났습니다. 쓸 수 있는 키가 없으므로 SSH로 접속하려면 새 키를 만들어 등록해 주세요.";
+	}
+
 	/** stops는 크레딧을 다 쓰면 플랫폼이 인스턴스를 중지하는지(크레딧 강제가 켜져 있는지)다 */
 	public static String creditLow(boolean stops) {
 		return stops ? "크레딧이 1시간 안에 소진됩니다. 모두 소진되면 실행 중인 인스턴스가 중지됩니다. 홈의 파일은 그대로 있습니다."

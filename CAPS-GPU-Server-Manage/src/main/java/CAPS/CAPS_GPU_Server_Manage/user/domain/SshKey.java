@@ -42,13 +42,37 @@ public class SshKey {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
-	public static SshKey of(Long userId, String name, SshPublicKey key) {
+	/** 이 시각부터 접속에 쓰이지 않는다. null이면 기간이 없다 */
+	@Column(name = "expires_at")
+	private Instant expiresAt;
+
+	/** 곧 끝난다고 알린 시각, 끝났다고 알린 시각. 한 번씩만 알리기 위해 둔다 */
+	@Column(name = "expiry_warned_at")
+	private Instant expiryWarnedAt;
+
+	@Column(name = "expiry_notified_at")
+	private Instant expiryNotifiedAt;
+
+	public static SshKey of(Long userId, String name, SshPublicKey key, Instant expiresAt) {
 		SshKey sshKey = new SshKey();
 		sshKey.userId = userId;
 		sshKey.name = name;
 		sshKey.publicKey = key.line();
 		sshKey.fingerprint = key.fingerprint();
+		sshKey.expiresAt = expiresAt;
 		return sshKey;
+	}
+
+	public boolean isExpired(Instant now) {
+		return expiresAt != null && !expiresAt.isAfter(now);
+	}
+
+	public void markExpiryWarned(Instant now) {
+		this.expiryWarnedAt = now;
+	}
+
+	public void markExpiryNotified(Instant now) {
+		this.expiryNotifiedAt = now;
 	}
 
 	/** 키 종류. 따로 저장하지 않고 공개 키 한 줄의 첫 단어에서 읽는다. */

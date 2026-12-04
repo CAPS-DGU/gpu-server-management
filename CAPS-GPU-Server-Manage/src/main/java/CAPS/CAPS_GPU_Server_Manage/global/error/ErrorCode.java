@@ -39,6 +39,7 @@ public enum ErrorCode {
 	/** 크레딧을 부여하거나 조정한 적이 있는 관리자 계정을 삭제하려 할 때도 이 코드를 반환한다(credit_transaction.created_by 외래 키) */
 	USER_IN_USE(HttpStatus.CONFLICT, "실행 중이거나 종료 중인 인스턴스가 있어 삭제할 수 없습니다. 인스턴스를 먼저 종료해 주세요."),
 	SSH_KEY_DUPLICATED(HttpStatus.CONFLICT, "이미 등록한 키입니다."),
+	SSH_KEY_EXPIRED(HttpStatus.CONFLICT, "사용 기간이 끝난 키입니다. 새 키를 만들어 등록해 주세요."),
 	SSH_KEY_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "SSH 키는 10개까지 등록할 수 있습니다."),
 	LAB_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 연구실이 이미 있습니다."),
 	NODE_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 장비가 이미 있습니다."),
