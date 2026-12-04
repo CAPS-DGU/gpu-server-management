@@ -164,6 +164,7 @@ AWS(서울 리전): EC2 t3.small 약 19 USD, EBS gp3 20 GB 약 2 USD, 공인 IPv
 | 콘솔이 열리지 않음 | `docker compose ps`, `docker compose logs web backend` | `docker compose up -d`. 인증서 문제면 Caddy 로그 |
 | SSH 접속 실패 | `docker compose logs gateway gateway-sync tunnel` | 사용자의 SSH 키 등록 여부와 만료 여부(사용자 콘솔의 SSH 키 화면), 인스턴스 상태 |
 | 인스턴스 시작이 "the NAS share is not mounted"로 실패 | GPU 서버에서 `findmnt /mnt/tfx-nas`, `systemctl status 'mnt-tfx\x2dnas.mount'` | NAS 공유가 마운트되지 않은 상태입니다(부팅할 때 NAS에 닿지 못한 경우). NAS를 확인한 뒤 `sudo systemctl start 'mnt-tfx\x2dnas.mount'`. Runner는 마운트가 없으면 홈을 쓰는 시작과 홈 삭제를 하지 않으므로, 마운트한 뒤 다시 시작하면 됩니다 |
+| GPU 서버가 Runner 업데이트나 재시작 뒤 '응답 없음'이고 Runner 로그에 `nvml init: Driver/library version mismatch` | GPU 서버에서 `journalctl -u tfx-runner -n 20`, `nvidia-smi`(같은 오류가 나옴), `cat /proc/driver/nvidia/version`(올라와 있는 커널 모듈 버전), `/var/log/apt/history.log`(NVIDIA 패키지가 바뀐 시각) | Ubuntu의 자동 업데이트가 NVIDIA 라이브러리만 새 버전으로 바꾸고 커널 모듈은 예전 버전이 올라와 있는 상태입니다. 이미 실행 중이던 Runner는 계속 동작하다가 다음에 재시작할 때 GPU를 열지 못합니다. Runner를 이전 버전으로 되돌려도 같습니다. 서버를 재부팅하거나, GPU를 쓰는 프로그램이 없을 때 NVIDIA 커널 모듈을 내렸다가 다시 올리면 Runner가 스스로 돌아옵니다. 그 뒤 `sudo ./pin-packages.sh`로 패키지를 고정합니다(6-1의 패키지 고정) |
 | 디스크 부족 | `df -h /`, `docker system df` | 오래된 이미지 정리(`docker image prune`), 오래된 백업은 7일 뒤 자동으로 지워짐 |
 
 점검할 때는 관리자 콘솔 **공지 → 공지 작성**에서 '점검'을 고르고 시작·종료 시각을 정합니다. 사용자에게 일주일 전부터 보입니다.
