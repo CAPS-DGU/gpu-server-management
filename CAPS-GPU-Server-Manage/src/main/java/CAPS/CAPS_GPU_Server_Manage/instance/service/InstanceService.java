@@ -98,7 +98,8 @@ public class InstanceService {
 			throw nameDuplicated(request.name());
 		}
 		if (!tierService.hasRoom(tier)) {
-			throw new ApiException(ErrorCode.NO_CAPACITY);
+			// 자리가 찬 것과 서버가 점검 중인 것을 구분해 알린다
+			throw new ApiException(tierService.inMaintenance(tier) ? ErrorCode.SERVER_MAINTENANCE : ErrorCode.NO_CAPACITY);
 		}
 		// 크레딧 강제가 켜져 있고 추정 잔액이 0 이하면 409 INSUFFICIENT_CREDIT 예외를 던진다
 		creditService.requireCredit(user);

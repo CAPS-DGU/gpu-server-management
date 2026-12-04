@@ -17,6 +17,7 @@ import CAPS.CAPS_GPU_Server_Manage.node.domain.Gpu;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.GpuModel;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.Node;
 import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeStatus;
+import CAPS.CAPS_GPU_Server_Manage.node.domain.NodeUpdateState;
 import CAPS.CAPS_GPU_Server_Manage.tier.dto.GpuCard;
 import CAPS.CAPS_GPU_Server_Manage.tier.dto.OptionState;
 import CAPS.CAPS_GPU_Server_Manage.tier.service.CardViewService;
@@ -121,11 +122,31 @@ class PlacementTest {
 	}
 
 	@Test
-	@DisplayName("보고가 끊긴 장비의 카드는 지금 받지 않지만 선택지는 FULL이다(서버는 있다)")
-	void offlineNodeIsFull() {
+	@DisplayName("받을 서버가 모두 보고가 끊겼거나 업데이트 중이거나 점검 모드이면 FULL이 아니라 MAINTENANCE이다")
+	void awayNodeIsMaintenance() {
 		List<CardUse> cards = List.of(new CardUse(card3060, false, false, List.of()));
 		assertThat(PlacementService.room(entry4, null, cards)).isZero();
-		assertThat(PlacementService.view(entry4, null, cards).state()).isEqualTo(OptionState.FULL);
+		assertThat(PlacementService.view(entry4, null, cards).state()).isEqualTo(OptionState.MAINTENANCE);
+		assertThat(PlacementService.view(entry4, null, cards).hint().model()).isEqualTo("NVIDIA GeForce RTX 3060");
+
+		// 업데이트 중
+		ReflectionTestUtils.setField(gpu1, "updateState", NodeUpdateState.UPDATING);
+		assertThat(PlacementService.view(entry4, null, List.of(use(card3060))).state()).isEqualTo(OptionState.MAINTENANCE);
+		ReflectionTestUtils.setField(gpu1, "updateState", null);
+		assertThat(PlacementService.view(entry4, null, List.of(use(card3060))).state()).isEqualTo(OptionState.AVAILABLE);
+
+		// 점검 모드: 운영 중이 아니어도 돌아올 서버이므로 UNAVAILABLE이 아니다
+		ReflectionTestUtils.setField(gpu1, "status", NodeStatus.DRAINING);
+		assertThat(PlacementService.view(entry4, null, List.of(use(card3060))).state()).isEqualTo(OptionState.MAINTENANCE);
+		assertThat(PlacementService.view(pro16, null, List.of(use(card3060))).state()).isEqualTo(OptionState.UNAVAILABLE);
+		ReflectionTestUtils.setField(gpu1, "status", NodeStatus.ACTIVE);
+
+		// 받을 서버 중 하나라도 운영 중이면, 자리가 없을 때 FULL이다
+		Node other = node("gpu2");
+		Gpu otherCard = gpu(other, rtx3060, 0, 11891);
+		CardUse taken = use(otherCard, whole(entry12, 11891));
+		assertThat(PlacementService.view(entry4, null, List.of(new CardUse(card3060, false, false, List.of()), taken)).state())
+				.isEqualTo(OptionState.FULL);
 		// 제공하지 않는 티어의 선택지는 UNAVAILABLE이다
 		ReflectionTestUtils.setField(entry, "offered", false);
 		assertThat(PlacementService.view(entry4, null, List.of(use(card3060))).state()).isEqualTo(OptionState.UNAVAILABLE);

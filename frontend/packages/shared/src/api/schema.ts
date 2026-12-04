@@ -2109,10 +2109,11 @@ export interface components {
             room?: number;
             /**
              * @description VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+             *     `MAINTENANCE`는 이 선택지를 받는 서버가 모두 업데이트 중이거나 점검 모드이거나 보고가 끊겨 지금 받지 못함,
              *     `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
              * @enum {string}
              */
-            state?: "AVAILABLE" | "FULL" | "UNAVAILABLE";
+            state?: "AVAILABLE" | "FULL" | "MAINTENANCE" | "UNAVAILABLE";
             hint?: components["schemas"]["CardHint"];
         };
         /**
@@ -2151,7 +2152,7 @@ export interface components {
          */
         ApiErrorResponse: {
             /** @enum {string} */
-            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_EXPIRED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "DELETE_PROTECTED" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+            code?: "VALIDATION_FAILED" | "PASSWORD_MISMATCH" | "SSH_KEY_INVALID" | "INVALID_AMOUNT" | "INVALID_CREDENTIALS" | "TOKEN_EXPIRED" | "TOKEN_INVALID" | "ACCOUNT_PENDING" | "ACCOUNT_DISABLED" | "ACCOUNT_DORMANT" | "INITIAL_PASSWORD_EXPIRED" | "PASSWORD_CHANGE_REQUIRED" | "FORBIDDEN" | "TIER_NOT_ALLOWED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "STUDENT_NO_DUPLICATED" | "USER_NOT_PENDING" | "USER_IN_USE" | "SSH_KEY_DUPLICATED" | "SSH_KEY_EXPIRED" | "SSH_KEY_LIMIT_EXCEEDED" | "LAB_NAME_DUPLICATED" | "NODE_NAME_DUPLICATED" | "INVALID_NODE_STATE" | "NODE_NOT_READY" | "NODE_NOT_EMPTY" | "NODE_IN_USE" | "TIER_NAME_DUPLICATED" | "TIER_IN_USE" | "INSTANCE_TIER_IN_USE" | "NO_CAPACITY" | "SERVER_MAINTENANCE" | "INSTANCE_LIMIT_EXCEEDED" | "INSTANCE_NAME_DUPLICATED" | "INSUFFICIENT_CREDIT" | "INVALID_INSTANCE_STATE" | "HOME_IN_USE" | "DELETE_PROTECTED" | "HOME_BEING_DELETED" | "NOTEBOOK_UNAVAILABLE" | "CAPTCHA_REQUIRED" | "CAPTCHA_INVALID" | "TWO_FACTOR_CODE_INVALID" | "TWO_FACTOR_CHALLENGE_EXPIRED" | "TWO_FACTOR_SETUP_REQUIRED" | "TWO_FACTOR_REQUIRED" | "TWO_FACTOR_STATE" | "INVALID_TRANSITION" | "ALREADY_PLACED" | "PLACEMENT_REFUSED" | "UNSUPPORTED_MEDIA_TYPE" | "TOO_MANY_REQUESTS" | "RELEASE_LIST_UNAVAILABLE" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
             message?: string;
             fieldErrors?: components["schemas"]["FieldErrorDetail"][];
         };
@@ -3069,7 +3070,7 @@ export interface components {
         };
         /**
          * @description 생성 화면의 인스턴스 티어(예: Entry). `description`은 관리자가 쓴 설명, `creditPerGibHour`는 GiB·시간당 요율이다.
-         *     `state`는 선택지 중 가장 나은 상태다(`AVAILABLE` > `FULL` > `UNAVAILABLE`). 제공하지 않는 티어는 `UNAVAILABLE`이다.
+         *     `state`는 선택지 중 가장 나은 상태다(`AVAILABLE` > `FULL` > `MAINTENANCE` > `UNAVAILABLE`). 제공하지 않는 티어는 `UNAVAILABLE`이다.
          *     `options`는 이 티어의 VRAM 선택지(VRAM, 카드 수 순서)다.
          */
         InstanceTierCard: {
@@ -3082,10 +3083,11 @@ export interface components {
             creditPerGibHour?: number;
             /**
              * @description VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+             *     `MAINTENANCE`는 이 선택지를 받는 서버가 모두 업데이트 중이거나 점검 모드이거나 보고가 끊겨 지금 받지 못함,
              *     `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
              * @enum {string}
              */
-            state?: "AVAILABLE" | "FULL" | "UNAVAILABLE";
+            state?: "AVAILABLE" | "FULL" | "MAINTENANCE" | "UNAVAILABLE";
             options?: components["schemas"]["TierCard"][];
         };
         /** @description 티어에 든 카드 모델. `manual`이면 관리자가 직접 정한 것이고, 아니면 이름 규칙으로 정해진 것이다. */
@@ -4078,10 +4080,11 @@ export interface components {
             practice?: boolean;
             /**
              * @description VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+             *     `MAINTENANCE`는 이 선택지를 받는 서버가 모두 업데이트 중이거나 점검 모드이거나 보고가 끊겨 지금 받지 못함,
              *     `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
              * @enum {string}
              */
-            state?: "AVAILABLE" | "FULL" | "UNAVAILABLE";
+            state?: "AVAILABLE" | "FULL" | "MAINTENANCE" | "UNAVAILABLE";
             /** Format: int32 */
             room?: number;
             hint?: components["schemas"]["CardHint"];
@@ -8893,6 +8896,7 @@ export interface operations {
             };
             /**
              * @description - `NO_CAPACITY`: 선택한 VRAM에 지금 남은 자리가 없습니다.
+             *     - `SERVER_MAINTENANCE`: 선택한 VRAM을 받는 서버가 점검 중입니다. 잠시 후 다시 시도하거나 다른 선택지를 골라 주세요.
              *     - `INSTANCE_LIMIT_EXCEEDED`: 동시에 실행할 수 있는 인스턴스 수를 초과했습니다.
              *     - `INSTANCE_NAME_DUPLICATED`: 같은 이름의 인스턴스가 이미 있습니다.
              *     - `INSUFFICIENT_CREDIT`: 크레딧이 부족합니다.

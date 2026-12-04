@@ -59,6 +59,21 @@ public record CardUse(Gpu gpu, boolean nodeOnline, boolean nodeFull, List<Occupa
 		return inService() && nodeOnline && !nodeFull && gpu.isAvailable() && !gpu.getNode().isUpdateBlocked();
 	}
 
+	/**
+	 * 장비가 잠시 인스턴스를 받지 않는 상태인지: 업데이트 중이거나 업데이트 점검에 실패했거나, 점검 모드이거나, 보고가 끊겼다.
+	 * 자리가 차서 받지 못하는 것(FULL)과 구분해 사용자에게 '서버 점검 중'으로 알린다.
+	 */
+	public boolean away() {
+		NodeStatus status = gpu.getNode().getStatus();
+		return status == NodeStatus.DRAINING || (status == NodeStatus.ACTIVE && (!nodeOnline || gpu.getNode().isUpdateBlocked()));
+	}
+
+	/** 점검 모드인 장비의 카드이고, 운영 중이었다면 이 선택지를 둘 수 있는지 */
+	public boolean couldHostAfterMaintenance(Tier option, Integer upperGib) {
+		return gpu.getNode().getStatus() == NodeStatus.DRAINING && grade() != null && grade().isOffered()
+				&& fits(option, upperGib);
+	}
+
 	/** 나눠 쓰는 선택지 하나가 이 카드에서 차지하는 양: 가용 크기 + 손실 + 여유분 */
 	public int needMib(Tier option) {
 		return SlotMath.needMib(option.getUsableMib(), gpu.getModel().getLossMib(), gpu.getModel().getMarginMib());
@@ -75,7 +90,12 @@ public record CardUse(Gpu gpu, boolean nodeOnline, boolean nodeFull, List<Occupa
 
 	/** 언젠가는 이 선택지를 받을 수 있는 카드인지(지금 비어 있는지는 보지 않는다) */
 	public boolean canEverHost(Tier option, Integer upperGib) {
-		if (!inService() || !option.allowsGrade(grade())) {
+		return inService() && fits(option, upperGib);
+	}
+
+	/** 장비의 상태와 관계없이, 이 카드가 이 선택지를 둘 수 있는 카드인지 */
+	private boolean fits(Tier option, Integer upperGib) {
+		if (!option.allowsGrade(grade())) {
 			return false;
 		}
 		return option.isWhole() ? inBand(option, upperGib) : needMib(option) <= poolMib();

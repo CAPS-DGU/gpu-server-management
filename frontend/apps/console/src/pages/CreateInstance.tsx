@@ -139,7 +139,7 @@ export function CreateInstancePage() {
       navigate(`/instances/${created.id}`);
     } catch (err) {
       setError(err);
-      if (errorCode(err) === 'NO_CAPACITY') tiers.refetch();
+      if (errorCode(err) === 'NO_CAPACITY' || errorCode(err) === 'SERVER_MAINTENANCE') tiers.refetch();
     } finally {
       setBusy(false);
     }
@@ -413,6 +413,7 @@ function GroupChoice({ group, selected, onSelect }: { group: InstanceTierCard; s
       <div className="row-between">
         <b style={{ fontSize: 16 }}>{tierLabel(group.name)}</b>
         {group.state === 'FULL' && <span className="badge warn" style={{ height: 20 }}>{t('All in use')}</span>}
+        {group.state === 'MAINTENANCE' && <span className="badge info" style={{ height: 20 }}>{t('Server maintenance')}</span>}
         {disabled && <span className="badge neutral" style={{ height: 20 }}>{t('Not available')}</span>}
       </div>
       {group.description && <div className="small muted">{t(group.description)}</div>}
@@ -456,7 +457,9 @@ function OptionChoice({ option, selected, onSelect }: { option: TierCard; select
           ? t('Available now: {n}', { n: option.room ?? 0 })
           : option.state === 'FULL'
             ? t('All in use')
-            : t('Not available')}
+            : option.state === 'MAINTENANCE'
+              ? t('Server maintenance')
+              : t('Not available')}
       </div>
     </button>
   );

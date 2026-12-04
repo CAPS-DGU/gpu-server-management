@@ -137,7 +137,7 @@ class TierIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("생성 화면: 티어마다 선택지의 상태와 놓일 카드가 보이고, 지금 받을 서버가 없으면 FULL, 아예 없으면 UNAVAILABLE이다")
+	@DisplayName("생성 화면: 티어마다 선택지의 상태와 놓일 카드가 보이고, 자리가 차면 FULL, 받을 서버가 점검 중이면 MAINTENANCE, 아예 없으면 UNAVAILABLE이다")
 	void userMenu() throws Exception {
 		insertUser("tieradmin3", "ADMIN", "ACTIVE", false);
 		insertUser("tieruser3", "RESEARCHER", "ACTIVE", false);
@@ -184,10 +184,21 @@ class TierIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$[0].freeMib").value(7784 - 2336))
 				.andExpect(jsonPath("$[0].options[*].room").value(contains(2, 0, 0)));
 
-		// 보고가 끊긴 서버뿐이면 FULL, 티어를 제공하지 않으면 UNAVAILABLE이고 만들 수 없다
+		// 받을 서버가 보고가 끊겼거나 업데이트 중이면 MAINTENANCE이고, 만들려고 하면 자리가 없다는 말 대신 서버 점검이라고 알린다
 		setHeartbeatSecondsAgo(node, 3600);
-		call(user, get(TIERS)).andExpect(jsonPath(path + ".options[0].state").value(contains("FULL")));
+		call(user, get(TIERS))
+				.andExpect(jsonPath(path + ".state").value(contains("MAINTENANCE")))
+				.andExpect(jsonPath(path + ".options[0].state").value(contains("MAINTENANCE")));
 		setHeartbeatSecondsAgo(node, 0);
+		jdbcTemplate.update("UPDATE node SET update_state = 'UPDATING', update_started_at = now() WHERE id = ?", node);
+		call(user, get(TIERS)).andExpect(jsonPath(path + ".options[0].state").value(contains("MAINTENANCE")));
+		call(user, post("/api/v1/instances"), "{\"tierId\": %d, \"imageId\": %d, \"name\": \"m\"}".formatted(two, imageId))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("SERVER_MAINTENANCE"));
+		jdbcTemplate.update("UPDATE node SET update_state = NULL, update_started_at = NULL WHERE id = ?", node);
+		call(user, get(TIERS)).andExpect(jsonPath(path + ".options[0].state").value(contains("AVAILABLE")));
+
+		// 티어를 제공하지 않으면 UNAVAILABLE이고 만들 수 없다
 		call(admin, patch(INSTANCE_TIERS + "/{id}", tier), """
 				{"name": "Menu", "rank": 70, "creditPerGibHour": 0.2, "offered": false, "modelRules": "MENUCARD"}""")
 				.andExpect(status().isOk());

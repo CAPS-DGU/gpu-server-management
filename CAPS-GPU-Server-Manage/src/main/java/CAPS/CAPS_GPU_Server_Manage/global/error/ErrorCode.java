@@ -51,6 +51,7 @@ public enum ErrorCode {
 	TIER_IN_USE(HttpStatus.CONFLICT, "인스턴스가 쓴 적이 있는 VRAM 선택지는 지울 수 없습니다. 끄면 새로 만들 수 없게 됩니다."),
 	INSTANCE_TIER_IN_USE(HttpStatus.CONFLICT, "VRAM 선택지가 있는 티어는 지울 수 없습니다. 선택지를 먼저 지우거나 티어 제공을 꺼 주세요."),
 	NO_CAPACITY(HttpStatus.CONFLICT, "선택한 VRAM에 지금 남은 자리가 없습니다."),
+	SERVER_MAINTENANCE(HttpStatus.CONFLICT, "선택한 VRAM을 받는 서버가 점검 중입니다. 잠시 후 다시 시도하거나 다른 선택지를 골라 주세요."),
 	INSTANCE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "동시에 실행할 수 있는 인스턴스 수를 초과했습니다."),
 	INSTANCE_NAME_DUPLICATED(HttpStatus.CONFLICT, "같은 이름의 인스턴스가 이미 있습니다."),
 	INSUFFICIENT_CREDIT(HttpStatus.CONFLICT, "크레딧이 부족합니다."),
