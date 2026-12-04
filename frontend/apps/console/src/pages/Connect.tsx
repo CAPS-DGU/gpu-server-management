@@ -181,9 +181,16 @@ export function ConnectPage() {
                     </>
                   ) : (
                     <p className="muted">
-                      {i.image?.packages === false
-                        ? t('This instance’s software image has no JupyterLab. To work in a web browser, start an instance with the default packages.')
-                        : t('This instance has no tools for the web browser.')}
+                      {i.image?.packages === false ? (
+                        t('This instance’s software image has no JupyterLab. To work in a web browser, start an instance with the default packages.')
+                      ) : i.settings?.jupyter === false ? (
+                        <>
+                          {t('JupyterLab is turned off in this instance’s settings. To work in a web browser, turn it on and start the instance again.')}{' '}
+                          <Link to={`/instances/${i.id}`}>{t('Open instance')}</Link>
+                        </>
+                      ) : (
+                        t('This instance has no tools for the web browser.')
+                      )}
                     </p>
                   )}
                 </Card>
