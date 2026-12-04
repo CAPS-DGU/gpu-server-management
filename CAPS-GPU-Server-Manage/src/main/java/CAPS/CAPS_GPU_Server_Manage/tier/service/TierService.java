@@ -88,7 +88,10 @@ public class TierService {
 		if (options.stream().anyMatch(option -> option.state() == OptionState.AVAILABLE)) {
 			return OptionState.AVAILABLE;
 		}
-		return options.stream().anyMatch(option -> option.state() == OptionState.FULL) ? OptionState.FULL
+		if (options.stream().anyMatch(option -> option.state() == OptionState.FULL)) {
+			return OptionState.FULL;
+		}
+		return options.stream().anyMatch(option -> option.state() == OptionState.MAINTENANCE) ? OptionState.MAINTENANCE
 				: OptionState.UNAVAILABLE;
 	}
 
@@ -103,6 +106,13 @@ public class TierService {
 	public boolean hasRoom(Tier option) {
 		return PlacementService.best(option, placementService.upperBands().get(option.getId()),
 				placementService.cards(null)).isPresent();
+	}
+
+	/** 지금 받지 못하는 까닭이 서버 점검인지: 받을 서버가 모두 업데이트 중이거나 점검 모드이거나 보고가 끊겼다 */
+	@Transactional(readOnly = true)
+	public boolean inMaintenance(Tier option) {
+		return PlacementService.view(option, placementService.upperBands().get(option.getId()),
+				placementService.cards(null)).state() == OptionState.MAINTENANCE;
 	}
 
 	/** 관리자용 목록: 이전 크기를 포함한 모든 선택지(꺼진 것 포함) */

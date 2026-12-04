@@ -122,7 +122,15 @@ public class PlacementService {
 
 	/** 지금 자리가 없어도, 운영 중인 장비에 이 선택지를 받을 수 있는 카드가 있는지 */
 	public static Optional<Fit> everFits(Tier option, Integer upperGib, List<CardUse> cards) {
-		List<CardUse> hosts = cards.stream().filter(card -> card.canEverHost(option, upperGib)).toList();
+		return fitAmong(option, cards.stream().filter(card -> card.canEverHost(option, upperGib)).toList());
+	}
+
+	/** 점검 모드인 장비가 운영을 재개하면 이 선택지를 받을 수 있는 카드가 있는지 */
+	private static Optional<Fit> fitsAfterMaintenance(Tier option, Integer upperGib, List<CardUse> cards) {
+		return fitAmong(option, cards.stream().filter(card -> card.couldHostAfterMaintenance(option, upperGib)).toList());
+	}
+
+	private static Optional<Fit> fitAmong(Tier option, List<CardUse> hosts) {
 		if (!option.isWhole()) {
 			return hosts.stream().min(Comparator.comparingInt(CardUse::nominalGib)).map(card -> new Fit(List.of(card)));
 		}
@@ -157,8 +165,16 @@ public class PlacementService {
 			return new OptionView(CAPS.CAPS_GPU_Server_Manage.tier.dto.OptionState.AVAILABLE,
 					room(option, upperGib, cards), hintOf(option, now.get()));
 		}
-		return everFits(option, upperGib, cards)
-				.map(fit -> new OptionView(CAPS.CAPS_GPU_Server_Manage.tier.dto.OptionState.FULL, 0, hintOf(option, fit)))
+		Optional<Fit> ever = everFits(option, upperGib, cards);
+		if (ever.isPresent()) {
+			// 받을 수 있는 카드가 모두 잠시 쉬는 장비에 있으면 자리가 찬 것이 아니라 서버 점검이다
+			boolean allAway = cards.stream().filter(card -> card.canEverHost(option, upperGib)).allMatch(CardUse::away);
+			return new OptionView(allAway ? CAPS.CAPS_GPU_Server_Manage.tier.dto.OptionState.MAINTENANCE
+					: CAPS.CAPS_GPU_Server_Manage.tier.dto.OptionState.FULL, 0, hintOf(option, ever.get()));
+		}
+		return fitsAfterMaintenance(option, upperGib, cards)
+				.map(fit -> new OptionView(CAPS.CAPS_GPU_Server_Manage.tier.dto.OptionState.MAINTENANCE, 0,
+						hintOf(option, fit)))
 				.orElseGet(() -> new OptionView(CAPS.CAPS_GPU_Server_Manage.tier.dto.OptionState.UNAVAILABLE, 0, null));
 	}
 

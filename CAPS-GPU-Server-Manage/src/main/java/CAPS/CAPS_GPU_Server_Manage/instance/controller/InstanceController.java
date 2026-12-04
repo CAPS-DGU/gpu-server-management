@@ -73,8 +73,8 @@ public class InstanceController {
 			- 크레딧 강제(`CREDIT_ENFORCE`)가 켜져 있으면 남은 크레딧이 없을 때 `409 INSUFFICIENT_CREDIT`을 반환하고, 실행 중에 크레딧을 다 쓰면 플랫폼이 인스턴스를 중지한다(`endReason`이 `CREDIT_EXHAUSTED`). 로컬 실행의 기본값은 꺼짐, 배포의 기본값은 켜짐이다.
 			- 크기, 요율, 디스크 할당량, 이미지는 생성 시점의 값으로 고정된다. 티어나 이미지를 나중에 수정해도 바뀌지 않는다.
 			- 없는 티어나 선택할 수 없는 이미지를 지정하면 `400 VALIDATION_FAILED`를 반환한다.""")
-	@ApiErrors({ ErrorCode.TIER_NOT_ALLOWED, ErrorCode.NO_CAPACITY, ErrorCode.INSTANCE_LIMIT_EXCEEDED,
-			ErrorCode.INSTANCE_NAME_DUPLICATED, ErrorCode.INSUFFICIENT_CREDIT, ErrorCode.HOME_BEING_DELETED })
+	@ApiErrors({ ErrorCode.TIER_NOT_ALLOWED, ErrorCode.NO_CAPACITY, ErrorCode.SERVER_MAINTENANCE,
+			ErrorCode.INSTANCE_LIMIT_EXCEEDED, ErrorCode.INSTANCE_NAME_DUPLICATED, ErrorCode.INSUFFICIENT_CREDIT, ErrorCode.HOME_BEING_DELETED })
 	@ApiResponse(responseCode = "201", description = "접수됨")
 	@PostMapping
 	public ResponseEntity<InstanceDetail> create(@AuthenticationPrincipal AuthUser me,

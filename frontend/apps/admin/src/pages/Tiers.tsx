@@ -218,6 +218,8 @@ function TierCardView({
                         <Badge tone="ok">{t('{n} can start', { n: o.room ?? 0 })}</Badge>
                       ) : o.state === 'FULL' ? (
                         <Badge tone="warn">{t('In use')}</Badge>
+                      ) : o.state === 'MAINTENANCE' ? (
+                        <Badge tone="info">{t('Server maintenance')}</Badge>
                       ) : (
                         <Badge>{t('No server')}</Badge>
                       )}

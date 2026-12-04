@@ -3784,6 +3784,7 @@ paths:
         "409":
           description: |-
             - `NO_CAPACITY`: 선택한 VRAM에 지금 남은 자리가 없습니다.
+            - `SERVER_MAINTENANCE`: 선택한 VRAM을 받는 서버가 점검 중입니다. 잠시 후 다시 시도하거나 다른 선택지를 골라 주세요.
             - `INSTANCE_LIMIT_EXCEEDED`: 동시에 실행할 수 있는 인스턴스 수를 초과했습니다.
             - `INSTANCE_NAME_DUPLICATED`: 같은 이름의 인스턴스가 이미 있습니다.
             - `INSUFFICIENT_CREDIT`: 크레딧이 부족합니다.
@@ -5464,10 +5465,12 @@ components:
           type: string
           description: |-
             VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+            `MAINTENANCE`는 이 선택지를 받는 서버가 모두 업데이트 중이거나 점검 모드이거나 보고가 끊겨 지금 받지 못함,
             `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
           enum:
           - AVAILABLE
           - FULL
+          - MAINTENANCE
           - UNAVAILABLE
         hint:
           $ref: "#/components/schemas/CardHint"
@@ -5558,6 +5561,7 @@ components:
           - TIER_IN_USE
           - INSTANCE_TIER_IN_USE
           - NO_CAPACITY
+          - SERVER_MAINTENANCE
           - INSTANCE_LIMIT_EXCEEDED
           - INSTANCE_NAME_DUPLICATED
           - INSUFFICIENT_CREDIT
@@ -7116,7 +7120,7 @@ components:
       type: object
       description: |-
         생성 화면의 인스턴스 티어(예: Entry). `description`은 관리자가 쓴 설명, `creditPerGibHour`는 GiB·시간당 요율이다.
-        `state`는 선택지 중 가장 나은 상태다(`AVAILABLE` > `FULL` > `UNAVAILABLE`). 제공하지 않는 티어는 `UNAVAILABLE`이다.
+        `state`는 선택지 중 가장 나은 상태다(`AVAILABLE` > `FULL` > `MAINTENANCE` > `UNAVAILABLE`). 제공하지 않는 티어는 `UNAVAILABLE`이다.
         `options`는 이 티어의 VRAM 선택지(VRAM, 카드 수 순서)다.
       properties:
         id:
@@ -7135,10 +7139,12 @@ components:
           type: string
           description: |-
             VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+            `MAINTENANCE`는 이 선택지를 받는 서버가 모두 업데이트 중이거나 점검 모드이거나 보고가 끊겨 지금 받지 못함,
             `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
           enum:
           - AVAILABLE
           - FULL
+          - MAINTENANCE
           - UNAVAILABLE
         options:
           type: array
@@ -8756,10 +8762,12 @@ components:
           type: string
           description: |-
             VRAM 선택지의 지금 상태. `AVAILABLE`은 지금 만들 수 있음, `FULL`은 이 선택지를 받는 서버가 있지만 지금 자리가 없음,
+            `MAINTENANCE`는 이 선택지를 받는 서버가 모두 업데이트 중이거나 점검 모드이거나 보고가 끊겨 지금 받지 못함,
             `UNAVAILABLE`은 이 선택지를 받는 서버가 없거나 티어를 제공하지 않음이다.
           enum:
           - AVAILABLE
           - FULL
+          - MAINTENANCE
           - UNAVAILABLE
         room:
           type: integer

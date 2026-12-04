@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { BookOpen, ExternalLink, KeyRound, LineChart } from 'lucide-react';
-import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, useT } from '@caps/shared';
-import { useInstance, useSshKeys, useSshTarget } from '../queries';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BookOpen, ExternalLink, KeyRound, LineChart, Play } from 'lucide-react';
+import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, errorMessage, isActive, useT, useToast } from '@caps/shared';
+import { useImageOffered, useInstance, useSshKeys, useSshTarget, useStartAgain } from '../queries';
 import { InstanceStatusBadge } from './Instances';
 import { useOpenNotebook } from './InstanceDetail';
 import { CreateKeyDialog, ImportKeyDialog } from '../keys';
@@ -19,6 +19,10 @@ export function ConnectPage() {
   const target = useSshTarget(instance.data?.settings?.sshKeyIds);
   const keys = useSshKeys();
   const notebook = useOpenNotebook(Number(id));
+  const start = useStartAgain();
+  const offered = useImageOffered();
+  const navigate = useNavigate();
+  const toast = useToast();
   const [tab, setTab] = useState<Tab>('ssh');
   const [keyDialog, setKeyDialog] = useState<'create' | 'import' | null>(null);
 
@@ -45,6 +49,19 @@ export function ConnectPage() {
   const alias = `dgu-gpu${i.name ? `-${i.name}` : ''}`;
   const entry = `Host ${alias}\n  HostName ${host}\n  User ${user}${mine ? `\n  IdentityFile ~/.ssh/${mine.file}` : ''}`;
   const browserTools = !!i.connection?.jupyterUrl;
+  const starting = i.status === 'REQUESTED' || i.status === 'PROVISIONING';
+  // Start is offered here only when it starts what the user sees: same name, same home (not after the home was deleted)
+  const canStart = !isActive(i.status) && !!i.settings;
+  // The same start as on the instance page; the user stays on the connect page, now of the new run
+  const doStart = async () => {
+    if (!offered(i.image?.id)) return navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}&image=gone`);
+    try {
+      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId: i.image?.id });
+      navigate(`/instances/${created.id}/connect`);
+    } catch (e) {
+      toast.show(errorMessage(e), 'danger');
+    }
+  };
 
   return (
     <>
@@ -59,9 +76,29 @@ export function ConnectPage() {
           />
         </Card>
 
-        {i.status !== 'RUNNING' ? (
-          <Alert tone="warn" title={t('The instance is not running')} action={<Link to={`/instances/${i.id}`} className="btn btn-sm">{t('Open instance')}</Link>}>
-            {t('Start it to connect.')}
+        {starting ? (
+          <Alert tone="info" title={t('The instance is starting')}>
+            {t('The ways to connect appear here when it is running.')}
+          </Alert>
+        ) : i.status !== 'RUNNING' ? (
+          <Alert
+            tone="warn"
+            title={t('The instance is not running')}
+            action={
+              <span className="row">
+                <Link to={`/instances/${i.id}`} className="btn btn-sm">
+                  {t('Open instance')}
+                </Link>
+                {canStart && (
+                  <button type="button" className="btn btn-sm btn-primary" onClick={doStart} disabled={start.isPending}>
+                    {start.isPending ? <span className="spinner" style={{ width: 13, height: 13 }} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+                    {t('Start')}
+                  </button>
+                )}
+              </span>
+            }
+          >
+            {canStart ? t('Start it to connect.') : undefined}
           </Alert>
         ) : (
           <>
