@@ -53,6 +53,10 @@ public class InstanceSetting {
 	@Column(nullable = false)
 	private boolean jupyter = true;
 
+	/** 다음에 시작할 때 쓸 소프트웨어 이미지. null이면 마지막으로 실행한 이미지 그대로다. 그 이름으로 시작하면 비운다 */
+	@Column(name = "image_id")
+	private Long imageId;
+
 	/** 켜져 있으면 keyIds에 고른 SSH 키로만 접속할 수 있다. 꺼져 있으면 계정의 모든 키다 */
 	@Column(name = "restrict_keys", nullable = false)
 	private boolean restrictKeys;
@@ -86,6 +90,10 @@ public class InstanceSetting {
 
 	public void changeJupyter(boolean jupyter) {
 		this.jupyter = jupyter;
+	}
+
+	public void changeImage(Long imageId) {
+		this.imageId = imageId;
 	}
 
 	/** 계정의 모든 키로 접속할 수 있게 한다 */
