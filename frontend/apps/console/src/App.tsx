@@ -13,6 +13,7 @@ import { HomesPage } from './pages/Homes';
 import { SshKeysPage } from './pages/SshKeys';
 import { NetworkPage } from './pages/Network';
 import { CreditsPage } from './pages/Credits';
+import { LabPage } from './pages/Lab';
 import { NotificationsPage } from './pages/Notifications';
 import { AccountPage } from './pages/Account';
 import { GettingStartedPage } from './pages/GettingStarted';
@@ -73,6 +74,7 @@ export function App() {
           <Route path="/credits" element={<CreditsPage tab="credits" />} />
           <Route path="/credits/usage" element={<CreditsPage tab="usage" />} />
           <Route path="/usage" element={<Navigate to="/credits/usage" replace />} />
+          <Route path="/lab" element={<LabPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/getting-started" element={<GettingStartedPage />} />

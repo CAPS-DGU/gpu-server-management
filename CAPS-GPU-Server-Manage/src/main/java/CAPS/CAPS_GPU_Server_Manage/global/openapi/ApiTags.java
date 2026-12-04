@@ -17,6 +17,7 @@ public final class ApiTags {
 	public static final String TIER = "티어";
 	public static final String IMAGE = "이미지";
 	public static final String CREDIT = "크레딧";
+	public static final String LAB = "연구실";
 	public static final String NOTIFICATION = "알림";
 	public static final String CONFIG = "화면 설정";
 	public static final String STATUS = "서비스 상태";
@@ -52,11 +53,12 @@ public final class ApiTags {
 				tag(TIER, "인스턴스를 생성할 때 선택할 수 있는 티어와 남은 자리."),
 				tag(IMAGE, "인스턴스를 생성할 때 선택할 수 있는 이미지."),
 				tag(CREDIT, "내 크레딧 잔액과 내역."),
+				tag(LAB, "내 연구실의 크레딧과 사용 내역, 초대의 수락과 거절. 책임자는 구성원 초대, 제외, 주간 한도 설정, 책임자 위임."),
 				tag(NOTIFICATION, "내 알림 목록과 읽음 처리."),
 				tag(CONFIG, "화면에서 사용하는 서버 설정값."),
 				tag(STATUS, "GPU 서버 응답 현황과 공지. 로그인하지 않아도 볼 수 있다."),
 				tag(ADMIN_USER, "가입 승인, 역할과 소속 변경, 비활성화, 삭제, 비밀번호 초기화."),
-				tag(ADMIN_LAB, "연구실 목록, 추가, 이름 수정."),
+				tag(ADMIN_LAB, "연구실 목록, 추가, 이름 수정, 주 크레딧 설정."),
 				tag(ADMIN_NODE, "장비(GPU 서버)의 등록, 재측정, 운영 시작, 비우기, 삭제."),
 				tag(ADMIN_GPU, "그래픽카드 목록과 카드 나누기(카드에 티어별 자리 수 지정)."),
 				tag(ADMIN_TIER, "티어 목록, 추가, 수정."),

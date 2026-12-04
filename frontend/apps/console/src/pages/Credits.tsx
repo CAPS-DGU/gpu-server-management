@@ -104,11 +104,12 @@ function CreditsTab() {
                       <td data-label={t('Type')}>{creditTypeLabel(r.type, t)}</td>
                       <td data-label={t('Details')}>
                         {r.instance ? <Link to={`/instances/${r.instance.id}`} className="mono">{r.instance.sshUsername}</Link> : r.memo === 'Starting credits' ? t('Starting credits') : r.memo ?? '—'}
+                        {r.lab && <div className="small muted">{t('{n} from the credits of {lab}', { n: fmt.credits(-(r.labAmount ?? 0)), lab: r.lab.name ?? '' })}</div>}
                         {(r.allowanceAmount ?? 0) < 0 && (
                           <div className="small muted">{t('{n} from the weekly credits', { n: fmt.credits(-(r.allowanceAmount ?? 0)) })}</div>
                         )}
                       </td>
-                      <td className="num" data-label={t('Amount')} style={{ textAlign: 'right', color: (r.amount ?? 0) < 0 ? 'var(--danger)' : 'var(--ok)' }}>
+                      <td className="num" data-label={t('Amount')} style={{ textAlign: 'right', color: (r.amount ?? 0) < 0 ? 'var(--danger)' : (r.amount ?? 0) > 0 ? 'var(--ok)' : undefined }}>
                         {(r.amount ?? 0) > 0 ? '+' : ''}
                         {fmt.credits(r.amount)}
                       </td>

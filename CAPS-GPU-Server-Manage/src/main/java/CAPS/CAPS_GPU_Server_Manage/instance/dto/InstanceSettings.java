@@ -18,7 +18,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`env`는 다음에 시작할 때 인스턴스에 넣을 환경 변수이며 이름순이다. 없으면 빈 배열이다.
 		`system`은 sudo로 홈 밖에 설치하거나 바꾼 것(시스템 변경 내용)의 보존 상태이며, GPU 서버가 이 인스턴스의 시스템을 보존하지 않으면 `null`이다.""")
 public record InstanceSettings(String memo, boolean deleteProtected, Integer autoStopHours, Integer runTimeLimitHours,
-		boolean jupyter, List<Long> sshKeyIds, Long imageId, List<EnvVar> env, SavedSystem system) {
+		boolean jupyter, List<Long> sshKeyIds, Long imageId, List<EnvVar> env, boolean payPersonal, SavedSystem system) {
 
 	@Schema(description = "환경 변수 하나. `name`은 영문자나 밑줄로 시작하고 영문자, 숫자, 밑줄만 쓴다.")
 	public record EnvVar(String name, String value) {
@@ -37,12 +37,12 @@ public record InstanceSettings(String memo, boolean deleteProtected, Integer aut
 
 	public static InstanceSettings of(InstanceSetting setting, Integer runTimeLimitHours, HomeVolume home) {
 		SavedSystem system = SavedSystem.of(home);
-		return setting == null ? new InstanceSettings(null, false, null, runTimeLimitHours, true, null, null, List.of(), system)
+		return setting == null ? new InstanceSettings(null, false, null, runTimeLimitHours, true, null, null, List.of(), false, system)
 				: new InstanceSettings(setting.getMemo(), setting.isDeleteProtected(), setting.getAutoStopHours(),
 						runTimeLimitHours, setting.isJupyter(),
 						setting.isRestrictKeys() ? setting.getKeyIds().stream().sorted().toList() : null, setting.getImageId(),
 						setting.getEnv().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey())
 								.map(entry -> new EnvVar(entry.getKey(), entry.getValue())).toList(),
-						system);
+						setting.isPayPersonal(), system);
 	}
 }

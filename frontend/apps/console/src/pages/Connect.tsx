@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, ExternalLink, KeyRound, LineChart, Play } from 'lucide-react';
 import { Alert, Card, CopyBox, CopyValue, ErrorAlert, Loading, PageHeader, Summary, Tabs, errorMessage, fmt, isActive, useT, useToast } from '@caps/shared';
-import { useImageOffered, useInstance, useSshKeys, useSshTarget, useStartAgain } from '../queries';
+import { useImageOffered, useInstance, useSshKeys, useSshTarget } from '../queries';
+import { useStartAsking } from '../lab';
 import { InstanceStatusBadge } from './Instances';
 import { savedSystemToRestore, useOpenNotebook } from './InstanceDetail';
 import { CreateKeyDialog, ImportKeyDialog } from '../keys';
@@ -19,7 +20,7 @@ export function ConnectPage() {
   const target = useSshTarget(instance.data?.settings?.sshKeyIds);
   const keys = useSshKeys();
   const notebook = useOpenNotebook(Number(id));
-  const start = useStartAgain();
+  const start = useStartAsking();
   const offered = useImageOffered();
   const navigate = useNavigate();
   const toast = useToast();
@@ -57,8 +58,8 @@ export function ConnectPage() {
     const imageId = i.settings?.imageId ?? i.image?.id;
     if (!offered(imageId)) return navigate(`/instances/new?tier=${i.tier?.id ?? ''}&name=${i.name ?? ''}&image=gone`);
     try {
-      const created = await start.mutateAsync({ name: i.name, tierId: i.tier?.id, imageId });
-      navigate(`/instances/${created.id}/connect`);
+      const created = await start.run({ name: i.name, tierId: i.tier?.id, imageId });
+      if (created) navigate(`/instances/${created.id}/connect`);
     } catch (e) {
       toast.show(errorMessage(e), 'danger');
     }
@@ -239,6 +240,7 @@ export function ConnectPage() {
           </>
         )}
       </div>
+      {start.dialog}
       {keyDialog === 'create' && <CreateKeyDialog onClose={() => setKeyDialog(null)} />}
       {keyDialog === 'import' && <ImportKeyDialog onClose={() => setKeyDialog(null)} />}
     </>

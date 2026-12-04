@@ -60,6 +60,10 @@ public class InstanceSetting {
 	@Column(name = "image_id")
 	private Long imageId;
 
+	/** 켜져 있으면 연구실 크레딧을 쓸 수 있어도 사용자 자신의 크레딧에서 낸다. 다음에 시작할 때 적용한다 */
+	@Column(name = "pay_personal", nullable = false)
+	private boolean payPersonal;
+
 	/** 켜져 있으면 keyIds에 고른 SSH 키로만 접속할 수 있다. 꺼져 있으면 계정의 모든 키다 */
 	@Column(name = "restrict_keys", nullable = false)
 	private boolean restrictKeys;
@@ -104,6 +108,10 @@ public class InstanceSetting {
 
 	public void changeImage(Long imageId) {
 		this.imageId = imageId;
+	}
+
+	public void changePayPersonal(boolean payPersonal) {
+		this.payPersonal = payPersonal;
 	}
 
 	public void changeEnv(Map<String, String> env) {

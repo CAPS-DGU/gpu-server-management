@@ -5,7 +5,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Card, ConfirmDialog, Field, Modal, OsLogo, TierName, errorMessage, fmt, isActive, type InstanceDetail, useT, useToast } from '@caps/shared';
-import { keyExpired, useDeleteHome, useImages, useSshKeys, useUpdateInstanceSettings } from '../queries';
+import { labPays } from '../lab';
+import { keyExpired, useDeleteHome, useImages, useMyLab, useSshKeys, useUpdateInstanceSettings } from '../queries';
 import { imageLabel } from './CreateInstance';
 
 function Row({ name, children, action, note }: { name: string; children: ReactNode; action?: ReactNode; note?: ReactNode }) {
@@ -45,6 +46,11 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
   const images = useImages();
   const [imagePick, setImagePick] = useState<number | null>(null);
   const [imageChoosing, setImageChoosing] = useState(false);
+  // Which credits the next start uses: the lab's (the default for a member of a lab that has credits) or the user's own.
+  // Shown only where there is a choice, or where "my credits" was chosen earlier
+  const myLab = useMyLab();
+  const canChoosePayer = labPays(myLab.data) || !!s.payPersonal;
+  const [payerPick, setPayerPick] = useState<boolean | null>(null);
   const nextImage = s.imageId != null ? images.data?.find((x) => x.id === s.imageId) : undefined;
   const image = nextImage ?? i.image;
   const imageGone = !!images.data && image?.id != null && !images.data.some((x) => x.id === image.id);
@@ -328,6 +334,24 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
           <TierName name={i.tier?.name} color={i.tier?.color} />
         </Row>
 
+        {canChoosePayer && (
+          <Row
+            name={t('Credits to use')}
+            note={
+              active && !!i.paidLab === !!s.payPersonal
+                ? t('Applies the next time the instance starts. This run uses {credits}.', { credits: i.paidLab ? t('Lab credits ({lab})', { lab: i.paidLab.name ?? '' }) : t('My credits') })
+                : undefined
+            }
+            action={
+              <button type="button" className="btn btn-sm" disabled={update.isPending || !labPays(myLab.data)} onClick={() => setPayerPick(!!s.payPersonal)}>
+                {t('Change')}
+              </button>
+            }
+          >
+            {s.payPersonal ? t('My credits') : t('Lab credits ({lab})', { lab: myLab.data?.lab?.name ?? '' })}
+          </Row>
+        )}
+
         <Row
           name={t('Software image')}
           note={
@@ -372,6 +396,42 @@ export function InstanceSettingsCard({ instance: i }: { instance: InstanceDetail
         </ConfirmDialog>
       )}
 
+      {payerPick !== null && (
+        <Modal
+          title={t('Change the credits to use')}
+          onClose={() => setPayerPick(null)}
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => setPayerPick(null)}>{t('Cancel')}</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={update.isPending || payerPick === !!s.payPersonal}
+                onClick={async () => { await save({ payPersonal: payerPick }, t('Saved.')); setPayerPick(null); }}
+              >
+                {t('Save')}
+              </button>
+            </>
+          }
+        >
+          <div className="stack">
+            <p>{t('The instance {name} uses the credits you choose here from the next time it starts.', { name: i.sshUsername ?? '' })}</p>
+            <div className="stack" style={{ gap: 6 }} role="radiogroup" aria-label={t('Credits to use')}>
+              <label className="check">
+                <input type="radio" name="is-payer" checked={!payerPick} onChange={() => setPayerPick(false)} />
+                <span>
+                  {t('Lab credits ({lab})', { lab: myLab.data?.lab?.name ?? '' })}
+                  <span className="muted"> · {t('{n} left this week', { n: fmt.credits(myLab.data?.myAvailable) })}</span>
+                </span>
+              </label>
+              <label className="check">
+                <input type="radio" name="is-payer" checked={payerPick} onChange={() => setPayerPick(true)} />
+                <span>{t('My credits')}</span>
+              </label>
+            </div>
+          </div>
+        </Modal>
+      )}
       {imageChoosing && images.data && (
         <Modal
           title={t('Change the software image')}

@@ -129,6 +129,25 @@ function useTopic(): Topic {
       ),
     };
   }
+  if (pathname.startsWith('/lab')) {
+    return {
+      title: t('Lab'),
+      body: (
+        <>
+          <Term name={t('Lab credits')}>
+            <p>{t('Credits the members of a lab share. An administrator sets the amount; it refills every Monday, and unused credits are not carried over.')}</p>
+            <p>{t('An instance uses either the lab credits or your own, as set for the instance. When the lab credits run out, instances running on them are stopped; files in homes (~) are kept.')}</p>
+          </Term>
+          <Term name={t('Lab head')}>
+            <p>{t('Invites members by student ID, removes members, sets how much of the lab credits each member may use in a week, and can hand the role over to another member. An administrator appoints the head.')}</p>
+          </Term>
+          <Term name={t('Weekly limit')}>
+            <p>{t('The most lab credits one member may use in a week. At the limit, the instances that member runs on the lab credits are stopped.')}</p>
+          </Term>
+        </>
+      ),
+    };
+  }
   if (pathname.startsWith('/credits')) {
     return {
       title: t('Credits'),

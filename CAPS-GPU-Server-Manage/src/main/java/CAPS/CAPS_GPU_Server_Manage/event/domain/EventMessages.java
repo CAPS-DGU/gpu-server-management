@@ -70,6 +70,35 @@ public final class EventMessages {
 		return stops ? "크레딧이 1시간 안에 소진됩니다. 모두 소진되면 실행 중인 인스턴스가 중지됩니다. 홈의 파일은 그대로 있습니다."
 				: "크레딧이 1시간 안에 소진됩니다.";
 	}
+	public static String labCreditLow(String labName) {
+		return "%s의 이번 주 크레딧이 1시간 안에 소진됩니다. 모두 소진되면 연구실 크레딧으로 실행 중인 인스턴스가 중지됩니다. 홈의 파일은 그대로 있습니다."
+				.formatted(labName);
+	}
+
+	public static String labLimitLow(String labName) {
+		return "%s 크레딧의 내 주간 한도에 1시간 안에 도달합니다. 도달하면 연구실 크레딧으로 실행 중인 인스턴스가 중지됩니다. 홈의 파일은 그대로 있습니다."
+				.formatted(labName);
+	}
+
+	/** 인스턴스의 end_message에도 기록하는 문장이다(소유자에게 표시된다) */
+	public static String labStopped(CAPS.CAPS_GPU_Server_Manage.instance.domain.EndReason reason) {
+		return switch (reason) {
+			case LAB_LIMIT_REACHED -> "연구실 크레딧의 내 주간 한도를 모두 사용해 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 내 크레딧으로 다시 시작할 수 있습니다.";
+			case LAB_REMOVED -> "연구실 구성원에서 빠져 연구실 크레딧으로 실행하던 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 내 크레딧으로 다시 시작할 수 있습니다.";
+			default -> "이번 주 연구실 크레딧이 모두 소진되어 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 내 크레딧으로 다시 시작할 수 있습니다.";
+		};
+	}
+
+	public static String labInvited(String labName) {
+		return "%s에서 초대를 보냈습니다. 연구실 화면에서 수락하거나 거절할 수 있습니다.".formatted(labName);
+	}
+
+	/** stops는 연구실 크레딧으로 실행 중인 인스턴스가 있어 1시간 뒤에 중지되는지다 */
+	public static String labMemberRemoved(String labName, boolean stops) {
+		return stops ? "%s 구성원에서 빠졌습니다. 연구실 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지됩니다. 홈의 파일은 그대로 있습니다.".formatted(labName)
+				: "%s 구성원에서 빠졌습니다.".formatted(labName);
+	}
+
 	/** 인스턴스의 end_message에도 기록하는 문장이다(소유자에게 표시된다) */
 	public static String creditStopped() {
 		return "크레딧이 모두 소진되어 인스턴스를 중지했습니다. 홈의 파일은 그대로 있고, 크레딧을 받으면 다시 시작할 수 있습니다.";

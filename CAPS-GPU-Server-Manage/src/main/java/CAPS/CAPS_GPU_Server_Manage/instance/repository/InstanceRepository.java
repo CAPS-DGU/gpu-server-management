@@ -41,9 +41,25 @@ public interface InstanceRepository extends JpaRepository<Instance, Long>, Insta
 	@Query("delete from Instance i where i.user.id = :userId")
 	int deleteByUserId(@org.springframework.data.repository.query.Param("userId") Long userId);
 
-	/** 과금 중인(실행을 시작했고 아직 끝나지 않은, 요율이 0보다 큰) 인스턴스가 있는 사용자의 id */
-	@Query("select distinct i.user.id from Instance i where i.startedAt is not null and i.endedAt is null and i.creditPerHour > 0")
+	/** 자신의 크레딧에서 내는 과금 중인(실행을 시작했고 아직 끝나지 않은, 요율이 0보다 큰) 인스턴스가 있는 사용자의 id */
+	@Query("""
+			select distinct i.user.id from Instance i
+			where i.startedAt is not null and i.endedAt is null and i.creditPerHour > 0 and i.paidLab is null""")
 	List<Long> findUserIdsCharging();
+
+	/** 연구실이 내는 과금 중인 인스턴스가 있는 연구실의 id */
+	@Query("""
+			select distinct i.paidLab.id from Instance i
+			where i.startedAt is not null and i.endedAt is null and i.creditPerHour > 0 and i.paidLab is not null""")
+	List<Long> findLabIdsCharging();
+
+	/** labId 연구실이 내는 인스턴스 중 상태가 statuses인 것. 소유자를 함께 조회한다 */
+	@Query("select i from Instance i join fetch i.user where i.paidLab.id = :labId and i.status in :statuses order by i.id")
+	List<Instance> findPaidByLab(Long labId, Collection<InstanceStatus> statuses);
+
+	/** 연구실이 내는 기한(pay_ends_at)이 지난 인스턴스 중 상태가 statuses인 것의 id */
+	@Query("select i.id from Instance i where i.payEndsAt <= :now and i.status in :statuses order by i.id")
+	List<Long> findIdsPayEnded(java.time.Instant now, Collection<InstanceStatus> statuses);
 
 	/** 장비에 배치된 활성 인스턴스 */
 	default List<Instance> findActiveOnNode(Long nodeId) {

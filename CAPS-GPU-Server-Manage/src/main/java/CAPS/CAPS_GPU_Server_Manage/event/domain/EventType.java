@@ -82,7 +82,17 @@ public enum EventType {
 	/** SSH 키의 사용 기간이 곧 끝남(7일 전). 키의 주인에게 알린다 */
 	SSH_KEY_EXPIRING(Severity.WARNING, true),
 	/** SSH 키의 사용 기간이 끝나 접속에 쓰이지 않음. 키의 주인에게 알린다 */
-	SSH_KEY_EXPIRED(Severity.WARNING, true);
+	SSH_KEY_EXPIRED(Severity.WARNING, true),
+	/** 연구실 크레딧이 곧 소진됨. 연구실이 내는 인스턴스를 실행 중인 구성원과 책임자에게 알린다 */
+	LAB_CREDIT_LOW(Severity.WARNING, true),
+	/** 구성원이 연구실 크레딧의 주간 한도에 곧 닿음. 그 구성원에게 알린다 */
+	LAB_LIMIT_LOW(Severity.WARNING, true),
+	/** 연구실이 더 낼 수 없어 인스턴스를 중지함(크레딧 소진, 주간 한도, 구성원에서 빠짐) */
+	LAB_CREDIT_STOPPED(Severity.WARNING, true),
+	/** 연구실에 초대받음. 초대받은 사람에게 알린다 */
+	LAB_INVITED(Severity.INFO, true),
+	/** 연구실 구성원에서 빠짐. 그 사람에게 알린다 */
+	LAB_MEMBER_REMOVED(Severity.WARNING, true);
 
 	private final Severity severity;
 	private final boolean userNotification;

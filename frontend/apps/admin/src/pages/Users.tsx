@@ -72,7 +72,10 @@ export function UsersPage() {
                         <StatusDetail user={u} />
                       </td>
                       <td data-label={t('Role')}>{role(u.role)}</td>
-                      <td data-label={t('Lab')}>{u.lab?.name ?? <span className="subtle">—</span>}</td>
+                      <td data-label={t('Lab')}>
+                        {u.lab?.name ?? <span className="subtle">—</span>}
+                        {u.labHead && <> <Badge tone="accent" dot={false}>{t('Head')}</Badge></>}
+                      </td>
                       <td className="num" data-label={t('Credits')}>{fmt.credits(u.creditBalance)}</td>
                       <td className="num" data-label={t('Instances')}>{u.activeInstances ?? 0}</td>
                       <td data-label={t('Last sign-in')}>{u.lastLoginAt ? fmt.relative(u.lastLoginAt) : t('Never')}</td>
@@ -155,6 +158,8 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
   const pending = user.status === 'PENDING';
   const [r, setR] = useState<Role>(user.role ?? 'STUDENT');
   const [labId, setLabId] = useState(user.lab?.id ? String(user.lab.id) : '');
+  const [head, setHead] = useState(!!user.labHead);
+  const leavesLab = !!user.lab?.id && labId !== String(user.lab.id);
   const [st, setSt] = useState<UserStatus>(user.status ?? 'ACTIVE');
   const [reason, setReason] = useState('');
   const [temp, setTemp] = useState<string | null>(null);
@@ -182,6 +187,7 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
         api.patch(`/api/v1/admin/users/${user.id}`, {
           role: r,
           labId: labId ? Number(labId) : null,
+          labHead: !!labId && head,
           status: st,
           dormantReason: st === 'DORMANT' && st !== user.status ? reason.trim() || null : undefined,
         }),
@@ -273,6 +279,18 @@ function UserDialog({ user, onClose }: { user: AdminUser; onClose: () => void })
               {(labs.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </Field>
+          {!pending && labId && (
+            <div className="field">
+              <label className="check">
+                <input type="checkbox" checked={head} onChange={(e) => setHead(e.target.checked)} />
+                <span>{t('Head of this lab')}</span>
+              </label>
+              <div className="help">{t('A head invites and removes members of the lab and sets how much of the lab credits each may use in a week.')}</div>
+            </div>
+          )}
+          {!pending && leavesLab && (
+            <Alert tone="warn">{t('Instances this user runs on the credits of {lab} stop one hour after the change. The user is told.', { lab: user.lab?.name ?? '' })}</Alert>
+          )}
           {pending && (
             <Field
               label={t('Starting credits (optional)')}

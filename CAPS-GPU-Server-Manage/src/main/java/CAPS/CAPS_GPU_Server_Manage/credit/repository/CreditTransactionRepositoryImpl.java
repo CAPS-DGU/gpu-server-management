@@ -86,8 +86,45 @@ public class CreditTransactionRepositoryImpl implements CreditTransactionReposit
 				.from(instance)
 				.leftJoin(instance.gpu, gpu)
 				.leftJoin(gpu.node, node)
-				.where(instance.user.id.eq(userId), instance.startedAt.isNotNull(), instance.endedAt.isNull())
+				.where(instance.user.id.eq(userId), instance.startedAt.isNotNull(), instance.endedAt.isNull(),
+						// 연구실이 내는 인스턴스는 사용자의 잔액과 혜택을 줄이지 않는다
+						instance.paidLab.isNull())
 				.fetch();
+	}
+
+	@Override
+	public List<CAPS.CAPS_GPU_Server_Manage.credit.domain.LabCharging> findChargingByLabId(Long labId) {
+		return queryFactory
+				.select(instance.user.id, instance.creditPerHour, instance.startedAt, node.id)
+				.from(instance)
+				.leftJoin(instance.gpu, gpu)
+				.leftJoin(gpu.node, node)
+				.where(instance.paidLab.id.eq(labId), instance.startedAt.isNotNull(), instance.endedAt.isNull())
+				.fetch()
+				.stream()
+				.map(row -> new CAPS.CAPS_GPU_Server_Manage.credit.domain.LabCharging(row.get(instance.user.id),
+						new Charging(row.get(instance.creditPerHour), row.get(instance.startedAt), row.get(node.id))))
+				.toList();
+	}
+
+	@Override
+	public Page<CreditTransaction> findByLabId(Long labId, Long userId, Pageable pageable) {
+		BooleanExpression[] where = { creditTransaction.lab.id.eq(labId), ofUser(userId) };
+		List<CreditTransaction> content = queryFactory
+				.selectFrom(creditTransaction)
+				.join(creditTransaction.user, user).fetchJoin()
+				.leftJoin(creditTransaction.instance, instance).fetchJoin()
+				.where(where)
+				.orderBy(creditTransaction.createdAt.desc(), creditTransaction.id.desc())
+				.offset(pageable.getOffset())
+				.limit(pageable.getPageSize())
+				.fetch();
+		Long total = queryFactory
+				.select(creditTransaction.count())
+				.from(creditTransaction)
+				.where(where)
+				.fetchOne();
+		return new PageImpl<>(content, pageable, total == null ? 0 : total);
 	}
 
 	/** 잔액이 바뀐 사용자의 학번이나 이름에 q가 포함된 항목. 사용자 목록의 검색과 같은 방식이다 */
