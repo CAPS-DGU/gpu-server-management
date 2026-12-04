@@ -557,3 +557,7 @@ main.content:focus { outline: none; }
 .fleet-key.waste { background: repeating-linear-gradient(135deg, var(--neutral-soft) 0 3px, var(--border-strong) 3px 5px); }
 .fleet-key.over { background: repeating-linear-gradient(135deg, var(--danger-soft) 0 3px, var(--danger) 3px 5px); }
 .grade-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+
+/* Admin overview: earlier outages folded under one line */
+.incident-more > summary { cursor: pointer; color: var(--link); font-size: 13px; padding: 4px 2px; width: fit-content; }
+.incident-more[open] > summary { margin-bottom: 8px; }
