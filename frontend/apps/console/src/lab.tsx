@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { ConfirmDialog, errorCode, fmt, type InstanceDetail, type MyLab, useT } from '@caps/shared';
-import { useMyLab, useStartAgain } from './queries';
+import { ConfirmDialog, errorCode, fmt, type InstanceDetail, Modal, type MyLab, outOfCredits, useT } from '@caps/shared';
+import { useCredits, useMyLab, useStartAgain } from './queries';
 
 /** The user's lab has weekly credits: instances are then paid by the lab unless the instance is set to the user's own */
 export function labPays(lab?: MyLab | null): boolean {
@@ -33,6 +33,7 @@ export function useStartAsking(): { run: (args: StartArgs) => Promise<InstanceDe
   const t = useT();
   const start = useStartAgain();
   const lab = useMyLab();
+  const credits = useCredits();
   const [ask, setAsk] = useState<{ args: StartArgs; resolve: (i: InstanceDetail | null) => void; reject: (e: unknown) => void } | null>(null);
 
   const run = async (args: StartArgs) => {
@@ -59,15 +60,20 @@ export function useStartAsking(): { run: (args: StartArgs) => Promise<InstanceDe
     }
   };
   const limit = labBlock(lab.data) === 'limit';
-  const dialog = ask ? (
+  const why = limit
+    ? t('You have used up your weekly limit of the lab credits. They are available again on {date}.', { date: fmt.date(lab.data?.resetsOn) })
+    : t('The lab credits for this week are used up. They refill on {date}.', { date: fmt.date(lab.data?.resetsOn) });
+  // Someone without credits of their own is not asked a question they cannot say yes to
+  const dialog = !ask ? null : outOfCredits(credits.data) ? (
+    <Modal title={t('The lab credits cannot be used now')} onClose={close} footer={<button type="button" className="btn" onClick={close}>{t('Close')}</button>}>
+      <p>{why}</p>
+      <p>{t('You have no credits of your own either. To start before then, ask an administrator for credits.')}</p>
+    </Modal>
+  ) : (
     <ConfirmDialog title={t('Start on your own credits?')} confirmLabel={t('Start on my credits')} busy={start.isPending} onConfirm={confirm} onClose={close}>
-      <p>
-        {limit
-          ? t('You have used up your weekly limit of the lab credits. They are available again on {date}.', { date: fmt.date(lab.data?.resetsOn) })
-          : t('The lab credits for this week are used up. They refill on {date}.', { date: fmt.date(lab.data?.resetsOn) })}
-      </p>
+      <p>{why}</p>
       <p>{t('This run is then paid from your own credits. From the next start the lab pays again when it can.')}</p>
     </ConfirmDialog>
-  ) : null;
+  );
   return { run, dialog, isPending: start.isPending };
 }
