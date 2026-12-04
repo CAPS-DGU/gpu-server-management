@@ -1,5 +1,7 @@
 package CAPS.CAPS_GPU_Server_Manage.node.controller;
 
+import java.util.List;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,8 +16,10 @@ import CAPS.CAPS_GPU_Server_Manage.global.openapi.ApiErrors;
 import CAPS.CAPS_GPU_Server_Manage.global.security.AuthUser;
 import CAPS.CAPS_GPU_Server_Manage.node.dto.ApproveReleaseRequest;
 import CAPS.CAPS_GPU_Server_Manage.node.dto.NodeUpdateSettings;
+import CAPS.CAPS_GPU_Server_Manage.node.dto.RunnerRelease;
 import CAPS.CAPS_GPU_Server_Manage.node.dto.UpdateIntervalRequest;
 import CAPS.CAPS_GPU_Server_Manage.node.service.NodeUpdateService;
+import CAPS.CAPS_GPU_Server_Manage.node.service.RunnerReleaseCatalog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,11 +32,21 @@ import lombok.RequiredArgsConstructor;
 public class AdminNodeUpdateController {
 
 	private final NodeUpdateService nodeUpdateService;
+	private final RunnerReleaseCatalog releaseCatalog;
 
 	@Operation(operationId = "adminGetNodeUpdateSettings", summary = "자동 업데이트 설정 조회")
 	@GetMapping
 	public NodeUpdateSettings get() {
 		return nodeUpdateService.get();
+	}
+
+	@Operation(operationId = "adminListRunnerReleases", summary = "승인할 수 있는 릴리스 목록", description = """
+			이 저장소의 최근 릴리스를 GitHub에서 읽어 새것부터 돌려준다(5분 동안 기억한다). 승인할 때는 여기서 받은
+			`version`, `bundleUrl`, `sha256`을 그대로 보낸다.""")
+	@ApiErrors({ ErrorCode.RELEASE_LIST_UNAVAILABLE })
+	@GetMapping("/releases")
+	public List<RunnerRelease> releases() {
+		return releaseCatalog.list();
 	}
 
 	@Operation(operationId = "adminPutNodeUpdateInterval", summary = "자동 업데이트 간격 변경", description = """

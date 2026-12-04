@@ -79,6 +79,9 @@ public enum ErrorCode {
 
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 잦습니다. 잠시 뒤에 다시 시도해 주세요."),
 
+	/** 릴리스 목록을 GitHub에서 읽지 못했을 때 */
+	RELEASE_LIST_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "릴리스 목록을 가져오지 못했습니다. 잠시 뒤에 다시 시도해 주세요."),
+
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
 	/** 경로와 인증 설정만 있고 아직 구현하지 않은 API가 반환한다 */
 	NOT_IMPLEMENTED(HttpStatus.NOT_IMPLEMENTED, "아직 구현하지 않은 API입니다.");

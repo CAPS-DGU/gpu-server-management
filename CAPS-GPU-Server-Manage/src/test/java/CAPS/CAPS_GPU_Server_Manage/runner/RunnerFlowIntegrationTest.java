@@ -243,9 +243,9 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.granted").value(true));
 		assertThat(jdbcTemplate.queryForObject("SELECT update_state FROM node WHERE id = ?", String.class, nodeId))
 				.isEqualTo("UPDATING");
-		// 허락받은 동안에는 이 장비에 인스턴스를 배치할 수 없다
-		int waiting = jdbcTemplate.queryForObject("SELECT count(*) FROM instance WHERE status = 'REQUESTED'", Integer.class);
-		assertThat(waiting).isZero();
+		// 허락받은 동안에는 이 장비의 선택지로 인스턴스를 만들 수 없다
+		call(user, post(INSTANCES), "{\"tierId\": %d, \"imageId\": %d}".formatted(tierId, imageId))
+				.andExpect(status().is4xxClientError());
 		runner(token, post(UPDATE, nodeId), "{\"phase\": \"FINISHED\", \"runnerVersion\": \"v9.9.9\"}")
 				.andExpect(jsonPath("$.granted").value(true));
 		assertThat(jdbcTemplate.queryForMap("SELECT update_state, runner_version, last_update_at FROM node WHERE id = ?", nodeId))
