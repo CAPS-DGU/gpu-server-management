@@ -238,6 +238,8 @@ const ERRORS: Record<string, string> = {
   GPU_TIER_IN_USE: "You cannot remove seats that are in use.",
   NO_CAPACITY:
     "This option is all in use right now. Choose another one, or try again later.",
+  SERVER_MAINTENANCE:
+    "The servers for this option are under maintenance. Try again in a few minutes, or choose another option.",
   INSTANCE_LIMIT_EXCEEDED:
     "You are running as many instances as you are allowed at once. Stop one first.",
   INSTANCE_NAME_DUPLICATED:
