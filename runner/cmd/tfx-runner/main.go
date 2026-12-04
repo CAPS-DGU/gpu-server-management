@@ -181,7 +181,7 @@ func cmdRun(args []string) error {
 				Exit: func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) }}
 		}
 		if hm != nil {
-			ad.Homes = hm
+			ad.Homes = homeStore{hm, cfg.Storage.Mounted}
 		}
 		cc = backend.NewAdapter(ad)
 	} else {
@@ -566,6 +566,21 @@ func cmdCheck(args []string) error {
 	}
 	fmt.Printf("config ok: node %s, central %s, tunnel %s@%s:%d\n", cfg.NodeID, cfg.Central.URL, cfg.Tunnel.User, cfg.Tunnel.Host, cfg.Tunnel.Port)
 	return nil
+}
+
+// homeStore deletes homes only while the NAS share is mounted. Without it
+// the home is not there to delete, and reporting it deleted would leave it
+// on the NAS for whoever uses that name next.
+type homeStore struct {
+	homes   *homes.Manager
+	mounted func() error
+}
+
+func (h homeStore) Delete(ctx context.Context, name string) error {
+	if err := h.mounted(); err != nil {
+		return err
+	}
+	return h.homes.Delete(ctx, name)
 }
 
 // homesOrNil keeps the runner's Homes interface nil (not a typed nil) on

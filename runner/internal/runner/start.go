@@ -87,6 +87,12 @@ func (r *Runner) launch(ctx context.Context, j startJob) (*session, error) {
 	cfg := r.cfg
 
 	var storageDir string
+	if c.StorageSubdir != "" || c.Home != nil {
+		// Never into the empty mount point of a share that is not mounted.
+		if err := cfg.Storage.Mounted(); err != nil {
+			return nil, fail(api.EndStorageFailed, err)
+		}
+	}
 	if c.StorageSubdir != "" {
 		storageDir = filepath.Join(cfg.Storage.Root, c.StorageSubdir)
 		if err := r.d.StorageCheck(storageDir); err != nil {

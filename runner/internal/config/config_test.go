@@ -64,3 +64,23 @@ func TestImageHelpers(t *testing.T) {
 		t.Error("allow-list ignored")
 	}
 }
+
+func TestStorageRootMustBeAMountPoint(t *testing.T) {
+	dir := t.TempDir()
+	s := Storage{Root: dir}
+	if err := s.Mounted(); err == nil {
+		t.Fatal("a plain directory passed for a mounted share")
+	}
+	plain := false
+	s.RequireMount = &plain
+	if err := s.Mounted(); err != nil {
+		t.Fatalf("require_mount false: %v", err)
+	}
+	if err := (Storage{}).Mounted(); err != nil {
+		t.Fatalf("no storage: %v", err)
+	}
+	// /proc is a mount point on every Linux node.
+	if err := (Storage{Root: "/proc"}).Mounted(); err != nil {
+		t.Fatalf("/proc: %v", err)
+	}
+}
