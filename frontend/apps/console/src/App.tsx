@@ -11,6 +11,7 @@ import { InstanceDetailPage } from './pages/InstanceDetail';
 import { ConnectPage } from './pages/Connect';
 import { HomesPage } from './pages/Homes';
 import { SshKeysPage } from './pages/SshKeys';
+import { NetworkPage } from './pages/Network';
 import { CreditsPage } from './pages/Credits';
 import { NotificationsPage } from './pages/Notifications';
 import { AccountPage } from './pages/Account';
@@ -68,6 +69,7 @@ export function App() {
           <Route path="/instances/:id/connect" element={<ConnectPage />} />
           <Route path="/homes" element={<HomesPage />} />
           <Route path="/ssh-keys" element={<SshKeysPage />} />
+          <Route path="/network" element={<NetworkPage />} />
           <Route path="/credits" element={<CreditsPage tab="credits" />} />
           <Route path="/credits/usage" element={<CreditsPage tab="usage" />} />
           <Route path="/usage" element={<Navigate to="/credits/usage" replace />} />

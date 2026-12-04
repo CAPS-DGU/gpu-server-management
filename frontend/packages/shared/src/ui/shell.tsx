@@ -3,19 +3,29 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu as MenuIcon, PanelLeftClose, UserRound } from 'lucide-react';
 import { LanguageSwitch, useT } from '../i18n';
 
-export type NavItem = { to: string; label: string; icon?: ReactNode; end?: boolean; count?: number };
+/** `tag` is a short note after the label, e.g. that the page is not open yet */
+export type NavItem = { to: string; label: string; icon?: ReactNode; end?: boolean; count?: number; tag?: string };
 export type NavSection = { title?: string; items: NavItem[] };
 
+/** Short name: the browser tab and the account name in an authenticator app */
 export const PRODUCT_NAME = 'DGU GPU Cloud';
+/** Who built it, shown in grey beside the name. Not translated */
+export const POWERED_BY = 'Powered by C.A.P.S.';
 
+/**
+ * The university symbol, the service name (Dongguk GPU Cloud / 동국대학교 GPU 클라우드 시스템) and the credit line.
+ * The symbol is the one in the header of the university's own site (public/brand, source in the README there).
+ */
 export function Brand({ sub }: { sub?: string }) {
+  const t = useT();
   return (
-    <Link className="brand" to="/">
-      <span className="brand-mark" aria-hidden="true">GPU</span>
-      <span>
-        {PRODUCT_NAME}
+    <Link className="brand" to="/" aria-label={t('Dongguk GPU Cloud')}>
+      <img className="brand-logo" src="/brand/dongguk-symbol.png" alt="" width={28} height={28} />
+      <span className="brand-name">
+        {t('Dongguk GPU Cloud')}
         {sub && <span className="brand-sub">{sub}</span>}
       </span>
+      <span className="brand-by">{POWERED_BY}</span>
     </Link>
   );
 }
@@ -114,12 +124,16 @@ export function Shell({ sub, sections, topbar, footer, children }: { sub?: strin
                     {it.icon}
                     <span>{it.label}</span>
                     {!!it.count && <span className="count">{it.count}</span>}
+                    {it.tag && <span className="nav-tag">{it.tag}</span>}
                   </NavLink>
                 ))}
               </div>
             ))}
           </nav>
-          {footer && <div className="sidebar-foot">{footer}</div>}
+          <div className="sidebar-foot">
+            {footer && <div>{footer}</div>}
+            <div>{POWERED_BY}</div>
+          </div>
         </aside>
         <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
         <main className="content" id="main" tabIndex={-1}>

@@ -6,6 +6,7 @@ import { Download, Upload } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
+  CopyBox,
   Field,
   Modal,
   api,
@@ -97,6 +98,8 @@ export function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; o
             {t('The private key was saved as a file:')} <b className="mono">{made.file}</b>
           </p>
           <p>{t('After you close this window it cannot be downloaded again.')}</p>
+          <p>{t('On macOS or Linux, make the file readable only by you before the first connection. SSH refuses a key file that others can read.')}</p>
+          <CopyBox text={`chmod 400 "${made.file}"`} label={t('Command')} />
         </div>
       </Modal>
     );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Package, Plus } from 'lucide-react';
-import { Alert, Badge, EmptyState, ErrorAlert, Field, Loading, Modal, PageHeader, api, fmt, type ImageResponse, useT } from '@caps/shared';
+import { Alert, Badge, EmptyState, ErrorAlert, Field, Loading, Modal, OsLogo, PageHeader, api, fmt, type ImageResponse, useT } from '@caps/shared';
 import { useAction } from '../action';
 import { useImages } from '../queries';
 
@@ -42,7 +42,7 @@ export function ImagesPage() {
                 {rows.map((i) => (
                   <tr key={i.id}>
                     <td data-label={t('Image')}>
-                      <b>{i.osName}</b>{i.name !== i.osName && <> · {i.name}</>} {i.isDefault && <Badge tone="accent" dot={false}>{t('Default')}</Badge>}
+                      <OsLogo name={i.osName ?? i.name} /><b>{i.osName}</b>{i.name !== i.osName && <> · {i.name}</>} {i.isDefault && <Badge tone="accent" dot={false}>{t('Default')}</Badge>}
                       <div className="small muted">
                         {i.packages ? t('Default packages') : t('Operating system only')}
                         {i.calibrationImageId ? ` · ${t('calibrated as {name}', { name: rows.find((r) => r.id === i.calibrationImageId)?.name ?? `#${i.calibrationImageId}` })}` : ''}
