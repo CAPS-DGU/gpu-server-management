@@ -136,6 +136,12 @@ public class NodeUpdateService {
 				node.failUpdate(report.message());
 				eventService.recordNodeUpdateFailed(node);
 			}
+			case ABORTED -> {
+				// 아무것도 바뀌지 않았으므로 막지 않는다. 사유는 이벤트에 남기고, 마지막 업데이트 시각은 그대로 둔다
+				node.failUpdate(report.message());
+				eventService.recordNodeUpdateFailed(node);
+				node.abortUpdate();
+			}
 		}
 		log.info("자동 업데이트 보고 nodeId={} phase={} runnerVersion={}", nodeId, report.phase(), report.runnerVersion());
 		return new NodeUpdateReply(true);

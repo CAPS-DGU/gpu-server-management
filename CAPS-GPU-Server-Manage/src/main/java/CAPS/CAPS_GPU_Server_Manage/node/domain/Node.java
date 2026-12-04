@@ -292,10 +292,24 @@ public class Node {
 				: message.strip().substring(0, Math.min(message.strip().length(), 300));
 	}
 
-	/** 실패한 업데이트를 관리자가 확인하고 해제한다. 장비가 다시 인스턴스를 받는다 */
-	public void clearUpdateFailure() {
-		if (updateState != NodeUpdateState.FAILED) {
-			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "업데이트에 실패한 장비가 아닙니다.");
+	/** 아무것도 바꾸지 못하고 그만둔 업데이트. 장비는 바로 다시 인스턴스를 받는다 */
+	public void abortUpdate() {
+		this.updateState = null;
+		this.updateMessage = null;
+		this.updateStartedAt = null;
+	}
+
+	/**
+	 * 관리자가 확인하고 해제한다. 장비가 다시 인스턴스를 받는다. 실패한 업데이트는 언제나, 진행 중인 업데이트는
+	 * 시작한 지 2시간이 지나도 끝나지 않았을 때만(Runner가 돌아오지 않은 경우) 해제할 수 있다
+	 */
+	public void clearUpdateFailure(Instant now) {
+		if (updateState == null) {
+			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "업데이트 중이거나 업데이트에 실패한 장비가 아닙니다.");
+		}
+		if (updateState == NodeUpdateState.UPDATING && updateStartedAt != null
+				&& updateStartedAt.isAfter(now.minusSeconds(2 * 60 * 60))) {
+			throw new ApiException(ErrorCode.INVALID_NODE_STATE, "업데이트가 진행 중입니다. 2시간이 지나도 끝나지 않으면 해제할 수 있습니다.");
 		}
 		this.updateState = null;
 		this.updateMessage = null;

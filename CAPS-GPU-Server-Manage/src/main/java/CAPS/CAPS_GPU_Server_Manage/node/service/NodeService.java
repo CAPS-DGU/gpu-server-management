@@ -175,7 +175,7 @@ public class NodeService {
 	@Transactional
 	public NodeResponse clearUpdateFailure(Long adminId, Long nodeId) {
 		Node node = lock(nodeId);
-		node.clearUpdateFailure();
+		node.clearUpdateFailure(Instant.now());
 		log.info("자동 업데이트 실패 해제 nodeId={} adminId={}", nodeId, adminId);
 		return toResponse(node);
 	}

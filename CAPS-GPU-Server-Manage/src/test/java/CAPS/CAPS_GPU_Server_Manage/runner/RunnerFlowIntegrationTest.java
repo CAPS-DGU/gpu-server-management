@@ -252,6 +252,14 @@ class RunnerFlowIntegrationTest extends IntegrationTestSupport {
 				.containsEntry("update_state", null)
 				.containsEntry("runner_version", "v9.9.9")
 				.doesNotContainEntry("last_update_at", null);
+		// 아무것도 바꾸지 못하고 그만두면 막지 않고, 마지막 업데이트 시각도 그대로다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(true));
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"ABORTED\", \"message\": \"sha256 mismatch\"}")
+				.andExpect(status().isOk());
+		assertThat(jdbcTemplate.queryForObject("SELECT update_state FROM node WHERE id = ?", String.class, nodeId)).isNull();
+		// 진행 중인 업데이트는 2시간 안에는 관리자가 해제할 수 없다
+		runner(token, post(UPDATE, nodeId), "{\"phase\": \"REQUEST\"}").andExpect(jsonPath("$.granted").value(true));
+		call(admin, post("/api/v1/admin/nodes/{id}/update/clear", nodeId)).andExpect(status().isConflict());
 		// 점검에 실패하면 관리자가 해제할 때까지 막혀 있다
 		runner(token, post(UPDATE, nodeId), "{\"phase\": \"FAILED\", \"message\": \"GPU 1장이 보이지 않습니다\"}")
 				.andExpect(status().isOk());
