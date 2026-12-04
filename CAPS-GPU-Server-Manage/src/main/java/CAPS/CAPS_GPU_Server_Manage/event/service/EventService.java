@@ -199,7 +199,7 @@ public class EventService {
 		save(EventType.LAB_CREDIT_LOW, null, null, user, EventMessages.labCreditLow(lab.getName()), payload);
 	}
 
-	/** 구성원이 연구실 크레딧의 주 한도에 1시간 안에 닿는다고 그 구성원에게 알린다 */
+	/** 구성원이 연구실 크레딧의 주간 한도에 1시간 안에 닿는다고 그 구성원에게 알린다 */
 	@Transactional
 	public void recordLabLimitLow(User user, CAPS.CAPS_GPU_Server_Manage.lab.domain.Lab lab, BigDecimal limit,
 			BigDecimal used, BigDecimal hoursLeft) {

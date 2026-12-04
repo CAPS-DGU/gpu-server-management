@@ -59,7 +59,7 @@ public class User {
 	@JoinColumn(name = "lab_id")
 	private Lab lab;
 
-	/** 연구실 책임자. 구성원을 초대하고 내보내며 구성원의 주 한도를 정한다. 소속이 바뀌면 해제된다 */
+	/** 연구실 책임자. 구성원을 초대하고 제외하며 구성원의 주간 한도를 정한다. 소속이 바뀌면 해제된다 */
 	@Column(name = "lab_head", nullable = false)
 	private boolean labHead;
 
@@ -194,7 +194,7 @@ public class User {
 		boolean same = this.lab != null && lab != null && this.lab.getId().equals(lab.getId());
 		this.lab = lab;
 		if (!same) {
-			// 책임자 지정과 주 한도는 연구실 안에서의 것이라 소속이 바뀌면 없어진다
+			// 책임자 지정과 주간 한도는 연구실 안에서의 것이라 소속이 바뀌면 없어진다
 			this.labHead = false;
 			this.labWeeklyLimit = null;
 		}
@@ -205,7 +205,7 @@ public class User {
 		this.labHead = head && this.lab != null;
 	}
 
-	/** 연구실 크레딧의 주 한도. null이면 제한 없음 */
+	/** 연구실 크레딧의 주간 한도. null이면 제한 없음 */
 	public void changeLabWeeklyLimit(java.math.BigDecimal limit) {
 		this.labWeeklyLimit = limit == null ? null : limit.setScale(2, java.math.RoundingMode.HALF_UP);
 	}

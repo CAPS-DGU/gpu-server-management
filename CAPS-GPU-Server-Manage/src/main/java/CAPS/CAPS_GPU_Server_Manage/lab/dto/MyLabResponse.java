@@ -15,7 +15,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`used`는 이번 주에 쓴 양(정산한 것과 실행 중인 것의 지금까지 사용분), `remaining`은 남은 양, `resetsOn`은 다시 채워지는 날(서울 날짜)이다.
 		`burnRatePerHour`는 연구실 크레딧으로 실행 중인 인스턴스의 시간당 요율 합, `hoursLeft`는 남은 시간이다(요율 합이 0이면 `null`).
 		`enforced`가 `true`이면 다 썼을 때 연구실 크레딧으로 실행 중인 인스턴스를 플랫폼이 중지한다.
-		`myWeeklyLimit`은 책임자가 나에게 정한 주 한도(`null`이면 제한 없음), `myUsed`는 내가 이번 주에 쓴 양, `myAvailable`은 내가 더 쓸 수 있는 양이다.
+		`myWeeklyLimit`은 책임자가 나에게 정한 주간 한도(`null`이면 제한 없음), `myUsed`는 내가 이번 주에 쓴 양, `myAvailable`은 내가 더 쓸 수 있는 양이다.
 		`members`와 `invitations`(연구실이 보낸 대기 중인 초대)는 책임자에게만 채워지고, 책임자가 아니면 `null`이다.""")
 public record MyLabResponse(LabRef lab, boolean head, List<Person> heads, BigDecimal weeklyCredits, BigDecimal used,
 		BigDecimal remaining, LocalDate resetsOn, BigDecimal burnRatePerHour, BigDecimal hoursLeft, boolean enforced,
@@ -31,7 +31,7 @@ public record MyLabResponse(LabRef lab, boolean head, List<Person> heads, BigDec
 	}
 
 	@Schema(name = "LabMember", description = """
-			연구실 구성원. `weeklyLimit`은 주 한도(`null`이면 제한 없음), `used`는 이번 주에 연구실 크레딧에서 쓴 양,
+			연구실 구성원. `weeklyLimit`은 주간 한도(`null`이면 제한 없음), `used`는 이번 주에 연구실 크레딧에서 쓴 양,
 			`running`은 연구실 크레딧으로 실행 중인 인스턴스의 수다.""")
 	public record Member(Long id, String studentNo, String name, boolean head, BigDecimal weeklyLimit, BigDecimal used,
 			int running) {

@@ -20,13 +20,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		`lost`는 서버의 보고가 오래(기본 10분) 끊긴 활성 인스턴스(연락 끊김)인지다. 상태는 그대로이고 과금하지 않으며 동시 인스턴스 수에 세지 않는다.
 		`imageId`는 사용한 이미지다(같은 이미지로 다시 시작할 때 쓴다).
 		`stopsAt`은 실행 시간 제한이나 자동 중지 설정으로 저절로 중지될 시각이며, 둘 다 없거나 실행 중이 아니면 `null`이다.
+		`paidLab`은 이 실행의 사용분을 내는 연구실이며 사용자 자신의 크레딧에서 내면 `null`이다. `payEndsAt`은 구성원에서 빠져 연구실이 더 내지 않게 되는 시각이고, 그때 플랫폼이 중지한다.
+		`payPersonal`은 이 이름의 인스턴스 설정이며, 다음에 시작할 때 연구실 크레딧을 쓸 수 있어도 자신의 크레딧에서 내는지다.
 		`memo`는 인스턴스 설정의 메모이며 없으면 `null`이다.
 		`keepsSystem`은 이 실행에서 sudo로 홈 밖에 설치하거나 바꾼 것이 중지할 때 저장되는지다(GPU 서버가 시스템을 보존하는 인스턴스).
 		`nextImageId`는 인스턴스 설정에서 다음에 시작할 때 쓰도록 고른 소프트웨어 이미지이며, 고르지 않았으면 `null`이다.""")
 public record InstanceSummary(Long id, String name, String sshUsername, InstanceStatus status, EndReason endReason,
 		TierRef tier, Long imageId, int usableMib, BigDecimal creditPerHour, String sshCommand, Boolean serverResponding, Boolean lost,
 		Instant stopsAt, String memo, boolean keepsSystem, Long nextImageId, CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef paidLab,
-		Instant payEndsAt, Instant createdAt, Instant startedAt, Instant endedAt) {
+		Instant payEndsAt, boolean payPersonal, Instant createdAt, Instant startedAt, Instant endedAt) {
 
 	/**
 	 * 인스턴스 응답에 포함되는 VRAM 선택지 요약 정보. 화면은 배지에 이름과 색을 표시한다.
@@ -43,11 +45,11 @@ public record InstanceSummary(Long id, String name, String sshUsername, Instance
 	}
 
 	public static InstanceSummary of(Instance instance, String sshCommand, Boolean serverResponding, Boolean lost,
-			Instant stopsAt, String memo, Long nextImageId) {
+			Instant stopsAt, String memo, Long nextImageId, boolean payPersonal) {
 		return new InstanceSummary(instance.getId(), instance.getName(), instance.getSshUsername(), instance.getStatus(),
 				instance.getEndReason(), TierRef.from(instance.getTier()), instance.getImage().getId(), instance.getUsableMib(),
 				instance.getCreditPerHour(), sshCommand, serverResponding, lost, stopsAt, memo, instance.getSystemStart() != null, nextImageId,
-				CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef.from(instance.getPaidLab()), instance.getPayEndsAt(), instance.getCreatedAt(), instance.getStartedAt(),
+				CAPS.CAPS_GPU_Server_Manage.lab.dto.LabRef.from(instance.getPaidLab()), instance.getPayEndsAt(), payPersonal, instance.getCreatedAt(), instance.getStartedAt(),
 				instance.getEndedAt());
 	}
 }

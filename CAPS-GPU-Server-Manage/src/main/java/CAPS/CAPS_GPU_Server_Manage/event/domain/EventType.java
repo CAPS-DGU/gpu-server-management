@@ -85,9 +85,9 @@ public enum EventType {
 	SSH_KEY_EXPIRED(Severity.WARNING, true),
 	/** 연구실 크레딧이 곧 소진됨. 연구실이 내는 인스턴스를 실행 중인 구성원과 책임자에게 알린다 */
 	LAB_CREDIT_LOW(Severity.WARNING, true),
-	/** 구성원이 연구실 크레딧의 주 한도에 곧 닿음. 그 구성원에게 알린다 */
+	/** 구성원이 연구실 크레딧의 주간 한도에 곧 닿음. 그 구성원에게 알린다 */
 	LAB_LIMIT_LOW(Severity.WARNING, true),
-	/** 연구실이 더 낼 수 없어 인스턴스를 중지함(크레딧 소진, 주 한도, 구성원에서 빠짐) */
+	/** 연구실이 더 낼 수 없어 인스턴스를 중지함(크레딧 소진, 주간 한도, 구성원에서 빠짐) */
 	LAB_CREDIT_STOPPED(Severity.WARNING, true),
 	/** 연구실에 초대받음. 초대받은 사람에게 알린다 */
 	LAB_INVITED(Severity.INFO, true),

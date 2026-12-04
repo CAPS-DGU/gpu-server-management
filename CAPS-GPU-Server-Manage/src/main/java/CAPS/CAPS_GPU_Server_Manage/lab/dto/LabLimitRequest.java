@@ -7,7 +7,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 
-@Schema(description = "구성원의 주 한도. `weeklyLimit`이 `null`이면 제한 없음이다")
+@Schema(description = "구성원의 주간 한도. `weeklyLimit`이 `null`이면 제한 없음이다")
 public record LabLimitRequest(
 		@DecimalMin(value = "0", message = "한도는 0 이상이어야 합니다.")
 		@DecimalMax(value = "9999999999.99", message = "한도가 너무 큽니다.")

@@ -49,7 +49,7 @@ public enum EndReason {
 	CREDIT_EXHAUSTED(InstanceStatus.STOPPED),
 	/** 연구실의 이번 주 크레딧을 다 써서 플랫폼이 중지함(연구실 크레딧으로 실행한 인스턴스) */
 	LAB_CREDIT_EXHAUSTED(InstanceStatus.STOPPED),
-	/** 연구실 책임자가 정한 이 구성원의 주 한도에 닿아 플랫폼이 중지함 */
+	/** 연구실 책임자가 정한 이 구성원의 주간 한도에 닿아 플랫폼이 중지함 */
 	LAB_LIMIT_REACHED(InstanceStatus.STOPPED),
 	/** 연구실 구성원에서 빠진 뒤 예고한 시각이 되어 플랫폼이 중지함 */
 	LAB_REMOVED(InstanceStatus.STOPPED);

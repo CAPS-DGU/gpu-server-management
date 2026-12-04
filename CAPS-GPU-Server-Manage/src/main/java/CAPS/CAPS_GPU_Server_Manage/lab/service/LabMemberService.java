@@ -44,10 +44,10 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 연구실의 구성원과 책임자(TF장 정상원, 2026-12-03 K). 한 사람은 한 연구실에만 속한다.
- * 책임자(users.lab_head, 한 연구실에 여러 명일 수 있다)는 학번으로 초대하고, 구성원을 내보내고, 구성원의 주 한도를 정하고, 책임자 역할을 다른 구성원에게 넘긴다.
+ * 책임자(users.lab_head, 한 연구실에 여러 명일 수 있다)는 학번으로 초대하고, 구성원을 제외하고, 구성원의 주간 한도를 정하고, 책임자 역할을 다른 구성원에게 위임한다.
  * 책임자의 지정과 해제는 관리자가 한다(관리자 콘솔의 사용자 수정). 책임자가 졸업하거나 휴면이 되어도 관리자가 다른 사람을 지정할 수 있다.
  * 초대받은 사람은 자기 콘솔에서 수락하거나 거절한다. 초대는 7일 동안 열려 있다.
- * 구성원에서 빠지면(내보냄, 다른 연구실로 옮김, 관리자의 소속 변경) 연구실 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지된다(instance.pay_ends_at, LabPayStopJob).
+ * 구성원에서 빠지면(제외, 다른 연구실로 옮김, 관리자의 소속 변경) 연구실 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지된다(instance.pay_ends_at, LabPayStopJob).
  * 홈은 그대로 남는다. 책임자와 구성원의 행을 함께 잠글 때는 id가 작은 쪽부터 잠근다.
  */
 @Slf4j
@@ -124,16 +124,16 @@ public class LabMemberService {
 				.findByLabId(me.getLab().getId(), me.isLabHead() ? null : userId, pageable).map(LabUsageRow::from));
 	}
 
-	/** 책임자가 구성원의 주 한도를 정한다. null이면 제한 없음이다. 책임자 자신과 다른 책임자에게도 정할 수 있다 */
+	/** 책임자가 구성원의 주간 한도를 정한다. null이면 제한 없음이다. 책임자 자신과 다른 책임자에게도 정할 수 있다 */
 	@Transactional
 	public void setLimit(Long headId, Long memberId, LabLimitRequest request) {
 		Pair pair = lockHeadAndMember(headId, memberId);
 		pair.member().changeLabWeeklyLimit(request.weeklyLimit());
-		log.info("연구실 주 한도 변경 labId={} userId={} limit={} headId={}", pair.head().getLab().getId(), memberId,
+		log.info("연구실 주간 한도 변경 labId={} userId={} limit={} headId={}", pair.head().getLab().getId(), memberId,
 				pair.member().getLabWeeklyLimit(), headId);
 	}
 
-	/** 책임자 역할을 다른 구성원에게 넘긴다. 넘긴 사람은 구성원으로 남는다 */
+	/** 책임자 역할을 다른 구성원에게 위임한다. 위임한 사람은 구성원으로 남는다 */
 	@Transactional
 	public void handOver(Long headId, Long memberId) {
 		if (headId.equals(memberId)) {
@@ -142,23 +142,23 @@ public class LabMemberService {
 		Pair pair = lockHeadAndMember(headId, memberId);
 		pair.member().appointLabHead(true);
 		pair.head().appointLabHead(false);
-		log.info("연구실 책임자 역할 넘김 labId={} from={} to={}", pair.head().getLab().getId(), headId, memberId);
+		log.info("연구실 책임자 위임 labId={} from={} to={}", pair.head().getLab().getId(), headId, memberId);
 	}
 
 	/**
-	 * 책임자가 구성원을 내보낸다. 책임자(자신 포함)는 내보낼 수 없다: 역할을 넘기거나 관리자가 해제한 뒤에 할 수 있다.
-	 * 내보낸 사람이 연구실 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지된다. 홈은 그대로 남는다.
+	 * 책임자가 구성원을 제외한다. 책임자(자신 포함)는 제외할 수 없다: 역할을 위임하거나 관리자가 해제한 뒤에 할 수 있다.
+	 * 제외한 사람이 연구실 크레딧으로 실행 중인 인스턴스는 1시간 뒤에 중지된다. 홈은 그대로 남는다.
 	 */
 	@Transactional
 	public void remove(Long headId, Long memberId) {
 		Pair pair = lockHeadAndMember(headId, memberId);
 		User member = pair.member();
 		if (member.isLabHead()) {
-			throw new ApiException(ErrorCode.VALIDATION_FAILED, "책임자는 내보낼 수 없습니다. 책임자 역할을 넘긴 뒤에 하거나 관리자에게 요청해 주세요.");
+			throw new ApiException(ErrorCode.VALIDATION_FAILED, "책임자는 제외할 수 없습니다. 책임자 역할을 위임한 뒤에 하거나 관리자에게 요청해 주세요.");
 		}
 		Lab lab = pair.head().getLab();
 		leave(member, null, headId);
-		log.info("연구실 구성원 내보냄 labId={} userId={} headId={}", lab.getId(), memberId, headId);
+		log.info("연구실 구성원 제외 labId={} userId={} headId={}", lab.getId(), memberId, headId);
 	}
 
 	/**
@@ -251,7 +251,7 @@ public class LabMemberService {
 
 	/**
 	 * 초대를 수락해 그 연구실의 구성원이 된다. 다른 연구실에 속해 있었으면 옮긴다(전 연구실이 내던 인스턴스는 1시간 뒤에 중지된다).
-	 * 책임자는 옮길 수 없다(409 LAB_HEAD_CANNOT_MOVE): 연구실에 책임자가 없어지지 않게, 먼저 역할을 넘겨야 한다.
+	 * 책임자는 옮길 수 없다(409 LAB_HEAD_CANNOT_MOVE): 연구실에 책임자가 없어지지 않게, 먼저 역할을 위임해야 한다.
 	 */
 	@Transactional
 	public void accept(Long userId, Long invitationId) {

@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
  * 연구실 크레딧(TF장 정상원, 2026-12-03 K). 연구실은 관리자가 정한 주 크레딧(lab.weekly_credits)을 구성원이 함께 쓴다.
  * 매주 월요일 0시(서울)에 다시 채워지고 이월하지 않는다. 개인의 주 혜택(AllowanceService)과 같은 주기다.
  * 이번 주에 쓴 양은 원장(credit_transaction.lab_amount)에 정산된 사용분과, 연구실이 내는 과금 중인 인스턴스의 지금까지 사용분의 합이다.
- * 책임자가 구성원에게 주 한도(users.lab_weekly_limit)를 정했으면 그 구성원은 한도까지만 쓴다.
+ * 책임자가 구성원에게 주간 한도(users.lab_weekly_limit)를 정했으면 그 구성원은 한도까지만 쓴다.
  * 인스턴스를 만들 때 누가 낼지 정하고(instance.paid_lab_id) 실행 중에는 바뀌지 않는다. 연구실이 내는 인스턴스는 사용자의 잔액과 혜택을 줄이지 않고,
  * 연구실 크레딧이 모자라도 사용자의 잔액으로 넘어가지 않는다(다 쓰면 LabPayStopJob이 중지한다).
  */
@@ -59,7 +59,7 @@ public class LabCreditService {
 			return usedByUser.getOrDefault(userId, ZERO);
 		}
 
-		/** 주 한도가 limit(null이면 제한 없음)인 구성원이 더 쓸 수 있는 양: 연구실에 남은 양과 한도에서 남은 양 중 작은 쪽 */
+		/** 주간 한도가 limit(null이면 제한 없음)인 구성원이 더 쓸 수 있는 양: 연구실에 남은 양과 한도에서 남은 양 중 작은 쪽 */
 		public BigDecimal availableTo(Long userId, BigDecimal limit) {
 			if (limit == null) {
 				return remaining;
@@ -67,7 +67,7 @@ public class LabCreditService {
 			return remaining.min(limit.subtract(usedBy(userId)).max(ZERO)).setScale(2);
 		}
 
-		/** 주 한도가 limit인 구성원이 지금 속도로 한도에 닿기까지 남은 시간. 한도가 없거나 과금 중인 것이 없으면 null */
+		/** 주간 한도가 limit인 구성원이 지금 속도로 한도에 닿기까지 남은 시간. 한도가 없거나 과금 중인 것이 없으면 null */
 		public BigDecimal hoursToLimit(Long userId, BigDecimal limit) {
 			BigDecimal burn = burnByUser.get(userId);
 			if (limit == null || burn == null) {
@@ -130,7 +130,7 @@ public class LabCreditService {
 	 * 새 인스턴스의 사용분을 낼 연구실. 사용자 자신의 크레딧에서 내면 null이다.
 	 * wanted는 요청에서 고른 것, personalByDefault는 그 이름의 인스턴스 설정(연구실 크레딧을 쓸 수 있어도 자신이 낸다)이다.
 	 * 고른 것이 없으면 설정대로 하고, 설정도 없으면 소속 연구실에 주 크레딧이 있을 때 연구실이 낸다.
-	 * 연구실이 낼 차례인데 이번 주에 남은 것이 없으면(연구실의 크레딧이나 내 주 한도) 409 LAB_CREDIT_UNAVAILABLE이다.
+	 * 연구실이 낼 차례인데 이번 주에 남은 것이 없으면(연구실의 크레딧이나 내 주간 한도) 409 LAB_CREDIT_UNAVAILABLE이다.
 	 * 자신의 크레딧으로 조용히 넘기지 않는다: 모르는 사이에 잔액이 줄지 않게, 화면이 물어본 뒤 PERSONAL로 다시 요청한다.
 	 * 크레딧 강제가 꺼진 배포에서는 남은 양을 확인하지 않는다.
 	 */

@@ -49,7 +49,7 @@ import CAPS.CAPS_GPU_Server_Manage.support.IntegrationTestSupport;
 import CAPS.CAPS_GPU_Server_Manage.user.repository.UserRepository;
 
 /**
- * 연구실 크레딧(누가 내는지, 정산, 소진과 주 한도에 따른 중지, 1시간 전의 알림)과 구성원 관리(초대, 수락, 주 한도, 내보내기, 책임자 역할 넘기기)를
+ * 연구실 크레딧(누가 내는지, 정산, 소진과 주간 한도에 따른 중지, 1시간 전의 알림)과 구성원 관리(초대, 수락, 주간 한도, 제외, 책임자 위임)를
  * 실제 PostgreSQL에서 확인한다.
  */
 class LabCreditIntegrationTest extends IntegrationTestSupport {
@@ -250,7 +250,7 @@ class LabCreditIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("주 한도를 다 쓴 구성원의 인스턴스는 LAB_LIMIT_REACHED로 중지하고, 한도가 없는 구성원은 그대로다")
+	@DisplayName("주간 한도를 다 쓴 구성원의 인스턴스는 LAB_LIMIT_REACHED로 중지하고, 한도가 없는 구성원은 그대로다")
 	void stopsAtTheMemberLimit() {
 		Stage s = stage("lcl");
 		int lab = insertLab("lcl 연구실");
@@ -270,7 +270,7 @@ class LabCreditIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("1시간 안에 소진되면 실행 중인 구성원과 책임자에게, 주 한도에 닿으면 그 구성원에게 한 번씩 알린다")
+	@DisplayName("1시간 안에 소진되면 실행 중인 구성원과 책임자에게, 주간 한도에 닿으면 그 구성원에게 한 번씩 알린다")
 	void warnsAnHourBefore() {
 		Stage s = stage("lcw");
 		int lab = insertLab("lcw 연구실");
@@ -301,7 +301,7 @@ class LabCreditIntegrationTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("책임자 지정 → 초대 → 수락 → 주 한도 → 내보내기(1시간 뒤 중지) → 책임자 역할 넘기기. 책임자가 아니면 403이다")
+	@DisplayName("책임자 지정 → 초대 → 수락 → 주간 한도 → 제외(1시간 뒤 중지) → 책임자 위임. 책임자가 아니면 403이다")
 	void membership() throws Exception {
 		Stage s = stage("lcm");
 		insertUser("lcmadmin", "ADMIN", "ACTIVE", false);
@@ -369,7 +369,7 @@ class LabCreditIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.members").value(nullValue()))
 				.andExpect(jsonPath("$.received.length()").value(0));
 
-		// 책임자: 구성원과 주 한도
+		// 책임자: 구성원과 주간 한도
 		mockMvc.perform(json(put("/api/v1/labs/mine/members/" + invited + "/weekly-limit"), Map.of("weeklyLimit", 30))
 				.header(HttpHeaders.AUTHORIZATION, bearer(secondToken)))
 				.andExpect(status().isForbidden());
@@ -396,7 +396,7 @@ class LabCreditIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isNoContent());
 		assertThat(jdbcTemplate.queryForObject("SELECT lab_weekly_limit FROM users WHERE id = ?", BigDecimal.class, invited)).isNull();
 
-		// 내보내기: 책임자는 내보낼 수 없다. 내보낸 사람의 연구실 크레딧 인스턴스는 1시간 뒤에 중지된다
+		// 제외: 책임자는 제외할 수 없다. 제외한 사람의 연구실 크레딧 인스턴스는 1시간 뒤에 중지된다
 		mockMvc.perform(delete("/api/v1/labs/mine/members/" + head).header(HttpHeaders.AUTHORIZATION, bearer(headToken)))
 				.andExpect(status().isBadRequest());
 		mockMvc.perform(delete("/api/v1/labs/mine/members/" + invited).header(HttpHeaders.AUTHORIZATION, bearer(headToken)))
@@ -417,7 +417,7 @@ class LabCreditIntegrationTest extends IntegrationTestSupport {
 				.containsEntry("status", "STOPPING").containsEntry("end_reason", "LAB_REMOVED");
 		assertThat(events("LAB_CREDIT_STOPPED", invited)).isEqualTo(1);
 
-		// 책임자 역할 넘기기: 넘긴 사람은 구성원으로 남고 더는 책임자의 일을 할 수 없다
+		// 책임자 위임: 위임한 사람은 구성원으로 남고 더는 책임자의 일을 할 수 없다
 		mockMvc.perform(post("/api/v1/labs/mine/members/" + head + "/head").header(HttpHeaders.AUTHORIZATION, bearer(headToken)))
 				.andExpect(status().isBadRequest());
 		mockMvc.perform(post("/api/v1/labs/mine/members/" + second + "/head").header(HttpHeaders.AUTHORIZATION, bearer(headToken)))

@@ -27,7 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 1분마다 연구실이 더 낼 수 없는 인스턴스를 중지한다(TF장 정상원, 2026-12-03 K). 세 가지 경우다.
  * 구성원에서 빠진 지 1시간이 지난 것(instance.pay_ends_at, LAB_REMOVED): 크레딧 강제와 관계없이 중지한다.
- * 연구실의 이번 주 크레딧을 다 쓴 것(LAB_CREDIT_EXHAUSTED), 구성원이 주 한도를 다 쓴 것(LAB_LIMIT_REACHED): 크레딧 강제가 켜져 있을 때만 중지한다.
+ * 연구실의 이번 주 크레딧을 다 쓴 것(LAB_CREDIT_EXHAUSTED), 구성원이 주간 한도를 다 쓴 것(LAB_LIMIT_REACHED): 크레딧 강제가 켜져 있을 때만 중지한다.
  * 중지는 보통의 종료와 같아서 홈은 그대로이고, 사용자는 자신의 크레딧으로 같은 이름의 인스턴스를 다시 시작할 수 있다.
  * 사용자의 잔액으로 넘겨서 계속 실행하지는 않는다: 누가 낼지는 만들 때 사용자가 정한 것이고, 모르는 사이에 잔액이 줄면 안 된다.
  * 1시간 전의 예고는 event 도메인의 LabCreditLowJob이 남긴다. 한 건이 실패해도 나머지는 처리하고, 실패한 건은 다음 차례에 다시 확인한다.
@@ -71,7 +71,7 @@ public class LabPayStopJob {
 		}
 	}
 
-	/** 한 연구실을 확인한다. 연구실의 크레딧이나 구성원의 주 한도를 다 쓴 인스턴스를 중지하고, 중지한 수를 반환한다 */
+	/** 한 연구실을 확인한다. 연구실의 크레딧이나 구성원의 주간 한도를 다 쓴 인스턴스를 중지하고, 중지한 수를 반환한다 */
 	int check(Long labId, Instant now) {
 		Lab lab = labRepository.findById(labId).orElseThrow();
 		LabCreditService.Budget budget = labCreditService.budget(lab, now);

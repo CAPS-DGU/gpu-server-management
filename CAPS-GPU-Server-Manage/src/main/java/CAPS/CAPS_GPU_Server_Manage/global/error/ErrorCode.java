@@ -60,7 +60,7 @@ public enum ErrorCode {
 	LAB_ALREADY_MEMBER(HttpStatus.CONFLICT, "이미 이 연구실의 구성원입니다."),
 	LAB_INVITATION_DUPLICATED(HttpStatus.CONFLICT, "이미 초대한 사람입니다."),
 	LAB_INVITATION_CLOSED(HttpStatus.CONFLICT, "기한이 지났거나 취소된 초대입니다."),
-	LAB_HEAD_CANNOT_MOVE(HttpStatus.CONFLICT, "책임자는 다른 연구실로 옮길 수 없습니다. 먼저 책임자 역할을 다른 구성원에게 넘겨 주세요."),
+	LAB_HEAD_CANNOT_MOVE(HttpStatus.CONFLICT, "책임자는 다른 연구실로 옮길 수 없습니다. 먼저 책임자 역할을 다른 구성원에게 위임해 주세요."),
 	INVALID_INSTANCE_STATE(HttpStatus.CONFLICT, "현재 인스턴스 상태에서는 처리할 수 없는 요청입니다."),
 	HOME_IN_USE(HttpStatus.CONFLICT, "이 홈을 쓰는 인스턴스가 실행 중입니다. 인스턴스를 먼저 종료해 주세요."),
 	DELETE_PROTECTED(HttpStatus.CONFLICT, "삭제 방지가 켜져 있습니다. 인스턴스 설정에서 끈 뒤 삭제해 주세요."),
