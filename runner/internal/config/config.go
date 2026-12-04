@@ -148,6 +148,32 @@ type Session struct {
 	// layer, which lies on the node's disk. The runner measures it every
 	// monitor.system_interval and stops an instance above it. 0 = no limit.
 	SystemMiB int64 `json:"system_mib"`
+	// KeepSystem keeps what the user of an instance with sudo changed in the
+	// system (installed packages, files outside the home) for the next
+	// instance of the same home: saved when the instance ends, copied to
+	// the NAS, applied before the next one starts, on any node. It needs
+	// sudo and NAS homes. Unset means on.
+	KeepSystem *bool `json:"keep_system,omitempty"`
+	// KeepSystemMiB is the largest system that is kept; a larger one is not
+	// saved and the one saved before stays. 0 = system_mib plus 1024, or
+	// 8192 when system_mib is 0.
+	KeepSystemMiB int64 `json:"keep_system_mib,omitempty"`
+}
+
+// KeepsSystem: the system of instances with sudo is kept between runs.
+func (s Session) KeepsSystem() bool {
+	return s.Sudo && (s.KeepSystem == nil || *s.KeepSystem)
+}
+
+// KeepSystemBytes is the largest system that is kept, in bytes.
+func (s Session) KeepSystemBytes() int64 {
+	switch {
+	case s.KeepSystemMiB > 0:
+		return s.KeepSystemMiB << 20
+	case s.SystemMiB > 0:
+		return (s.SystemMiB + 1024) << 20
+	}
+	return 8192 << 20
 }
 
 type Storage struct {
@@ -165,6 +191,13 @@ type Storage struct {
 	// HomesDir (relative to Root) holds one ext4 image per home
 	// (internal/homes). Sessions with a home get it mounted as their home.
 	HomesDir string `json:"homes_dir,omitempty"`
+	// SystemDir (relative to Root) holds the saved systems of instances
+	// with sudo, one directory per home (internal/sysstate).
+	SystemDir string `json:"system_dir,omitempty"`
+	// SystemCacheFreeGiB: a saved system that is on the NAS also stays on
+	// the node (the next start there needs no download) while the disk of
+	// state_dir has at least this much free. 0 = 10.
+	SystemCacheFreeGiB int64 `json:"system_cache_free_gib,omitempty"`
 	// DatasetsRoot is the host mount point of the read-only datasets share;
 	// it is bound read-only at DatasetsTarget in every session. Empty = none.
 	DatasetsRoot   string `json:"datasets_root,omitempty"`
@@ -199,6 +232,26 @@ func (s Storage) HomesPath() string {
 		d = "homes"
 	}
 	return filepath.Join(s.Root, d)
+}
+
+// SystemPath is the directory of the saved systems, or "" without a NAS.
+func (s Storage) SystemPath() string {
+	if s.Root == "" {
+		return ""
+	}
+	d := s.SystemDir
+	if d == "" {
+		d = "system"
+	}
+	return filepath.Join(s.Root, d)
+}
+
+// SystemCacheFreeBytes: see SystemCacheFreeGiB.
+func (s Storage) SystemCacheFreeBytes() int64 {
+	if s.SystemCacheFreeGiB > 0 {
+		return s.SystemCacheFreeGiB << 30
+	}
+	return 10 << 30
 }
 
 type Monitor struct {

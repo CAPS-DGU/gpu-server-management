@@ -187,6 +187,95 @@ func (c *Client) ImageLabels(ctx context.Context, ref string) (map[string]string
 	return out.Config.Labels, nil
 }
 
+// ImageID returns the ID of a local image.
+func (c *Client) ImageID(ctx context.Context, ref string) (string, error) {
+	var out struct {
+		ID string `json:"Id"`
+	}
+	err := c.do(ctx, http.MethodGet, "/images/"+ref+"/json", nil, nil, &out)
+	return out.ID, err
+}
+
+// Changes lists what a container added, modified and deleted in its file
+// system, relative to its image (docker diff). It works on a stopped
+// container.
+func (c *Client) Changes(ctx context.Context, id string) ([]Change, error) {
+	var out []Change
+	err := c.do(ctx, http.MethodGet, "/containers/"+url.PathEscape(id)+"/changes", nil, nil, &out)
+	return out, err
+}
+
+// Export writes the container's whole file system to w as a tar stream.
+func (c *Client) Export(ctx context.Context, id string, w io.Writer) error {
+	return c.do(ctx, http.MethodGet, "/containers/"+url.PathEscape(id)+"/export", nil, nil, w)
+}
+
+// GetArchive writes a tar of one path of the container to w: a file or
+// link as one entry, a directory with everything below it. Names are
+// relative to the parent of path. It works on a stopped container.
+func (c *Client) GetArchive(ctx context.Context, id, path string, w io.Writer) error {
+	return c.do(ctx, http.MethodGet, "/containers/"+url.PathEscape(id)+"/archive", url.Values{"path": {path}}, nil, w)
+}
+
+// PutArchive extracts a tar stream (plain or gzip) into the container at
+// path, keeping the owners and modes of the archive. It works on a
+// container that is created but not started.
+func (c *Client) PutArchive(ctx context.Context, id, path string, tar io.Reader) error {
+	u := c.base + "/containers/" + url.PathEscape(id) + "/archive?" + url.Values{"path": {path}}.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, u, tar)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-tar")
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		e := &apiError{Status: resp.StatusCode}
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+		if json.Unmarshal(b, e) != nil || e.Message == "" {
+			e.Message = strings.TrimSpace(string(b))
+		}
+		return e
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	return nil
+}
+
+// Exec runs a command in a running container as user ("" for the
+// container's own) and returns its exit code. The output is not read.
+func (c *Client) Exec(ctx context.Context, id, user string, cmd []string) (int, error) {
+	var created struct {
+		ID string `json:"Id"`
+	}
+	body := map[string]any{"Cmd": cmd, "User": user, "AttachStdout": false, "AttachStderr": false}
+	if err := c.do(ctx, http.MethodPost, "/containers/"+url.PathEscape(id)+"/exec", nil, body, &created); err != nil {
+		return -1, err
+	}
+	if err := c.do(ctx, http.MethodPost, "/exec/"+created.ID+"/start", nil, map[string]any{"Detach": true}, nil); err != nil {
+		return -1, err
+	}
+	for {
+		var st struct {
+			Running  bool `json:"Running"`
+			ExitCode int  `json:"ExitCode"`
+		}
+		if err := c.do(ctx, http.MethodGet, "/exec/"+created.ID+"/json", nil, nil, &st); err != nil {
+			return -1, err
+		}
+		if !st.Running {
+			return st.ExitCode, nil
+		}
+		select {
+		case <-ctx.Done():
+			return -1, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
 // SizeRw returns how many bytes a container has written to its own file
 // system layer. Docker walks the layer to answer, so call it sparingly.
 func (c *Client) SizeRw(ctx context.Context, id string) (int64, error) {

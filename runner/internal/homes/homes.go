@@ -247,6 +247,31 @@ func Usage(mountpoint string) (usedMiB, totalMiB int64, err error) {
 	return (total - free) >> 20, total >> 20, nil
 }
 
+// ID returns the identity of a home's disk image: the UUID of its ext4 file
+// system, which mkfs chooses at random. A home deleted and created again
+// under the same name has another one, so what was saved for the old home
+// (the system of its instance) is never taken for the new one's.
+func (m *Manager) ID(name string) (string, error) {
+	if !NameRe.MatchString(name) {
+		return "", fmt.Errorf("home name %q", name)
+	}
+	f, err := os.Open(m.Image(name))
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	// The superblock starts at byte 1024; magic at +0x38, UUID at +0x68.
+	sb := make([]byte, 0x78)
+	if _, err := f.ReadAt(sb, 1024); err != nil {
+		return "", fmt.Errorf("read superblock of home %s: %w", name, err)
+	}
+	if sb[0x38] != 0x53 || sb[0x39] != 0xEF {
+		return "", fmt.Errorf("home %s is not an ext4 image", name)
+	}
+	u := sb[0x68:0x78]
+	return fmt.Sprintf("%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16]), nil
+}
+
 // Delete removes a home image that is not attached on this node. The
 // backend asks for it only when no active instance uses the home.
 func (m *Manager) Delete(ctx context.Context, name string) error {

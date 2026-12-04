@@ -80,6 +80,9 @@ type Deps struct {
 	// Homes is nil on nodes without a NAS: they neither run sessions with
 	// a home nor delete homes.
 	Homes HomeStore
+	// Busy, when set, says the node has work that a restart would cut off
+	// (a system being saved): no update starts meanwhile.
+	Busy func() bool
 	// Version is this runner's version; Update the node's update job
 	// (nil: the node neither updates itself nor reports a finished update).
 	Version string
@@ -315,7 +318,7 @@ func (a *Adapter) translate(res api.Result, snap api.Snapshot, startedAt time.Ti
 				port = s.Tunnel.RemotePort
 			}
 		}
-		return []StatusReport{{Status: StatusRunning, AccessInfo: &AccessInfo{SSHHost: "127.0.0.1", SSHPort: port}, OccurredAt: at}}
+		return []StatusReport{{Status: StatusRunning, AccessInfo: &AccessInfo{SSHHost: "127.0.0.1", SSHPort: port}, OccurredAt: at, System: systemReport(res.System)}}
 	case api.PhaseFailed, api.PhaseRejected:
 		return []StatusReport{{Status: StatusFailed, EndReason: EndInitFailed, Message: clip(res.Phase + " " + msg), OccurredAt: at}}
 	case api.PhaseEnded:
@@ -339,10 +342,17 @@ func (a *Adapter) translate(res api.Result, snap api.Snapshot, startedAt time.Ti
 		case api.EndSystemFull:
 			reason = EndDiskOveruse
 		}
-		return []StatusReport{{Status: StatusStopped, EndReason: reason, Message: msg, ExitCode: res.ExitCode, OccurredAt: at}, failed}
+		return []StatusReport{{Status: StatusStopped, EndReason: reason, Message: msg, ExitCode: res.ExitCode, OccurredAt: at, System: systemReport(res.System)}, failed}
 	}
 	// accepted, done: nothing to tell the backend.
 	return nil
+}
+
+func systemReport(s *api.SystemInfo) *SystemReport {
+	if s == nil {
+		return nil
+	}
+	return &SystemReport{Outcome: strings.ToUpper(s.Outcome), Bytes: s.Bytes, ArchiveBytes: s.ArchiveBytes, OnNAS: s.OnNAS}
 }
 
 // resultMessage is the detail sent with a status report: the runner's
@@ -813,7 +823,7 @@ func (a *Adapter) createCommand(in SyncInstance, self *SyncNode, gpuIndexes []in
 		cs.SMLimitPercent = computePct
 	}
 	if h := in.Spec.Home; h != nil && a.d.Homes != nil {
-		cs.Home = &api.HomeSpec{Name: h.Name, SizeGB: h.SizeGB}
+		cs.Home = &api.HomeSpec{Name: h.Name, SizeGB: h.SizeGB, ResetSystem: h.ResetSystem}
 	}
 	// A notebook needs its path, its tunnel port and the token; without all
 	// three the instance starts with SSH only.

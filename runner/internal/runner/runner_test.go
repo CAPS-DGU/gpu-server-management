@@ -41,6 +41,9 @@ type harness struct {
 	gpu      *gpu.Fake
 	profiles *profile.Store
 	r        *Runner
+	// Optional: NAS homes and the saved systems (system_test.go).
+	homes  Homes
+	system System
 }
 
 func newHarness(t *testing.T) *harness {
@@ -97,6 +100,8 @@ func (h *harness) newRunner() *Runner {
 		Config: h.cfg, Docker: h.docker, GPU: h.gpu, Central: h.central, Tunnels: h.tunnels,
 		Shaper: h.shaper, Host: h.host, Profiles: h.profiles, State: st, Version: "test",
 		Now:        h.clk.Now,
+		Homes:      h.homes,
+		System:     h.system,
 		PortFree:   func(int) bool { return true },
 		PortOpen:   func(int) bool { return true },
 		Chown:      func(string, int, int) error { return nil },

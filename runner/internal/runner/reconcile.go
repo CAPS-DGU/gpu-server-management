@@ -78,6 +78,7 @@ func (r *Runner) sessionFromLabels(p spec.Parsed, ins *dockerapi.ContainerJSON) 
 		startedAt: ins.State.StartedAt, rateMbps: r.cfg.Session.RateLimitMbps,
 	}
 	s.sudo = ins.Config.Labels[spec.LabelSudo] == "1"
+	s.home, s.homeID = p.Home, p.HomeID
 	s.init()
 	return s
 }
@@ -184,8 +185,13 @@ func (r *Runner) finish(ctx context.Context, s *session, ins *dockerapi.Containe
 		retries < r.cfg.Start.OOMRetries &&
 		!ins.State.StartedAt.IsZero() && ins.State.FinishedAt.Sub(ins.State.StartedAt) < r.cfg.Start.OOMRetryWindow.Duration
 
-	if err := r.d.Docker.Remove(ctx, ins.ID); err != nil {
-		r.log.Warn("remove container", "session", s.id, "err", err)
+	// The system of an instance with sudo is saved from the stopped
+	// container, so that one stays until then (system.go).
+	keep := !retry && r.keepsSystem(s)
+	if !keep {
+		if err := r.d.Docker.Remove(ctx, ins.ID); err != nil {
+			r.log.Warn("remove container", "session", s.id, "err", err)
+		}
 	}
 	r.mu.Lock()
 	delete(r.sessions, s.id)
@@ -217,14 +223,33 @@ func (r *Runner) finish(ctx context.Context, s *session, ins *dockerapi.Containe
 		}
 	}
 
+	if keep {
+		// The GPU share and the ports are free already. The end is reported
+		// when the system is saved and on the NAS: an instance the backend
+		// shows as stopped can then start on any node. The session's files
+		// and its home stay until then: Docker mounts them again to read
+		// single paths out of the stopped container.
+		go func() {
+			info, done := r.saveSystem(ctx, s, ins, out.Reason)
+			if done {
+				r.cleanupFiles(s.id)
+				r.reportEnd(s, out, info)
+			}
+		}()
+		return
+	}
 	r.cleanupFiles(s.id)
+	r.reportEnd(s, out, nil)
+}
+
+func (r *Runner) reportEnd(s *session, out classify.Outcome, system *api.SystemInfo) {
 	exit := out.ExitCode
 	end := out.EndedAt
 	if end.IsZero() {
 		end = r.now()
 	}
 	res := api.Result{RequestID: s.requestID, SessionID: s.id, Phase: api.PhaseEnded,
-		Reason: out.Reason, Detail: out.Detail, ExitCode: &exit, EndedAt: &end}
+		Reason: out.Reason, Detail: out.Detail, ExitCode: &exit, EndedAt: &end, System: system}
 	if !s.startedAt.IsZero() {
 		st := s.startedAt
 		res.StartedAt = &st

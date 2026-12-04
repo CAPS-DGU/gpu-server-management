@@ -203,6 +203,9 @@ type NotebookSpec struct {
 type HomeSpec struct {
 	Name   string `json:"name"`
 	SizeGB int    `json:"size_gb"`
+	// ResetSystem deletes the system saved for this home before the start,
+	// so an instance with sudo begins with the system of its image.
+	ResetSystem bool `json:"reset_system,omitempty"`
 }
 
 type User struct {
@@ -269,6 +272,35 @@ type Result struct {
 	Usage     []SessionGPU `json:"usage,omitempty"`
 	// Ready only.
 	Usable []SessionGPU `json:"usable,omitempty"`
+	// System tells what happened to the saved system of an instance with
+	// sudo: at ready whether it was applied, at the end whether it was saved.
+	System *SystemInfo `json:"system,omitempty"`
+}
+
+// Outcomes of SystemInfo. At ready: applied, none (nothing was saved) or
+// image_changed (saved on another image, so the instance starts from the
+// image as it is). At the end: saved, or the reason the changes of this run
+// were not kept: too_large, system_full (stopped for a full system layer) or
+// failed.
+const (
+	SystemApplied      = "applied"
+	SystemNone         = "none"
+	SystemImageChanged = "image_changed"
+	SystemSaved        = "saved"
+	SystemTooLarge     = "too_large"
+	SystemFull         = "system_full"
+	SystemFailed       = "failed"
+)
+
+type SystemInfo struct {
+	Outcome string `json:"outcome"`
+	// Bytes is the size of what was applied or saved, before compression;
+	// ArchiveBytes what it takes on the NAS.
+	Bytes        int64 `json:"bytes,omitempty"`
+	ArchiveBytes int64 `json:"archive_bytes,omitempty"`
+	// OnNAS: the saved system is on the NAS, so any node can apply it.
+	OnNAS   bool    `json:"on_nas,omitempty"`
+	Seconds float64 `json:"seconds,omitempty"`
 }
 
 type Event struct {
