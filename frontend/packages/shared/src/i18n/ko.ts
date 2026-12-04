@@ -329,6 +329,7 @@ registerLocale('ko', {
   "Disabled": "비활성",
   "Dismiss": "닫기",
   "Done": "완료",
+  "Dongguk GPU Cloud": "동국대학교 GPU 클라우드 시스템",
   "Dongguk University · Computer Science and AI · GPU Cloud": "동국대 컴퓨터AI학부 GPU Cloud",
   "Dormant": "휴면",
   "Dormant: for someone who left for now (graduation, leave of absence). Sign-in is refused and running instances stop; the files are kept and the account can be reactivated.": "휴면: 지금은 떠난 사람(졸업, 휴학)을 위한 상태입니다. 로그인할 수 없고 실행 중인 인스턴스는 중지됩니다. 파일은 남고, 휴면을 해제하면 다시 쓸 수 있습니다.",

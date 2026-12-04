@@ -23,6 +23,7 @@ import {
   useAuth,
   useT,
   useTierLabel,
+  OsLogo,
 } from '@caps/shared';
 import { NoCreditsNotice } from '../credits';
 import { useConfig, useCredits, useHomes, useImages, useRefreshInstances, useSshKeys, useTiers } from '../queries';
@@ -202,7 +203,10 @@ export function CreateInstancePage() {
               <div className="choices compact tiles" role="radiogroup" aria-label={t('Operating system')}>
                 {distributions.map((os) => (
                   <button key={os} type="button" className="choice" role="radio" aria-checked={!!image && osOf(image) === os} onClick={() => chooseOs(os)}>
-                    <b>{os}</b>
+                    <span className="row" style={{ gap: 2 }}>
+                      <OsLogo name={os} size={20} />
+                      <b>{os}</b>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -275,7 +279,7 @@ export function CreateInstancePage() {
                 <dt>{t('Name')}</dt>
                 <dd className="mono">{sshUser}</dd>
                 <dt>{t('Software image')}</dt>
-                <dd>{image ? imageLabel(image) : '—'}</dd>
+                <dd>{image ? <><OsLogo name={image.osName ?? image.name} size={16} />{imageLabel(image)}</> : '—'}</dd>
                 <dt>{t('Instance tier')}</dt>
                 <dd>{tier ? <TierName name={tier.name} color={tier.color} /> : <span className="muted">—</span>}</dd>
                 <dt>{t('GPU')}</dt>

@@ -21,6 +21,7 @@ import {
   type NotebookLink,
   useT,
   useToast,
+  OsLogo,
 } from '@caps/shared';
 import { useConfig, useImageOffered, useInstance, useSshTarget, useStartAgain, useStopInstance } from '../queries';
 import { InstanceStatusBadge } from './Instances';
@@ -211,7 +212,7 @@ export function InstanceDetailPage() {
                 label: t('GPU memory'),
                 value: running ? <GpuMemoryUse usage={i.gpuMemory} limitMib={i.usableMib} /> : fmt.gpuMem(i.usableMib),
               },
-              { label: t('Software image'), value: i.image ? imageLabel(i.image) : '—' },
+              { label: t('Software image'), value: i.image ? <><OsLogo name={i.image.osName ?? i.image.name} />{imageLabel(i.image)}</> : '—' },
               {
                 label: t('Home'),
                 value: (
