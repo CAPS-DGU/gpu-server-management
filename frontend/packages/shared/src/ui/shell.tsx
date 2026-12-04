@@ -3,7 +3,8 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu as MenuIcon, PanelLeftClose, UserRound } from 'lucide-react';
 import { LanguageSwitch, useT } from '../i18n';
 
-export type NavItem = { to: string; label: string; icon?: ReactNode; end?: boolean; count?: number };
+/** `tag` is a short note after the label, e.g. that the page is not open yet */
+export type NavItem = { to: string; label: string; icon?: ReactNode; end?: boolean; count?: number; tag?: string };
 export type NavSection = { title?: string; items: NavItem[] };
 
 /** Short name: the browser tab and the account name in an authenticator app */
@@ -123,6 +124,7 @@ export function Shell({ sub, sections, topbar, footer, children }: { sub?: strin
                     {it.icon}
                     <span>{it.label}</span>
                     {!!it.count && <span className="count">{it.count}</span>}
+                    {it.tag && <span className="nav-tag">{it.tag}</span>}
                   </NavLink>
                 ))}
               </div>
