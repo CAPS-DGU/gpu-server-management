@@ -155,7 +155,7 @@ export function useIncidentText() {
       : g.map((i) => `${i.node?.name}: ${causeOf(i)}`);
   };
   const together = (g: Incident[]) => {
-    if (g[0].kind === 'BACKEND') return null; // the restart is the cause, not a shared connection
+    if (g[0].kind === "BACKEND") return null; // the restart is the cause, not a shared connection
     if (g.length > 1)
       return t(
         "They stopped at the same moment, so a shared connection (the lab network) is likely.",
